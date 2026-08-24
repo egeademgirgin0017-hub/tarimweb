@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TOPRAK — Cihaz Kullanıcı Kaydı</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --p376: #8dc63f;
+    --p376-2: #9ed15a;
+    --p376-3: #7ab933;
+    --p376-4: #b3dd7f;
+    --p376-5: #6fa82a;
+    --soil-950: #c9dfc2;
+    --soil-900: #d3e5cc;
+    --field-800: #a9cd9c;
+    --field-700: #234030;
+    --field-500: #3a6b47;
+    --sprout-400: #7fb069;
+    --sprout-300: #9ecb85;
+    --wheat-300: #e8c468;
+    --wheat-400: #d9ad45;
+    --paper-0: #fbfaf5;
+    --paper-100: #f3f1e8;
+    --ink-900: #182a1f;
+    --ink-600: #4b5c50;
+    --ink-400: #7c8c80;
+    --err: #c1523c;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+
+  body {
+    min-height: 100vh;
+    font-family: 'Manrope', sans-serif;
+    color: var(--ink-900);
+    background:
+      radial-gradient(circle at 20% 20%, rgba(255,255,255,0.22), transparent 55%),
+      linear-gradient(-45deg,
+        var(--p376-4) 0%,
+        var(--p376-2) 20%,
+        var(--p376) 40%,
+        var(--p376-3) 60%,
+        var(--p376-5) 80%,
+        var(--p376-2) 100%);
+    background-size: 100% 100%, 400% 400%;
+    animation: bgShift 14s ease-in-out infinite;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 20px;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  @keyframes bgShift {
+    0% { background-position: 20% 20%, 0% 50%; }
+    25% { background-position: 20% 20%, 50% 80%; }
+    50% { background-position: 20% 20%, 100% 50%; }
+    75% { background-position: 20% 20%, 50% 20%; }
+    100% { background-position: 20% 20%, 0% 50%; }
+  }
+
+  /* Furrow field pattern — signature background texture */
+  .furrows {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    opacity: 0.35;
+    pointer-events: none;
+    background-image: repeating-linear-gradient(
+      100deg,
+      transparent 0px,
+      transparent 46px,
+      rgba(40,75,15,0.10) 46px,
+      rgba(40,75,15,0.10) 48px
+    );
+    mask-image: radial-gradient(ellipse 80% 70% at 50% 30%, black 30%, transparent 85%);
+  }
+
+  .grain {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    opacity: 0.05;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  .wrap {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 460px;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .card {
+    background: var(--paper-0);
+    border-radius: 20px;
+    box-shadow: 0 30px 60px -20px rgba(6,15,10,0.55), 0 2px 0 rgba(255,255,255,0.4) inset;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 4px rgba(127,176,105,0.18); }
+    50% { box-shadow: 0 0 0 8px rgba(127,176,105,0.05); }
+  }
+
+  /* Form panel */
+  .form-side { padding: 40px 38px 34px; }
+
+  .form-head { margin-bottom: 26px; }
+
+  .brand-mark {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .brand-mark .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--sprout-400);
+    box-shadow: 0 0 0 4px rgba(127,176,105,0.16);
+    animation: pulse 2.6s ease-in-out infinite;
+  }
+
+  .brand-mark span {
+    font-family: 'Manrope';
+    font-size: 11.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--field-500);
+    font-weight: 700;
+  }
+
+  .form-head .eyebrow {
+    font-size: 11.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: var(--field-500);
+  }
+  .form-head h2 {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 23px;
+    margin: 6px 0 0;
+    color: var(--ink-900);
+  }
+
+  form { display: flex; flex-direction: column; gap: 16px; }
+
+  .field { display: flex; flex-direction: column; gap: 6px; }
+
+  .field label {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--ink-600);
+    letter-spacing: 0.01em;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .field label .hint {
+    font-weight: 500;
+    color: var(--ink-400);
+    font-size: 11.5px;
+  }
+
+  .input-shell {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  input, select {
+    width: 100%;
+    font-family: 'Manrope';
+    font-size: 14.5px;
+    color: var(--ink-900);
+    background: var(--paper-100);
+    border: 1.5px solid transparent;
+    border-radius: 10px;
+    padding: 12px 14px;
+    outline: none;
+    transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+    appearance: none;
+  }
+
+  input.mono { font-family: 'JetBrains Mono'; font-size: 13.5px; letter-spacing: 0.01em; }
+
+  input::placeholder { color: var(--ink-400); }
+
+  input:focus, select:focus {
+    border-color: var(--sprout-400);
+    background: var(--paper-0);
+    box-shadow: 0 0 0 4px rgba(127,176,105,0.16);
+  }
+
+  input.invalid { border-color: var(--err); background: #fdf2ef; }
+  input.valid { border-color: var(--sprout-400); }
+
+  select { padding-right: 38px; cursor: pointer; }
+
+  .select-arrow {
+    position: absolute;
+    right: 14px;
+    pointer-events: none;
+    color: var(--ink-600);
+  }
+
+  .signal {
+    position: absolute;
+    right: 13px;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--ink-400);
+    transition: background .2s ease, box-shadow .2s ease;
+  }
+
+  .userid-shell {
+    position: relative;
+    border-radius: 10px;
+    padding: 1.5px;
+    background: linear-gradient(120deg, #e4efdd, #d3e5cc, #c7dfbd, #d3e5cc, #e4efdd);
+    background-size: 300% 300%;
+    animation: idShift 9s ease-in-out infinite;
+  }
+
+  @keyframes idShift {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+
+  .userid-shell input {
+    background: var(--paper-100);
+    border: none;
+    border-radius: 8.5px;
+  }
+
+  .userid-shell input:focus { background: var(--paper-0); }
+
+  .userid-shell .signal { right: 13px; }
+  .signal.live {
+    background: var(--sprout-400);
+    box-shadow: 0 0 0 4px rgba(127,176,105,0.18);
+    animation: pulse 2.2s ease-in-out infinite;
+  }
+
+  .eye-btn {
+    position: absolute;
+    right: 10px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--ink-400);
+    padding: 6px;
+    display: flex;
+    border-radius: 6px;
+  }
+  .eye-btn:hover { color: var(--ink-600); background: rgba(58,107,71,0.08); }
+  .eye-btn:focus-visible { outline: 2px solid var(--sprout-400); outline-offset: 1px; }
+
+  .two-col { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  @media (min-width: 520px) {
+    .two-col { grid-template-columns: 1fr 1fr; }
+  }
+
+  .strength {
+    display: flex;
+    gap: 5px;
+    height: 4px;
+    margin-top: 2px;
+  }
+  .strength i {
+    flex: 1;
+    border-radius: 3px;
+    background: var(--paper-100);
+    transition: background .2s ease;
+  }
+
+  .msg {
+    font-size: 12px;
+    min-height: 15px;
+    color: var(--ink-400);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .msg.err { color: var(--err); }
+  .msg.ok { color: var(--field-500); }
+
+  .submit-btn {
+    margin-top: 6px;
+    width: 100%;
+    background: var(--field-700);
+    color: var(--paper-0);
+    border: none;
+    border-radius: 10px;
+    padding: 14px 18px;
+    font-family: 'Manrope';
+    font-weight: 700;
+    font-size: 14.5px;
+    letter-spacing: 0.01em;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: background .15s ease, transform .1s ease;
+  }
+  .submit-btn:hover { background: var(--field-500); }
+  .submit-btn:active { transform: translateY(1px); }
+  .submit-btn:focus-visible { outline: 2px solid var(--wheat-300); outline-offset: 2px; }
+
+  .below {
+    text-align: center;
+    font-size: 13px;
+    color: var(--ink-400);
+    margin-top: 14px;
+  }
+  .below a { color: var(--field-500); font-weight: 700; text-decoration: none; }
+  .below a:hover { text-decoration: underline; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .signal.live, .brand-mark .dot { animation: none; }
+    body { animation: none; }
+    .userid-shell { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="furrows"></div>
+<div class="grain"></div>
+
+<div class="wrap">
+  <div class="card">
+
+    <!-- Form panel -->
+    <div class="form-side">
+      <div class="form-head">
+        <div class="brand-mark">
+          <span class="dot"></span>
+          <span>Saha bağlantısı aktif</span>
+        </div>
+        <div class="eyebrow">Cihaz Kaydı</div>
+        <h2>Kullanıcı bilgilerinizi girin</h2>
+      </div>
+
+      <form id="regForm" novalidate>
+
+        <div class="field">
+          <label for="username">Kullanıcı adı</label>
+          <input id="username" name="username" type="text" placeholder="ör. mehmet.ciftci" autocomplete="username" required>
+        </div>
+
+        <div class="field">
+          <label for="userId">Kullanıcı ID <span class="hint">sistem tarafından oluşturulur</span></label>
+          <div class="input-shell userid-shell">
+            <input id="userId" name="userId" class="mono" type="text" readonly>
+            <span class="signal live"></span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="deviceId">Cihaz ID <span class="hint">cihaz üzerinde yazılıdır</span></label>
+          <div class="input-shell">
+            <input id="deviceId" name="deviceId" class="mono" type="text" placeholder="TR-TRM-2024-0138" required>
+            <span class="signal" id="idSignal"></span>
+          </div>
+          <div class="msg" id="idMsg"></div>
+        </div>
+
+        <div class="field">
+          <label for="city">Şehir</label>
+          <div class="input-shell">
+            <select id="city" name="city" required>
+              <option value="" disabled selected>İl seçin</option>
+            </select>
+            <svg class="select-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 9l6 6 6-6"/></svg>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="contact">Telefon numarası veya Gmail <span class="hint" id="contactType"></span></label>
+          <div class="input-shell">
+            <input id="contact" name="contact" type="text" placeholder="0532 123 45 67 veya adiniz@gmail.com" autocomplete="tel email" required>
+            <span class="signal" id="contactSignal"></span>
+          </div>
+          <div class="msg" id="contactMsg"></div>
+        </div>
+
+        <div class="two-col">
+          <div class="field">
+            <label for="pw">Parola</label>
+            <div class="input-shell">
+              <input id="pw" name="pw" type="password" placeholder="••••••••" autocomplete="new-password" required>
+              <button type="button" class="eye-btn" data-target="pw" aria-label="Parolayı göster">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+            <div class="strength" id="strength">
+              <i></i><i></i><i></i>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="pw2">Parola tekrar</label>
+            <div class="input-shell">
+              <input id="pw2" name="pw2" type="password" placeholder="••••••••" autocomplete="new-password" required>
+              <button type="button" class="eye-btn" data-target="pw2" aria-label="Parolayı göster">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+            <div class="msg" id="pwMsg">&nbsp;</div>
+          </div>
+        </div>
+
+        <button type="submit" class="submit-btn">
+          Kaydı tamamla
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+      </form>
+
+      <div class="below">Zaten hesabınız var mı? <a href="/login">Giriş yapın</a></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  // 81 il — alfabetik
+  const iller = ["Adana","Adıyaman","Afyonkarahisar","Ağrı","Amasya","Ankara","Antalya","Artvin","Aydın","Balıkesir","Bartın","Batman","Bayburt","Bilecik","Bingöl","Bitlis","Bolu","Burdur","Bursa","Çanakkale","Çankırı","Çorum","Denizli","Diyarbakır","Düzce","Edirne","Elazığ","Erzincan","Erzurum","Eskişehir","Gaziantep","Giresun","Gümüşhane","Hakkari","Hatay","Iğdır","Isparta","İstanbul","İzmir","Kahramanmaraş","Karabük","Karaman","Kars","Kastamonu","Kayseri","Kırıkkale","Kırklareli","Kırşehir","Kilis","Kocaeli","Konya","Kütahya","Malatya","Manisa","Mardin","Mersin","Muğla","Muş","Nevşehir","Niğde","Ordu","Osmaniye","Rize","Sakarya","Samsun","Siirt","Sinop","Sivas","Şanlıurfa","Şırnak","Tekirdağ","Tokat","Trabzon","Tunceli","Uşak","Van","Yalova","Yozgat","Zonguldak"];
+  const citySelect = document.getElementById('city');
+  iller.forEach(il => {
+    const opt = document.createElement('option');
+    opt.value = il;
+    opt.textContent = il;
+    citySelect.appendChild(opt);
+  });
+
+  // Şifre göster/gizle
+  document.querySelectorAll('.eye-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const input = document.getElementById(btn.dataset.target);
+      input.type = input.type === 'password' ? 'text' : 'password';
+      btn.style.color = input.type === 'text' ? 'var(--field-500)' : '';
+    });
+  });
+
+  // Kullanıcı ID — sistem tarafından otomatik oluşturulur
+  function generateUserId() {
+    const rnd = Math.floor(100000 + Math.random() * 900000);
+    return `KLC-${rnd}`;
+  }
+  document.getElementById('userId').value = generateUserId();
+
+  // Telefon numarası veya Gmail — otomatik algılama ve doğrulama
+  const contactInput = document.getElementById('contact');
+  const contactSignal = document.getElementById('contactSignal');
+  const contactMsg = document.getElementById('contactMsg');
+  const contactType = document.getElementById('contactType');
+
+  const phonePattern = /^(0)5\d{2}\s?\d{3}\s?\d{2}\s?\d{2}$/;
+  const gmailPattern = /^[a-zA-Z0-9._%+-]+@gmail\.com$/;
+
+  contactInput.addEventListener('input', () => {
+    const val = contactInput.value.trim();
+
+    if (val === '') {
+      contactInput.classList.remove('valid', 'invalid');
+      contactSignal.classList.remove('live');
+      contactMsg.textContent = '';
+      contactMsg.className = 'msg';
+      contactType.textContent = '';
+      return;
+    }
+
+    const looksLikeEmail = val.includes('@');
+
+    if (looksLikeEmail) {
+      if (gmailPattern.test(val)) {
+        contactInput.classList.add('valid'); contactInput.classList.remove('invalid');
+        contactSignal.classList.add('live');
+        contactMsg.textContent = 'Gmail adresi geçerli görünüyor';
+        contactMsg.className = 'msg ok';
+        contactType.textContent = 'Gmail';
+      } else {
+        contactInput.classList.add('invalid'); contactInput.classList.remove('valid');
+        contactSignal.classList.remove('live');
+        contactMsg.textContent = 'Sadece @gmail.com uzantılı adresler kabul edilir';
+        contactMsg.className = 'msg err';
+        contactType.textContent = '';
+      }
+    } else {
+      if (phonePattern.test(val)) {
+        contactInput.classList.add('valid'); contactInput.classList.remove('invalid');
+        contactSignal.classList.add('live');
+        contactMsg.textContent = 'Telefon numarası geçerli görünüyor';
+        contactMsg.className = 'msg ok';
+        contactType.textContent = 'Telefon';
+      } else {
+        contactInput.classList.add('invalid'); contactInput.classList.remove('valid');
+        contactSignal.classList.remove('live');
+        contactMsg.textContent = '05XX XXX XX XX formatında girin veya bir Gmail adresi yazın';
+        contactMsg.className = 'msg err';
+        contactType.textContent = '';
+      }
+    }
+  });
+
+  const idInput = document.getElementById('deviceId');
+  const idSignal = document.getElementById('idSignal');
+  const idMsg = document.getElementById('idMsg');
+  // En az 6 karakter, harf/rakam/tire içerebilir (ör. TR-TRM-2024-0138)
+  const idPattern = /^[A-Za-z0-9-]{6,}$/;
+
+  idInput.addEventListener('input', () => {
+    const val = idInput.value.trim();
+    if (val === '') {
+      idInput.classList.remove('valid', 'invalid');
+      idSignal.classList.remove('live');
+      idMsg.textContent = '';
+      idMsg.className = 'msg';
+      return;
+    }
+    if (idPattern.test(val)) {
+      idInput.classList.add('valid'); idInput.classList.remove('invalid');
+      idSignal.classList.add('live');
+      idMsg.textContent = 'Cihaz kimliği geçerli görünüyor';
+      idMsg.className = 'msg ok';
+    } else {
+      idInput.classList.add('invalid'); idInput.classList.remove('valid');
+      idSignal.classList.remove('live');
+      idMsg.textContent = 'En az 6 karakter, harf/rakam/tire kullanın';
+      idMsg.className = 'msg err';
+    }
+  });
+
+  // Parola gücü
+  const pw = document.getElementById('pw');
+  const pw2 = document.getElementById('pw2');
+  const strengthBars = document.querySelectorAll('#strength i');
+  const pwMsg = document.getElementById('pwMsg');
+
+  function scorePw(v) {
+    let s = 0;
+    if (v.length >= 6) s++;
+    if (/[A-Z]/.test(v) && /[0-9]/.test(v)) s++;
+    if (v.length >= 10 && /[^A-Za-z0-9]/.test(v)) s++;
+    return s;
+  }
+
+  const colors = ['var(--err)', 'var(--wheat-400)', 'var(--sprout-400)'];
+
+  function updateStrength() {
+    const s = scorePw(pw.value);
+    strengthBars.forEach((bar, i) => {
+      bar.style.background = (pw.value.length > 0 && i < Math.max(s, 1)) ? colors[Math.max(s, 1) - 1] : 'var(--paper-100)';
+    });
+  }
+
+  function checkMatch() {
+    if (pw2.value === '') {
+      pwMsg.textContent = '\u00A0';
+      pwMsg.className = 'msg';
+      pw2.classList.remove('valid', 'invalid');
+      return;
+    }
+    if (pw.value === pw2.value) {
+      pwMsg.textContent = 'Parolalar eşleşiyor';
+      pwMsg.className = 'msg ok';
+      pw2.classList.add('valid'); pw2.classList.remove('invalid');
+    } else {
+      pwMsg.textContent = 'Parolalar eşleşmiyor';
+      pwMsg.className = 'msg err';
+      pw2.classList.add('invalid'); pw2.classList.remove('valid');
+    }
+  }
+
+  pw.addEventListener('input', () => { updateStrength(); checkMatch(); });
+  pw2.addEventListener('input', checkMatch);
+
+  document.getElementById('regForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const contactVal = contactInput.value.trim();
+    const contactValid = contactVal.includes('@') ? gmailPattern.test(contactVal) : phonePattern.test(contactVal);
+    if (!contactValid) {
+      contactMsg.textContent = '05XX XXX XX XX formatında girin veya bir Gmail adresi yazın';
+      contactMsg.className = 'msg err';
+      contactInput.focus();
+      return;
+    }
+    if (!idPattern.test(idInput.value.trim())) {
+      idMsg.textContent = 'En az 6 karakter, harf/rakam/tire kullanın';
+      idMsg.className = 'msg err';
+      idInput.focus();
+      return;
+    }
+    if (pw.value !== pw2.value) {
+      checkMatch();
+      pw2.focus();
+      return;
+    }
+    if (!citySelect.value) {
+      citySelect.focus();
+      return;
+    }
+
+    // Backend'e kayıt isteği
+    fetch('/api/users/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: username.value,
+        email: contactVal.includes('@') ? contactVal : (contactVal + '@phone.local'),
+        password: pw.value
+      })
+    })
+    .then(res => res.json())
+    .then(data => {
+      if (data.user_id) {
+        alert('Kayıt başarılı! Giriş sayfasına yönlendiriliyorsunuz.');
+        window.location.href = '/login';
+      } else {
+        alert(data.error || 'Kayıt sırasında bir hata oluştu.');
+      }
+    })
+    .catch(() => alert('Sunucuya bağlanılamadı.'));
+  });
+</script>
+</body>
+</html>

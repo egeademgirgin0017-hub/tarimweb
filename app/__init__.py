@@ -1,0 +1,64 @@
+import os
+from flask import Flask, render_template
+from flask_cors import CORS
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
+from app.core.config import Config
+
+limiter = Limiter(key_func=get_remote_address)
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TEMPLATE_DIR = os.path.join(BASE_DIR, "frontend", "templates")
+STATIC_DIR = os.path.join(BASE_DIR, "frontend", "static")
+
+
+def create_app():
+    app = Flask(
+        __name__,
+        template_folder=TEMPLATE_DIR,
+        static_folder=STATIC_DIR,
+    )
+    app.config.from_object(Config)
+    CORS(app)
+    limiter.init_app(app)
+
+    app.config["JSON_AS_ASCII"] = False
+
+    from app.users.routes import users_bp
+    from app.authentication.routes import auth_bp
+    from app.devices.routes import devices_bp
+    from app.sensors.routes import sensors_bp
+    from app.farms.routes import farms_bp
+    app.register_blueprint(sensors_bp)
+    app.register_blueprint(devices_bp)
+    app.register_blueprint(users_bp)
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(farms_bp)
+
+    @app.route("/health")
+    def health():
+        from app.database import db
+        try:
+            db.command("ping")
+            mongo_status = "connected"
+        except Exception as e:
+            mongo_status = f"error: {str(e)}"
+        return {"status": "ok", "mongo": mongo_status}
+
+    @app.route("/")
+    def index():
+        return render_template("login.html")
+
+    @app.route("/login")
+    def login_page():
+        return render_template("login.html")
+
+    @app.route("/register")
+    def register_page():
+        return render_template("register.html")
+
+    @app.route("/dashboard")
+    def dashboard_page():
+        return render_template("dashboard.html")
+
+    return app

@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TOPRAK — Giriş Yap</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --p376:#8dc63f;
+    --p376-2:#9ed15a;
+    --p376-3:#7ab933;
+    --p376-4:#b3dd7f;
+    --p376-5:#6fa82a;
+    --field-700:#234030;
+    --field-500:#3a6b47;
+    --sprout-400:#7fb069;
+    --sprout-300:#9ecb85;
+    --wheat-300:#e8c468;
+    --wheat-400:#d9ad45;
+    --paper-0:#fbfaf5;
+    --paper-100:#f3f1e8;
+    --ink-900:#182a1f;
+    --ink-600:#4b5c50;
+    --ink-400:#7c8c80;
+    --err:#c1523c;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+
+  body{
+    min-height:100vh;
+    font-family:'Manrope', sans-serif;
+    color:var(--ink-900);
+    background:
+      radial-gradient(circle at 20% 20%, rgba(255,255,255,0.22), transparent 55%),
+      linear-gradient(-45deg,
+        var(--p376-4) 0%,
+        var(--p376-2) 20%,
+        var(--p376) 40%,
+        var(--p376-3) 60%,
+        var(--p376-5) 80%,
+        var(--p376-2) 100%);
+    background-size:100% 100%, 400% 400%;
+    animation:bgShift 14s ease-in-out infinite;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:32px 20px;
+    position:relative;
+    overflow-x:hidden;
+  }
+
+  @keyframes bgShift{
+    0%{background-position:20% 20%, 0% 50%;}
+    25%{background-position:20% 20%, 50% 80%;}
+    50%{background-position:20% 20%, 100% 50%;}
+    75%{background-position:20% 20%, 50% 20%;}
+    100%{background-position:20% 20%, 0% 50%;}
+  }
+
+  /* Furrow field pattern — signature background texture */
+  .furrows{
+    position:fixed;
+    inset:0;
+    z-index:0;
+    opacity:0.35;
+    pointer-events:none;
+    background-image: repeating-linear-gradient(
+      100deg,
+      transparent 0px,
+      transparent 46px,
+      rgba(40,75,15,0.10) 46px,
+      rgba(40,75,15,0.10) 48px
+    );
+    mask-image: radial-gradient(ellipse 80% 70% at 50% 30%, black 30%, transparent 85%);
+  }
+
+  .grain{
+    position:fixed;
+    inset:0;
+    z-index:0;
+    opacity:0.05;
+    pointer-events:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  .wrap{
+    position:relative;
+    z-index:1;
+    width:100%;
+    max-width:420px;
+    display:grid;
+    grid-template-columns:1fr;
+    gap:0;
+  }
+
+  .card{
+    background:var(--paper-0);
+    border-radius:20px;
+    box-shadow:0 30px 60px -20px rgba(6,15,10,0.55), 0 2px 0 rgba(255,255,255,0.4) inset;
+    overflow:hidden;
+    display:grid;
+    grid-template-columns:1fr;
+  }
+
+  @keyframes pulse{
+    0%,100%{ box-shadow:0 0 0 4px rgba(127,176,105,0.18); }
+    50%{ box-shadow:0 0 0 8px rgba(127,176,105,0.05); }
+  }
+
+  .form-side{
+    padding:44px 38px 36px;
+  }
+
+  .form-head{margin-bottom:28px;}
+
+  .brand-mark{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin-bottom:14px;
+  }
+
+  .brand-mark .dot{
+    width:8px;height:8px;border-radius:50%;
+    background:var(--sprout-400);
+    box-shadow:0 0 0 4px rgba(127,176,105,0.16);
+    animation:pulse 2.6s ease-in-out infinite;
+  }
+
+  .brand-mark span{
+    font-family:'Manrope';
+    font-size:11.5px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--field-500);
+    font-weight:700;
+  }
+
+  .form-head .eyebrow{
+    font-size:11.5px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    font-weight:700;
+    color:var(--field-500);
+  }
+  .form-head h2{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size:24px;
+    margin:6px 0 0;
+    color:var(--ink-900);
+  }
+  .form-head p{
+    font-size:13.5px;
+    color:var(--ink-400);
+    margin:8px 0 0;
+    line-height:1.5;
+  }
+
+  form{display:flex; flex-direction:column; gap:16px;}
+
+  .field{display:flex; flex-direction:column; gap:6px;}
+
+  .field label{
+    font-size:12.5px;
+    font-weight:700;
+    color:var(--ink-600);
+    letter-spacing:0.01em;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+  }
+
+  .field label .hint{
+    font-weight:500;
+    color:var(--ink-400);
+    font-size:11.5px;
+  }
+
+  .input-shell{
+    position:relative;
+    display:flex;
+    align-items:center;
+  }
+
+  input{
+    width:100%;
+    font-family:'Manrope';
+    font-size:14.5px;
+    color:var(--ink-900);
+    background:var(--paper-100);
+    border:1.5px solid transparent;
+    border-radius:10px;
+    padding:12px 14px;
+    outline:none;
+    transition:border-color .15s ease, background .15s ease, box-shadow .15s ease;
+    appearance:none;
+  }
+
+  input.mono{font-family:'JetBrains Mono'; font-size:13.5px; letter-spacing:0.01em;}
+
+  input::placeholder{color:var(--ink-400);}
+
+  input:focus{
+    border-color:var(--sprout-400);
+    background:var(--paper-0);
+    box-shadow:0 0 0 4px rgba(127,176,105,0.16);
+  }
+
+  input.invalid{border-color:var(--err); background:#fdf2ef;}
+  input.valid{border-color:var(--sprout-400);}
+
+  .signal{
+    position:absolute;
+    right:13px;
+    width:8px;height:8px;
+    border-radius:50%;
+    background:var(--ink-400);
+    transition:background .2s ease, box-shadow .2s ease;
+  }
+  .signal.live{
+    background:var(--sprout-400);
+    box-shadow:0 0 0 4px rgba(127,176,105,0.18);
+    animation:pulse 2.2s ease-in-out infinite;
+  }
+
+  .eye-btn{
+    position:absolute;
+    right:10px;
+    background:none;
+    border:none;
+    cursor:pointer;
+    color:var(--ink-400);
+    padding:6px;
+    display:flex;
+    border-radius:6px;
+  }
+  .eye-btn:hover{color:var(--ink-600); background:rgba(58,107,71,0.08);}
+  .eye-btn:focus-visible{outline:2px solid var(--sprout-400); outline-offset:1px;}
+
+  .msg{
+    font-size:12px;
+    min-height:15px;
+    color:var(--ink-400);
+    display:flex;
+    align-items:center;
+    gap:5px;
+  }
+  .msg.err{color:var(--err);}
+  .msg.ok{color:var(--field-500);}
+
+  .row-between{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-top:-4px;
+  }
+
+  .remember{
+    display:flex;
+    align-items:center;
+    gap:7px;
+    font-size:13px;
+    color:var(--ink-600);
+    cursor:pointer;
+    user-select:none;
+  }
+  .remember input[type="checkbox"]{
+    width:16px; height:16px;
+    padding:0;
+    accent-color:var(--field-500);
+    cursor:pointer;
+    border-radius:4px;
+  }
+
+  .forgot{
+    font-size:13px;
+    color:var(--field-500);
+    font-weight:700;
+    text-decoration:none;
+  }
+  .forgot:hover{text-decoration:underline;}
+
+  .submit-btn{
+    margin-top:6px;
+    width:100%;
+    background:var(--field-700);
+    color:var(--paper-0);
+    border:none;
+    border-radius:10px;
+    padding:14px 18px;
+    font-family:'Manrope';
+    font-weight:700;
+    font-size:14.5px;
+    letter-spacing:0.01em;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    transition:background .15s ease, transform .1s ease;
+  }
+  .submit-btn:hover{background:var(--field-500);}
+  .submit-btn:active{transform:translateY(1px);}
+  .submit-btn:focus-visible{outline:2px solid var(--wheat-300); outline-offset:2px;}
+  .submit-btn:disabled{opacity:0.6; cursor:not-allowed;}
+
+  .below{
+    text-align:center;
+    font-size:13px;
+    color:var(--ink-400);
+    margin-top:18px;
+  }
+  .below a{color:var(--field-500); font-weight:700; text-decoration:none;}
+  .below a:hover{text-decoration:underline;}
+
+  @media (prefers-reduced-motion: reduce){
+    .signal.live, .brand-mark .dot{animation:none;}
+    body{animation:none;}
+  }
+</style>
+</head>
+<body>
+
+<div class="furrows"></div>
+<div class="grain"></div>
+
+<div class="wrap">
+  <div class="card">
+    <div class="form-side">
+      <div class="form-head">
+        <div class="brand-mark">
+          <span class="dot"></span>
+          <span>Saha bağlantısı aktif</span>
+        </div>
+        <div class="eyebrow">Giriş</div>
+        <h2>Hesabınıza giriş yapın</h2>
+        <p>Cihazınızı ve tarla verilerinizi görüntülemek için bilgilerinizi girin.</p>
+      </div>
+
+      <form id="loginForm" novalidate>
+
+        <div class="field">
+          <label for="identifier">Telefon veya Gmail <span class="hint" id="idType"></span></label>
+          <div class="input-shell">
+            <input id="identifier" name="identifier" type="text" placeholder="0532 123 45 67 veya adiniz@gmail.com" autocomplete="username" required>
+            <span class="signal" id="idSignal"></span>
+          </div>
+          <div class="msg" id="idMsg"></div>
+        </div>
+
+        <div class="field">
+          <label for="deviceId">Cihaz ID <span class="hint">isteğe bağlı</span></label>
+          <div class="input-shell">
+            <input id="deviceId" name="deviceId" class="mono" type="text" placeholder="TR-TRM-2024-0138">
+            <span class="signal" id="deviceSignal"></span>
+          </div>
+          <div class="msg" id="deviceMsg"></div>
+        </div>
+
+        <div class="field">
+          <label for="pw">Parola</label>
+          <div class="input-shell">
+            <input id="pw" name="pw" type="password" placeholder="••••••••" autocomplete="current-password" required>
+            <button type="button" class="eye-btn" data-target="pw" aria-label="Parolayı göster">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="row-between">
+          <label class="remember">
+            <input type="checkbox" id="remember" name="remember">
+            Beni hatırla
+          </label>
+          <a href="#" class="forgot">Şifremi unuttum</a>
+        </div>
+
+        <div class="msg" id="formMsg"></div>
+
+        <button type="submit" class="submit-btn" id="submitBtn">
+          Giriş yap
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+      </form>
+
+      <div class="below">Hesabınız yok mu? <a href="/register">Kayıt olun</a></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Şifre göster/gizle
+  document.querySelectorAll('.eye-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const input = document.getElementById(btn.dataset.target);
+      input.type = input.type === 'password' ? 'text' : 'password';
+      btn.style.color = input.type === 'text' ? 'var(--field-500)' : '';
+    });
+  });
+
+  // Cihaz ID — isteğe bağlı, sadece dashboard'da hangi cihazın gösterileceğini belirler
+  const deviceInput = document.getElementById('deviceId');
+  const deviceSignal = document.getElementById('deviceSignal');
+  const deviceMsg = document.getElementById('deviceMsg');
+  const devicePattern = /^[A-Za-z0-9-]{6,}$/;
+
+  deviceInput.addEventListener('input', () => {
+    const val = deviceInput.value.trim();
+    if (val === '') {
+      deviceInput.classList.remove('valid', 'invalid');
+      deviceSignal.classList.remove('live');
+      deviceMsg.textContent = '';
+      deviceMsg.className = 'msg';
+      return;
+    }
+    if (devicePattern.test(val)) {
+      deviceInput.classList.add('valid'); deviceInput.classList.remove('invalid');
+      deviceSignal.classList.add('live');
+      deviceMsg.textContent = 'Cihaz kimliği geçerli görünüyor';
+      deviceMsg.className = 'msg ok';
+    } else {
+      deviceInput.classList.add('invalid'); deviceInput.classList.remove('valid');
+      deviceSignal.classList.remove('live');
+      deviceMsg.textContent = 'En az 6 karakter, harf/rakam/tire kullanın';
+      deviceMsg.className = 'msg err';
+    }
+  });
+
+  // Kimlik alanı — telefon veya Gmail otomatik algılama
+  const idInput = document.getElementById('identifier');
+  const idSignal = document.getElementById('idSignal');
+  const idMsg = document.getElementById('idMsg');
+  const idType = document.getElementById('idType');
+
+  const phonePattern = /^(0)?5\d{2}\s?\d{3}\s?\d{2}\s?\d{2}$/;
+  const gmailPattern = /^[a-zA-Z0-9._%+-]+@gmail\.com$/;
+
+  idInput.addEventListener('input', () => {
+    const val = idInput.value.trim();
+
+    if (val === '') {
+      idInput.classList.remove('valid', 'invalid');
+      idSignal.classList.remove('live');
+      idMsg.textContent = '';
+      idMsg.className = 'msg';
+      idType.textContent = '';
+      return;
+    }
+
+    let valid = false;
+    let label = '';
+
+    if (val.includes('@')) {
+      valid = gmailPattern.test(val);
+      label = 'Gmail';
+    } else {
+      valid = phonePattern.test(val);
+      label = 'Telefon';
+    }
+
+    if (valid) {
+      idInput.classList.add('valid'); idInput.classList.remove('invalid');
+      idSignal.classList.add('live');
+      idMsg.textContent = '';
+      idMsg.className = 'msg';
+      idType.textContent = label;
+    } else {
+      idInput.classList.add('invalid'); idInput.classList.remove('valid');
+      idSignal.classList.remove('live');
+      idMsg.textContent = 'Geçerli bir telefon numarası veya Gmail adresi girin';
+      idMsg.className = 'msg err';
+      idType.textContent = '';
+    }
+  });
+
+  const formMsg = document.getElementById('formMsg');
+  const submitBtn = document.getElementById('submitBtn');
+
+  document.getElementById('loginForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    formMsg.textContent = '';
+    formMsg.className = 'msg';
+
+    const deviceVal = deviceInput.value.trim();
+    if (deviceVal !== '' && !devicePattern.test(deviceVal)) {
+      deviceMsg.textContent = 'En az 6 karakter, harf/rakam/tire kullanın';
+      deviceMsg.className = 'msg err';
+      deviceInput.focus();
+      return;
+    }
+
+    const val = idInput.value.trim();
+    const looksLikeEmail = val.includes('@');
+    const valid = looksLikeEmail ? gmailPattern.test(val) : phonePattern.test(val);
+
+    if (!valid) {
+      idMsg.textContent = 'Geçerli bir telefon numarası veya Gmail adresi girin';
+      idMsg.className = 'msg err';
+      idInput.focus();
+      return;
+    }
+
+    const pwVal = document.getElementById('pw').value;
+    if (pwVal === '') {
+      document.getElementById('pw').focus();
+      return;
+    }
+
+    const emailToSend = looksLikeEmail ? val : (val + '@phone.local');
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Giriş yapılıyor...';
+
+    fetch('/api/authentication/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: emailToSend, password: pwVal })
+    })
+      .then(res => res.json().then(data => ({ status: res.status, body: data })))
+      .then(({ status, body }) => {
+        if (status === 200 && body.token) {
+          localStorage.setItem('token', body.token);
+          if (deviceVal !== '') {
+            localStorage.setItem('pendingDeviceLabel', deviceVal);
+          }
+          window.location.href = '/dashboard';
+        } else {
+          formMsg.textContent = body.error || 'Giriş başarısız';
+          formMsg.className = 'msg err';
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Giriş yap';
+        }
+      })
+      .catch(() => {
+        formMsg.textContent = 'Sunucuya bağlanılamadı';
+        formMsg.className = 'msg err';
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Giriş yap';
+      });
+  });
+</script>
+
+</body>
+</html>

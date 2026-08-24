@@ -1,0 +1,51 @@
+from flask import Blueprint, request, jsonify
+from datetime import datetime
+import secrets
+from app.database import db
+from app.core.security import user_auth_required
+
+devices_bp = Blueprint("devices", __name__, url_prefix="/api/devices")
+
+
+@devices_bp.route("/register", methods=["POST"])
+@user_auth_required
+def register_device():
+    data = request.get_json(silent=True) or {}
+
+    device_name = data.get("device_name")
+    location = data.get("location")
+    farm_id = data.get("farm_id")  # opsiyonel
+
+    if not device_name:
+        return jsonify({"error": "device_name zorunludur"}), 400
+
+    device_token = secrets.token_hex(32)
+
+    device_doc = {
+        "user_id": request.user_id,
+        "farm_id": farm_id,
+        "device_name": device_name,
+        "location": location,
+        "device_token": device_token,
+        "status": "offline",
+        "last_seen": None,
+        "created_at": datetime.utcnow(),
+    }
+
+    result = db.devices.insert_one(device_doc)
+
+    return jsonify({
+        "message": "Cihaz kaydedildi",
+        "device_id": str(result.inserted_id),
+        "device_token": device_token,
+    }), 201
+@devices_bp.route("", methods=["GET"])
+@user_auth_required
+def list_devices():
+    devices = list(db.devices.find({"user_id": request.user_id}))
+
+    for d in devices:
+        d["_id"] = str(d["_id"])
+        d.pop("device_token", None)  # token listede gösterilmez, güvenlik
+
+    return jsonify({"count": len(devices), "devices": devices}), 200
