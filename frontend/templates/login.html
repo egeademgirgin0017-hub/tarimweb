@@ -346,9 +346,9 @@
       <form id="loginForm" novalidate>
 
         <div class="field">
-          <label for="identifier">Telefon veya Gmail <span class="hint" id="idType"></span></label>
+          <label for="identifier">Telefon veya e-posta <span class="hint" id="idType"></span></label>
           <div class="input-shell">
-            <input id="identifier" name="identifier" type="text" placeholder="0532 123 45 67 veya adiniz@gmail.com" autocomplete="username" required>
+            <input id="identifier" name="identifier" type="text" placeholder="0532 123 45 67 veya e-posta" autocomplete="username" required>
             <span class="signal" id="idSignal"></span>
           </div>
           <div class="msg" id="idMsg"></div>
@@ -432,14 +432,14 @@
     }
   });
 
-  // Kimlik alanı — telefon veya Gmail otomatik algılama
+  // Kimlik alanı — telefon veya e-posta otomatik algılama
   const idInput = document.getElementById('identifier');
   const idSignal = document.getElementById('idSignal');
   const idMsg = document.getElementById('idMsg');
   const idType = document.getElementById('idType');
 
   const phonePattern = /^(0)?5\d{2}\s?\d{3}\s?\d{2}\s?\d{2}$/;
-  const gmailPattern = /^[a-zA-Z0-9._%+-]+@gmail\.com$/;
+  const emailPattern = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
   idInput.addEventListener('input', () => {
     const val = idInput.value.trim();
@@ -457,8 +457,8 @@
     let label = '';
 
     if (val.includes('@')) {
-      valid = gmailPattern.test(val);
-      label = 'Gmail';
+      valid = emailPattern.test(val);
+      label = 'E-posta';
     } else {
       valid = phonePattern.test(val);
       label = 'Telefon';
@@ -473,7 +473,7 @@
     } else {
       idInput.classList.add('invalid'); idInput.classList.remove('valid');
       idSignal.classList.remove('live');
-      idMsg.textContent = 'Geçerli bir telefon numarası veya Gmail adresi girin';
+      idMsg.textContent = 'Geçerli bir telefon numarası veya e-posta girin';
       idMsg.className = 'msg err';
       idType.textContent = '';
     }
@@ -497,10 +497,10 @@
 
     const val = idInput.value.trim();
     const looksLikeEmail = val.includes('@');
-    const valid = looksLikeEmail ? gmailPattern.test(val) : phonePattern.test(val);
+    const valid = looksLikeEmail ? emailPattern.test(val) : phonePattern.test(val);
 
     if (!valid) {
-      idMsg.textContent = 'Geçerli bir telefon numarası veya Gmail adresi girin';
+      idMsg.textContent = 'Geçerli bir telefon numarası veya e-posta girin';
       idMsg.className = 'msg err';
       idInput.focus();
       return;
@@ -526,6 +526,8 @@
       .then(({ status, body }) => {
         if (status === 200 && body.token) {
           localStorage.setItem('token', body.token);
+          if (body.name) localStorage.setItem('userName', body.name);
+          if (body.email) localStorage.setItem('userEmail', body.email);
           if (deviceVal !== '') {
             localStorage.setItem('pendingDeviceLabel', deviceVal);
           }

@@ -29,11 +29,15 @@ def create_app():
     from app.devices.routes import devices_bp
     from app.sensors.routes import sensors_bp
     from app.farms.routes import farms_bp
+    from app.crops.routes import crops_bp
+    from app.irrigation.routes import irrigation_bp
     app.register_blueprint(sensors_bp)
     app.register_blueprint(devices_bp)
     app.register_blueprint(users_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(farms_bp)
+    app.register_blueprint(crops_bp)
+    app.register_blueprint(irrigation_bp)
 
     @app.route("/health")
     def health():
@@ -60,5 +64,21 @@ def create_app():
     @app.route("/dashboard")
     def dashboard_page():
         return render_template("dashboard.html")
+
+    @app.route("/cihazlar")
+    def cihazlar_page():
+        return render_template("cihazlar.html")
+
+    @app.route("/ekim-plani")
+    def ekim_plani_page():
+        return render_template("ekim-plani.html")
+
+    @app.route("/sulama")
+    def sulama_page():
+        return render_template("sulama.html")
+
+    @app.route("/ayarlar")
+    def ayarlar_page():
+        return render_template("ayarlar.html")
 
     return app

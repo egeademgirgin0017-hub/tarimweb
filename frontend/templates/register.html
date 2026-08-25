@@ -395,9 +395,9 @@
         </div>
 
         <div class="field">
-          <label for="contact">Telefon numarası veya Gmail <span class="hint" id="contactType"></span></label>
+          <label for="contact">Telefon numarası veya e-posta <span class="hint" id="contactType"></span></label>
           <div class="input-shell">
-            <input id="contact" name="contact" type="text" placeholder="0532 123 45 67 veya adiniz@gmail.com" autocomplete="tel email" required>
+            <input id="contact" name="contact" type="text" placeholder="0532 123 45 67 veya e-posta" autocomplete="tel email" required>
             <span class="signal" id="contactSignal"></span>
           </div>
           <div class="msg" id="contactMsg"></div>
@@ -468,14 +468,14 @@
   }
   document.getElementById('userId').value = generateUserId();
 
-  // Telefon numarası veya Gmail — otomatik algılama ve doğrulama
+  // Telefon numarası veya e-posta — otomatik algılama ve doğrulama
   const contactInput = document.getElementById('contact');
   const contactSignal = document.getElementById('contactSignal');
   const contactMsg = document.getElementById('contactMsg');
   const contactType = document.getElementById('contactType');
 
   const phonePattern = /^(0)5\d{2}\s?\d{3}\s?\d{2}\s?\d{2}$/;
-  const gmailPattern = /^[a-zA-Z0-9._%+-]+@gmail\.com$/;
+  const emailPattern = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
   contactInput.addEventListener('input', () => {
     const val = contactInput.value.trim();
@@ -492,16 +492,16 @@
     const looksLikeEmail = val.includes('@');
 
     if (looksLikeEmail) {
-      if (gmailPattern.test(val)) {
+      if (emailPattern.test(val)) {
         contactInput.classList.add('valid'); contactInput.classList.remove('invalid');
         contactSignal.classList.add('live');
-        contactMsg.textContent = 'Gmail adresi geçerli görünüyor';
+        contactMsg.textContent = 'E-posta adresi geçerli görünüyor';
         contactMsg.className = 'msg ok';
-        contactType.textContent = 'Gmail';
+        contactType.textContent = 'E-posta';
       } else {
         contactInput.classList.add('invalid'); contactInput.classList.remove('valid');
         contactSignal.classList.remove('live');
-        contactMsg.textContent = 'Sadece @gmail.com uzantılı adresler kabul edilir';
+        contactMsg.textContent = 'Geçerli bir e-posta adresi girin';
         contactMsg.className = 'msg err';
         contactType.textContent = '';
       }
@@ -515,7 +515,7 @@
       } else {
         contactInput.classList.add('invalid'); contactInput.classList.remove('valid');
         contactSignal.classList.remove('live');
-        contactMsg.textContent = '05XX XXX XX XX formatında girin veya bir Gmail adresi yazın';
+        contactMsg.textContent = '05XX XXX XX XX formatında girin veya bir e-posta yazın';
         contactMsg.className = 'msg err';
         contactType.textContent = '';
       }
@@ -597,9 +597,9 @@
   document.getElementById('regForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const contactVal = contactInput.value.trim();
-    const contactValid = contactVal.includes('@') ? gmailPattern.test(contactVal) : phonePattern.test(contactVal);
+    const contactValid = contactVal.includes('@') ? emailPattern.test(contactVal) : phonePattern.test(contactVal);
     if (!contactValid) {
-      contactMsg.textContent = '05XX XXX XX XX formatında girin veya bir Gmail adresi yazın';
+      contactMsg.textContent = '05XX XXX XX XX formatında girin veya bir e-posta yazın';
       contactMsg.className = 'msg err';
       contactInput.focus();
       return;
@@ -627,7 +627,8 @@
       body: JSON.stringify({
         name: username.value,
         email: contactVal.includes('@') ? contactVal : (contactVal + '@phone.local'),
-        password: pw.value
+        password: pw.value,
+        city: citySelect.value || null
       })
     })
     .then(res => res.json())

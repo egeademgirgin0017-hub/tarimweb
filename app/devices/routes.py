@@ -39,13 +39,31 @@ def register_device():
         "device_id": str(result.inserted_id),
         "device_token": device_token,
     }), 201
+
+
 @devices_bp.route("", methods=["GET"])
 @user_auth_required
 def list_devices():
     devices = list(db.devices.find({"user_id": request.user_id}))
+    farms = {
+        str(f["_id"]): f.get("name")
+        for f in db.farms.find({"user_id": request.user_id})
+    }
 
     for d in devices:
-        d["_id"] = str(d["_id"])
-        d.pop("device_token", None)  # token listede gösterilmez, güvenlik
+        device_id = str(d["_id"])
+        d["_id"] = device_id
+        d.pop("device_token", None)
+        d["farm_name"] = farms.get(d.get("farm_id")) if d.get("farm_id") else None
+        if d.get("last_seen"):
+            d["last_seen"] = d["last_seen"].isoformat() + "Z"
+        if d.get("created_at"):
+            d["created_at"] = d["created_at"].isoformat() + "Z"
+        last = db.sensor_readings.find_one(
+            {"metadata.device_id": device_id},
+            sort=[("timestamp", -1)],
+        )
+        d["last_soil_moisture"] = last.get("soil_moisture") if last else None
+        d["last_temperature"] = last.get("temperature") if last else None
 
     return jsonify({"count": len(devices), "devices": devices}), 200

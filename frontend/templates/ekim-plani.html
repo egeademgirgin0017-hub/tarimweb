@@ -342,6 +342,18 @@
   @media (prefers-reduced-motion: reduce){
     .badge .dot, .device-row .signal-dot{animation:none;}
   }
+
+  .empty-note{font-size:13px; color:var(--ink-400); text-align:center; padding:20px 0;}
+  .action-btn{
+    background:var(--field-700); color:var(--paper-0); border:none; border-radius:10px;
+    padding:9px 14px; font-family:'Manrope', sans-serif; font-size:12.5px; font-weight:700; cursor:pointer;
+  }
+  .action-btn:disabled{opacity:0.55; cursor:default;}
+  .page-form{display:flex; flex-wrap:wrap; gap:8px; align-items:center;}
+  .page-form input, .page-form select{
+    background:var(--paper-0); border:1.5px solid rgba(35,64,48,0.14); border-radius:10px;
+    padding:8px 10px; font-family:'Manrope', sans-serif; font-size:12.5px; color:var(--ink-900);
+  }
 </style>
 </head>
 <body>
@@ -357,18 +369,18 @@
   </div>
 
   <nav class="nav">
-    <a href="panel.html">Ana Ekran</a>
-    <a href="cihazlar.html">Cihazlar</a>
-    <a href="ekim-plani.html" class="active">Ekim Planı</a>
-    <a href="sulama.html">Sulama</a>
-    <a href="ayarlar.html">Ayarlar</a>
+    <a href="/dashboard">Ana Ekran</a>
+    <a href="/cihazlar">Cihazlar</a>
+    <a href="/ekim-plani" class="active">Ekim Planı</a>
+    <a href="/sulama">Sulama</a>
+    <a href="/ayarlar">Ayarlar</a>
   </nav>
 
   <div class="user-chip">
-    <div class="avatar" id="avatarInit">MÇ</div>
+    <div class="avatar" id="avatarInit">Ç</div>
     <div class="user-meta">
-      <strong id="userName">Mehmet Çiftçi</strong>
-      <span id="userCity">Çanakkale</span>
+      <strong id="userName">Çiftçi</strong>
+      <span id="userCity">&nbsp;</span>
     </div>
     <button class="logout-btn" id="logoutBtn" aria-label="Çıkış yap" title="Çıkış yap">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
@@ -384,8 +396,7 @@
       <p>Bu sezonki ekim ve hasat takviminiz.</p>
     </div>
     <div class="hero-badges">
-      <div class="badge">🌱 3 aktif ürün</div>
-      <div class="badge">📍 Çanakkale</div>
+      <div class="badge" id="cropBadge">🌱 Ekim planları</div>
     </div>
   </div>
 
@@ -393,68 +404,105 @@
     <div class="panel">
       <div class="panel-head">
         <h3>Sezon takvimi</h3>
-        <span class="range">2026</span>
+        <span class="range" id="cropCountText">0 plan</span>
       </div>
-      <div class="device-list">
-        <div class="device-row">
-          <span class="signal-dot"></span>
-          <div class="device-info">
-            <strong>Buğday — Tarla 1</strong>
-            <span>Ekim: 12 Ekim 2025 &nbsp;·&nbsp; Hasat: 05 Temmuz 2026</span>
-          </div>
-          <div class="device-metric">Büyüme</div>
-        </div>
-        <div class="device-row">
-          <span class="signal-dot"></span>
-          <div class="device-info">
-            <strong>Ayçiçeği — Tarla 2</strong>
-            <span>Ekim: 20 Nisan 2026 &nbsp;·&nbsp; Hasat: 15 Eylül 2026</span>
-          </div>
-          <div class="device-metric">Ekim öncesi</div>
-        </div>
-        <div class="device-row">
-          <span class="signal-dot offline"></span>
-          <div class="device-info">
-            <strong>Domates — Sera</strong>
-            <span>Ekim: 02 Mart 2026 &nbsp;·&nbsp; Hasat: 10 Haziran 2026</span>
-          </div>
-          <div class="device-metric" style="color:var(--ink-400);">Planlandı</div>
-        </div>
+      <form class="page-form" id="cropForm" style="margin-bottom:16px;">
+        <input id="cropName" type="text" placeholder="Ürün adı" required>
+        <select id="cropFarm"></select>
+        <input id="plantDate" type="date" title="Ekim tarihi">
+        <input id="harvestDate" type="date" title="Hasat tarihi">
+        <select id="cropStatus">
+          <option value="Planlandı">Planlandı</option>
+          <option value="Ekim öncesi">Ekim öncesi</option>
+          <option value="Büyüme">Büyüme</option>
+          <option value="Hasat">Hasat</option>
+        </select>
+        <button type="submit" class="action-btn" id="cropSubmit">Plan ekle</button>
+      </form>
+      <div class="device-list" id="cropList">
+        <div class="empty-note">Planlar yükleniyor...</div>
       </div>
     </div>
 
     <div class="panel">
       <div class="panel-head">
         <h3>Toprak uygunluğu</h3>
-        <span class="range">Çanakkale</span>
+        <span class="range">Son ölçüm</span>
       </div>
-      <p style="font-size:13.5px; color:var(--ink-600); line-height:1.7; margin:0;">
-        Bölgenizdeki toprak nemi ve sıcaklık verileri, önümüzdeki 2 hafta içinde buğday hasadı için uygun koşulları gösteriyor. Ayçiçeği ekimi için toprak sıcaklığının 14°C üzerine çıkması bekleniyor.
+      <p id="soilHint" style="font-size:13.5px; color:var(--ink-600); line-height:1.7; margin:0;">
+        Sensör verisi bekleniyor.
       </p>
     </div>
   </section>
 
 </main>
 
+<script src="/static/session.js"></script>
 <script>
-  // Giriş ekranından yönlendirilen kullanıcı bilgisi varsa göster
-  try{
-    const params = new URLSearchParams(window.location.search);
-    const uname = params.get('user');
-    const city = params.get('city');
-    if(uname){
-      document.getElementById('userName').textContent = uname;
-      const initials = uname.split(/[.\s]/).filter(Boolean).slice(0,2).map(s => s[0].toUpperCase()).join('');
-      if(initials) document.getElementById('avatarInit').textContent = initials;
-    }
-    if(city){
-      document.getElementById('userCity').textContent = city;
-    }
-  } catch(e){}
+  requireAuth();
+  applyUserChip();
+  bindLogout();
 
-  document.getElementById('logoutBtn').addEventListener('click', () => {
-    window.location.href = 'index.html';
+  function loadCrops() {
+    Promise.all([api('/api/crops'), api('/api/farms'), api('/api/devices')]).then(([cropRes, farmRes, devRes]) => {
+      if (handleAuthError(cropRes.status) || handleAuthError(farmRes.status)) return;
+      const crops = cropRes.body.crops || [];
+      const farms = farmRes.body.farms || [];
+      const devices = (devRes.body && devRes.body.devices) || [];
+      fillFarmSelect(document.getElementById('cropFarm'), farms);
+      document.getElementById('cropCountText').textContent = crops.length + ' plan';
+      document.getElementById('cropBadge').textContent = '🌱 ' + crops.length + ' aktif ürün';
+      const wrap = document.getElementById('cropList');
+      if (!crops.length) {
+        wrap.innerHTML = '<div class="empty-note">Henüz ekim planı yok.</div>';
+      } else {
+        wrap.innerHTML = crops.map(c => {
+          const place = c.farm_name || 'Tarla belirtilmedi';
+          const dates = [c.plant_date ? ('Ekim: ' + c.plant_date) : null, c.harvest_date ? ('Hasat: ' + c.harvest_date) : null].filter(Boolean).join('  ·  ');
+          return '<div class="device-row"><span class="signal-dot"></span><div class="device-info"><strong>' +
+            escapeHtml(c.crop_name) + ' — ' + escapeHtml(place) + '</strong><span>' + escapeHtml(dates || 'Tarih girilmedi') +
+            '</span></div><div class="device-metric">' + escapeHtml(c.status || 'Planlandı') + '</div></div>';
+        }).join('');
+      }
+      const soils = devices.map(d => d.last_soil_moisture).filter(v => v != null);
+      const temps = devices.map(d => d.last_temperature).filter(v => v != null);
+      if (!soils.length && !temps.length) {
+        document.getElementById('soilHint').textContent = 'Henüz ölçüm yok. Panelden sahte ölçüm basabilir veya cihaz bağlayabilirsin.';
+      } else {
+        const soilTxt = soils.length ? ('Toprak nemi %' + (soils.reduce((a,b)=>a+b,0)/soils.length).toFixed(1)) : 'nem yok';
+        const tempTxt = temps.length ? ('sıcaklık ' + (temps.reduce((a,b)=>a+b,0)/temps.length).toFixed(1) + '°C') : 'sıcaklık yok';
+        document.getElementById('soilHint').textContent = 'Son kayıtlara göre ' + soilTxt + ', ' + tempTxt + '. Ekim ve hasat kararını bu değerlere göre netleştirebilirsin.';
+      }
+    }).catch(() => {
+      document.getElementById('cropList').innerHTML = '<div class="empty-note">Planlar yüklenemedi.</div>';
+    });
+  }
+
+  document.getElementById('cropForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('cropSubmit');
+    btn.disabled = true;
+    api('/api/crops', {
+      method: 'POST',
+      body: JSON.stringify({
+        crop_name: document.getElementById('cropName').value.trim(),
+        farm_id: document.getElementById('cropFarm').value || null,
+        plant_date: document.getElementById('plantDate').value || null,
+        harvest_date: document.getElementById('harvestDate').value || null,
+        status: document.getElementById('cropStatus').value
+      })
+    }).then(({ status, body }) => {
+      if (handleAuthError(status)) return;
+      if (status !== 201) {
+        alert(body.error || 'Plan kaydedilemedi');
+        return;
+      }
+      document.getElementById('cropForm').reset();
+      loadCrops();
+    }).finally(() => { btn.disabled = false; });
   });
+
+  loadCrops();
 </script>
 
 </body>
