@@ -342,6 +342,19 @@
   @media (prefers-reduced-motion: reduce){
     .badge .dot, .device-row .signal-dot{animation:none;}
   }
+
+  .empty-note{font-size:13px; color:var(--ink-400); text-align:center; padding:20px 0;}
+  .action-btn{
+    background:var(--field-700); color:var(--paper-0); border:none; border-radius:10px;
+    padding:9px 14px; font-family:'Manrope', sans-serif; font-size:12.5px; font-weight:700; cursor:pointer;
+  }
+  .action-btn:disabled{opacity:0.55; cursor:default;}
+  .page-form{display:flex; flex-wrap:wrap; gap:8px; align-items:center;}
+  .page-form input, .page-form select{
+    background:var(--paper-0); border:1.5px solid rgba(35,64,48,0.14); border-radius:10px;
+    padding:8px 10px; font-family:'Manrope', sans-serif; font-size:12.5px; color:var(--ink-900);
+  }
+  .device-row{cursor:pointer;}
 </style>
 </head>
 <body>
@@ -357,18 +370,18 @@
   </div>
 
   <nav class="nav">
-    <a href="panel.html">Ana Ekran</a>
-    <a href="cihazlar.html" class="active">Cihazlar</a>
-    <a href="ekim-plani.html">Ekim Planı</a>
-    <a href="sulama.html">Sulama</a>
-    <a href="ayarlar.html">Ayarlar</a>
+    <a href="/dashboard">Ana Ekran</a>
+    <a href="/cihazlar" class="active">Cihazlar</a>
+    <a href="/ekim-plani">Ekim Planı</a>
+    <a href="/sulama">Sulama</a>
+    <a href="/ayarlar">Ayarlar</a>
   </nav>
 
   <div class="user-chip">
-    <div class="avatar" id="avatarInit">MÇ</div>
+    <div class="avatar" id="avatarInit">Ç</div>
     <div class="user-meta">
-      <strong id="userName">Mehmet Çiftçi</strong>
-      <span id="userCity">Çanakkale</span>
+      <strong id="userName">Çiftçi</strong>
+      <span id="userCity">&nbsp;</span>
     </div>
     <button class="logout-btn" id="logoutBtn" aria-label="Çıkış yap" title="Çıkış yap">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
@@ -384,8 +397,7 @@
       <p>Tüm sensör ve vanaların bağlantı durumunu buradan takip edin.</p>
     </div>
     <div class="hero-badges">
-      <div class="badge"><span class="dot"></span> 2 cihaz çevrimiçi</div>
-      <div class="badge">📍 Çanakkale</div>
+      <div class="badge"><span class="dot" id="onlineDot"></span> <span id="onlineBadge">Cihazlar yükleniyor</span></div>
     </div>
   </div>
 
@@ -395,9 +407,9 @@
         <div class="stat-icon soil">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/></svg>
         </div>
-        <span class="trend up">Aktif</span>
+        <span class="trend up">Kayıtlı</span>
       </div>
-      <div class="stat-value">3</div>
+      <div class="stat-value" id="totalDevices">—</div>
       <div class="stat-label">Toplam cihaz</div>
     </div>
 
@@ -406,9 +418,9 @@
         <div class="stat-icon irrig">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
         </div>
-        <span class="trend up">%67</span>
+        <span class="trend up" id="onlinePct">—</span>
       </div>
-      <div class="stat-value">2</div>
+      <div class="stat-value" id="onlineDevices">—</div>
       <div class="stat-label">Çevrimiçi</div>
     </div>
 
@@ -417,9 +429,9 @@
         <div class="stat-icon temp">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01M10.3 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.7 3.86a2 2 0 00-3.4 0z"/></svg>
         </div>
-        <span class="trend down">1</span>
+        <span class="trend down" id="offlineTrend">—</span>
       </div>
-      <div class="stat-value">1</div>
+      <div class="stat-value" id="offlineDevices">—</div>
       <div class="stat-label">Çevrimdışı</div>
     </div>
 
@@ -428,10 +440,10 @@
         <div class="stat-icon humid">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z"/></svg>
         </div>
-        <span class="trend flat">—</span>
+        <span class="trend flat">nem</span>
       </div>
-      <div class="stat-value">%94</div>
-      <div class="stat-label">Ortalama pil</div>
+      <div class="stat-value" id="avgSoil">—</div>
+      <div class="stat-label">Ortalama toprak nemi</div>
     </div>
   </section>
 
@@ -439,58 +451,107 @@
     <div class="panel">
       <div class="panel-head">
         <h3>Tüm cihazlar</h3>
-        <span class="range">3 cihaz</span>
+        <span class="range" id="deviceCountText">0 cihaz</span>
       </div>
-      <div class="device-list">
-        <div class="device-row">
-          <span class="signal-dot"></span>
-          <div class="device-info">
-            <strong>TR-TRM-2024-0138</strong>
-            <span>Nem sensörü — Tarla 1</span>
-          </div>
-          <div class="device-metric">42%</div>
-        </div>
-        <div class="device-row">
-          <span class="signal-dot"></span>
-          <div class="device-info">
-            <strong>TR-TRM-2024-0221</strong>
-            <span>Sulama vanası — Tarla 2</span>
-          </div>
-          <div class="device-metric">Açık</div>
-        </div>
-        <div class="device-row">
-          <span class="signal-dot offline"></span>
-          <div class="device-info">
-            <strong>TR-TRM-2024-0309</strong>
-            <span>Sıcaklık sensörü — Sera</span>
-          </div>
-          <div class="device-metric" style="color:var(--ink-400);">Çevrimdışı</div>
-        </div>
+      <form class="page-form" id="deviceForm" style="margin-bottom:16px;">
+        <input id="deviceName" type="text" placeholder="Cihaz adı" required>
+        <select id="deviceFarm"></select>
+        <button type="submit" class="action-btn" id="deviceSubmit">Cihaz kaydet</button>
+      </form>
+      <div class="device-list" id="deviceList">
+        <div class="empty-note">Cihazlar yükleniyor...</div>
       </div>
     </div>
   </section>
 
 </main>
 
+<script src="/static/session.js"></script>
 <script>
-  // Giriş ekranından yönlendirilen kullanıcı bilgisi varsa göster
-  try{
-    const params = new URLSearchParams(window.location.search);
-    const uname = params.get('user');
-    const city = params.get('city');
-    if(uname){
-      document.getElementById('userName').textContent = uname;
-      const initials = uname.split(/[.\s]/).filter(Boolean).slice(0,2).map(s => s[0].toUpperCase()).join('');
-      if(initials) document.getElementById('avatarInit').textContent = initials;
-    }
-    if(city){
-      document.getElementById('userCity').textContent = city;
-    }
-  } catch(e){}
+  requireAuth();
+  applyUserChip();
+  bindLogout();
 
-  document.getElementById('logoutBtn').addEventListener('click', () => {
-    window.location.href = 'index.html';
+  function loadDevices() {
+    Promise.all([
+      api('/api/devices'),
+      api('/api/farms')
+    ]).then(([devRes, farmRes]) => {
+      if (handleAuthError(devRes.status) || handleAuthError(farmRes.status)) return;
+      const devices = (devRes.body.devices || []);
+      const farms = farmRes.body.farms || [];
+      fillFarmSelect(document.getElementById('deviceFarm'), farms);
+      renderDevices(devices);
+    }).catch(() => {
+      document.getElementById('deviceList').innerHTML = '<div class="empty-note">Cihazlar yüklenemedi.</div>';
+    });
+  }
+
+  function renderDevices(devices) {
+    const total = devices.length;
+    const online = devices.filter(d => d.status === 'online').length;
+    const offline = total - online;
+    const soils = devices.map(d => d.last_soil_moisture).filter(v => v != null);
+    const avg = soils.length ? (soils.reduce((a, b) => a + b, 0) / soils.length) : null;
+
+    document.getElementById('totalDevices').textContent = total;
+    document.getElementById('onlineDevices').textContent = online;
+    document.getElementById('offlineDevices').textContent = offline;
+    document.getElementById('onlinePct').textContent = total ? ('%' + Math.round(online / total * 100)) : '—';
+    document.getElementById('offlineTrend').textContent = String(offline);
+    document.getElementById('avgSoil').innerHTML = avg == null ? '—' : (avg.toFixed(1) + '<sup>%</sup>');
+    document.getElementById('deviceCountText').textContent = total + ' cihaz';
+    document.getElementById('onlineBadge').textContent = online + ' cihaz çevrimiçi';
+    document.getElementById('onlineDot').style.animation = online ? '' : 'none';
+
+    const wrap = document.getElementById('deviceList');
+    if (!total) {
+      wrap.innerHTML = '<div class="empty-note">Henüz cihaz yok. Adını yazıp kaydedebilirsin.</div>';
+      return;
+    }
+    wrap.innerHTML = devices.map(d => {
+      const onlineRow = d.status === 'online';
+      const place = d.farm_name || d.location || 'Tarla bağlı değil';
+      const metric = d.last_soil_moisture != null ? (d.last_soil_moisture + '%') : (onlineRow ? 'Çevrimiçi' : 'Çevrimdışı');
+      return '<div class="device-row" data-id="' + d._id + '">' +
+        '<span class="signal-dot' + (onlineRow ? '' : ' offline') + '"></span>' +
+        '<div class="device-info"><strong>' + escapeHtml(d.device_name || d._id) + '</strong>' +
+        '<span>' + escapeHtml(place) + '</span></div>' +
+        '<div class="device-metric"' + (onlineRow ? '' : ' style="color:var(--ink-400);"') + '>' + escapeHtml(metric) + '</div></div>';
+    }).join('');
+
+    wrap.querySelectorAll('.device-row').forEach(row => {
+      row.addEventListener('click', () => {
+        localStorage.setItem('deviceId', row.dataset.id);
+        window.location.href = '/dashboard';
+      });
+    });
+  }
+
+  document.getElementById('deviceForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = document.getElementById('deviceName').value.trim();
+    const farmId = document.getElementById('deviceFarm').value || null;
+    const btn = document.getElementById('deviceSubmit');
+    btn.disabled = true;
+    api('/api/devices/register', {
+      method: 'POST',
+      body: JSON.stringify({ device_name: name, farm_id: farmId, location: null })
+    }).then(({ status, body }) => {
+      if (handleAuthError(status)) return;
+      if (status !== 201) {
+        alert(body.error || 'Cihaz kaydedilemedi');
+        return;
+      }
+      if (body.device_token) {
+        alert('Cihaz kaydedildi. Device token (bir kez gösterilir):\n' + body.device_token);
+      }
+      document.getElementById('deviceForm').reset();
+      loadDevices();
+    }).finally(() => { btn.disabled = false; });
   });
+
+  loadDevices();
 </script>
 
 </body>

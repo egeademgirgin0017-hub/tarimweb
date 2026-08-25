@@ -34,4 +34,9 @@ def login():
         algorithm="HS256",
     )
 
-    return jsonify({"token": token}), 200
+    return jsonify({
+        "token": token,
+        "name": user.get("name"),
+        "email": user.get("email"),
+        "city": user.get("city"),
+    }), 200

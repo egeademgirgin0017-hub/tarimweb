@@ -342,6 +342,19 @@
   @media (prefers-reduced-motion: reduce){
     .badge .dot, .device-row .signal-dot{animation:none;}
   }
+
+  .empty-note{font-size:13px; color:var(--ink-400); text-align:center; padding:20px 0;}
+  .action-btn{
+    background:var(--field-700); color:var(--paper-0); border:none; border-radius:10px;
+    padding:9px 14px; font-family:'Manrope', sans-serif; font-size:12.5px; font-weight:700; cursor:pointer;
+  }
+  .action-btn.ghost{background:transparent; color:var(--field-700); border:1.5px solid rgba(35,64,48,0.16);}
+  .action-btn:disabled{opacity:0.55; cursor:default;}
+  .page-form{display:flex; flex-wrap:wrap; gap:8px; align-items:center;}
+  .page-form input, .page-form select{
+    background:var(--paper-0); border:1.5px solid rgba(35,64,48,0.14); border-radius:10px;
+    padding:8px 10px; font-family:'Manrope', sans-serif; font-size:12.5px; color:var(--ink-900);
+  }
 </style>
 </head>
 <body>
@@ -357,18 +370,18 @@
   </div>
 
   <nav class="nav">
-    <a href="panel.html">Ana Ekran</a>
-    <a href="cihazlar.html">Cihazlar</a>
-    <a href="ekim-plani.html">Ekim Planı</a>
-    <a href="sulama.html" class="active">Sulama</a>
-    <a href="ayarlar.html">Ayarlar</a>
+    <a href="/dashboard">Ana Ekran</a>
+    <a href="/cihazlar">Cihazlar</a>
+    <a href="/ekim-plani">Ekim Planı</a>
+    <a href="/sulama" class="active">Sulama</a>
+    <a href="/ayarlar">Ayarlar</a>
   </nav>
 
   <div class="user-chip">
-    <div class="avatar" id="avatarInit">MÇ</div>
+    <div class="avatar" id="avatarInit">Ç</div>
     <div class="user-meta">
-      <strong id="userName">Mehmet Çiftçi</strong>
-      <span id="userCity">Çanakkale</span>
+      <strong id="userName">Çiftçi</strong>
+      <span id="userCity">&nbsp;</span>
     </div>
     <button class="logout-btn" id="logoutBtn" aria-label="Çıkış yap" title="Çıkış yap">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
@@ -384,8 +397,7 @@
       <p>Vana durumlarını ve sulama programını buradan yönetin.</p>
     </div>
     <div class="hero-badges">
-      <div class="badge"><span class="dot"></span> 1 vana aktif</div>
-      <div class="badge">📍 Çanakkale</div>
+      <div class="badge"><span class="dot"></span> <span id="valveBadge">Vanalar yükleniyor</span></div>
     </div>
   </div>
 
@@ -395,10 +407,10 @@
         <div class="stat-icon irrig">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22c4.97 0 9-3.5 9-8 0-5-9-13-9-13S3 9 3 14c0 4.5 4.03 8 9 8z"/></svg>
         </div>
-        <span class="trend up">Aktif</span>
+        <span class="trend up">Açık</span>
       </div>
-      <div class="stat-value">12<sup>dk</sup></div>
-      <div class="stat-label">Son sulama</div>
+      <div class="stat-value" id="openValves">—</div>
+      <div class="stat-label">Açık vana</div>
     </div>
 
     <div class="stat-card">
@@ -406,9 +418,9 @@
         <div class="stat-icon soil">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v6M12 22v-6M4.9 4.9l4.2 4.2M14.9 14.9l4.2 4.2M2 12h6M16 12h6M4.9 19.1l4.2-4.2M14.9 9.1l4.2-4.2"/></svg>
         </div>
-        <span class="trend up">3%</span>
+        <span class="trend flat">ölçüm</span>
       </div>
-      <div class="stat-value">42<sup>%</sup></div>
+      <div class="stat-value" id="soilNow">—</div>
       <div class="stat-label">Toprak nemi</div>
     </div>
 
@@ -417,10 +429,10 @@
         <div class="stat-icon humid">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2s7 8.5 7 13a7 7 0 11-14 0c0-4.5 7-13 7-13z"/></svg>
         </div>
-        <span class="trend flat">180L</span>
+        <span class="trend flat">bölge</span>
       </div>
-      <div class="stat-value">180<sup>L</sup></div>
-      <div class="stat-label">Bugün kullanılan su</div>
+      <div class="stat-value" id="valveTotal">—</div>
+      <div class="stat-label">Kayıtlı vana</div>
     </div>
 
     <div class="stat-card">
@@ -428,10 +440,10 @@
         <div class="stat-icon temp">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3"/><circle cx="12" cy="13" r="8"/></svg>
         </div>
-        <span class="trend flat">06:00</span>
+        <span class="trend flat">son</span>
       </div>
-      <div class="stat-value">06:00</div>
-      <div class="stat-label">Sonraki sulama</div>
+      <div class="stat-value" id="lastRun">—</div>
+      <div class="stat-label">Son sulama</div>
     </div>
   </section>
 
@@ -439,58 +451,119 @@
     <div class="panel">
       <div class="panel-head">
         <h3>Vana durumları</h3>
-        <span class="range">3 bölge</span>
+        <span class="range" id="zoneCount">0 bölge</span>
       </div>
-      <div class="device-list">
-        <div class="device-row">
-          <span class="signal-dot"></span>
-          <div class="device-info">
-            <strong>Vana 1 — Tarla 1</strong>
-            <span>Program: Her gün 06:00 &amp; 19:00</span>
-          </div>
-          <div class="device-metric">Açık</div>
-        </div>
-        <div class="device-row">
-          <span class="signal-dot offline"></span>
-          <div class="device-info">
-            <strong>Vana 2 — Tarla 2</strong>
-            <span>Program: Salı, Perşembe 07:00</span>
-          </div>
-          <div class="device-metric" style="color:var(--ink-400);">Kapalı</div>
-        </div>
-        <div class="device-row">
-          <span class="signal-dot"></span>
-          <div class="device-info">
-            <strong>Vana 3 — Sera</strong>
-            <span>Program: Her gün 05:30</span>
-          </div>
-          <div class="device-metric">Bekliyor</div>
-        </div>
+      <form class="page-form" id="valveForm" style="margin-bottom:16px;">
+        <input id="valveName" type="text" placeholder="Vana adı" required>
+        <select id="valveFarm"></select>
+        <input id="valveSchedule" type="text" placeholder="Program (ör. Her gün 06:00)">
+        <button type="submit" class="action-btn" id="valveSubmit">Vana ekle</button>
+      </form>
+      <div class="device-list" id="valveList">
+        <div class="empty-note">Vanalar yükleniyor...</div>
       </div>
     </div>
   </section>
 
 </main>
 
+<script src="/static/session.js"></script>
 <script>
-  // Giriş ekranından yönlendirilen kullanıcı bilgisi varsa göster
-  try{
-    const params = new URLSearchParams(window.location.search);
-    const uname = params.get('user');
-    const city = params.get('city');
-    if(uname){
-      document.getElementById('userName').textContent = uname;
-      const initials = uname.split(/[.\s]/).filter(Boolean).slice(0,2).map(s => s[0].toUpperCase()).join('');
-      if(initials) document.getElementById('avatarInit').textContent = initials;
-    }
-    if(city){
-      document.getElementById('userCity').textContent = city;
-    }
-  } catch(e){}
+  requireAuth();
+  applyUserChip();
+  bindLogout();
 
-  document.getElementById('logoutBtn').addEventListener('click', () => {
-    window.location.href = 'index.html';
+  function fmtTime(value) {
+    if (!value) return '—';
+    const d = new Date(value);
+    if (isNaN(d.getTime())) return '—';
+    return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+  }
+
+  function nextStatus(current) {
+    if (current === 'açık') return 'kapalı';
+    if (current === 'kapalı') return 'açık';
+    return 'açık';
+  }
+
+  function loadIrrigation() {
+    Promise.all([api('/api/irrigation'), api('/api/farms'), api('/api/devices')]).then(([irrRes, farmRes, devRes]) => {
+      if (handleAuthError(irrRes.status) || handleAuthError(farmRes.status)) return;
+      const valves = irrRes.body.valves || [];
+      const farms = farmRes.body.farms || [];
+      const devices = (devRes.body && devRes.body.devices) || [];
+      fillFarmSelect(document.getElementById('valveFarm'), farms);
+      const open = valves.filter(v => v.status === 'açık').length;
+      document.getElementById('openValves').textContent = open;
+      document.getElementById('valveTotal').textContent = valves.length;
+      document.getElementById('zoneCount').textContent = valves.length + ' bölge';
+      document.getElementById('valveBadge').textContent = open + ' vana aktif';
+      const last = valves.map(v => v.last_run).filter(Boolean).sort().reverse()[0];
+      document.getElementById('lastRun').textContent = fmtTime(last);
+      const soils = devices.map(d => d.last_soil_moisture).filter(v => v != null);
+      document.getElementById('soilNow').innerHTML = soils.length
+        ? ((soils.reduce((a,b)=>a+b,0)/soils.length).toFixed(1) + '<sup>%</sup>')
+        : '—';
+
+      const wrap = document.getElementById('valveList');
+      if (!valves.length) {
+        wrap.innerHTML = '<div class="empty-note">Henüz vana yok. Program yazıp ekleyebilirsin.</div>';
+        return;
+      }
+      wrap.innerHTML = valves.map(v => {
+        const on = v.status === 'açık';
+        const place = v.farm_name || 'Tarla belirtilmedi';
+        return '<div class="device-row"><span class="signal-dot' + (on ? '' : ' offline') + '"></span>' +
+          '<div class="device-info"><strong>' + escapeHtml(v.name) + ' — ' + escapeHtml(place) + '</strong>' +
+          '<span>Program: ' + escapeHtml(v.schedule || 'Tanımsız') + '</span></div>' +
+          '<button type="button" class="action-btn ghost" data-id="' + v._id + '" data-status="' + escapeHtml(v.status) + '">' +
+          escapeHtml(v.status) + '</button></div>';
+      }).join('');
+      wrap.querySelectorAll('button[data-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          btn.disabled = true;
+          api('/api/irrigation/' + btn.dataset.id, {
+            method: 'PATCH',
+            body: JSON.stringify({ status: nextStatus(btn.dataset.status) })
+          }).then(({ status, body }) => {
+            if (handleAuthError(status)) return;
+            if (status !== 200) {
+              alert(body.error || 'Durum güncellenemedi');
+              return;
+            }
+            loadIrrigation();
+          }).finally(() => { btn.disabled = false; });
+        });
+      });
+    }).catch(() => {
+      document.getElementById('valveList').innerHTML = '<div class="empty-note">Vanalar yüklenemedi.</div>';
+    });
+  }
+
+  document.getElementById('valveForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('valveSubmit');
+    btn.disabled = true;
+    api('/api/irrigation', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: document.getElementById('valveName').value.trim(),
+        farm_id: document.getElementById('valveFarm').value || null,
+        schedule: document.getElementById('valveSchedule').value.trim() || null,
+        status: 'kapalı'
+      })
+    }).then(({ status, body }) => {
+      if (handleAuthError(status)) return;
+      if (status !== 201) {
+        alert(body.error || 'Vana kaydedilemedi');
+        return;
+      }
+      document.getElementById('valveForm').reset();
+      loadIrrigation();
+    }).finally(() => { btn.disabled = false; });
   });
+
+  loadIrrigation();
 </script>
 
 </body>

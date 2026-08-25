@@ -1,6 +1,10 @@
+# Python venv
 .venv/
-__pycache__/
-*.pyc
-.env
+
+# ESP32 build output
+esp32-s3/esp/toprak_firmware/build/
+
+# PyCharm ve IDE dosyaları
 .idea/
-test-requests/
+__pycache__/
+*.log

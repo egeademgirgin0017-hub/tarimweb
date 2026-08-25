@@ -1,9 +1,31 @@
 from flask import Blueprint, request, jsonify
 from werkzeug.security import generate_password_hash
 from datetime import datetime
+from bson import ObjectId
+from bson.errors import InvalidId
 from app.database import db
+from app.core.security import user_auth_required
 
 users_bp = Blueprint("users", __name__, url_prefix="/api/users")
+
+DEFAULT_SETTINGS = {
+    "alert_soil_low": True,
+    "alert_device_offline": True,
+    "alert_irrigation_done": False,
+    "weekly_email": True,
+}
+
+
+def _public_user(user):
+    settings = dict(DEFAULT_SETTINGS)
+    settings.update(user.get("settings") or {})
+    return {
+        "user_id": str(user["_id"]),
+        "name": user.get("name"),
+        "email": user.get("email"),
+        "city": user.get("city"),
+        "settings": settings,
+    }
 
 
 @users_bp.route("/register", methods=["POST"])
@@ -13,6 +35,7 @@ def register():
     name = data.get("name")
     email = data.get("email")
     password = data.get("password")
+    city = data.get("city")
 
     if not name or not email or not password:
         return jsonify({"error": "name, email ve password zorunludur"}), 400
@@ -23,8 +46,10 @@ def register():
     user_doc = {
         "name": name,
         "email": email,
+        "city": city,
         "password_hash": generate_password_hash(password),
         "role": "user",
+        "settings": dict(DEFAULT_SETTINGS),
         "created_at": datetime.utcnow(),
         "last_login": None,
     }
@@ -32,3 +57,47 @@ def register():
     result = db.users.insert_one(user_doc)
 
     return jsonify({"message": "Kullanıcı oluşturuldu", "user_id": str(result.inserted_id)}), 201
+
+
+@users_bp.route("/me", methods=["GET"])
+@user_auth_required
+def get_me():
+    try:
+        user = db.users.find_one({"_id": ObjectId(request.user_id)})
+    except (InvalidId, TypeError):
+        user = None
+    if not user:
+        return jsonify({"error": "Kullanıcı bulunamadı"}), 404
+    return jsonify(_public_user(user)), 200
+
+
+@users_bp.route("/me", methods=["PATCH"])
+@user_auth_required
+def update_me():
+    data = request.get_json(silent=True) or {}
+    try:
+        oid = ObjectId(request.user_id)
+    except (InvalidId, TypeError):
+        return jsonify({"error": "Kullanıcı bulunamadı"}), 404
+
+    updates = {}
+    if "name" in data and data["name"]:
+        updates["name"] = str(data["name"]).strip()
+    if "city" in data:
+        updates["city"] = (str(data["city"]).strip() or None)
+    if "settings" in data and isinstance(data["settings"], dict):
+        merged = dict(DEFAULT_SETTINGS)
+        current = db.users.find_one({"_id": oid}, {"settings": 1}) or {}
+        merged.update(current.get("settings") or {})
+        for key in DEFAULT_SETTINGS:
+            if key in data["settings"]:
+                merged[key] = bool(data["settings"][key])
+        updates["settings"] = merged
+
+    if updates:
+        db.users.update_one({"_id": oid}, {"$set": updates})
+
+    user = db.users.find_one({"_id": oid})
+    if not user:
+        return jsonify({"error": "Kullanıcı bulunamadı"}), 404
+    return jsonify(_public_user(user)), 200

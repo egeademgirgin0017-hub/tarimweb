@@ -1,7 +1,10 @@
 from flask import Blueprint, request, jsonify
-from datetime import datetime
+from datetime import datetime, timedelta
+from bson import ObjectId
+from bson.errors import InvalidId
+import random
 from app.database import db
-from app.core.security import device_auth_required
+from app.core.security import device_auth_required, user_auth_required
 
 sensors_bp = Blueprint("sensors", __name__, url_prefix="/api/sensors")
 
@@ -59,9 +62,81 @@ def send_sensor_data():
     return jsonify({"message": "Veri kaydedildi"}), 201
 
 
+DEMO_BASE = {
+    "temperature": 24,
+    "humidity": 61,
+    "soil_moisture": 38,
+    "light": 720,
+}
+
+
+def _owned_device(device_id, user_id):
+    try:
+        oid = ObjectId(device_id)
+    except (InvalidId, TypeError):
+        return None
+    return db.devices.find_one({"_id": oid, "user_id": user_id})
+
+
+@sensors_bp.route("/simulate", methods=["POST"])
+@user_auth_required
+def simulate_sensor_data():
+    """ESP yokken test-requests/send_sensor_data.json ile aynı sözleşmeye sahte okuma basar."""
+    data = request.get_json(silent=True) or {}
+    device_id = data.get("device_id")
+    try:
+        count = int(data.get("count", 12))
+    except (TypeError, ValueError):
+        return jsonify({"error": "count sayısal olmalı"}), 400
+
+    count = max(2, min(count, 50))
+    if not device_id:
+        return jsonify({"error": "device_id zorunludur"}), 400
+
+    device = _owned_device(device_id, request.user_id)
+    if not device:
+        return jsonify({"error": "Cihaz bulunamadı"}), 404
+
+    now = datetime.utcnow()
+    docs = []
+    for i in range(count):
+        soil = max(0, min(100, round(DEMO_BASE["soil_moisture"] + random.uniform(-8, 8), 1)))
+        humidity = max(0, min(100, round(DEMO_BASE["humidity"] + random.uniform(-5, 5), 1)))
+        temperature = max(-40, min(60, round(DEMO_BASE["temperature"] + random.uniform(-2, 2), 1)))
+        light = max(0, min(100000, round(DEMO_BASE["light"] + random.uniform(-80, 80))))
+        docs.append({
+            "timestamp": now - timedelta(minutes=(count - 1 - i) * 10),
+            "metadata": {
+                "device_id": str(device["_id"]),
+                "user_id": device["user_id"],
+            },
+            "temperature": temperature,
+            "humidity": humidity,
+            "soil_moisture": soil,
+            "light": light,
+        })
+
+    db.sensor_readings.insert_many(docs)
+    db.devices.update_one(
+        {"_id": device["_id"]},
+        {"$set": {"status": "online", "last_seen": datetime.utcnow()}}
+    )
+
+    return jsonify({"message": "Sahte ölçümler kaydedildi", "count": count}), 201
+
+
 @sensors_bp.route("/data/<device_id>", methods=["GET"])
+@user_auth_required
 def get_sensor_data(device_id):
-    limit = int(request.args.get("limit", 50))
+    device = _owned_device(device_id, request.user_id)
+    if not device:
+        return jsonify({"error": "Cihaz bulunamadı"}), 404
+
+    try:
+        limit = int(request.args.get("limit", 50))
+    except (TypeError, ValueError):
+        limit = 50
+    limit = max(1, min(limit, 200))
 
     readings = list(
         db.sensor_readings
