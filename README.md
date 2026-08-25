@@ -1,8 +1,8 @@
-🌱 TOPRAK — Akıllı Tarım İzleme Platformu
+## 🌱 TOPRAK — Akıllı Tarım İzleme Platformu
 ESP32-S3 tabanlı sensörlerle tarım alanlarını izleyen, veri toplayan ve analiz eden tam entegre bir IoT platformu.
 Bu sürüm, TarımPlatform projesinin güncel geliştirme aşamasını temsil eder. Amaç, temel sistem iskeletini koruyarak cihaz yönetimi, ekipman takibi, sulama sistemleri ve ayarlar gibi bölümleri genişletmek ve ileride gerçek donanım entegrasyonlarına hazır bir altyapı oluşturmaktır.
 
-🚀 Teknolojiler
+## 🚀 Teknolojiler
 Backend: Python 3.12, Flask (Blueprint mimarisi)
 
 Veritabanı: MongoDB (time series collections)
@@ -13,7 +13,7 @@ Frontend: HTML / CSS / JavaScript (vanilla)
 
 Donanım: ESP32-S3-DevKitC-1-N32R16V
 
-⚙️ Kurulum
+## ⚙️ Kurulum
 Python 3.12 sanal ortamını oluştur ve etkinleştir:
 
 bash
@@ -43,7 +43,7 @@ python -m app.main
 Tarayıcıdan aç:
 http://127.0.0.1:5000
 
-📂 Proje Yapısı
+## 📂 Proje Yapısı
 Kod
 app/
 ├── api, core, models, schemas, services
@@ -53,7 +53,7 @@ app/
 frontend/
 ├── templates/ (login, register, dashboard)
 └── static/
-🔧 Güncel Geliştirme Durumu
+## 🔧 Güncel Geliştirme Durumu
 Ayarlar sistemi: kullanıcı ve cihaz bazlı yapılandırma
 
 Cihaz yönetimi: ESP32 tabanlı cihazların takibi
