@@ -1,0 +1,140 @@
+"""Bildirim üretim servisi.
+
+Sensör okumaları kullanıcı ayarlarındaki (DEFAULT_SETTINGS) eşiklerle
+karşılaştırılarak bildirim oluşturur. Aynı eşik olayının kısa sürede
+tekrarlanmasını önlemek için bir pencere (cooldown) uygulanır.
+"""
+from datetime import UTC, datetime, timedelta
+
+from bson import ObjectId
+
+from app.database import db
+from app.utilities import parse_object_id
+
+# Bildirim tipleri: kullanıcı ayarı anahtarı -> bildirim şablonu
+ALERT_TYPES = {
+    "soil_low": {
+        "setting": "alert_soil_low",
+        "title": "Toprak nemi düşük",
+        "message": "Toprak nemi önerilen eşiğin altına düştü.",
+        "severity": "warning",
+        "threshold": 25,
+    },
+    "high_temp": {
+        "setting": None,  # her zaman aktif
+        "title": "Sıcaklık yüksek",
+        "message": "Hava sıcaklığı kritik seviyenin üzerinde.",
+        "severity": "warning",
+        "threshold": 40,
+    },
+    "low_light": {
+        "setting": None,
+        "title": "Işık seviyesi düşük",
+        "message": "Ölçülen ışık seviyesi beklenenden az.",
+        "severity": "info",
+        "threshold": 50,
+    },
+}
+
+COOLDOWN_MINUTES = 60
+
+
+def _user_settings(user_id):
+    oid = user_id if isinstance(user_id, ObjectId) else parse_object_id(user_id)
+    if oid is None:
+        return {}
+    user = db.users.find_one({"_id": oid}, {"settings": 1})
+    if not user:
+        return {}
+    return user.get("settings") or {}
+
+
+def _setting_enabled(settings, key):
+    return bool(settings.get(key, False))
+
+
+def create_notification(user_id, ntype, device_id=None, farm_id=None, title=None, message=None, severity="info"):
+    """Kullanıcıya ait yeni bir bildirim kaydı oluşturur."""
+    template = ALERT_TYPES.get(ntype, {})
+    doc = {
+        "user_id": user_id,
+        "type": ntype,
+        "title": title or template.get("title", ntype),
+        "message": message or template.get("message", ""),
+        "severity": severity or template.get("severity", "info"),
+        "read": False,
+        "device_id": device_id,
+        "farm_id": farm_id,
+        "created_at": datetime.now(UTC).replace(tzinfo=None),
+    }
+    return db.notifications.insert_one(doc)
+
+
+def _cooldown_passed(user_id, ntype, device_id):
+    cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=COOLDOWN_MINUTES)
+    query = {
+        "user_id": user_id,
+        "type": ntype,
+        "created_at": {"$gte": cutoff},
+    }
+    if device_id:
+        query["device_id"] = device_id
+    return db.notifications.find_one(query) is None
+
+
+def evaluate_reading(user_id, device_id, farm_id, reading):
+    """Bir sensör okumasını eşiklerle karşılaştırıp bildirim üretir."""
+    settings = _user_settings(user_id)
+    updated_ids = []
+
+    checks = {
+        "soil_low": reading.get("soil_moisture"),
+        "high_temp": reading.get("temperature"),
+        "low_light": reading.get("light"),
+    }
+
+    for ntype, value in checks.items():
+        template = ALERT_TYPES[ntype]
+        if value is None:
+            continue
+        if template.get("setting") and not _setting_enabled(settings, template["setting"]):
+            continue
+        threshold = template["threshold"]
+        triggered = value < threshold if ntype in ("soil_low", "low_light") else value > threshold
+        if not triggered:
+            continue
+        if not _cooldown_passed(user_id, ntype, device_id):
+            continue
+        result = create_notification(user_id, ntype, device_id=device_id, farm_id=farm_id)
+        updated_ids.append(str(result.inserted_id))
+
+    return updated_ids
+
+
+def record_irrigation_event(user_id, valve, status):
+    """Vana durum değişimine göre bilgilendirme bildirimi oluşturur."""
+    settings = _user_settings(user_id)
+    if not _setting_enabled(settings, "alert_irrigation_done"):
+        return None
+
+    if status == "açık":
+        title, message = "Sulama başladı", f"'{valve.get('name')}' vanası açıldı."
+        ntype = "irrigation_started"
+    elif status == "kapalı":
+        title, message = "Sulama tamamlandı", f"'{valve.get('name')}' vanası kapandı."
+        ntype = "irrigation_done"
+    else:
+        return None
+
+    result = db.notifications.insert_one({
+        "user_id": user_id,
+        "type": ntype,
+        "title": title,
+        "message": message,
+        "severity": "info",
+        "read": False,
+        "valve_id": str(valve["_id"]),
+        "farm_id": valve.get("farm_id"),
+        "created_at": datetime.now(UTC).replace(tzinfo=None),
+    })
+    return str(result.inserted_id)

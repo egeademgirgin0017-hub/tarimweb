@@ -327,7 +327,7 @@
 
       <!-- Adım 1: telefon / gmail girişi -->
       <div class="step visible" id="step1">
-        <a href="index.html" class="back-link">
+        <a href="/login" class="back-link">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
           Girişe dön
         </a>
@@ -338,49 +338,68 @@
           </div>
           <div class="eyebrow">Şifremi Unuttum</div>
           <h2>Şifrenizi sıfırlayın</h2>
-          <p>Hesabınıza kayıtlı telefon numaranızı veya Gmail adresinizi girin, yeni şifreniz oraya gönderilsin.</p>
+          <p>Hesabınıza kayıtlı telefon numaranızı veya e-posta adresinizi girin. Size bir doğrulama kodu üretilecek.</p>
         </div>
 
         <form id="resetForm" novalidate>
           <div class="field">
-            <label for="contact">Telefon numarası veya Gmail <span class="hint" id="contactType"></span></label>
+            <label for="contact">Telefon numarası veya e-posta <span class="hint" id="contactType"></span></label>
             <div class="input-shell">
-              <input id="contact" name="contact" type="text" placeholder="0532 123 45 67 veya adiniz@gmail.com" autocomplete="tel email" required>
+              <input id="contact" name="contact" type="text" placeholder="0532 123 45 67 veya e-posta" autocomplete="tel email" required>
               <span class="signal" id="contactSignal"></span>
             </div>
             <div class="msg" id="contactMsg"></div>
           </div>
 
           <button type="submit" class="submit-btn" id="sendBtn">
-            Şifreyi gönder
+            Doğrulama kodu gönder
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
           </button>
         </form>
 
-        <div class="below">Hesabınız yok mu? <a href="toprak-kayit-ekrani.html">Kayıt olun</a></div>
+        <div class="below">Hesabınız yok mu? <a href="/register">Kayıt olun</a></div>
       </div>
 
       <!-- Adım 2: gönderim onayı -->
-      <div class="step" id="step2" style="text-align:center;">
+      <div class="step" id="step2">
         <div class="success-icon" style="margin-left:auto; margin-right:auto;">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M20 6L9 17l-5-5"/></svg>
         </div>
-        <div class="form-head" style="margin-bottom:8px;">
-          <div class="eyebrow">Gönderildi</div>
-          <h2>Yeni şifreniz iletildi</h2>
-          <p>Geçici şifreniz aşağıdaki adrese gönderildi. Giriş yaptıktan sonra şifrenizi değiştirmenizi öneririz.</p>
+        <div class="form-head" style="margin-bottom:8px; text-align:center;">
+          <div class="eyebrow">Kod hazır</div>
+          <h2>Yeni şifre belirleyin</h2>
+          <p>Doğrulama kodunu ve yeni parolanızı girin. E-posta servisi bağlanınca kod oraya gider; şimdilik geliştirme kodu aşağıda görünür.</p>
         </div>
-        <div class="destination-chip" id="destChip">•••• •• •• 67</div>
+        <div class="destination-chip" id="destChip">••••••</div>
 
-        <a href="index.html" class="submit-btn" style="text-decoration:none; margin-top:18px;">
-          Girişe dön
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-        </a>
+        <form id="confirmForm" novalidate>
+          <div class="field">
+            <label for="resetCode">Doğrulama kodu</label>
+            <div class="input-shell">
+              <input id="resetCode" name="resetCode" class="mono" type="text" inputmode="numeric" maxlength="6" placeholder="000000" required>
+            </div>
+          </div>
+          <div class="field">
+            <label for="newPw">Yeni parola</label>
+            <div class="input-shell">
+              <input id="newPw" name="newPw" type="password" placeholder="En az 6 karakter" required>
+            </div>
+          </div>
+          <div class="field">
+            <label for="newPw2">Parola tekrar</label>
+            <div class="input-shell">
+              <input id="newPw2" name="newPw2" type="password" placeholder="••••••••" required>
+            </div>
+            <div class="msg" id="resetMsg"></div>
+          </div>
+          <button type="submit" class="submit-btn" id="confirmBtn">Şifreyi güncelle</button>
+        </form>
 
         <div class="resend-row">
-          Mesaj gelmedi mi?
+          Kod gelmedi mi?
           <button type="button" id="resendBtn">Tekrar gönder</button>
         </div>
+        <div class="below"><a href="/login">Girişe dön</a></div>
       </div>
 
     </div>
@@ -393,24 +412,29 @@
   const contactMsg = document.getElementById('contactMsg');
   const contactType = document.getElementById('contactType');
   const sendBtn = document.getElementById('sendBtn');
+  const resetMsg = document.getElementById('resetMsg');
 
   const phonePattern = /^(0)?5\d{2}\s?\d{3}\s?\d{2}\s?\d{2}$/;
-  const gmailPattern = /^[a-zA-Z0-9._%+-]+@gmail\.com$/;
+  const emailPattern = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
-  function maskDestination(val){
-    if(val.includes('@')){
-      const [namePart, domain] = val.split('@');
-      const visible = namePart.slice(0, 2);
-      return `${visible}${'•'.repeat(Math.max(namePart.length - 2, 3))}@${domain}`;
-    }
-    const digits = val.replace(/\s/g, '');
-    return `${digits.slice(0,4)} ••• •• ${digits.slice(-2)}`;
+  function contactValue() {
+    return contactInput.value.trim();
+  }
+
+  function emailToSend() {
+    const val = contactValue();
+    return val.includes('@') ? val : (val.replace(/\s/g, '') + '@phone.local');
+  }
+
+  function isContactValid() {
+    const val = contactValue();
+    return val.includes('@') ? emailPattern.test(val) : phonePattern.test(val);
   }
 
   contactInput.addEventListener('input', () => {
-    const val = contactInput.value.trim();
-    if(val === ''){
-      contactInput.classList.remove('valid','invalid');
+    const val = contactValue();
+    if (val === '') {
+      contactInput.classList.remove('valid', 'invalid');
       contactSignal.classList.remove('live');
       contactMsg.textContent = '';
       contactMsg.className = 'msg';
@@ -418,17 +442,12 @@
       return;
     }
     const looksLikeEmail = val.includes('@');
-    let valid, label, errText;
-    if(looksLikeEmail){
-      valid = gmailPattern.test(val);
-      label = 'Gmail';
-      errText = 'Sadece @gmail.com uzantılı adresler kabul edilir';
-    } else {
-      valid = phonePattern.test(val);
-      label = 'Telefon';
-      errText = '05XX XXX XX XX formatında girin veya bir Gmail adresi yazın';
-    }
-    if(valid){
+    const valid = isContactValid();
+    const label = looksLikeEmail ? 'E-posta' : 'Telefon';
+    const errText = looksLikeEmail
+      ? 'Geçerli bir e-posta adresi girin'
+      : '05XX XXX XX XX formatında girin veya bir e-posta yazın';
+    if (valid) {
       contactInput.classList.add('valid'); contactInput.classList.remove('invalid');
       contactSignal.classList.add('live');
       contactMsg.textContent = '';
@@ -443,36 +462,113 @@
     }
   });
 
+  function requestCode() {
+    return fetch('/api/authentication/forgot', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: emailToSend() })
+    }).then(res => res.json().then(body => ({ status: res.status, body })));
+  }
+
+  function showStep2(code) {
+    document.getElementById('destChip').textContent = code
+      ? ('Kod: ' + code)
+      : maskDestination(contactValue());
+    document.getElementById('step1').classList.remove('visible');
+    document.getElementById('step2').classList.add('visible');
+  }
+
+  function maskDestination(val) {
+    if (val.includes('@')) {
+      const [namePart, domain] = val.split('@');
+      const visible = namePart.slice(0, 2);
+      return visible + '•'.repeat(Math.max(namePart.length - 2, 3)) + '@' + domain;
+    }
+    const digits = val.replace(/\s/g, '');
+    return digits.slice(0, 4) + ' ••• •• ' + digits.slice(-2);
+  }
+
   document.getElementById('resetForm').addEventListener('submit', (e) => {
     e.preventDefault();
-    const val = contactInput.value.trim();
-    const valid = val.includes('@') ? gmailPattern.test(val) : phonePattern.test(val);
-    if(!valid){
-      contactMsg.textContent = 'Geçerli bir telefon numarası veya Gmail girin';
+    if (!isContactValid()) {
+      contactMsg.textContent = 'Geçerli bir telefon numarası veya e-posta girin';
       contactMsg.className = 'msg err';
       contactInput.focus();
       return;
     }
-
     sendBtn.disabled = true;
     sendBtn.textContent = 'Gönderiliyor…';
+    requestCode().then(({ status, body }) => {
+      if (status !== 200) {
+        contactMsg.textContent = body.error || 'İstek gönderilemedi';
+        contactMsg.className = 'msg err';
+        return;
+      }
+      showStep2(body.reset_code);
+    }).catch(() => {
+      contactMsg.textContent = 'Sunucuya bağlanılamadı';
+      contactMsg.className = 'msg err';
+    }).finally(() => {
+      sendBtn.disabled = false;
+      sendBtn.textContent = 'Doğrulama kodu gönder';
+    });
+  });
 
-    // Gerçek gönderim burada backend'e bağlanır; şimdilik arayüz akışı simüle ediliyor
-    setTimeout(() => {
-      document.getElementById('destChip').textContent = maskDestination(val);
-      document.getElementById('step1').classList.remove('visible');
-      document.getElementById('step2').classList.add('visible');
-    }, 700);
+  document.getElementById('confirmForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const code = document.getElementById('resetCode').value.trim();
+    const pw = document.getElementById('newPw').value;
+    const pw2 = document.getElementById('newPw2').value;
+    resetMsg.textContent = '';
+    resetMsg.className = 'msg';
+    if (pw.length < 6) {
+      resetMsg.textContent = 'Parola en az 6 karakter olmalı';
+      resetMsg.className = 'msg err';
+      return;
+    }
+    if (pw !== pw2) {
+      resetMsg.textContent = 'Parolalar eşleşmiyor';
+      resetMsg.className = 'msg err';
+      return;
+    }
+    const confirmBtn = document.getElementById('confirmBtn');
+    confirmBtn.disabled = true;
+    fetch('/api/authentication/reset', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: emailToSend(), code: code, password: pw })
+    }).then(res => res.json().then(body => ({ status: res.status, body })))
+      .then(({ status, body }) => {
+        if (status !== 200) {
+          resetMsg.textContent = body.error || 'Şifre güncellenemedi';
+          resetMsg.className = 'msg err';
+          return;
+        }
+        window.location.href = '/login';
+      })
+      .catch(() => {
+        resetMsg.textContent = 'Sunucuya bağlanılamadı';
+        resetMsg.className = 'msg err';
+      })
+      .finally(() => { confirmBtn.disabled = false; });
   });
 
   document.getElementById('resendBtn').addEventListener('click', () => {
     const btn = document.getElementById('resendBtn');
     btn.disabled = true;
-    btn.textContent = 'Gönderildi ✓';
-    setTimeout(() => {
-      btn.disabled = false;
-      btn.textContent = 'Tekrar gönder';
-    }, 4000);
+    requestCode().then(({ status, body }) => {
+      if (status === 200) {
+        if (body.reset_code) document.getElementById('destChip').textContent = 'Kod: ' + body.reset_code;
+        btn.textContent = 'Gönderildi ✓';
+      } else {
+        btn.textContent = 'Tekrar dene';
+      }
+    }).finally(() => {
+      setTimeout(() => {
+        btn.disabled = false;
+        btn.textContent = 'Tekrar gönder';
+      }, 4000);
+    });
   });
 </script>
 

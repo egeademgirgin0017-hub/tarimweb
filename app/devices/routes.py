@@ -1,5 +1,5 @@
 from flask import Blueprint, request, jsonify
-from datetime import datetime
+from datetime import UTC, datetime
 import secrets
 from app.database import db
 from app.core.security import user_auth_required
@@ -29,7 +29,7 @@ def register_device():
         "device_token": device_token,
         "status": "offline",
         "last_seen": None,
-        "created_at": datetime.utcnow(),
+        "created_at": datetime.now(UTC).replace(tzinfo=None),
     }
 
     result = db.devices.insert_one(device_doc)

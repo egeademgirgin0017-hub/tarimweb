@@ -1,5 +1,5 @@
 from flask import Blueprint, request, jsonify
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from bson import ObjectId
 from bson.errors import InvalidId
 import random
@@ -41,7 +41,7 @@ def send_sensor_data():
         return jsonify({"error": "Geçersiz sensör verisi", "details": errors}), 400
 
     reading = {
-        "timestamp": datetime.utcnow(),
+        "timestamp": datetime.now(UTC).replace(tzinfo=None),
         "metadata": {
             "device_id": str(device["_id"]),
             "user_id": device["user_id"],
@@ -56,8 +56,12 @@ def send_sensor_data():
 
     db.devices.update_one(
         {"_id": device["_id"]},
-        {"$set": {"status": "online", "last_seen": datetime.utcnow()}}
+        {"$set": {"status": "online", "last_seen": datetime.now(UTC).replace(tzinfo=None)}}
     )
+
+    # Kullanıcı ayarlarındaki eşikleri değerlendir, bildirim üret
+    from app.services.notifications import evaluate_reading
+    evaluate_reading(device["user_id"], str(device["_id"]), device.get("farm_id"), data)
 
     return jsonify({"message": "Veri kaydedildi"}), 201
 
@@ -97,7 +101,7 @@ def simulate_sensor_data():
     if not device:
         return jsonify({"error": "Cihaz bulunamadı"}), 404
 
-    now = datetime.utcnow()
+    now = datetime.now(UTC).replace(tzinfo=None)
     docs = []
     for i in range(count):
         soil = max(0, min(100, round(DEMO_BASE["soil_moisture"] + random.uniform(-8, 8), 1)))
@@ -119,7 +123,7 @@ def simulate_sensor_data():
     db.sensor_readings.insert_many(docs)
     db.devices.update_one(
         {"_id": device["_id"]},
-        {"$set": {"status": "online", "last_seen": datetime.utcnow()}}
+        {"$set": {"status": "online", "last_seen": datetime.now(UTC).replace(tzinfo=None)}}
     )
 
     return jsonify({"message": "Sahte ölçümler kaydedildi", "count": count}), 201

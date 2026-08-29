@@ -400,6 +400,70 @@
     border-color:var(--field-500);
   }
 
+  .bell-wrap{
+    position:relative;
+    margin-left:8px;
+  }
+  .bell-btn{
+    display:flex;align-items:center;justify-content:center;
+    width:34px;height:34px;border-radius:50%;
+    border:1.5px solid rgba(35,64,48,0.16);
+    color:var(--ink-600);
+    background:transparent;
+    cursor:pointer;
+    transition:border-color .15s ease, color .15s ease;
+  }
+  .bell-btn:hover{border-color:var(--field-500); color:var(--field-700);}
+  .bell-badge{
+    position:absolute;top:-4px;right:-4px;
+    min-width:17px;height:17px;border-radius:999px;
+    background:var(--err);color:#fff;
+    font-size:10.5px;font-weight:800;
+    display:flex;align-items:center;justify-content:center;
+    padding:0 4px;
+  }
+  .bell-panel{
+    position:absolute;right:0;top:42px;
+    width:320px;max-height:380px;overflow:auto;
+    background:var(--paper-0);
+    border:1px solid rgba(35,64,48,0.12);
+    border-radius:14px;
+    box-shadow:0 18px 44px -18px rgba(20,40,25,0.35);
+    z-index:50;
+    display:none;
+    padding:12px;
+  }
+  .bell-panel.open{display:block;}
+  .bell-head{
+    display:flex;align-items:center;justify-content:space-between;
+    gap:8px;margin-bottom:10px;
+  }
+  .bell-readall{
+    border:none;background:none;color:var(--sky-400);
+    font-family:'Manrope',sans-serif;font-size:11.5px;font-weight:700;
+    cursor:pointer;
+  }
+  .bell-item{
+    display:flex;gap:9px;align-items:flex-start;
+    padding:9px 8px;border-radius:10px;
+    border-bottom:1px solid rgba(35,64,48,0.06);
+  }
+  .bell-item:last-child{border-bottom:none;}
+  .bell-item.unread{background:rgba(127,176,105,0.08);}
+  .bell-item .bell-dot{
+    width:7px;height:7px;border-radius:50%;flex:none;margin-top:5px;
+  }
+  .bell-item.warning .bell-dot{background:var(--wheat-400);}
+  .bell-item.info .bell-dot{background:var(--sky-400);}
+  .bell-item .bell-title{font-size:13px;font-weight:800;color:var(--ink-900);}
+  .bell-item .bell-msg{font-size:12px;color:var(--ink-600);}
+  .bell-item .bell-time{font-size:10.5px;color:var(--ink-400);margin-top:3px;}
+  .bell-item .bell-clear{
+    margin-left:auto;border:none;background:none;color:var(--ink-400);
+    font-size:12px;cursor:pointer;flex:none;
+  }
+  .bell-item .bell-clear:hover{color:var(--err);}
+
   @media (prefers-reduced-motion: reduce){
     .badge .dot.live, .device-row .signal-dot{animation:none;}
   }
@@ -430,6 +494,21 @@
     <div class="user-meta">
       <strong id="userName">Çiftçi</strong>
       <span id="userCity">&nbsp;</span>
+    </div>
+    <div class="bell-wrap">
+      <button class="bell-btn" id="bellBtn" title="Bildirimler" aria-label="Bildirimler">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+        <span class="bell-badge" id="bellBadge" style="display:none;">0</span>
+      </button>
+      <div class="bell-panel" id="bellPanel">
+        <div class="bell-head">
+          <strong>Bildirimler</strong>
+          <button type="button" class="bell-readall" id="bellReadAll">Tümünü okundu yap</button>
+        </div>
+        <div class="bell-list" id="bellList">
+          <div class="empty-note">Bildirimler yükleniyor...</div>
+        </div>
+      </div>
     </div>
     <button class="logout-btn" id="logoutBtn" aria-label="Çıkış yap" title="Çıkış yap">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
@@ -553,6 +632,7 @@
 
 </main>
 
+<script src="/static/session.js"></script>
 <script>
   const token = localStorage.getItem('token');
 
@@ -560,27 +640,7 @@
     window.location.href = '/login';
   }
 
-  function logout() {
-    localStorage.removeItem('token');
-    localStorage.removeItem('deviceId');
-    localStorage.removeItem('userName');
-    localStorage.removeItem('userEmail');
-    window.location.href = '/login';
-  }
-
   document.getElementById('logoutBtn').addEventListener('click', logout);
-
-  function authHeaders() {
-    return { 'Authorization': 'Bearer ' + token };
-  }
-
-  function handleAuthError(status) {
-    if (status === 401) {
-      logout();
-      return true;
-    }
-    return false;
-  }
 
   const storedName = localStorage.getItem('userName');
   const storedEmail = localStorage.getItem('userEmail');
@@ -860,7 +920,92 @@
       .finally(() => { btn.disabled = false; });
   });
 
+  // ---------- Bildirimler ----------
+  function fmtBellTime(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    const now = Date.now();
+    const diff = now - d.getTime();
+    if (diff < 60 * 1000) return 'az önce';
+    if (diff < 60 * 60 * 1000) return Math.floor(diff / 60000) + ' dk önce';
+    if (diff < 24 * 60 * 60 * 1000) return Math.floor(diff / 3600000) + ' saat önce';
+    return String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + d.getFullYear();
+  }
+
+  function loadNotifications() {
+    api('/api/notifications?limit=20', { method: 'GET' })
+      .then(({ status, body }) => {
+        if (handleAuthError(status)) return;
+        const list = body.notifications || [];
+        const unread = body.unread || 0;
+        const badge = document.getElementById('bellBadge');
+        if (unread > 0) {
+          badge.textContent = unread > 9 ? '9+' : unread;
+          badge.style.display = 'flex';
+        } else {
+          badge.style.display = 'none';
+        }
+        const wrap = document.getElementById('bellList');
+        if (!list.length) {
+          wrap.innerHTML = '<div class="empty-note">Bildirim yok.</div>';
+          return;
+        }
+        wrap.innerHTML = list.map(n => {
+          const cls = n.read ? '' : 'unread';
+          const sev = n.severity === 'warning' ? 'warning' : 'info';
+          return '<div class="bell-item ' + cls + ' ' + sev + '" data-id="' + n._id + '">' +
+            '<span class="bell-dot"></span>' +
+            '<div style="flex:1;min-width:0;">' +
+              '<div class="bell-title">' + escapeHtml(n.title || n.type) + '</div>' +
+              '<div class="bell-msg">' + escapeHtml(n.message || '') + '</div>' +
+              '<div class="bell-time">' + fmtBellTime(n.created_at) + '</div>' +
+            '</div>' +
+            '<button type="button" class="bell-clear" title="Okundu işaretle">×</button>' +
+          '</div>';
+        }).join('');
+        wrap.querySelectorAll('.bell-item').forEach(item => {
+          item.addEventListener('click', (ev) => {
+            if (ev.target.classList.contains('bell-clear')) {
+              api('/api/notifications/' + item.dataset.id, {
+                method: 'PATCH',
+                body: JSON.stringify({ read: true })
+              }).then(({ status }) => {
+                if (handleAuthError(status)) return;
+                loadNotifications();
+              });
+            }
+          });
+        });
+      })
+      .catch(() => {});
+  }
+
+  document.getElementById('bellBtn').addEventListener('click', () => {
+    const panel = document.getElementById('bellPanel');
+    panel.classList.toggle('open');
+    loadNotifications();
+  });
+
+  document.getElementById('bellReadAll').addEventListener('click', () => {
+    api('/api/notifications/read-all', {
+      method: 'POST',
+      body: JSON.stringify({})
+    }).then(({ status }) => {
+      if (handleAuthError(status)) return;
+      loadNotifications();
+    });
+  });
+
+  document.addEventListener('click', (ev) => {
+    const panel = document.getElementById('bellPanel');
+    if (panel.classList.contains('open') && !ev.target.closest('.bell-wrap')) {
+      panel.classList.remove('open');
+    }
+  });
+
   loadFarms().then(() => loadDevices());
+  loadNotifications();
+  setInterval(loadNotifications, 30000);
 </script>
 
 </body>

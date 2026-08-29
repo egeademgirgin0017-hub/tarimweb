@@ -12,6 +12,9 @@ function requireAuth() {
 }
 
 function logout() {
+  try {
+    navigator.sendBeacon('/api/authentication/logout', new Blob(['{}'], { type: 'application/json' }));
+  } catch (e) { /* sessiz geç */ }
   localStorage.removeItem('token');
   localStorage.removeItem('deviceId');
   localStorage.removeItem('userName');

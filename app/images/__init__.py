@@ -1,0 +1,85 @@
+"""Görsel (image) modülü.
+
+Tarla/parsel/cihaz fotoğraflarının GridFS üzerinde saklanmasını sağlar.
+İstek yükleme, listeleme ve bilgi alma uçlarını içerir.
+"""
+import io
+from datetime import UTC, datetime
+
+from flask import Blueprint, jsonify, request, send_file
+from gridfs import GridFS, NoFile
+
+from app.core.security import user_auth_required
+from app.database import db
+from app.utilities import parse_object_id
+
+images_bp = Blueprint("images", __name__, url_prefix="/api/images")
+fs = GridFS(db)
+
+
+def _as_json(doc, owner=None):
+    out = {
+        "image_id": str(doc._id),
+        "filename": doc.filename,
+        "content_type": doc.content_type,
+        "length": doc.length,
+        "upload_date": doc.upload_date.isoformat() + "Z",
+    }
+    if owner:
+        out["owner"] = owner
+    return out
+
+
+@images_bp.route("/upload", methods=["POST"])
+@user_auth_required
+def upload_image():
+    """Bir görsel yükler. multipart/form-data: file (zorunlu), label."""
+    file = request.files.get("file")
+    if not file or not file.filename:
+        return jsonify({"error": "file zorunludur"}), 400
+
+    label = (request.form.get("label") or "").strip()
+    filename = file.filename
+
+    metadata = {
+        "user_id": request.user_id,
+        "label": label or filename,
+        "uploaded_at": datetime.now(UTC).replace(tzinfo=None),
+    }
+
+    file_id = fs.put(file.stream, filename=filename, content_type=file.content_type or "application/octet-stream", metadata=metadata)
+    return jsonify({"message": "Görsel yüklendi", "image_id": str(file_id)}), 201
+
+
+@images_bp.route("", methods=["GET"])
+@user_auth_required
+def list_images():
+    """Kullanıcının yüklediği görsellerin bilgilerini listeler."""
+    items = []
+    for doc in fs.find({"metadata.user_id": request.user_id}).sort("upload_date", -1):
+        items.append(_as_json(doc, owner=request.user_id))
+    return jsonify({"count": len(items), "images": items}), 200
+
+
+@images_bp.route("/<image_id>", methods=["GET"])
+@user_auth_required
+def get_image(image_id):
+    """Kullanıcının görselini indirir."""
+    oid = parse_object_id(image_id)
+    if oid is None:
+        return jsonify({"error": "Görsel bulunamadı"}), 404
+    try:
+        doc = fs.get(oid)
+    except NoFile:
+        return jsonify({"error": "Görsel bulunamadı"}), 404
+
+    meta = doc.metadata or {}
+    if meta.get("user_id") != request.user_id:
+        return jsonify({"error": "Bu görsele erişim yetkiniz yok"}), 403
+
+    return send_file(
+        io.BytesIO(doc.read()),
+        mimetype=doc.content_type or "application/octet-stream",
+        download_name=doc.filename or "image",
+        as_attachment=False,
+    )
