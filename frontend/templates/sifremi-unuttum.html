@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TOPRAK — Şifremi Unuttum</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --p376:#8dc63f;
+    --p376-2:#9ed15a;
+    --p376-3:#7ab933;
+    --p376-4:#b3dd7f;
+    --p376-5:#6fa82a;
+    --field-700:#234030;
+    --field-500:#3a6b47;
+    --sprout-400:#7fb069;
+    --sprout-300:#9ecb85;
+    --wheat-300:#e8c468;
+    --wheat-400:#d9ad45;
+    --paper-0:#fbfaf5;
+    --paper-100:#f3f1e8;
+    --ink-900:#182a1f;
+    --ink-600:#4b5c50;
+    --ink-400:#7c8c80;
+    --err:#c1523c;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+
+  body{
+    min-height:100vh;
+    font-family:'Manrope', sans-serif;
+    color:var(--ink-900);
+    background:
+      radial-gradient(circle at 20% 20%, rgba(255,255,255,0.22), transparent 55%),
+      linear-gradient(-45deg,
+        var(--p376-4) 0%,
+        var(--p376-2) 20%,
+        var(--p376) 40%,
+        var(--p376-3) 60%,
+        var(--p376-5) 80%,
+        var(--p376-2) 100%);
+    background-size:100% 100%, 400% 400%;
+    animation:bgShift 14s ease-in-out infinite;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:32px 20px;
+    position:relative;
+    overflow-x:hidden;
+  }
+
+  @keyframes bgShift{
+    0%{background-position:20% 20%, 0% 50%;}
+    25%{background-position:20% 20%, 50% 80%;}
+    50%{background-position:20% 20%, 100% 50%;}
+    75%{background-position:20% 20%, 50% 20%;}
+    100%{background-position:20% 20%, 0% 50%;}
+  }
+
+  .furrows{
+    position:fixed;
+    inset:0;
+    z-index:0;
+    opacity:0.35;
+    pointer-events:none;
+    background-image: repeating-linear-gradient(
+      100deg,
+      transparent 0px,
+      transparent 46px,
+      rgba(40,75,15,0.10) 46px,
+      rgba(40,75,15,0.10) 48px
+    );
+    mask-image: radial-gradient(ellipse 80% 70% at 50% 30%, black 30%, transparent 85%);
+  }
+
+  .grain{
+    position:fixed;
+    inset:0;
+    z-index:0;
+    opacity:0.05;
+    pointer-events:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  .wrap{
+    position:relative;
+    z-index:1;
+    width:100%;
+    max-width:420px;
+  }
+
+  .card{
+    background:var(--paper-0);
+    border-radius:20px;
+    box-shadow:0 30px 60px -20px rgba(6,15,10,0.55), 0 2px 0 rgba(255,255,255,0.4) inset;
+    overflow:hidden;
+  }
+
+  @keyframes pulse{
+    0%,100%{ box-shadow:0 0 0 4px rgba(127,176,105,0.18); }
+    50%{ box-shadow:0 0 0 8px rgba(127,176,105,0.05); }
+  }
+
+  .form-side{
+    padding:44px 38px 36px;
+  }
+
+  .form-head{margin-bottom:26px;}
+
+  .brand-mark{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin-bottom:14px;
+  }
+  .brand-mark .dot{
+    width:8px;height:8px;border-radius:50%;
+    background:var(--sprout-400);
+    box-shadow:0 0 0 4px rgba(127,176,105,0.16);
+    animation:pulse 2.6s ease-in-out infinite;
+  }
+  .brand-mark span{
+    font-family:'Manrope';
+    font-size:11.5px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--field-500);
+    font-weight:700;
+  }
+
+  .back-link{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    font-size:12.5px;
+    font-weight:700;
+    color:var(--ink-400);
+    text-decoration:none;
+    margin-bottom:16px;
+    transition:color .15s ease;
+  }
+  .back-link:hover{color:var(--field-500);}
+
+  .form-head .eyebrow{
+    font-size:11.5px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    font-weight:700;
+    color:var(--field-500);
+  }
+  .form-head h2{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size:23px;
+    margin:6px 0 0;
+    color:var(--ink-900);
+  }
+  .form-head p{
+    font-size:13.5px;
+    color:var(--ink-400);
+    margin:8px 0 0;
+    line-height:1.55;
+  }
+
+  form{display:flex; flex-direction:column; gap:16px;}
+
+  .field{display:flex; flex-direction:column; gap:6px;}
+
+  .field label{
+    font-size:12.5px;
+    font-weight:700;
+    color:var(--ink-600);
+    letter-spacing:0.01em;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+  }
+  .field label .hint{
+    font-weight:500;
+    color:var(--ink-400);
+    font-size:11.5px;
+  }
+
+  .input-shell{position:relative; display:flex; align-items:center;}
+
+  input{
+    width:100%;
+    font-family:'Manrope';
+    font-size:14.5px;
+    color:var(--ink-900);
+    background:var(--paper-100);
+    border:1.5px solid transparent;
+    border-radius:10px;
+    padding:12px 14px;
+    outline:none;
+    transition:border-color .15s ease, background .15s ease, box-shadow .15s ease;
+    appearance:none;
+  }
+  input::placeholder{color:var(--ink-400);}
+  input:focus{
+    border-color:var(--sprout-400);
+    background:var(--paper-0);
+    box-shadow:0 0 0 4px rgba(127,176,105,0.16);
+  }
+  input.invalid{border-color:var(--err); background:#fdf2ef;}
+  input.valid{border-color:var(--sprout-400);}
+
+  .signal{
+    position:absolute;
+    right:13px;
+    width:8px;height:8px;
+    border-radius:50%;
+    background:var(--ink-400);
+    transition:background .2s ease, box-shadow .2s ease;
+  }
+  .signal.live{
+    background:var(--sprout-400);
+    box-shadow:0 0 0 4px rgba(127,176,105,0.18);
+    animation:pulse 2.2s ease-in-out infinite;
+  }
+
+  .msg{
+    font-size:12px;
+    min-height:15px;
+    color:var(--ink-400);
+    display:flex;
+    align-items:center;
+    gap:5px;
+  }
+  .msg.err{color:var(--err);}
+  .msg.ok{color:var(--field-500);}
+
+  .submit-btn{
+    margin-top:6px;
+    width:100%;
+    background:var(--field-700);
+    color:var(--paper-0);
+    border:none;
+    border-radius:10px;
+    padding:14px 18px;
+    font-family:'Manrope';
+    font-weight:700;
+    font-size:14.5px;
+    letter-spacing:0.01em;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    transition:background .15s ease, transform .1s ease;
+  }
+  .submit-btn:hover{background:var(--field-500);}
+  .submit-btn:active{transform:translateY(1px);}
+  .submit-btn:disabled{background:var(--ink-400); cursor:not-allowed;}
+  .submit-btn:focus-visible{outline:2px solid var(--wheat-300); outline-offset:2px;}
+
+  .below{
+    text-align:center;
+    font-size:13px;
+    color:var(--ink-400);
+    margin-top:18px;
+  }
+  .below a{color:var(--field-500); font-weight:700; text-decoration:none;}
+  .below a:hover{text-decoration:underline;}
+
+  /* Success step */
+  .success-icon{
+    width:56px; height:56px;
+    border-radius:50%;
+    background:rgba(127,176,105,0.16);
+    color:var(--field-500);
+    display:flex; align-items:center; justify-content:center;
+    margin-bottom:18px;
+  }
+
+  .destination-chip{
+    display:inline-flex;
+    align-items:center;
+    gap:7px;
+    background:var(--paper-100);
+    border-radius:999px;
+    padding:8px 14px;
+    font-family:'JetBrains Mono';
+    font-size:13px;
+    color:var(--field-700);
+    margin:14px 0 6px;
+  }
+
+  .resend-row{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:6px;
+    font-size:13px;
+    color:var(--ink-400);
+    margin-top:8px;
+  }
+  .resend-row button{
+    background:none; border:none; padding:0;
+    font-family:'Manrope'; font-size:13px; font-weight:700;
+    color:var(--field-500); cursor:pointer;
+  }
+  .resend-row button:disabled{color:var(--ink-400); cursor:not-allowed;}
+
+  .step{display:none;}
+  .step.visible{display:block;}
+
+  @media (prefers-reduced-motion: reduce){
+    .signal.live, .brand-mark .dot{animation:none;}
+    body{animation:none;}
+  }
+</style>
+</head>
+<body>
+
+<div class="furrows"></div>
+<div class="grain"></div>
+
+<div class="wrap">
+  <div class="card">
+    <div class="form-side">
+
+      <!-- Adım 1: telefon / gmail girişi -->
+      <div class="step visible" id="step1">
+        <a href="index.html" class="back-link">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+          Girişe dön
+        </a>
+        <div class="form-head">
+          <div class="brand-mark">
+            <span class="dot"></span>
+            <span>Saha bağlantısı aktif</span>
+          </div>
+          <div class="eyebrow">Şifremi Unuttum</div>
+          <h2>Şifrenizi sıfırlayın</h2>
+          <p>Hesabınıza kayıtlı telefon numaranızı veya Gmail adresinizi girin, yeni şifreniz oraya gönderilsin.</p>
+        </div>
+
+        <form id="resetForm" novalidate>
+          <div class="field">
+            <label for="contact">Telefon numarası veya Gmail <span class="hint" id="contactType"></span></label>
+            <div class="input-shell">
+              <input id="contact" name="contact" type="text" placeholder="0532 123 45 67 veya adiniz@gmail.com" autocomplete="tel email" required>
+              <span class="signal" id="contactSignal"></span>
+            </div>
+            <div class="msg" id="contactMsg"></div>
+          </div>
+
+          <button type="submit" class="submit-btn" id="sendBtn">
+            Şifreyi gönder
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+          </button>
+        </form>
+
+        <div class="below">Hesabınız yok mu? <a href="toprak-kayit-ekrani.html">Kayıt olun</a></div>
+      </div>
+
+      <!-- Adım 2: gönderim onayı -->
+      <div class="step" id="step2" style="text-align:center;">
+        <div class="success-icon" style="margin-left:auto; margin-right:auto;">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M20 6L9 17l-5-5"/></svg>
+        </div>
+        <div class="form-head" style="margin-bottom:8px;">
+          <div class="eyebrow">Gönderildi</div>
+          <h2>Yeni şifreniz iletildi</h2>
+          <p>Geçici şifreniz aşağıdaki adrese gönderildi. Giriş yaptıktan sonra şifrenizi değiştirmenizi öneririz.</p>
+        </div>
+        <div class="destination-chip" id="destChip">•••• •• •• 67</div>
+
+        <a href="index.html" class="submit-btn" style="text-decoration:none; margin-top:18px;">
+          Girişe dön
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </a>
+
+        <div class="resend-row">
+          Mesaj gelmedi mi?
+          <button type="button" id="resendBtn">Tekrar gönder</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+  const contactInput = document.getElementById('contact');
+  const contactSignal = document.getElementById('contactSignal');
+  const contactMsg = document.getElementById('contactMsg');
+  const contactType = document.getElementById('contactType');
+  const sendBtn = document.getElementById('sendBtn');
+
+  const phonePattern = /^(0)?5\d{2}\s?\d{3}\s?\d{2}\s?\d{2}$/;
+  const gmailPattern = /^[a-zA-Z0-9._%+-]+@gmail\.com$/;
+
+  function maskDestination(val){
+    if(val.includes('@')){
+      const [namePart, domain] = val.split('@');
+      const visible = namePart.slice(0, 2);
+      return `${visible}${'•'.repeat(Math.max(namePart.length - 2, 3))}@${domain}`;
+    }
+    const digits = val.replace(/\s/g, '');
+    return `${digits.slice(0,4)} ••• •• ${digits.slice(-2)}`;
+  }
+
+  contactInput.addEventListener('input', () => {
+    const val = contactInput.value.trim();
+    if(val === ''){
+      contactInput.classList.remove('valid','invalid');
+      contactSignal.classList.remove('live');
+      contactMsg.textContent = '';
+      contactMsg.className = 'msg';
+      contactType.textContent = '';
+      return;
+    }
+    const looksLikeEmail = val.includes('@');
+    let valid, label, errText;
+    if(looksLikeEmail){
+      valid = gmailPattern.test(val);
+      label = 'Gmail';
+      errText = 'Sadece @gmail.com uzantılı adresler kabul edilir';
+    } else {
+      valid = phonePattern.test(val);
+      label = 'Telefon';
+      errText = '05XX XXX XX XX formatında girin veya bir Gmail adresi yazın';
+    }
+    if(valid){
+      contactInput.classList.add('valid'); contactInput.classList.remove('invalid');
+      contactSignal.classList.add('live');
+      contactMsg.textContent = '';
+      contactMsg.className = 'msg';
+      contactType.textContent = label;
+    } else {
+      contactInput.classList.add('invalid'); contactInput.classList.remove('valid');
+      contactSignal.classList.remove('live');
+      contactMsg.textContent = errText;
+      contactMsg.className = 'msg err';
+      contactType.textContent = '';
+    }
+  });
+
+  document.getElementById('resetForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const val = contactInput.value.trim();
+    const valid = val.includes('@') ? gmailPattern.test(val) : phonePattern.test(val);
+    if(!valid){
+      contactMsg.textContent = 'Geçerli bir telefon numarası veya Gmail girin';
+      contactMsg.className = 'msg err';
+      contactInput.focus();
+      return;
+    }
+
+    sendBtn.disabled = true;
+    sendBtn.textContent = 'Gönderiliyor…';
+
+    // Gerçek gönderim burada backend'e bağlanır; şimdilik arayüz akışı simüle ediliyor
+    setTimeout(() => {
+      document.getElementById('destChip').textContent = maskDestination(val);
+      document.getElementById('step1').classList.remove('visible');
+      document.getElementById('step2').classList.add('visible');
+    }, 700);
+  });
+
+  document.getElementById('resendBtn').addEventListener('click', () => {
+    const btn = document.getElementById('resendBtn');
+    btn.disabled = true;
+    btn.textContent = 'Gönderildi ✓';
+    setTimeout(() => {
+      btn.disabled = false;
+      btn.textContent = 'Tekrar gönder';
+    }, 4000);
+  });
+</script>
+
+</body>
+</html>
