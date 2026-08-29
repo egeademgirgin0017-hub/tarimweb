@@ -5,7 +5,10 @@ from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from app.core.config import Config
 
-limiter = Limiter(key_func=get_remote_address)
+limiter = Limiter(
+    key_func=get_remote_address,
+    storage_uri=os.getenv("RATELIMIT_STORAGE_URI", "memory://"),
+)
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEMPLATE_DIR = os.path.join(BASE_DIR, "frontend", "templates")
@@ -19,10 +22,27 @@ def create_app():
         static_folder=STATIC_DIR,
     )
     app.config.from_object(Config)
-    CORS(app)
+    CORS(app, supports_credentials=True)
     limiter.init_app(app)
 
     app.config["JSON_AS_ASCII"] = False
+
+    @app.after_request
+    def apply_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; "
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+            "font-src 'self' https://fonts.gstatic.com; "
+            "script-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data:; "
+            "connect-src 'self'; "
+            "base-uri 'self'; form-action 'self'",
+        )
+        return response
 
     from app.users.routes import users_bp
     from app.authentication.routes import auth_bp
@@ -31,6 +51,13 @@ def create_app():
     from app.farms.routes import farms_bp
     from app.crops.routes import crops_bp
     from app.irrigation.routes import irrigation_bp
+    from app.fields import fields_bp
+    from app.analytics import analytics_bp
+    from app.notifications import notifications_bp
+    from app.images import images_bp
+    from app.api import register_error_handlers
+    from app.models import init_db_indexes
+
     app.register_blueprint(sensors_bp)
     app.register_blueprint(devices_bp)
     app.register_blueprint(users_bp)
@@ -38,6 +65,15 @@ def create_app():
     app.register_blueprint(farms_bp)
     app.register_blueprint(crops_bp)
     app.register_blueprint(irrigation_bp)
+    app.register_blueprint(fields_bp)
+    app.register_blueprint(analytics_bp)
+    app.register_blueprint(notifications_bp)
+    app.register_blueprint(images_bp)
+    register_error_handlers(app)
+    try:
+        init_db_indexes()
+    except Exception as exc:
+        app.logger.warning("İndeks oluşturulamadı: %s", exc)
 
     @app.route("/health")
     def health():
@@ -80,5 +116,9 @@ def create_app():
     @app.route("/ayarlar")
     def ayarlar_page():
         return render_template("ayarlar.html")
+
+    @app.route("/sifremi-unuttum")
+    def forgot_page():
+        return render_template("sifremi-unuttum.html")
 
     return app

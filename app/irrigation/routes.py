@@ -1,5 +1,5 @@
 from flask import Blueprint, request, jsonify
-from datetime import datetime
+from datetime import UTC, datetime
 from bson import ObjectId
 from bson.errors import InvalidId
 from app.database import db
@@ -58,7 +58,7 @@ def create_valve():
         "schedule": schedule,
         "status": status,
         "last_run": None,
-        "created_at": datetime.utcnow(),
+        "created_at": datetime.now(UTC).replace(tzinfo=None),
     }
     result = db.irrigation.insert_one(doc)
     return jsonify({"message": "Vana kaydedildi", "valve_id": str(result.inserted_id)}), 201
@@ -89,7 +89,7 @@ def update_valve(valve_id):
         status = str(data["status"]).strip().lower()
         if status in ("acik", "açık"):
             status = "açık"
-            updates["last_run"] = datetime.utcnow()
+            updates["last_run"] = datetime.now(UTC).replace(tzinfo=None)
         elif status in ("kapali", "kapalı"):
             status = "kapalı"
         elif status == "bekliyor":
@@ -103,6 +103,11 @@ def update_valve(valve_id):
     if updates:
         db.irrigation.update_one({"_id": oid}, {"$set": updates})
         valve.update(updates)
+
+    # Vana durumu değişimini bildirim servisine bildir
+    if "status" in updates and updates["status"] in ("açık", "kapalı"):
+        from app.services.notifications import record_irrigation_event
+        record_irrigation_event(request.user_id, valve, updates["status"])
 
     valve["_id"] = str(valve["_id"])
     for key, value in list(valve.items()):

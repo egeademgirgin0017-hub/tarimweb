@@ -1,0 +1,1 @@
+"""Sulama (irrigation) modülü."""

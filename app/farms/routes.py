@@ -1,5 +1,5 @@
 from flask import Blueprint, request, jsonify
-from datetime import datetime
+from datetime import UTC, datetime
 from bson import ObjectId
 from app.database import db
 from app.core.security import user_auth_required
@@ -28,7 +28,7 @@ def create_farm():
         "district": district,
         "latitude": latitude,
         "longitude": longitude,
-        "created_at": datetime.utcnow(),
+        "created_at": datetime.now(UTC).replace(tzinfo=None),
     }
 
     result = db.farms.insert_one(farm_doc)

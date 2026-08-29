@@ -29,9 +29,11 @@ def user_auth_required(f):
         auth_header = request.headers.get("Authorization", "")
 
         if not auth_header.startswith("Bearer "):
-            return jsonify({"error": "Yetkilendirme token'ı eksik"}), 401
-
-        token = auth_header.split(" ", 1)[1]
+            token = request.cookies.get(current_app.config.get("JWT_COOKIE_NAME", "token"))
+            if not token:
+                return jsonify({"error": "Yetkilendirme token'ı eksik"}), 401
+        else:
+            token = auth_header.split(" ", 1)[1]
 
         try:
             payload = jwt.decode(token, current_app.config["SECRET_KEY"], algorithms=["HS256"])

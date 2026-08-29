@@ -1,0 +1,39 @@
+# ------------------------------------------------------------------
+# TOPRAK — MongoDB + API geliştirme ortamı
+# Kullanım: docker compose -f docker/docker-compose.yml up -d
+# ------------------------------------------------------------------
+services:
+  mongo:
+    image: mongo:8.0
+    container_name: toprak-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: toprak-api
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      MONGO_URI: mongodb://mongo:27017/
+      MONGO_DB_NAME: tarim_web
+      SECRET_KEY: dev-secret-change-me
+    ports:
+      - "5000:5000"
+    volumes:
+      - ../frontend:/app/frontend
+
+volumes:
+  mongo_data:

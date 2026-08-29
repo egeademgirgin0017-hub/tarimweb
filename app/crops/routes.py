@@ -1,5 +1,5 @@
 from flask import Blueprint, request, jsonify
-from datetime import datetime
+from datetime import UTC, datetime
 from bson import ObjectId
 from bson.errors import InvalidId
 from app.database import db
@@ -53,7 +53,7 @@ def create_crop():
         "plant_date": plant_date,
         "harvest_date": harvest_date,
         "status": status,
-        "created_at": datetime.utcnow(),
+        "created_at": datetime.now(UTC).replace(tzinfo=None),
     }
     result = db.crops.insert_one(doc)
     return jsonify({"message": "Ekim planı kaydedildi", "crop_id": str(result.inserted_id)}), 201

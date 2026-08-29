@@ -1,0 +1,45 @@
+menu "TOPRAK Saha Sensörü"
+
+config TOPRAK_WIFI_SSID
+    string "WiFi SSID"
+    default "SSID"
+    help
+        Bağlanılacak WiFi ağının adı (SSID).
+
+config TOPRAK_WIFI_PASSWORD
+    string "WiFi Şifresi"
+    default ""
+    help
+        Bağlanılacak WiFi ağının şifresi.
+
+config TOPRAK_DEVICE_TOKEN
+    string "Cihaz Device Token"
+    default "device_token"
+    help
+        Sunucuda cihaz kaydı sırasında üretilen device-token değeri.
+        Bu değer /api/sensors/data isteklerinde device-token header'ı
+        olarak gönderilir.
+
+config TOPRAK_API_URL
+    string "API Adresi"
+    default "http://192.168.1.100:5000/api/sensors/data"
+    help
+        Sunucunun sensör verisi kabul ettiği tam URL.
+
+config TOPRAK_READ_INTERVAL_MS
+    int "Okuma Aralığı (ms)"
+    default 60000
+    range 5000 86400000
+    help
+        İki sensör okuması arasındaki bekleme süresi.
+
+config TOPRAK_DEEP_SLEEP
+    bool "Derin uyku kullan (pille çalışırken önerilir)"
+    default n
+    help
+        Açıkken ölçüm+iletim sonrası cihaz derin uykuya girer ve
+        CONFIG_TOPRAK_READ_INTERVAL_MS süresi sonunda uyanır. Pil ömrünü
+        ciddi şekilde uzatır ancak USB-JTAG monitör bağlantısı
+        uyku sırasında kopar.
+
+endmenu

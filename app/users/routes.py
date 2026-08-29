@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify
 from werkzeug.security import generate_password_hash
-from datetime import datetime
+from datetime import UTC, datetime
 from bson import ObjectId
 from bson.errors import InvalidId
 from app.database import db
@@ -50,7 +50,7 @@ def register():
         "password_hash": generate_password_hash(password),
         "role": "user",
         "settings": dict(DEFAULT_SETTINGS),
-        "created_at": datetime.utcnow(),
+        "created_at": datetime.now(UTC).replace(tzinfo=None),
         "last_login": None,
     }
 
