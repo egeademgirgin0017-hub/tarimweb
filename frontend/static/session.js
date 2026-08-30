@@ -24,11 +24,40 @@ function logout() {
 
 function handleAuthError(status) {
   if (status === 401) {
-    logout();
+    // Önce sessizce oturumu tazelemeyi dene; başarısızsa çıkışa zorla
+    refreshSession().then(ok => { if (!ok) logout(); });
     return true;
   }
   return false;
 }
+
+// Access token süresi dolduğunda refresh_token cookie'si ile sessiz yenileme
+let refreshingPromise = null;
+
+function refreshSession() {
+  if (!refreshingPromise) {
+    refreshingPromise = fetch('/api/authentication/refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+      credentials: 'same-origin'
+    })
+      .then(res => res.json().then(body => ({ status: res.status, body })))
+      .then(({ status, body }) => {
+        if (status === 200 && body.token) {
+          localStorage.setItem('token', body.token);
+          if (body.name) localStorage.setItem('userName', body.name);
+          if (body.email) localStorage.setItem('userEmail', body.email);
+          return true;
+        }
+        return false;
+      })
+      .catch(() => false)
+      .finally(() => { refreshingPromise = null; });
+  }
+  return refreshingPromise;
+}
+
 
 function applyUserChip() {
   const storedName = localStorage.getItem('userName');
@@ -64,8 +93,23 @@ function api(path, options) {
   );
   return fetch(path, Object.assign({}, opts, { headers })).then(res =>
     res.json().then(body => ({ status: res.status, body }))
-  );
+  ).then(result => {
+    // 401 → oturumu sessizce tazele ve isteği BİR kez tekrar dene
+    if (result.status !== 401) return result;
+    return refreshSession().then(ok => {
+      if (!ok) return result;
+      const retryHeaders = Object.assign(
+        { 'Content-Type': 'application/json' },
+        authHeaders(),
+        opts.headers || {}
+      );
+      return fetch(path, Object.assign({}, opts, { headers: retryHeaders })).then(res =>
+        res.json().then(body => ({ status: res.status, body }))
+      );
+    });
+  });
 }
+
 
 function escapeHtml(value) {
   return String(value == null ? '' : value)
