@@ -190,6 +190,28 @@ Detaylar: [mobile/README.md](mobile/README.md)
 
 ---
 
+## 🗄️ Yedekleme ve İzleme
+
+### MongoDB Yedeği (üretim)
+```bash
+bash scripts/backup_mongo.sh        # anlık yedek → backups/mongo_*.gz
+```
+Otomatikleştir (her gece 03:00, son 14 yedek tutulur):
+```bash
+crontab -e
+0 3 * * * cd /root/toprak && bash scripts/backup_mongo.sh >> backups/cron.log 2>&1
+```
+Geri yükleme: `gunzip -c backups/mongo_XXX.gz | docker exec -i toprak-mongo mongorestore --archive --nsInclude=tarim_web.*`
+
+Geliştirmede (Windows): `scripts\backup_mongo.bat`
+
+### Site Ayakta mı? (Ücretsiz İzleme)
+1. [UptimeRobot.com](https://uptimerobot.com) ücretsiz hesabı aç
+2. **Add Monitor → HTTP(s)** → URL: `http://<SUNUCU_IP>/health`
+3. Site düşerse e-posta/SMS uyarısı gelir (5 dakikalık kontrol aralığı)
+
+---
+
 ## ☁️ Ücretsiz Sunucu Kurulumu (Oracle Cloud Always Free)
 
 Platform **tamamen ücretsiz** altyapıyla binlerce kullanıcıyı kaldıracak

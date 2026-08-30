@@ -18,7 +18,11 @@ class Config:
     # JWT httpOnly cookie ayarları (üretimde SESSION_COOKIE_SECURE=true)
     SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true"
     JWT_COOKIE_NAME = os.getenv("JWT_COOKIE_NAME", "token")
-    
+    # JWT süreleri: access kısa ömürlü, refresh uzun (kullanıcı tekrar
+    # şifre girmeden oturumu tazeler → /api/authentication/refresh)
+    JWT_ACCESS_HOURS = int(os.getenv("JWT_ACCESS_HOURS", "2"))
+    JWT_REFRESH_DAYS = int(os.getenv("JWT_REFRESH_DAYS", "30"))
+
     # OpenWeatherMap API
     WEATHER_API_KEY = os.getenv("WEATHER_API_KEY", "")
     WEATHER_API_URL = "https://api.openweathermap.org/data/2.5"

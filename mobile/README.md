@@ -56,10 +56,12 @@ PWA, `http://192.168.x.x` gibi **LAN adresinden** kurulursa güvenli bağlam
 Seçenekler:
 
 1. **ngrok** (ücretsiz, hızlı):
-   ```bash
-   ngrok http 5000
+   ```bat
+   scripts\start_remote.bat
    ```
-   Verilen `https://xxxx.ngrok.io/mobile` adresini telefonda aç.
+   Link otomatik alınır, QR kodlu sayfa tarayıcıda açılır ve `LINK.txt`'e
+   yazılır. Verilen `https://xxxx.ngrok-free.dev/mobile` adresini telefonda aç.
+   (`.env`'e `NGROK_DOMAIN` eklersen link hiç değişmez.)
 
 2. **Tailscale / Cloudflare Tunnel** — daha kalıcı bir çözüm.
 

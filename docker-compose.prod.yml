@@ -9,6 +9,9 @@ services:
     image: mongo:8.0
     container_name: toprak-mongo
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-toprak}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?MONGO_PASSWORD .env dosyasında olmalı}
@@ -27,6 +30,9 @@ services:
     image: redis:7-alpine
     container_name: toprak-redis
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
     command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
     volumes:
       - redis_data:/data
@@ -45,6 +51,9 @@ services:
       dockerfile: docker/Dockerfile
     container_name: toprak-api
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
     depends_on:
       mongo:
         condition: service_healthy
@@ -71,6 +80,9 @@ services:
     image: nginx:1.27-alpine
     container_name: toprak-nginx
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
     depends_on:
       api:
         condition: service_healthy
