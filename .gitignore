@@ -7,5 +7,10 @@ token.txt
 *.pyc
 .pytest_cache/
 
+# ngrok link yayincisi uretimleri (makineye ozel, commit'lenmez)
+LINK.txt
+link.html
+link_qr.png
+
 # Çevre değişkenleri ve sırlar (sakla: .env.example kopyalanarak kullanılır)
 .env

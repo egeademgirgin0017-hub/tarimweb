@@ -21,20 +21,24 @@ timeout /t 3 /nobreak >nul
 curl -s -o nul -w "health=%%{http_code}" http://localhost:5000/health
 echo.
 
-echo [3/3] ngrok baslatiliyor (HTTPS link olusturuluyor)...
+echo [3/3] ngrok baslatiliyor ve link otomatik aliniyor...
 taskkill /f /im ngrok.exe >nul 2>&1
-start "TOPRAK-ngrok" /min cmd /c "ngrok http 5000 --log=stdout --response-header-add=ngrok-skip-browser-warning:1"
+.venv\Scripts\python.exe scripts\publish_link.py
+if errorlevel 1 (
+  echo       HATA: Link alinamadi! ngrok kurulu mu? ^(ngrok version^)
+  pause
+  exit /b 1
+)
 
 echo.
 echo ============================================================
-echo   TOPRAK Internet Linki asagida!
-echo   http://127.0.0.1:4040  = ngrok paneli (linki burada gor)
+echo   TOPRAK Internet Linki:  LINK.txt dosyasinda!
+echo   QR kodlu sayfa tarayicida acildi:  link.html
+echo   ngrok paneli:  http://127.0.0.1:4040
 echo ============================================================
 echo.
-echo   Telefonda mobil sayfa icin linkin sonuna /mobile ekleyin.
-echo   Ornek: https://XXXX.ngrok-free.dev/mobile
-echo.
-echo   Not: ngrok linki her baslatista DEGISIR. Kalici adres icin
-echo        VPS kurulumuna gecin (README: "Ucretsiz Sunucu Kurulumu").
+echo   Not: .env dosyasina NGROK_DOMAIN eklersen link ASLA
+echo        degismez (dashboard.ngrok.com ^> Cloud Edge ^> Domains,
+echo        ucretsiz sabit domain al).
 echo.
 pause
