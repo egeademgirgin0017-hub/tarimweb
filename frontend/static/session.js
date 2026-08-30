@@ -48,6 +48,13 @@ function bindLogout() {
   if (btn) btn.addEventListener('click', logout);
 }
 
+// PWA service worker kaydı (offline kabuk desteği) — sadece güvenli bağlamlarda
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => { /* sessiz geç */ });
+  });
+}
+
 function api(path, options) {
   const opts = options || {};
   const headers = Object.assign(

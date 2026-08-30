@@ -107,6 +107,33 @@ def test_irrigation_valve_and_notification(client):
     assert resp.status_code == 400
 
 
+def test_irrigation_valve_delete(client):
+    """Vana silme (DELETE) testi."""
+    headers, farm_id, device_token = full_setup(client)
+
+    # Vana oluştur
+    resp = client.post("/api/irrigation", json={
+        "name": "Vana Sil", "farm_id": farm_id, "schedule": "08:00"
+    }, headers=headers)
+    assert resp.status_code == 201
+    valve_id = resp.get_json()["valve_id"]
+
+    # Sil
+    resp = client.delete(f"/api/irrigation/{valve_id}", headers=headers)
+    assert resp.status_code == 200
+
+    # Silindikten sonra liste boş olmalı
+    resp = client.get("/api/irrigation", headers=headers)
+    assert resp.get_json()["count"] == 0
+
+
+def test_irrigation_valve_delete_not_found(client):
+    """Var olmayan vana silme testi."""
+    headers, farm_id, device_token = full_setup(client)
+    resp = client.delete("/api/irrigation/600000000000000000000000", headers=headers)
+    assert resp.status_code == 404
+
+
 def test_notifications_read_flow(client):
     headers, farm_id, device_token = full_setup(client)
 

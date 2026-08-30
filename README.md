@@ -148,8 +148,13 @@ tarimplatform/
 │   ├── main.py                   # uygulama giriş noktası
 │   └── __init__.py               # app factory
 ├── frontend/
-│   ├── static/                   # CSS, JS, görseller
+│   ├── static/                   # CSS, JS, görseller, PWA ikonları
 │   └── templates/                # HTML şablonlar
+├── mobile/                       # 📱 PWA mobil uygulama (manifest + service worker)
+│   ├── index.html                # Mobil ana sayfa
+│   ├── manifest.json             # PWA manifest
+│   ├── sw.js                     # Service worker (offline cache)
+│   └── icons/                    # PWA ikonları (192/512)
 ├── esp32-s3/                     # ESP32 firmware
 ├── scripts/                      # yardımcı betikler
 ├── tests/                        # pytest testleri
@@ -157,6 +162,22 @@ tarimplatform/
 ├── Dockerfile
 └── requirements.txt
 ```
+
+---
+
+## 📱 Mobil (PWA) Kullanım
+
+Platform, `mobile/` klasöründeki **Progressive Web App** sayesinde telefonda
+uygulama gibi çalışır:
+
+1. Backend'i başlat: `python -m app.main` (sunucu `0.0.0.0:5000` — LAN açık)
+2. Bilgisayarın IP'sini bul: `ipconfig` → ör. `192.168.1.25`
+3. Telefonda aynı Wi-Fi'ye bağlan ve `http://192.168.1.25:5000/mobile` adresini aç
+4. Tarayıcı menüsünden **"Ana ekrana ekle / Uygulamayı yükle"** diyerek kur
+
+> ⚠️ HTTPS gerektiren tarayıcılar için `ngrok http 5000` (bkz. `mobile/README.md`).
+
+Detaylar: [mobile/README.md](mobile/README.md)
 
 ---
 

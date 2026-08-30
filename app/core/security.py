@@ -4,6 +4,14 @@ import jwt
 from app.database import db
 
 
+def decode_token(token):
+    """JWT token'ı çözer ve payload döndürür, geçersizse None."""
+    try:
+        return jwt.decode(token, current_app.config["SECRET_KEY"], algorithms=["HS256"])
+    except (jwt.ExpiredSignatureError, jwt.InvalidTokenError):
+        return None
+
+
 def verify_device_token():
     """Header'dan device-token'ı okuyup kayıtlı cihazı döndürür, yoksa None."""
     token = request.headers.get("device-token")

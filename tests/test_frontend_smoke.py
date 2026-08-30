@@ -8,6 +8,7 @@ from pathlib import Path
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "frontend" / "templates"
 SESSION_JS = Path(__file__).resolve().parents[1] / "frontend" / "static" / "session.js"
+MOBILE_DIR = Path(__file__).resolve().parents[1] / "mobile"
 
 # Oturum sayfaları: bu sayfalar session.js içermeli ve ortak fonksiyonları kendileri
 # tanımlamaktansa session.js'ten almalı.
@@ -74,3 +75,52 @@ def test_api_calls_match_backend_routes():
     for path in ("/api/devices", "/api/farms", "/api/sensors/simulate", "/api/notifications",
                  "/api/authentication/login"):
         assert path in page or path in _read("login.html"), f"API yolu eksik: {path}"
+
+
+def test_mobile_pwa_files_exist():
+    """PWA dosyaları ve ikonlar mevcut olmalı."""
+    assert (MOBILE_DIR / "manifest.json").exists()
+    assert (MOBILE_DIR / "sw.js").exists()
+    assert (MOBILE_DIR / "index.html").exists()
+    # Service worker ve manifest içerik işaretçileri
+    manifest = (MOBILE_DIR / "manifest.json").read_text(encoding="utf-8")
+    assert "TOPRAK" in manifest or "toprak" in manifest.lower()
+    assert "icon-192.png" in manifest and "icon-512.png" in manifest
+    sw = (MOBILE_DIR / "sw.js").read_text(encoding="utf-8")
+    assert "CACHE_NAME" in sw
+    assert "addEventListener" in sw
+
+
+def test_mobile_page_has_pwa_meta():
+    """Mobil ana sayfa PWA meta etiketlerini ve kilidi içermeli."""
+    page = (MOBILE_DIR / "index.html").read_text(encoding="utf-8")
+    assert 'rel="manifest"' in page
+    assert 'name="theme-color"' in page
+    assert "beforeinstallprompt" in page
+    assert "serviceWorker" in page
+    # Tüm bölümlere menü linkleri
+    for href in ("/login", "/register", "/dashboard", "/cihazlar",
+                 "/ekim-plani", "/sulama", "/ayarlar", "/sifremi-unuttum"):
+        assert href in page, f"Mobil menü eksik: {href}"
+
+
+def test_pwa_routes_served(client):
+    """Flask uygulaması PWA uçlarını servis etmeli."""
+    resp = client.get("/mobile")
+    assert resp.status_code == 200
+    assert b"TOPRAK" in resp.data or b"toprak" in resp.data.lower()
+
+    resp = client.get("/manifest.json")
+    assert resp.status_code == 200
+    body = resp.get_json()
+    assert body["name"] == "TOPRAK — Akıllı Tarım"
+    assert body["start_url"] == "/mobile"
+    assert body["icons"][0]["src"] == "/static/icons/icon-192.png"
+
+    resp = client.get("/sw.js")
+    assert resp.status_code == 200
+    assert b"CACHE_NAME" in resp.data
+
+    resp = client.get("/static/icons/icon-192.png")
+    assert resp.status_code == 200
+    assert resp.mimetype == "image/png"

@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>TOPRAK — Mobil</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#8dc63f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="TOPRAK">
+<link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+<link rel="icon" type="image/png" href="/static/icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --p376:#8dc63f;
+    --p376-2:#9ed15a;
+    --p376-3:#7ab933;
+    --p376-4:#b3dd7f;
+    --p376-5:#6fa82a;
+    --field-800:#1c3526;
+    --field-700:#234030;
+    --field-500:#3a6b47;
+    --sprout-400:#7fb069;
+    --wheat-300:#e8c468;
+    --paper-0:#fbfaf5;
+    --paper-100:#f3f1e8;
+    --paper-200:#ece8da;
+    --ink-900:#182a1f;
+    --ink-600:#4b5c50;
+    --ink-400:#7c8c80;
+    --err:#c1523c;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    min-height:100vh;
+    font-family:'Manrope',sans-serif;
+    color:var(--ink-900);
+    background:
+      radial-gradient(ellipse 70% 50% at 85% -10%, rgba(255,255,255,0.25), transparent 60%),
+      linear-gradient(160deg, var(--paper-200) 0%, #dcead0 45%, var(--paper-200) 100%);
+    display:flex;
+    flex-direction:column;
+  }
+
+  header{
+    position:sticky;top:0;z-index:5;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:calc(12px + env(safe-area-inset-top)) 18px 12px;
+    background:rgba(251,250,245,0.8);
+    backdrop-filter:blur(10px);
+    border-bottom:1px solid rgba(35,64,48,0.08);
+  }
+  .logo{display:flex;align-items:center;gap:9px;}
+  .logo-mark{
+    width:32px;height:32px;border-radius:9px;
+    background:linear-gradient(135deg,var(--p376-2),var(--p376-5));
+    display:flex;align-items:center;justify-content:center;
+    color:var(--paper-0);font-size:17px;flex:none;
+  }
+  .logo span{font-family:'Fraunces',serif;font-weight:600;font-size:19px;letter-spacing:-0.01em;}
+  .install-btn{
+    border:1px solid var(--p376-3);background:var(--p376);color:#fff;
+    font-weight:700;font-size:12.5px;padding:8px 14px;border-radius:20px;cursor:pointer;
+  }
+  .install-btn.hidden{display:none;}
+
+  main{
+    flex:1;width:100%;max-width:560px;margin:0 auto;
+    padding:18px 16px calc(24px + env(safe-area-inset-bottom));
+    display:flex;flex-direction:column;gap:16px;
+  }
+
+  .hello{display:flex;flex-direction:column;gap:4px;}
+  .hello h1{margin:0;font-family:'Fraunces',serif;font-size:26px;font-weight:600;color:var(--field-800);}
+  .hello p{margin:0;font-size:13.5px;color:var(--ink-600);}
+
+  .session-card{
+    background:var(--paper-0);border-radius:16px;padding:16px;
+    box-shadow:0 10px 24px -14px rgba(6,15,10,0.35);
+  }
+  .session-card h2{margin:0 0 10px;font-size:15px;font-weight:800;color:var(--field-700);}
+  .tokens{
+    display:grid;grid-template-columns:1fr 1fr;gap:10px;
+  }
+  .token-box{
+    background:var(--paper-100);border-radius:10px;padding:10px 12px;
+  }
+  .token-box label{display:block;font-size:11px;font-weight:700;color:var(--ink-400);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px;}
+  .token-box code{
+    font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--ink-900);
+    word-break:break-all;display:block;max-height:52px;overflow:hidden;
+  }
+  .token-box small{display:block;font-size:10.5px;color:var(--err);margin-top:4px;}
+
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;}
+  .tile{
+    display:flex;flex-direction:column;gap:10px;
+    background:var(--paper-0);border-radius:16px;padding:16px;
+    text-decoration:none;color:var(--ink-900);
+    box-shadow:0 10px 24px -14px rgba(6,15,10,0.35);
+    transition:transform .12s ease;
+  }
+  .tile:active{transform:scale(0.97);}
+  .tile .emoji{
+    width:42px;height:42px;border-radius:12px;font-size:22px;
+    background:linear-gradient(135deg,var(--p376-4),var(--p376-2));
+    display:flex;align-items:center;justify-content:center;
+  }
+  .tile strong{font-size:15px;font-weight:800;}
+  .tile small{font-size:12px;color:var(--ink-600);line-height:1.4;}
+  .tile .badge{
+    margin-top:auto;font-size:11px;font-weight:700;color:var(--field-500);
+    background:rgba(141,198,63,0.15);padding:4px 10px;border-radius:20px;align-self:flex-start;
+  }
+
+  .logout-btn{
+    border:1px solid rgba(193,82,60,0.35);background:transparent;color:var(--err);
+    font-weight:700;font-size:14px;padding:12px;border-radius:12px;cursor:pointer;
+  }
+
+  footer{text-align:center;font-size:11px;color:var(--ink-400);padding:14px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-mark">🌱</div>
+    <span>TOPRAK</span>
+  </div>
+  <button id="installBtn" class="install-btn hidden">📲 Uygulamayı kur</button>
+</header>
+
+<main>
+  <div class="hello">
+    <h1>Merhaba 👋</h1>
+    <p id="greeting">Mobil panel — aşağıdan bir bölüm seç.</p>
+  </div>
+
+  <div class="session-card" id="sessionCard" hidden>
+    <h2>Oturum ve Cihaz</h2>
+    <div class="tokens">
+      <div class="token-box">
+        <label>JWT Token</label>
+        <code id="tokenPreview">—</code>
+        <small>24 saat geçerli, localStorage'da saklanır</small>
+      </div>
+      <div class="token-box">
+        <label>Device ID</label>
+        <code id="devicePreview">—</code>
+        <small>Seçili cihazın kimliği</small>
+      </div>
+    </div>
+  </div>
+
+  <nav class="grid">
+    <a class="tile" href="/login">
+      <div class="emoji">🔑</div>
+      <strong>Giriş</strong>
+      <small>Mevcut hesabınla oturum aç</small>
+      <span class="badge">Login</span>
+    </a>
+    <a class="tile" href="/register">
+      <div class="emoji">📝</div>
+      <strong>Kayıt</strong>
+      <small>Yeni cihaz kullanıcısı oluştur</small>
+      <span class="badge">Register</span>
+    </a>
+    <a class="tile" href="/dashboard">
+      <div class="emoji">📊</div>
+      <strong>Panel</strong>
+      <small>Sensör verileri, grafikler ve özet</small>
+      <span class="badge">Dashboard</span>
+    </a>
+    <a class="tile" href="/cihazlar">
+      <div class="emoji">📡</div>
+      <strong>Cihazlar</strong>
+      <small>Cihaz ekle, token gör, durum takip et</small>
+      <span class="badge">Cihazlar</span>
+    </a>
+    <a class="tile" href="/ekim-plani">
+      <div class="emoji">🌾</div>
+      <strong>Ekim Planı</strong>
+      <small>Ürün ve hasat takvimi</small>
+      <span class="badge">Ekim</span>
+    </a>
+    <a class="tile" href="/sulama">
+      <div class="emoji">💧</div>
+      <strong>Sulama</strong>
+      <small>Vanaları aç / kapat</small>
+      <span class="badge">Sulama</span>
+    </a>
+    <a class="tile" href="/ayarlar">
+      <div class="emoji">⚙️</div>
+      <strong>Ayarlar</strong>
+      <small>Profil ve bildirim tercihleri</small>
+      <span class="badge">Ayarlar</span>
+    </a>
+    <a class="tile" href="/sifremi-unuttum">
+      <div class="emoji">🛠️</div>
+      <strong>Şifre Sıfırla</strong>
+      <small>Parolanı yenile</small>
+      <span class="badge">Yardım</span>
+    </a>
+  </nav>
+
+  <button id="logoutBtn" class="logout-btn">Çıkış yap</button>
+</main>
+
+<footer>TOPRAK — Akıllı Tarım İzleme Platformu</footer>
+
+<script>
+  // ---------- Oturum bilgileri ----------
+  const token = localStorage.getItem('token');
+  const userName = localStorage.getItem('userName');
+  const deviceId = localStorage.getItem('deviceId');
+
+  if (token) {
+    document.getElementById('greeting').textContent =
+      (userName ? userName + ', ' : '') + 'mobil panel — aşağıdan bir bölüm seç.';
+    document.getElementById('sessionCard').hidden = false;
+    document.getElementById('tokenPreview').textContent =
+      token.length > 40 ? token.slice(0, 40) + '…' : token;
+    document.getElementById('devicePreview').textContent = deviceId || '(cihaz seçilmedi)';
+  }
+
+  const logoutBtn = document.getElementById('logoutBtn');
+  logoutBtn.addEventListener('click', () => {
+    try { navigator.sendBeacon('/api/authentication/logout', new Blob(['{}'], { type: 'application/json' })); } catch (e) {}
+    localStorage.removeItem('token');
+    localStorage.removeItem('deviceId');
+    localStorage.removeItem('userName');
+    localStorage.removeItem('userEmail');
+    window.location.href = '/login';
+  });
+
+  // ---------- PWA install ("Ana ekrana ekle") ----------
+  let deferredPrompt = null;
+  const installBtn = document.getElementById('installBtn');
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    installBtn.classList.remove('hidden');
+  });
+  installBtn.addEventListener('click', async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    installBtn.classList.add('hidden');
+  });
+
+  // ---------- Service worker kaydı ----------
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+</script>
+</body>
+</html>

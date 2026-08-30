@@ -1,6 +1,8 @@
 from flask import Blueprint, request, jsonify
 from datetime import UTC, datetime
 import secrets
+from bson import ObjectId
+from bson.errors import InvalidId
 from app.database import db
 from app.core.security import user_auth_required
 
@@ -67,3 +69,75 @@ def list_devices():
         d["last_temperature"] = last.get("temperature") if last else None
 
     return jsonify({"count": len(devices), "devices": devices}), 200
+
+
+@devices_bp.route("/<device_id>", methods=["GET"])
+@user_auth_required
+def get_device(device_id):
+    try:
+        oid = ObjectId(device_id)
+    except (InvalidId, TypeError):
+        return jsonify({"error": "Cihaz bulunamadı"}), 404
+
+    device = db.devices.find_one({"_id": oid, "user_id": request.user_id})
+    if not device:
+        return jsonify({"error": "Cihaz bulunamadı"}), 404
+
+    device["_id"] = str(device["_id"])
+    device.pop("device_token", None)
+    if device.get("last_seen"):
+        device["last_seen"] = device["last_seen"].isoformat() + "Z"
+    if device.get("created_at"):
+        device["created_at"] = device["created_at"].isoformat() + "Z"
+    return jsonify(device), 200
+
+
+@devices_bp.route("/<device_id>", methods=["PATCH"])
+@user_auth_required
+def update_device(device_id):
+    try:
+        oid = ObjectId(device_id)
+    except (InvalidId, TypeError):
+        return jsonify({"error": "Cihaz bulunamadı"}), 404
+
+    device = db.devices.find_one({"_id": oid, "user_id": request.user_id})
+    if not device:
+        return jsonify({"error": "Cihaz bulunamadı"}), 404
+
+    data = request.get_json(silent=True) or {}
+    updates = {}
+    if "device_name" in data:
+        updates["device_name"] = str(data["device_name"]).strip()
+    if "location" in data:
+        updates["location"] = str(data["location"]).strip() or None
+    if "farm_id" in data:
+        updates["farm_id"] = data.get("farm_id") or None
+    if "status" in data:
+        status = str(data["status"]).strip().lower()
+        if status in ("online", "offline"):
+            updates["status"] = status
+
+    if updates:
+        db.devices.update_one({"_id": oid}, {"$set": updates})
+        device.update(updates)
+
+    device["_id"] = str(device["_id"])
+    device.pop("device_token", None)
+    for key in ("last_seen", "created_at"):
+        if isinstance(device.get(key), datetime):
+            device[key] = device[key].isoformat() + "Z"
+    return jsonify(device), 200
+
+
+@devices_bp.route("/<device_id>", methods=["DELETE"])
+@user_auth_required
+def delete_device(device_id):
+    try:
+        oid = ObjectId(device_id)
+    except (InvalidId, TypeError):
+        return jsonify({"error": "Cihaz bulunamadı"}), 404
+
+    result = db.devices.delete_one({"_id": oid, "user_id": request.user_id})
+    if result.deleted_count == 0:
+        return jsonify({"error": "Cihaz bulunamadı"}), 404
+    return jsonify({"message": "Cihaz silindi"}), 200
