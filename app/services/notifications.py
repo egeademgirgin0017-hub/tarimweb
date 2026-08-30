@@ -4,7 +4,11 @@ Sensör okumaları kullanıcı ayarlarındaki (DEFAULT_SETTINGS) eşiklerle
 karşılaştırılarak bildirim oluşturur. Aynı eşik olayının kısa sürede
 tekrarlanmasını önlemek için bir pencere (cooldown) uygulanır.
 """
+import smtplib
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
 from datetime import UTC, datetime, timedelta
+from flask import current_app
 
 from bson import ObjectId
 
@@ -49,6 +53,45 @@ def _user_settings(user_id):
     return user.get("settings") or {}
 
 
+def send_email_notification(to_email, subject, message):
+    """E-posta bildirimi gönder."""
+    smtp_server = current_app.config.get("SMTP_SERVER", "smtp.gmail.com")
+    smtp_port = current_app.config.get("SMTP_PORT", 587)
+    smtp_username = current_app.config.get("SMTP_USERNAME", "")
+    smtp_password = current_app.config.get("SMTP_PASSWORD", "")
+    
+    if not smtp_username or not smtp_password:
+        return False
+    
+    try:
+        msg = MIMEMultipart()
+        msg["From"] = smtp_username
+        msg["To"] = to_email
+        msg["Subject"] = f"[Tarım Platformu] {subject}"
+        
+        html = f"""
+        <html>
+        <body style="font-family: Arial, sans-serif; padding: 20px;">
+            <div style="max-width: 500px; margin: 0 auto; background: #f9f9f9; border-radius: 10px; padding: 20px;">
+                <h2 style="color: #2e7d32;">🌾 Tarım Platformu</h2>
+                <p>{message}</p>
+                <hr style="border: 1px solid #ddd;">
+                <p style="color: #666; font-size: 12px;">Bu otomatik bir bildirimdir.</p>
+            </div>
+        </body>
+        </html>
+        """
+        msg.attach(MIMEText(html, "html"))
+        
+        server = smtplib.SMTP(smtp_server, smtp_port)
+        server.starttls()
+        server.login(smtp_username, smtp_password)
+        server.send_message(msg)
+        server.quit()
+        return True
+    except Exception as e:
+        current_app.logger.error(f"E-posta gönderme hatası: {e}")
+        return False
 def _setting_enabled(settings, key):
     return bool(settings.get(key, False))
 
@@ -67,7 +110,31 @@ def create_notification(user_id, ntype, device_id=None, farm_id=None, title=None
         "farm_id": farm_id,
         "created_at": datetime.now(UTC).replace(tzinfo=None),
     }
-    return db.notifications.insert_one(doc)
+    result = db.notifications.insert_one(doc)
+    
+    # WebSocket ile bildirim gönder
+    try:
+        from app.services.websocket import broadcast_notification
+        broadcast_notification(user_id, {
+            "id": str(result.inserted_id),
+            "type": ntype,
+            "title": doc["title"],
+            "message": doc["message"],
+            "severity": doc["severity"],
+            "created_at": doc["created_at"].isoformat()
+        })
+    except Exception:
+        pass
+    
+    # E-posta bildirimi gönder (önemli bildirimler için)
+    if severity == "warning" and current_app.config.get("ALERT_EMAIL"):
+        send_email_notification(
+            current_app.config["ALERT_EMAIL"],
+            doc["title"],
+            doc["message"]
+        )
+    
+    return result
 
 
 def _cooldown_passed(user_id, ntype, device_id):

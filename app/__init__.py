@@ -37,9 +37,9 @@ def create_app():
             "default-src 'self'; "
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
             "font-src 'self' https://fonts.gstatic.com; "
-            "script-src 'self' 'unsafe-inline'; "
+            "script-src 'self' 'unsafe-inline' https://cdn.socket.io https://cdn.jsdelivr.net; "
             "img-src 'self' data:; "
-            "connect-src 'self'; "
+            "connect-src 'self' ws: wss:; "
             "base-uri 'self'; form-action 'self'",
         )
         return response
@@ -55,7 +55,8 @@ def create_app():
     from app.analytics import analytics_bp
     from app.notifications import notifications_bp
     from app.images import images_bp
-    from app.api import register_error_handlers
+    from app.weather import weather_bp
+    from app.api import register_error_handlers, register_docs_routes
     from app.models import init_db_indexes
 
     app.register_blueprint(sensors_bp)
@@ -69,7 +70,14 @@ def create_app():
     app.register_blueprint(analytics_bp)
     app.register_blueprint(notifications_bp)
     app.register_blueprint(images_bp)
+    app.register_blueprint(weather_bp)
     register_error_handlers(app)
+    register_docs_routes(app)
+    
+    # WebSocket başlat
+    from app.services.websocket import init_socketio
+    socketio = init_socketio(app)
+    
     try:
         init_db_indexes()
     except Exception as exc:
@@ -83,7 +91,7 @@ def create_app():
             mongo_status = "connected"
         except Exception as e:
             mongo_status = f"error: {str(e)}"
-        return {"status": "ok", "mongo": mongo_status}
+        return {"status": "ok", "mongo": mongo_status, "websocket": True}
 
     @app.route("/")
     def index():
