@@ -157,9 +157,18 @@ tarimplatform/
 │   └── icons/                    # PWA ikonları (192/512)
 ├── esp32-s3/                     # ESP32 firmware
 ├── scripts/                      # yardımcı betikler
+│   ├── server_setup.sh           # VPS tek komut kurulum (Docker + firewall)
+│   ├── start_remote.bat          # ngrok ile internete aç (hızlı test)
+│   ├── seed_demo.py              # demo veri
+│   └── generate_pwa_icons.py     # PWA ikon üretici
 ├── tests/                        # pytest testleri
-├── docker-compose.yml
-├── Dockerfile
+├── docker/                       # Docker yapılandırmaları
+│   ├── Dockerfile                # tek API imajı (geliştirme + üretim)
+│   ├── gunicorn.conf.py          # üretim WSGI ayarları (eventlet worker)
+│   └── nginx.conf                # reverse proxy (WebSocket + gzip + cache)
+├── docker-compose.yml            # geliştirme ortamı (Mongo + API + mongo-express)
+├── docker-compose.prod.yml       # üretim ortamı (Nginx + Redis + şifreli Mongo)
+├── wsgi.py                       # WSGI giriş noktası (gunicorn: wsgi:app)
 └── requirements.txt
 ```
 
@@ -178,6 +187,89 @@ uygulama gibi çalışır:
 > ⚠️ HTTPS gerektiren tarayıcılar için `ngrok http 5000` (bkz. `mobile/README.md`).
 
 Detaylar: [mobile/README.md](mobile/README.md)
+
+---
+
+## ☁️ Ücretsiz Sunucu Kurulumu (Oracle Cloud Always Free)
+
+Platform **tamamen ücretsiz** altyapıyla binlerce kullanıcıyı kaldıracak
+şekilde kuruluabilir. Mimari:
+
+```
+Kullanıcılar → Nginx (:80) → Gunicorn (eventlet, çoklu worker)
+                                 ├── MongoDB  (dışa kapalı + şifreli)
+                                 └── Redis    (WebSocket kuyruk + rate-limit)
+```
+
+### 1. Oracle Cloud hesabı (Always Free)
+
+1. https://cloud.oracle.com → **"Start for free"** ile kaydol (kart doğrulaması ister ama **ücret çekilmez**, Always Free kalıcıdır).
+2. Konsolda: **Compute → Instances → Create Instance**
+   - **Shape:** `Ampere A1 (ARM)` — **4 OCPU + 24 GB RAM** seçilebilir (Always Free limiti).
+   - **OS:** Ubuntu 22.04+
+   - SSH anahtarını ekle, **Public IP**'yi not et.
+3. **Networking → Security List** → Inbound Rule ekle: kaynak `0.0.0.0/0`, port `80` (ve `443`).
+
+### 2. Sunucu kurulumu (tek komut)
+
+```bash
+ssh ubuntu@<SUNUCU_IP>
+git clone <REPO_URL> ~/toprak
+cd ~/toprak
+bash scripts/server_setup.sh          # Docker + firewall + swap otomatik
+```
+
+### 3. Ortam değişkenleri
+
+```bash
+cp .env.example .env
+nano .env
+```
+
+Zorunlu alanlar:
+
+```env
+SECRET_KEY=<python3 -c "import secrets; print(secrets.token_hex(32))">
+MONGO_USER=toprak
+MONGO_PASSWORD=<güçlü-bir-şifre>
+GUNICORN_WORKERS=9        # 4 vCPU için önerilen: 9 (cpu*2+1)
+```
+
+### 4. Başlatma
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --build
+curl http://localhost/health        # {"status":"ok",...} beklenir
+```
+
+Tarayıcıdan `http://<SUNUCU_IP>` ile erişilir — mobil için `/mobile`.
+Logları izlemek için: `docker compose -f docker-compose.prod.yml logs -f api`
+
+### 5. Kapasite notu (binlerce kullanıcı)
+
+| Bileşen | Ayar | Neden |
+|---------|------|-------|
+| Gunicorn | eventlet worker, 9 process | Her worker binlerce eşzamanlı WebSocket bağlantısı kaldırır |
+| Redis | Socket.IO mesaj kuyruğu (`/0`) | Çoklu worker'da `sensor_update`/`notification` olayları tüm kullanıcılara iletilir |
+| Redis | Flask-Limiter deposu (`/1`) | Rate-limit sayaçları tüm worker'lar arasında paylaşılır |
+| Nginx | WebSocket upgrade + gzip + `limit_req` | Aynı anda binlerce bağlantı + bant genişliği koruması |
+| Mongo | root şifreli, portu dışa kapalı | Veritabanı sadece iç ağda |
+
+### 6. HTTPS (ücretsiz, önerilen)
+
+Alan adı alıp Cloudflare'in **ücretsiz planına** ekleyin; proxy (turuncu bulut)
+açıkken Nginx önünde otomatik HTTPS sağlanır. Alternatif: sunucuda
+`certbot` ile Let's Encrypt (ücretsiz).
+
+### 7. Güncelleme / yeniden başlatma
+
+```bash
+cd ~/toprak && git pull
+docker compose -f docker-compose.prod.yml up -d --build   # kesintisiz yeniden başlar
+docker compose -f docker-compose.prod.yml down            # durdur
+```
+
+> 💡 Sunucu yokken bile denemek: kendi PC'nizde `docker compose -f docker-compose.prod.yml up -d --build` → `http://localhost`.
 
 ---
 
@@ -248,6 +340,8 @@ Detaylar: [mobile/README.md](mobile/README.md)
 - [x] Docker Compose desteği
 - [x] pytest testleri
 - [x] Rate limiting ve güvenlik başlıkları
+- [x] Üretim sunucu kurulumu (Gunicorn + eventlet + Nginx + Redis)
+- [x] Oracle Cloud Always Free rehberi (ücretsiz, binlerce kullanıcı kapasitesi)
 
 ---
 

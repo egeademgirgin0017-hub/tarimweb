@@ -3,6 +3,7 @@ from flask import Flask, render_template, send_from_directory
 from flask_cors import CORS
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+from werkzeug.middleware.proxy_fix import ProxyFix
 from app.core.config import Config
 
 limiter = Limiter(
@@ -23,7 +24,20 @@ def create_app():
         static_folder=STATIC_DIR,
     )
     app.config.from_object(Config)
-    CORS(app, supports_credentials=True)
+
+    # Reverse proxy (Nginx) arkasında gerçek client IP'yi kullan →
+    # rate-limit ve loglar kullanıcı bazlı çalışır (aksi halde herkes
+    # nginx IP'sinden geliyor görünür ve liman herkesi birlikte kilitler)
+    if Config.TRUST_PROXY:
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
+
+    # CORS: CORS_ORIGINS verilmişse kısıtlı, yoksa geliştirme için açık
+    cors_origins = (
+        [o.strip() for o in Config.CORS_ORIGINS.split(",") if o.strip()]
+        if Config.CORS_ORIGINS
+        else "*"
+    )
+    CORS(app, supports_credentials=True, origins=cors_origins)
     limiter.init_app(app)
 
     app.config["JSON_AS_ASCII"] = False

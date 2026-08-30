@@ -1,4 +1,4 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, current_app
 from datetime import UTC, datetime, timedelta
 from bson import ObjectId
 from bson.errors import InvalidId
@@ -63,8 +63,10 @@ def send_sensor_data():
     try:
         from app.services.websocket import broadcast_sensor_data
         broadcast_sensor_data(device["user_id"], str(device["_id"]), reading)
-    except Exception:
-        pass
+    except Exception as exc:
+        # WebSocket yayını başarısız olsa da veri kaydedilmiş olur;
+        # ama hatayı yutmayalım, loglayalım
+        current_app.logger.warning("WebSocket yayın hatası: %s", exc)
 
     # Kullanıcı ayarlarındaki eşikleri değerlendir, bildirim üret
     from app.services.notifications import evaluate_reading

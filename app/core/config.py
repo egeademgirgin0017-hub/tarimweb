@@ -10,6 +10,11 @@ class Config:
     SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret-change-me")
     # Rate-limit depolaması: üretimde "redis://localhost:6379" kullanın
     RATELIMIT_STORAGE_URI = os.getenv("RATELIMIT_STORAGE_URI", "memory://")
+    # CORS: üretimde virgülle ayrılmış origin listesi verin
+    # (örn. "https://toprak.com,https://m.toprak.com"); boşsa tüm originler
+    CORS_ORIGINS = os.getenv("CORS_ORIGINS", "")
+    # Nginx gibi reverse proxy arkasında gerçek client IP'sine güven
+    TRUST_PROXY = os.getenv("TRUST_PROXY", "false").lower() == "true"
     # JWT httpOnly cookie ayarları (üretimde SESSION_COOKIE_SECURE=true)
     SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true"
     JWT_COOKIE_NAME = os.getenv("JWT_COOKIE_NAME", "token")
@@ -27,3 +32,6 @@ class Config:
     
     # WebSocket
     SOCKETIO_ASYNC_MODE = os.getenv("SOCKETIO_ASYNC_MODE", "threading")
+    # Çoklu worker ölçekleme için Redis mesaj kuyruğu (üretimde
+    # "redis://redis:6379/0"); boşsa tek süreç modu
+    SOCKETIO_MESSAGE_QUEUE = os.getenv("SOCKETIO_MESSAGE_QUEUE", "")
