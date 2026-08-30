@@ -15,6 +15,10 @@ import pytest  # noqa: E402
 from app import create_app  # noqa: E402
 from app.database import db  # noqa: E402
 
+# test_esp_workflow.py canlı sunucu gerektiren uçtan uca script'tir;
+# pytest tarafından test olarak toplanmamalıdır (elle çalıştırılır: python tests/test_esp_workflow.py)
+collect_ignore = ['test_esp_workflow.py']
+
 
 @pytest.fixture()
 def app():
@@ -41,11 +45,11 @@ def client(app):
     return app.test_client()
 
 
-def register_user(client):
+def register_user(client, email="test@ciftci.com"):
     """Yardımcı: eksiksiz bir kullanıcı kaydı."""
     resp = client.post("/api/users/register", json={
         "name": "Test Çiftçi",
-        "email": "test@ciftci.com",
+        "email": email,
         "password": "12345678",
         "city": "Konya",
     })

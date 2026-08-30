@@ -1,6 +1,7 @@
 from flask import Blueprint, request, jsonify
 from datetime import UTC, datetime
 from bson import ObjectId
+from bson.errors import InvalidId
 from app.database import db
 from app.core.security import user_auth_required
 
@@ -43,6 +44,8 @@ def list_farms():
 
     for f in farms:
         f["_id"] = str(f["_id"])
+        if isinstance(f.get("created_at"), datetime):
+            f["created_at"] = f["created_at"].isoformat() + "Z"
 
     return jsonify({"count": len(farms), "farms": farms}), 200
 
@@ -50,10 +53,72 @@ def list_farms():
 @farms_bp.route("/<farm_id>", methods=["GET"])
 @user_auth_required
 def get_farm(farm_id):
-    farm = db.farms.find_one({"_id": ObjectId(farm_id), "user_id": request.user_id})
+    try:
+        oid = ObjectId(farm_id)
+    except (InvalidId, TypeError):
+        return jsonify({"error": "Tarla bulunamadı"}), 404
+
+    farm = db.farms.find_one({"_id": oid, "user_id": request.user_id})
 
     if not farm:
         return jsonify({"error": "Tarla bulunamadı"}), 404
 
     farm["_id"] = str(farm["_id"])
+    if isinstance(farm.get("created_at"), datetime):
+        farm["created_at"] = farm["created_at"].isoformat() + "Z"
     return jsonify(farm), 200
+
+
+@farms_bp.route("/<farm_id>", methods=["PATCH"])
+@user_auth_required
+def update_farm(farm_id):
+    try:
+        oid = ObjectId(farm_id)
+    except (InvalidId, TypeError):
+        return jsonify({"error": "Tarla bulunamadı"}), 404
+
+    farm = db.farms.find_one({"_id": oid, "user_id": request.user_id})
+    if not farm:
+        return jsonify({"error": "Tarla bulunamadı"}), 404
+
+    data = request.get_json(silent=True) or {}
+    updates = {}
+    if "name" in data:
+        updates["name"] = str(data["name"]).strip()
+    if "city" in data:
+        updates["city"] = str(data["city"]).strip() or None
+    if "district" in data:
+        updates["district"] = str(data["district"]).strip() or None
+    if "latitude" in data:
+        try:
+            updates["latitude"] = float(data["latitude"])
+        except (TypeError, ValueError):
+            pass
+    if "longitude" in data:
+        try:
+            updates["longitude"] = float(data["longitude"])
+        except (TypeError, ValueError):
+            pass
+
+    if updates:
+        db.farms.update_one({"_id": oid}, {"$set": updates})
+        farm.update(updates)
+
+    farm["_id"] = str(farm["_id"])
+    if isinstance(farm.get("created_at"), datetime):
+        farm["created_at"] = farm["created_at"].isoformat() + "Z"
+    return jsonify(farm), 200
+
+
+@farms_bp.route("/<farm_id>", methods=["DELETE"])
+@user_auth_required
+def delete_farm(farm_id):
+    try:
+        oid = ObjectId(farm_id)
+    except (InvalidId, TypeError):
+        return jsonify({"error": "Tarla bulunamadı"}), 404
+
+    result = db.farms.delete_one({"_id": oid, "user_id": request.user_id})
+    if result.deleted_count == 0:
+        return jsonify({"error": "Tarla bulunamadı"}), 404
+    return jsonify({"message": "Tarla silindi"}), 200

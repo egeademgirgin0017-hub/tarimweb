@@ -64,3 +64,72 @@ def create_crop():
 def list_crops():
     crops = list(db.crops.find({"user_id": request.user_id}).sort("created_at", -1))
     return jsonify({"count": len(crops), "crops": [_as_json(c) for c in crops]}), 200
+
+
+@crops_bp.route("/<crop_id>", methods=["GET"])
+@user_auth_required
+def get_crop(crop_id):
+    try:
+        oid = ObjectId(crop_id)
+    except (InvalidId, TypeError):
+        return jsonify({"error": "Ekim planı bulunamadı"}), 404
+
+    crop = db.crops.find_one({"_id": oid, "user_id": request.user_id})
+    if not crop:
+        return jsonify({"error": "Ekim planı bulunamadı"}), 404
+    return jsonify(_as_json(crop)), 200
+
+
+@crops_bp.route("/<crop_id>", methods=["PATCH"])
+@user_auth_required
+def update_crop(crop_id):
+    try:
+        oid = ObjectId(crop_id)
+    except (InvalidId, TypeError):
+        return jsonify({"error": "Ekim planı bulunamadı"}), 404
+
+    crop = db.crops.find_one({"_id": oid, "user_id": request.user_id})
+    if not crop:
+        return jsonify({"error": "Ekim planı bulunamadı"}), 404
+
+    data = request.get_json(silent=True) or {}
+    updates = {}
+    if "crop_name" in data:
+        updates["crop_name"] = str(data["crop_name"]).strip()
+    if "plant_date" in data:
+        updates["plant_date"] = str(data["plant_date"]).strip() or None
+    if "harvest_date" in data:
+        updates["harvest_date"] = str(data["harvest_date"]).strip() or None
+    if "status" in data:
+        updates["status"] = str(data["status"]).strip()
+    if "farm_id" in data:
+        farm_id = data.get("farm_id") or None
+        if farm_id:
+            farm = _farm_owned(farm_id, request.user_id)
+            if not farm:
+                return jsonify({"error": "Tarla bulunamadı"}), 404
+            updates["farm_id"] = farm_id
+            updates["farm_name"] = farm.get("name")
+        else:
+            updates["farm_id"] = None
+            updates["farm_name"] = None
+
+    if updates:
+        db.crops.update_one({"_id": oid}, {"$set": updates})
+        crop.update(updates)
+
+    return jsonify(_as_json(crop)), 200
+
+
+@crops_bp.route("/<crop_id>", methods=["DELETE"])
+@user_auth_required
+def delete_crop(crop_id):
+    try:
+        oid = ObjectId(crop_id)
+    except (InvalidId, TypeError):
+        return jsonify({"error": "Ekim planı bulunamadı"}), 404
+
+    result = db.crops.delete_one({"_id": oid, "user_id": request.user_id})
+    if result.deleted_count == 0:
+        return jsonify({"error": "Ekim planı bulunamadı"}), 404
+    return jsonify({"message": "Ekim planı silindi"}), 200

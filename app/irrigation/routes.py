@@ -71,6 +71,20 @@ def list_valves():
     return jsonify({"count": len(valves), "valves": [_as_json(v) for v in valves]}), 200
 
 
+@irrigation_bp.route("/<valve_id>", methods=["GET"])
+@user_auth_required
+def get_valve(valve_id):
+    try:
+        oid = ObjectId(valve_id)
+    except (InvalidId, TypeError):
+        return jsonify({"error": "Vana bulunamadı"}), 404
+
+    valve = db.irrigation.find_one({"_id": oid, "user_id": request.user_id})
+    if not valve:
+        return jsonify({"error": "Vana bulunamadı"}), 404
+    return jsonify(_as_json(valve)), 200
+
+
 @irrigation_bp.route("/<valve_id>", methods=["PATCH"])
 @user_auth_required
 def update_valve(valve_id):
@@ -99,6 +113,8 @@ def update_valve(valve_id):
         updates["status"] = status
     if "schedule" in data:
         updates["schedule"] = (str(data["schedule"]).strip() or None)
+    if "name" in data:
+        updates["name"] = str(data["name"]).strip()
 
     if updates:
         db.irrigation.update_one({"_id": oid}, {"$set": updates})
@@ -114,3 +130,17 @@ def update_valve(valve_id):
         if isinstance(value, datetime):
             valve[key] = value.isoformat() + "Z"
     return jsonify(valve), 200
+
+
+@irrigation_bp.route("/<valve_id>", methods=["DELETE"])
+@user_auth_required
+def delete_valve(valve_id):
+    try:
+        oid = ObjectId(valve_id)
+    except (InvalidId, TypeError):
+        return jsonify({"error": "Vana bulunamadı"}), 404
+
+    result = db.irrigation.delete_one({"_id": oid, "user_id": request.user_id})
+    if result.deleted_count == 0:
+        return jsonify({"error": "Vana bulunamadı"}), 404
+    return jsonify({"message": "Vana silindi"}), 200

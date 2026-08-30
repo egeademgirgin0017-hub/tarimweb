@@ -1,5 +1,5 @@
 import os
-from flask import Flask, render_template
+from flask import Flask, render_template, send_from_directory
 from flask_cors import CORS
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -13,6 +13,7 @@ limiter = Limiter(
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEMPLATE_DIR = os.path.join(BASE_DIR, "frontend", "templates")
 STATIC_DIR = os.path.join(BASE_DIR, "frontend", "static")
+MOBILE_DIR = os.path.join(BASE_DIR, "mobile")
 
 
 def create_app():
@@ -128,5 +129,21 @@ def create_app():
     @app.route("/sifremi-unuttum")
     def forgot_page():
         return render_template("sifremi-unuttum.html")
+
+    # ---------- PWA (mobil) ----------
+    @app.route("/mobile")
+    def mobile_page():
+        """Mobil ana sayfa (PWA). Telefonlardan ana ekrana eklenebilir."""
+        return send_from_directory(MOBILE_DIR, "index.html")
+
+    @app.route("/manifest.json")
+    def pwa_manifest():
+        """PWA manifest — tarayıcıya uygulama bilgilerini verir."""
+        return send_from_directory(MOBILE_DIR, "manifest.json", mimetype="application/manifest+json")
+
+    @app.route("/sw.js")
+    def service_worker():
+        """Service worker — offline cache desteği."""
+        return send_from_directory(MOBILE_DIR, "sw.js", mimetype="application/javascript")
 
     return app

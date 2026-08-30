@@ -1,0 +1,26 @@
+{
+  "name": "TOPRAK — Akıllı Tarım",
+  "short_name": "TOPRAK",
+  "description": "ESP32-S3 sensörleriyle tarım alanlarını izleyen akıllı tarım platformu",
+  "start_url": "/mobile",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fbfaf5",
+  "theme_color": "#8dc63f",
+  "lang": "tr",
+  "icons": [
+    {
+      "src": "/static/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/static/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
