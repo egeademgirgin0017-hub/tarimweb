@@ -22,3 +22,5 @@ token.txt
 node_modules/
 .DS_Store
 docker/*.log
+generated/
+backups/
