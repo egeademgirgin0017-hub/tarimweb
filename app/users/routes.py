@@ -1,3 +1,5 @@
+import re
+
 from flask import Blueprint, request, jsonify
 from werkzeug.security import generate_password_hash
 from datetime import UTC, datetime
@@ -7,6 +9,9 @@ from app.database import db
 from app.core.security import user_auth_required
 
 users_bp = Blueprint("users", __name__, url_prefix="/api/users")
+
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+MIN_PASSWORD_LENGTH = 8
 
 DEFAULT_SETTINGS = {
     "alert_soil_low": True,
@@ -36,6 +41,19 @@ def register():
     email = data.get("email")
     password = data.get("password")
     city = data.get("city")
+
+
+    name = str(name).strip()
+    email = str(email).strip().lower()
+
+    if not (1 <= len(name) <= 80):
+        return jsonify({"error": "name 1-80 karakter olmalı"}), 400
+    if not EMAIL_RE.match(email) or len(email) > 254:
+        return jsonify({"error": "Geçerli bir email adresi girin"}), 400
+    if len(password) < MIN_PASSWORD_LENGTH:
+        return jsonify({
+            "error": f"Şifre en az {MIN_PASSWORD_LENGTH} karakter olmalı",
+        }), 400
 
     if not name or not email or not password:
         return jsonify({"error": "name, email ve password zorunludur"}), 400

@@ -1,5 +1,7 @@
 """Kullanıcı ve kimlik doğrulama uçlarının testleri."""
-from tests.conftest import register_user
+import io
+
+from tests.conftest import auth_headers, login_and_token, register_user
 
 
 def test_health_check(client):
@@ -14,6 +16,58 @@ def test_index_redirects_to_login_page(client):
     resp = client.get("/")
     assert resp.status_code == 200
     assert b"TOPRAK" in resp.data or b"toprak" in resp.data.lower()
+
+
+def test_register_validation(client):
+    """Kısa şifre ve geçersiz e-posta reddedilmeli."""
+    # 7 karakterlik şifre → 400
+    resp = client.post("/api/users/register", json={
+        "name": "Ali", "email": "kisa@sifre.com", "password": "1234567",
+    })
+    assert resp.status_code == 400
+    # Geçersiz e-posta → 400
+    resp = client.post("/api/users/register", json={
+        "name": "Ali", "email": "gecersiz-eposta", "password": "12345678",
+    })
+    assert resp.status_code == 400
+    # Büyük harfli e-posta normalize edilir → aynı email ile ikinci kayıt 409
+    r1 = client.post("/api/users/register", json={
+        "name": "Ali", "email": "Buyuk@Ciftci.COM", "password": "12345678",
+    })
+    assert r1.status_code == 201
+    r2 = client.post("/api/users/register", json={
+        "name": "Veli", "email": "buyuk@ciftci.com", "password": "12345678",
+    })
+    assert r2.status_code == 409
+
+
+def test_image_upload_validation(client):
+    """Resim yükleme kuralları: uzantı, içerik türü ve yetki."""
+    register_user(client)
+    token = login_and_token(client)
+    headers = auth_headers(token)
+
+    # Geçersiz uzantı (.html) → 400 (XSS engeli)
+    resp = client.post(
+        "/api/images/upload",
+        data={"file": (io.BytesIO(b"<h1>x</h1>"), "kotu.html")},
+        headers=headers,
+        content_type="multipart/form-data",
+    )
+    assert resp.status_code == 400
+
+    # image/ olmayan içerik türü → 400
+    resp = client.post(
+        "/api/images/upload",
+        data={"file": (io.BytesIO(b"txt"), "notlar.txt")},
+        headers=headers,
+        content_type="multipart/form-data",
+    )
+    assert resp.status_code == 400
+
+    # dosya yok → 400
+    resp = client.post("/api/images/upload", data={}, headers=headers)
+    assert resp.status_code == 400
 
 
 def test_register_and_login(client):

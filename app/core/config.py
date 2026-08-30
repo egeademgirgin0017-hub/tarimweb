@@ -22,6 +22,8 @@ class Config:
     # şifre girmeden oturumu tazeler → /api/authentication/refresh)
     JWT_ACCESS_HOURS = int(os.getenv("JWT_ACCESS_HOURS", "2"))
     JWT_REFRESH_DAYS = int(os.getenv("JWT_REFRESH_DAYS", "30"))
+    # İstek boyutu üst sınırı: aşırı büyük yüklemeleri GridFS'ten önce keser
+    MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16 MB
 
     # OpenWeatherMap API
     WEATHER_API_KEY = os.getenv("WEATHER_API_KEY", "")
