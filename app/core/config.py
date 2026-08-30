@@ -13,3 +13,17 @@ class Config:
     # JWT httpOnly cookie ayarları (üretimde SESSION_COOKIE_SECURE=true)
     SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true"
     JWT_COOKIE_NAME = os.getenv("JWT_COOKIE_NAME", "token")
+    
+    # OpenWeatherMap API
+    WEATHER_API_KEY = os.getenv("WEATHER_API_KEY", "")
+    WEATHER_API_URL = "https://api.openweathermap.org/data/2.5"
+    
+    # Bildirim ayarları
+    SMTP_SERVER = os.getenv("SMTP_SERVER", "smtp.gmail.com")
+    SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
+    SMTP_USERNAME = os.getenv("SMTP_USERNAME", "")
+    SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
+    ALERT_EMAIL = os.getenv("ALERT_EMAIL", "")
+    
+    # WebSocket
+    SOCKETIO_ASYNC_MODE = os.getenv("SOCKETIO_ASYNC_MODE", "threading")

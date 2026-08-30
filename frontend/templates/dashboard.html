@@ -7,6 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
 <style>
   :root{
     --p376:#8dc63f;
@@ -275,6 +277,77 @@
     align-items:center;
     justify-content:space-between;
     margin-bottom:16px;
+  .chart-card .chart-container {
+    position: relative;
+    height: 280px;
+    padding: 16px;
+  }
+
+  .live-indicator {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--err);
+    letter-spacing: 0.05em;
+  }
+
+  .live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--err);
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+
+  .weather-desc {
+    margin-top: 12px;
+    font-size: 13px;
+    color: var(--ink-600);
+    text-align: center;
+    padding: 8px;
+    background: rgba(91, 155, 213, 0.1);
+    border-radius: 8px;
+  }
+
+  .irrigation-advice {
+    margin-top: 12px;
+    padding: 12px;
+    background: linear-gradient(135deg, rgba(141, 198, 63, 0.15), rgba(158, 209, 90, 0.1));
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .advice-icon {
+    font-size: 28px;
+  }
+
+  .advice-text {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .advice-text strong {
+    font-size: 13px;
+    color: var(--field-700);
+  }
+
+  .advice-text span {
+    font-size: 12px;
+    color: var(--ink-600);
+  }
+
+  #chartDeviceSelect {
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--paper-200);
+    font-size: 12px;
+    background: white;
+    cursor: pointer;
+  }
   }
   .panel-head h3{
     font-family:'Fraunces', serif;
@@ -442,6 +515,64 @@
     border:none;background:none;color:var(--sky-400);
     font-family:'Manrope',sans-serif;font-size:11.5px;font-weight:700;
     cursor:pointer;
+    <!-- Hava Durumu -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Hava Durumu</div>
+        <button class="refresh-btn" onclick="loadWeather()" title="Yenile">↻</button>
+      </div>
+      <div id="weatherContent">
+        <div class="metric-row">
+          <div class="metric">
+            <div class="metric-label">Sıcaklık</div>
+            <div class="metric-value" id="weatherTemp">--°C</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Nem</div>
+            <div class="metric-value" id="weatherHumidity">--%</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Rüzgar</div>
+            <div class="metric-value" id="weatherWind">-- m/s</div>
+          </div>
+        </div>
+        <div class="weather-desc" id="weatherDesc">Konum bilgisi bekleniyor...</div>
+        <div class="irrigation-advice" id="irrigationAdvice" style="display:none;">
+          <div class="advice-icon">💧</div>
+          <div class="advice-text">
+            <strong id="adviceTitle">Sulama Önerisi</strong>
+            <span id="adviceReason">--</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Gerçek Zamanlı Grafikler -->
+    <div class="card chart-card">
+      <div class="card-header">
+        <div class="card-title">Canlı Sensör Verileri</div>
+        <div class="live-indicator">
+          <span class="live-dot"></span>
+          <span>CANLI</span>
+        </div>
+      </div>
+      <div class="chart-container">
+        <canvas id="sensorChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Sensör Grafiği -->
+    <div class="card chart-card">
+      <div class="card-header">
+        <div class="card-title">Son 24 Saat Trend</div>
+        <select id="chartDeviceSelect" onchange="loadChartData()">
+          <option value="">Tüm Cihazlar</option>
+        </select>
+      </div>
+      <div class="chart-container">
+        <canvas id="trendChart"></canvas>
+      </div>
+    </div>
   }
   .bell-item{
     display:flex;gap:9px;align-items:flex-start;
@@ -1006,6 +1137,166 @@
   loadFarms().then(() => loadDevices());
   loadNotifications();
   setInterval(loadNotifications, 30000);
+
+  // ---------- WebSocket & Charts ----------
+  let sensorChart = null;
+  let trendChart = null;
+  let socket = null;
+  const maxDataPoints = 20;
+  const chartData = {
+    labels: [],
+    temperature: [],
+    humidity: [],
+    soil_moisture: [],
+    light: []
+  };
+
+  function initWebSocket() {
+    const token = localStorage.getItem('token') || '';
+    socket = io({ query: { token }, transports: ['websocket', 'polling'] });
+    socket.on('connect', () => {
+      console.log('WebSocket bağlı');
+      if (activeDeviceId) socket.emit('subscribe_device', { device_id: activeDeviceId });
+    });
+    socket.on('sensor_update', (data) => {
+      updateChart(data.reading);
+      updateCurrentValues(data.reading);
+    });
+    socket.on('notification', (data) => {
+      showToastNotification(data);
+      loadNotifications();
+    });
+  }
+
+  function initCharts() {
+    const ctx1 = document.getElementById('sensorChart').getContext('2d');
+    sensorChart = new Chart(ctx1, {
+      type: 'line',
+      data: {
+        labels: chartData.labels,
+        datasets: [
+          { label: 'Sıcaklık (°C)', data: chartData.temperature, borderColor: '#c1523c', backgroundColor: 'rgba(193,82,60,0.1)', tension: 0.4, fill: true },
+          { label: 'Nem (%)', data: chartData.humidity, borderColor: '#5b9bd5', backgroundColor: 'rgba(91,155,213,0.1)', tension: 0.4, fill: true },
+          { label: 'Toprak Nem (%)', data: chartData.soil_moisture, borderColor: '#8dc63f', backgroundColor: 'rgba(141,198,63,0.1)', tension: 0.4, fill: true }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: 'top', labels: { font: { size: 11 } } } },
+        scales: { x: { display: true, ticks: { font: { size: 10 } } }, y: { display: true, beginAtZero: true } }
+      }
+    });
+    const ctx2 = document.getElementById('trendChart').getContext('2d');
+    trendChart = new Chart(ctx2, {
+      type: 'line',
+      data: { labels: [], datasets: [
+        { label: 'Sıcaklık', data: [], borderColor: '#c1523c', tension: 0.3 },
+        { label: 'Nem', data: [], borderColor: '#5b9bd5', tension: 0.3 },
+        { label: 'Toprak Nem', data: [], borderColor: '#8dc63f', tension: 0.3 }
+      ]},
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: 'top', labels: { font: { size: 11 } } } },
+        scales: { x: { display: true }, y: { display: true, beginAtZero: true } }
+      }
+    });
+  }
+
+  function updateChart(reading) {
+    const time = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    chartData.labels.push(time);
+    chartData.temperature.push(reading.temperature || 0);
+    chartData.humidity.push(reading.humidity || 0);
+    chartData.soil_moisture.push(reading.soil_moisture || 0);
+    chartData.light.push(reading.light || 0);
+    if (chartData.labels.length > maxDataPoints) {
+      chartData.labels.shift();
+      chartData.temperature.shift();
+      chartData.humidity.shift();
+      chartData.soil_moisture.shift();
+      chartData.light.shift();
+    }
+    sensorChart.update('none');
+  }
+
+  function loadChartData() {
+    const deviceId = document.getElementById('chartDeviceSelect').value;
+    const hours = 24;
+    let url = `/api/analytics/readings?hours=${hours}`;
+    if (deviceId) url += `&device_id=${deviceId}`;
+    api(url).then(({ status, body }) => {
+      if (status === 200 && body.readings) {
+        trendChart.data.labels = body.readings.map(r => {
+          const d = new Date(r.timestamp);
+          return d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+        });
+        trendChart.data.datasets[0].data = body.readings.map(r => r.temperature || 0);
+        trendChart.data.datasets[1].data = body.readings.map(r => r.humidity || 0);
+        trendChart.data.datasets[2].data = body.readings.map(r => r.soil_moisture || 0);
+        trendChart.update();
+      }
+    });
+  }
+
+  function loadWeather() {
+    if (!navigator.geolocation) {
+      document.getElementById('weatherDesc').textContent = 'Konum desteklenmiyor';
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        api(`/api/weather/current?lat=${latitude}&lon=${longitude}`).then(({ status, body }) => {
+          if (status === 200 && body.success) {
+            document.getElementById('weatherTemp').textContent = body.temperature.toFixed(1) + '°C';
+            document.getElementById('weatherHumidity').textContent = body.humidity + '%';
+            document.getElementById('weatherWind').textContent = body.wind_speed + ' m/s';
+            document.getElementById('weatherDesc').textContent = body.description;
+          }
+        });
+        api(`/api/weather/irrigation-advice?lat=${latitude}&lon=${longitude}&soil_moisture=50`).then(({ status, body }) => {
+          if (status === 200 && body.irrigation) {
+            const advice = body.irrigation;
+            document.getElementById('irrigationAdvice').style.display = 'flex';
+            document.getElementById('adviceTitle').textContent = advice.advice;
+            document.getElementById('adviceReason').textContent = advice.reason;
+          }
+        });
+      },
+      () => {
+        document.getElementById('weatherDesc').textContent = 'Konum izni reddedildi';
+      }
+    );
+  }
+
+  function showToastNotification(data) {
+    const toast = document.createElement('div');
+    toast.style.cssText = 'position:fixed;top:20px;right:20px;padding:16px 20px;background:#fff;border-radius:12px;box-shadow:0 4px 20px rgba(0,0,0,0.15);z-index:9999;max-width:300px;animation:slideIn 0.3s ease;';
+    toast.innerHTML = '<strong>' + escapeHtml(data.title) + '</strong><br><small style="color:#666;">' + escapeHtml(data.message) + '</small>';
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 5000);
+  }
+
+  function populateChartDeviceSelect() {
+    const sel = document.getElementById('chartDeviceSelect');
+    if (!sel) return;
+    sel.innerHTML = '<option value="">Tüm Cihazlar</option>';
+    devices.forEach(d => {
+      sel.innerHTML += '<option value="' + d._id + '">' + escapeHtml(d.device_name) + '</option>';
+    });
+  }
+
+  const originalLoadDevices = loadDevices;
+  loadDevices = function() {
+    return originalLoadDevices().then(() => populateChartDeviceSelect());
+  };
+
+  initWebSocket();
+  initCharts();
+  loadChartData();
+  loadWeather();
 </script>
 
 </body>

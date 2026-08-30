@@ -59,6 +59,13 @@ def send_sensor_data():
         {"$set": {"status": "online", "last_seen": datetime.now(UTC).replace(tzinfo=None)}}
     )
 
+    # WebSocket ile canlı veri gönder
+    try:
+        from app.services.websocket import broadcast_sensor_data
+        broadcast_sensor_data(device["user_id"], str(device["_id"]), reading)
+    except Exception:
+        pass
+
     # Kullanıcı ayarlarındaki eşikleri değerlendir, bildirim üret
     from app.services.notifications import evaluate_reading
     evaluate_reading(device["user_id"], str(device["_id"]), device.get("farm_id"), data)
