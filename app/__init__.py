@@ -42,6 +42,18 @@ def create_app():
 
     app.config["JSON_AS_ASCII"] = False
 
+    # Kritik yapılandırma uyarıları (docker logs'ta görünür)
+    if not Config.WEATHER_API_KEY:
+        app.logger.warning(
+            "WEATHER_API_KEY ayarlanmamis: hava durumu ve sulama onerisi "
+            "calismaz (openweathermap.org ucretsiz key alinabilir)"
+        )
+    if not Config.SMTP_USERNAME or not Config.SMTP_PASSWORD:
+        app.logger.warning(
+            "SMTP ayarlanmamis: e-posta bildirimleri ve sifre sifirlama "
+            "e-postasi gonderilemeyecek"
+        )
+
     @app.after_request
     def apply_security_headers(response):
         response.headers.setdefault("X-Content-Type-Options", "nosniff")

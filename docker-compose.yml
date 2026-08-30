@@ -8,6 +8,9 @@ services:
     image: mongo:8.0
     container_name: toprak-mongo
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
     ports:
       - "27017:27017"                # yerelde çalışan Flask erişebilsin
     volumes:
@@ -26,6 +29,9 @@ services:
       dockerfile: docker/Dockerfile  # tek imaj: docker/Dockerfile
     container_name: toprak-api
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
     depends_on:
       mongo:
         condition: service_healthy
@@ -47,6 +53,9 @@ services:
     image: mongo-express:1.0.2
     container_name: toprak-db-admin
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
     depends_on:
       mongo:
         condition: service_healthy

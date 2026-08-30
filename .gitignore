@@ -12,5 +12,9 @@ LINK.txt
 link.html
 link_qr.png
 
+# Ofis programi kilit dosyalari + yedek klasoru
+.~lock.*
+backups/
+
 # Çevre değişkenleri ve sırlar (sakla: .env.example kopyalanarak kullanılır)
 .env

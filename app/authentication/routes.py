@@ -3,8 +3,10 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from datetime import UTC, datetime, timedelta
 import jwt
 import secrets
+from bson import ObjectId
 from app.database import db
 from app import limiter
+from app.services.notifications import send_email_notification
 
 auth_bp = Blueprint("authentication", __name__, url_prefix="/api/authentication")
 
@@ -17,6 +19,20 @@ def _email_from_contact(value):
         return contact
     digits = "".join(ch for ch in contact if ch.isdigit())
     return digits + "@phone.local" if digits else ""
+
+
+def _make_token(user, expires_at, token_type):
+    """JWT üretir: token_type 'access' (API) veya 'refresh' (oturum tazeleme)."""
+    return jwt.encode(
+        {
+            "user_id": str(user["_id"]),
+            "type": token_type,
+            "exp": expires_at,
+        },
+        current_app.config["SECRET_KEY"],
+        algorithm="HS256",
+    )
+
 
 
 @auth_bp.route("/login", methods=["POST"])
@@ -36,17 +52,16 @@ def login():
 
     db.users.update_one({"_id": user["_id"]}, {"$set": {"last_login": datetime.now(UTC).replace(tzinfo=None)}})
 
-    token = jwt.encode(
-        {
-            "user_id": str(user["_id"]),
-            "exp": datetime.now(UTC).replace(tzinfo=None) + timedelta(hours=24),
-        },
-        current_app.config["SECRET_KEY"],
-        algorithm="HS256",
-    )
+    # Kısa ömürlü access token + uzun ömürlü refresh token
+    now = datetime.now(UTC).replace(tzinfo=None)
+    access_hours = current_app.config.get("JWT_ACCESS_HOURS", 2)
+    refresh_days = current_app.config.get("JWT_REFRESH_DAYS", 30)
+    token = _make_token(user, now + timedelta(hours=access_hours), "access")
+    refresh_token = _make_token(user, now + timedelta(days=refresh_days), "refresh")
 
     resp = make_response(jsonify({
         "token": token,
+        "refresh_token": refresh_token,
         "name": user.get("name"),
         "email": user.get("email"),
         "city": user.get("city"),
@@ -58,7 +73,73 @@ def login():
         httponly=True,
         samesite="Lax",
         secure=current_app.config.get("SESSION_COOKIE_SECURE", False),
-        max_age=60 * 60 * 24,
+        max_age=access_hours * 60 * 60,
+    )
+    resp.set_cookie(
+        "refresh_token",
+        refresh_token,
+        httponly=True,
+        samesite="Lax",
+        secure=current_app.config.get("SESSION_COOKIE_SECURE", False),
+        max_age=refresh_days * 60 * 60 * 24,
+    )
+    return resp, 200
+
+
+@auth_bp.route("/refresh", methods=["POST"])
+@limiter.limit("60 per minute")
+def refresh():
+    """Refresh token ile yeni access (ve refresh) token üretir.
+
+    Gövdede refresh_token bekler; cookie tabanlı istemciler için
+    httpOnly refresh_token cookie'si de kabul edilir.
+    """
+    data = request.get_json(silent=True) or {}
+    token = data.get("refresh_token") or request.cookies.get("refresh_token")
+    if not token:
+        return jsonify({"error": "refresh_token eksik"}), 400
+
+    try:
+        payload = jwt.decode(token, current_app.config["SECRET_KEY"], algorithms=["HS256"])
+    except jwt.ExpiredSignatureError:
+        return jsonify({"error": "Oturum süresi doldu, tekrar giriş yapın"}), 401
+    except jwt.InvalidTokenError:
+        return jsonify({"error": "Geçersiz token"}), 401
+
+    if payload.get("type") != "refresh":
+        return jsonify({"error": "Geçersiz token"}), 401
+
+    user = db.users.find_one({"_id": ObjectId(payload["user_id"])})
+    if not user:
+        return jsonify({"error": "Kullanıcı bulunamadı"}), 401
+
+    now = datetime.now(UTC).replace(tzinfo=None)
+    access_hours = current_app.config.get("JWT_ACCESS_HOURS", 2)
+    refresh_days = current_app.config.get("JWT_REFRESH_DAYS", 30)
+    token = _make_token(user, now + timedelta(hours=access_hours), "access")
+    refresh_token = _make_token(user, now + timedelta(days=refresh_days), "refresh")
+
+    resp = make_response(jsonify({
+        "token": token,
+        "refresh_token": refresh_token,
+        "name": user.get("name"),
+        "email": user.get("email"),
+    }))
+    resp.set_cookie(
+        current_app.config.get("JWT_COOKIE_NAME", "token"),
+        token,
+        httponly=True,
+        samesite="Lax",
+        secure=current_app.config.get("SESSION_COOKIE_SECURE", False),
+        max_age=access_hours * 60 * 60,
+    )
+    resp.set_cookie(
+        "refresh_token",
+        refresh_token,
+        httponly=True,
+        samesite="Lax",
+        secure=current_app.config.get("SESSION_COOKIE_SECURE", False),
+        max_age=refresh_days * 60 * 60 * 24,
     )
     return resp, 200
 
@@ -68,6 +149,7 @@ def logout():
     """Cookie tabanlı oturumu sonlandırır (localStorage frontend tarafından temizlenir)."""
     resp = make_response(jsonify({"message": "Çıkış yapıldı"}))
     resp.delete_cookie(current_app.config.get("JWT_COOKIE_NAME", "token"))
+    resp.delete_cookie("refresh_token")
     return resp, 200
 
 
@@ -91,9 +173,28 @@ def forgot_password():
             "reset_code_expires": datetime.now(UTC).replace(tzinfo=None) + timedelta(minutes=15),
         }},
     )
-    payload = {"message": "Doğrulama kodu oluşturuldu"}
-    if current_app.debug:
+
+    # Kodu e-postayla gönder (telefon ile kayıtlıysa e-posta yok, atla)
+    email_sent = False
+    if not email.endswith("@phone.local"):
+        email_sent = send_email_notification(
+            email,
+            "Şifre Sıfırlama Kodu",
+            f"Şifre sıfırlama kodunuz: <b style=\"font-size:22px;\">{code}</b>"
+            f"<br>Kod 15 dakika geçerlidir."
+            f"<br><br>Bu isteği siz yapmadıysanız bu e-postayı yok sayın.",
+        )
+
+    payload = {"message": "Doğrulama kodu oluşturuldu", "email_sent": email_sent}
+    # Kod yalnızca geliştirme/test modunda yanıtta döner; üretimde e-posta yolu
+    debug_or_test = current_app.debug or current_app.config.get("TESTING")
+    if debug_or_test:
         payload["reset_code"] = code
+    elif not email_sent:
+        current_app.logger.warning(
+            "SMTP yapilandirilmadigi icin sifre sifirlama kodu e-posta ile "
+            "gonderilemedi (kullanici: %s)", email,
+        )
     return jsonify(payload), 200
 
 

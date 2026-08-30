@@ -50,6 +50,11 @@ def user_auth_required(f):
         except jwt.InvalidTokenError:
             return jsonify({"error": "Geçersiz token"}), 401
 
+        # Refresh token'lar yalnızca /api/authentication/refresh ucunda
+        # geçerlidir; API erişimi için asla kabul edilmez
+        if payload.get("type") == "refresh":
+            return jsonify({"error": "Geçersiz token"}), 401
+
         request.user_id = payload["user_id"]
         return f(*args, **kwargs)
     return decorated
