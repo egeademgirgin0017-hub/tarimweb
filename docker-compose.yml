@@ -1,0 +1,59 @@
+services:
+  tarim-database:
+    image: mongo:7.0
+    container_name: tarim-database
+    ports:
+      - "27017:27017"
+    volumes:
+      - tarim_db_data:/data/db
+    networks:
+      - tarim-net
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  tarim-backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: tarim-backend
+    environment:
+      PYTHONPATH: /app
+      MONGO_URI: mongodb://tarim-database:27017/
+      MONGO_DB_NAME: tarim_web
+      SECRET_KEY: ${SECRET_KEY}
+      FLASK_ENV: development
+    ports:
+      - "5000:5000"
+    depends_on:
+      tarim-database:
+        condition: service_healthy
+    volumes:
+      - .:/app
+    networks:
+      - tarim-net
+    command: python -c "from app import create_app; app = create_app(); app.run(host='0.0.0.0', port=5000, debug=True)"
+
+  tarim-db-admin:
+    image: mongo-express:1.0.2
+    container_name: tarim-db-admin
+    environment:
+      ME_CONFIG_MONGODB_URL: mongodb://tarim-database:27017/
+      ME_CONFIG_BASICAUTH_USERNAME: admin
+      ME_CONFIG_BASICAUTH_PASSWORD: admin123
+    ports:
+      - "8081:8081"
+    depends_on:
+      tarim-database:
+        condition: service_healthy
+    networks:
+      - tarim-net
+
+volumes:
+  tarim_db_data:
+
+networks:
+  tarim-net:
+    driver: bridge
