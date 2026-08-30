@@ -123,9 +123,10 @@ def create_notification(user_id, ntype, device_id=None, farm_id=None, title=None
             "severity": doc["severity"],
             "created_at": doc["created_at"].isoformat()
         })
-    except Exception:
-        pass
-    
+    except Exception as exc:
+        # Bildirim kaydedildi; WS yayını başarısız olsa da hatayı logla
+        current_app.logger.warning("Bildirim WebSocket yayın hatası: %s", exc)
+
     # E-posta bildirimi gönder (önemli bildirimler için)
     if severity == "warning" and current_app.config.get("ALERT_EMAIL"):
         send_email_notification(

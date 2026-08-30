@@ -1,59 +1,67 @@
+# ------------------------------------------------------------------
+# TOPRAK — GELİŞTİRME ORTAMI (tek geliştirme compose dosyası)
+# Kullanım:  docker compose up -d
+# Üretim için: docker compose -f docker-compose.prod.yml up -d --build
+# ------------------------------------------------------------------
 services:
-  tarim-database:
-    image: mongo:7.0
-    container_name: tarim-database
+  mongo:
+    image: mongo:8.0
+    container_name: toprak-mongo
+    restart: unless-stopped
     ports:
-      - "27017:27017"
+      - "27017:27017"                # yerelde çalışan Flask erişebilsin
     volumes:
-      - tarim_db_data:/data/db
+      - tarim_db_data:/data/db       # eski geliştirme hacmi → veriler korunur
     networks:
-      - tarim-net
+      - toprak-net
     healthcheck:
-      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
       interval: 10s
       timeout: 5s
       retries: 5
 
-  tarim-backend:
+  api:
     build:
       context: .
-      dockerfile: Dockerfile
-    container_name: tarim-backend
+      dockerfile: docker/Dockerfile  # tek imaj: docker/Dockerfile
+    container_name: toprak-api
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
     environment:
-      PYTHONPATH: /app
-      MONGO_URI: mongodb://tarim-database:27017/
+      MONGO_URI: mongodb://mongo:27017/
       MONGO_DB_NAME: tarim_web
-      SECRET_KEY: ${SECRET_KEY}
+      SECRET_KEY: dev-secret-change-me
       FLASK_ENV: development
     ports:
       - "5000:5000"
-    depends_on:
-      tarim-database:
-        condition: service_healthy
     volumes:
-      - .:/app
+      - .:/app                       # hot-reload: kod değişikliği anında yansır
+    # Geliştirmede Flask dev server + WebSocket (debug, otomatik yeniden yükleme)
+    command: python -c "from app import create_app; from app.services.websocket import socketio; app = create_app(); socketio.run(app, host='0.0.0.0', port=5000, debug=True, allow_unsafe_werkzeug=True)"
     networks:
-      - tarim-net
-    command: python -c "from app import create_app; app = create_app(); app.run(host='0.0.0.0', port=5000, debug=True)"
+      - toprak-net
 
-  tarim-db-admin:
+  mongo-express:
     image: mongo-express:1.0.2
-    container_name: tarim-db-admin
+    container_name: toprak-db-admin
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
     environment:
-      ME_CONFIG_MONGODB_URL: mongodb://tarim-database:27017/
+      ME_CONFIG_MONGODB_URL: mongodb://mongo:27017/
       ME_CONFIG_BASICAUTH_USERNAME: admin
       ME_CONFIG_BASICAUTH_PASSWORD: admin123
     ports:
-      - "8081:8081"
-    depends_on:
-      tarim-database:
-        condition: service_healthy
+      - "8081:8081"                  # http://localhost:8081 → veritabanı paneli
     networks:
-      - tarim-net
+      - toprak-net
 
 volumes:
-  tarim_db_data:
+  tarim_db_data:   # eski geliştirme hacmiyle aynı ad → mevcut veriler korunur
 
 networks:
-  tarim-net:
+  toprak-net:
     driver: bridge

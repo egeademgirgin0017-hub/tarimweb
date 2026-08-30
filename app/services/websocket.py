@@ -9,7 +9,13 @@ socketio = SocketIO()
 
 def init_socketio(app):
     """SocketIO'yu başlat."""
-    socketio.init_app(app, async_mode=app.config.get("SOCKETIO_ASYNC_MODE", "threading"))
+    socketio.init_app(
+        app,
+        async_mode=app.config.get("SOCKETIO_ASYNC_MODE", "threading"),
+        # Redis kuyruğu → çoklu Gunicorn worker'ında WebSocket olayları
+        # tüm worker'lara yayınlanır (yatay ölçekleme)
+        message_queue=app.config.get("SOCKETIO_MESSAGE_QUEUE") or None,
+    )
     
     @socketio.on("connect")
     def handle_connect():

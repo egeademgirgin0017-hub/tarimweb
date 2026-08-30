@@ -1,0 +1,90 @@
+# ------------------------------------------------------------------
+# TOPRAK — ÜRETİM ORTAMI (Oracle Cloud Always Free VPS dahil her sunucuda)
+# Kullanım:  cp .env.example .env  → düzenle →
+#            docker compose -f docker-compose.prod.yml up -d --build
+# ------------------------------------------------------------------
+services:
+  # ---------- MongoDB (dışa KAPALI, şifreli) ----------
+  mongo:
+    image: mongo:8.0
+    container_name: toprak-mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-toprak}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?MONGO_PASSWORD .env dosyasında olmalı}
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - toprak-net
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---------- Redis (Socket.IO mesaj kuyruğu + rate-limit deposu) ----------
+  redis:
+    image: redis:7-alpine
+    container_name: toprak-redis
+    restart: unless-stopped
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    networks:
+      - toprak-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # ---------- API (Gunicorn + eventlet, çoklu worker) ----------
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: toprak-api
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      MONGO_URI: mongodb://${MONGO_USER:-toprak}:${MONGO_PASSWORD}@mongo:27017/${MONGO_DB_NAME:-tarim_web}?authSource=admin
+      MONGO_DB_NAME: ${MONGO_DB_NAME:-tarim_web}
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY .env dosyasında olmalı}
+      FLASK_ENV: production
+      RATELIMIT_STORAGE_URI: redis://redis:6379/1
+      SOCKETIO_ASYNC_MODE: eventlet
+      SOCKETIO_MESSAGE_QUEUE: redis://redis:6379/0
+      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-9}
+      TRUST_PROXY: "true"                # Nginx arkasındayız: gerçek client IP
+      CORS_ORIGINS: ${CORS_ORIGINS:-}    # örn: https://toprak.com,https://m.toprak.com
+    expose:
+      - "5000"
+    networks:
+      - toprak-net
+
+  # ---------- Nginx (tek giriş noktası: 80) ----------
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: toprak-nginx
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "80:80"
+    volumes:
+      - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - toprak-net
+
+volumes:
+  mongo_data:
+  redis_data:
+
+networks:
+  toprak-net:
+    driver: bridge
