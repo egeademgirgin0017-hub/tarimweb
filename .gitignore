@@ -6,3 +6,6 @@ __pycache__/
 token.txt
 *.pyc
 .pytest_cache/
+
+# Çevre değişkenleri ve sırlar (sakla: .env.example kopyalanarak kullanılır)
+.env
