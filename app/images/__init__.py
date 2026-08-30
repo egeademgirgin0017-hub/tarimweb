@@ -16,6 +16,11 @@ from app.utilities import parse_object_id
 images_bp = Blueprint("images", __name__, url_prefix="/api/images")
 fs = GridFS(db)
 
+# Yükleme güvenliği: en fazla 10 MB, yalnızca görsel dosyalar
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
+ALLOWED_MIME_PREFIX = "image/"
+
 
 def _as_json(doc, owner=None):
     out = {
@@ -40,6 +45,20 @@ def upload_image():
 
     label = (request.form.get("label") or "").strip()
     filename = file.filename
+    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    if ext not in ALLOWED_EXTENSIONS:
+        return jsonify({
+            "error": "İzin verilen uzantılar: png, jpg, jpeg, webp, gif",
+        }), 400
+
+    content_type = file.content_type or ""
+    if not content_type.startswith(ALLOWED_MIME_PREFIX):
+        return jsonify({"error": "Dosya bir görsel değil"}), 400
+
+    # Boyutu GridFS'e yazmadan önce doğrula
+    payload = file.read(MAX_UPLOAD_BYTES + 1)
+    if len(payload) > MAX_UPLOAD_BYTES:
+        return jsonify({"error": "Dosya en fazla 10 MB olabilir"}), 413
 
     metadata = {
         "user_id": request.user_id,
@@ -47,7 +66,7 @@ def upload_image():
         "uploaded_at": datetime.now(UTC).replace(tzinfo=None),
     }
 
-    file_id = fs.put(file.stream, filename=filename, content_type=file.content_type or "application/octet-stream", metadata=metadata)
+    file_id = fs.put(io.BytesIO(payload), filename=filename, content_type=content_type, metadata=metadata)
     return jsonify({"message": "Görsel yüklendi", "image_id": str(file_id)}), 201
 
 
@@ -55,10 +74,20 @@ def upload_image():
 @user_auth_required
 def list_images():
     """Kullanıcının yüklediği görsellerin bilgilerini listeler."""
+    try:
+        limit = min(max(int(request.args.get("limit", 50)), 1), 200)
+    except (TypeError, ValueError):
+        limit = 50
+
     items = []
-    for doc in fs.find({"metadata.user_id": request.user_id}).sort("upload_date", -1):
+    total = fs.find({"metadata.user_id": request.user_id}).count()
+    for doc in (
+        fs.find({"metadata.user_id": request.user_id})
+        .sort("upload_date", -1)
+        .limit(limit)
+    ):
         items.append(_as_json(doc, owner=request.user_id))
-    return jsonify({"count": len(items), "images": items}), 200
+    return jsonify({"count": len(items), "total": total, "images": items}), 200
 
 
 @images_bp.route("/<image_id>", methods=["GET"])

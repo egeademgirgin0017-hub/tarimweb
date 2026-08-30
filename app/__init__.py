@@ -115,10 +115,11 @@ def create_app():
         from app.database import db
         try:
             db.command("ping")
-            mongo_status = "connected"
         except Exception as e:
-            mongo_status = f"error: {str(e)}"
-        return {"status": "ok", "mongo": mongo_status, "websocket": True}
+            # Mongo erişilemiyorsa servis "sağlıklı" SAYILMAZ:
+            # izleme araçları (UptimeRobot vb.) 503 gördüğünde uyarı verir
+            return {"status": "degraded", "mongo": f"error: {str(e)}", "websocket": True}, 503
+        return {"status": "ok", "mongo": "connected", "websocket": True}
 
     @app.route("/")
     def index():
