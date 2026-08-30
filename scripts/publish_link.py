@@ -19,9 +19,11 @@ import requests
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-LINK_TXT = BASE_DIR / "LINK.txt"
-LINK_HTML = BASE_DIR / "link.html"
-QR_PNG = BASE_DIR / "link_qr.png"
+GENERATED_DIR = BASE_DIR / "generated"
+GENERATED_DIR.mkdir(exist_ok=True)
+LINK_TXT = GENERATED_DIR / "LINK.txt"
+LINK_HTML = GENERATED_DIR / "link.html"
+QR_PNG = GENERATED_DIR / "link_qr.png"
 NGROK_API = "http://127.0.0.1:4040/api/tunnels"
 
 load_dotenv(BASE_DIR / ".env")

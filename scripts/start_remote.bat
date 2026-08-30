@@ -32,8 +32,8 @@ if errorlevel 1 (
 
 echo.
 echo ============================================================
-echo   TOPRAK Internet Linki:  LINK.txt dosyasinda!
-echo   QR kodlu sayfa tarayicida acildi:  link.html
+echo   TOPRAK Internet Linki:  generated\LINK.txt dosyasinda!
+echo   QR kodlu sayfa tarayicida acildi:  generated\link.html
 echo   ngrok paneli:  http://127.0.0.1:4040
 echo ============================================================
 echo.

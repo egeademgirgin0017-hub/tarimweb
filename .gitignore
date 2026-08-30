@@ -8,9 +8,7 @@ token.txt
 .pytest_cache/
 
 # ngrok link yayincisi uretimleri (makineye ozel, commit'lenmez)
-LINK.txt
-link.html
-link_qr.png
+generated/
 
 # Ofis programi kilit dosyalari + yedek klasoru
 .~lock.*
