@@ -1,9 +1,9 @@
 @echo off
 REM ============================================================
-REM  TOPRAK — İnternete Aç (ngrok) Başlatıcı  [Docker sürümü]
-REM  Kullanım:  scripts\start_remote.bat
+REM  TOPRAK - Internetten Aç (ngrok) Başlatıcı  [Docker sürümü]
+REM  Kullanım:  scripts\start_remote.bat   (veya toprak.bat > 5)
 REM  Docker geliştirme ortamını başlatır, ngrok tüneli açar,
-REM  çalışan linki http://127.0.0.1:4040 panelinde gösterir.
+REM  linki otomatik alır: LINK.txt + QR'lı link.html açılır.
 REM ============================================================
 cd /d "%~dp0.."
 
