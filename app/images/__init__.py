@@ -23,12 +23,14 @@ ALLOWED_MIME_PREFIX = "image/"
 
 
 def _as_json(doc, owner=None):
+    meta = getattr(doc, "metadata", None) or {}
     out = {
         "image_id": str(doc._id),
         "filename": doc.filename,
         "content_type": doc.content_type,
         "length": doc.length,
         "upload_date": doc.upload_date.isoformat() + "Z",
+        "label": meta.get("label"),
     }
     if owner:
         out["owner"] = owner
@@ -80,7 +82,7 @@ def list_images():
         limit = 50
 
     items = []
-    total = fs.find({"metadata.user_id": request.user_id}).count()
+    total = db.fs.files.count_documents({"metadata.user_id": request.user_id})
     for doc in (
         fs.find({"metadata.user_id": request.user_id})
         .sort("upload_date", -1)
