@@ -17,3 +17,6 @@ backups/
 # Çevre değişkenleri ve sırlar (sakla: .env.example kopyalanarak kullanılır)
 .env.coverage
 .env
+
+# Log dosyaları (makineye özel)
+logs/
