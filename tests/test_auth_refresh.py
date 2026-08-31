@@ -98,8 +98,6 @@ def test_refreshed_token_works_after_rotation(client):
     assert second.get_json()["token"]
 
 
-# --- Şifre sıfırlama akışı ---
-
 
 def test_forgot_password_returns_code_in_testing(client):
     """Testing modunda kod yanıtta döner (SMTP'siz ortam için)."""
@@ -165,3 +163,4 @@ def test_reset_password_short_password_rejected(client):
     })
     assert resp.status_code == 400
     assert "6 karakter" in resp.get_json()["error"]
+

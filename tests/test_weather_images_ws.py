@@ -11,8 +11,6 @@ import pytest
 from tests.conftest import register_user, login_and_token, auth_headers
 
 
-# ---------- yardımcılar ----------
-
 class _FakeResponse:
     def __init__(self, data):
         self._data = data
@@ -30,8 +28,6 @@ def user_token(client):
     register_user(client)
     return login_and_token(client)
 
-
-# ---------- hava durumu (mock HTTP) ----------
 
 def _current_payload():
     return {
@@ -262,3 +258,4 @@ def test_ws_broadcast_sensor_data_reaches_subscribed_user(app, client, user_toke
     received = sio.get_received()
     assert any(e['name'] == 'sensor_update' for e in received)
     sio.disconnect()
+

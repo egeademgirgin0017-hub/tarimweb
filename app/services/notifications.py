@@ -4,16 +4,19 @@ Sensör okumaları kullanıcı ayarlarındaki (DEFAULT_SETTINGS) eşiklerle
 karşılaştırılarak bildirim oluşturur. Aynı eşik olayının kısa sürede
 tekrarlanmasını önlemek için bir pencere (cooldown) uygulanır.
 """
+import logging
+import os
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from datetime import UTC, datetime, timedelta
-from flask import current_app
 
 from bson import ObjectId
 
 from app.database import db
 from app.utilities import parse_object_id
+
+logger = logging.getLogger(__name__)
 
 # Bildirim tipleri: kullanıcı ayarı anahtarı -> bildirim şablonu
 ALERT_TYPES = {
@@ -55,10 +58,11 @@ def _user_settings(user_id):
 
 def send_email_notification(to_email, subject, message):
     """E-posta bildirimi gönder."""
-    smtp_server = current_app.config.get("SMTP_SERVER", "smtp.gmail.com")
-    smtp_port = current_app.config.get("SMTP_PORT", 587)
-    smtp_username = current_app.config.get("SMTP_USERNAME", "")
-    smtp_password = current_app.config.get("SMTP_PASSWORD", "")
+    import os
+    smtp_server = os.environ.get("SMTP_SERVER", "smtp.gmail.com")
+    smtp_port = int(os.environ.get("SMTP_PORT", "587"))
+    smtp_username = os.environ.get("SMTP_USERNAME", "")
+    smtp_password = os.environ.get("SMTP_PASSWORD", "")
     
     if not smtp_username or not smtp_password:
         return False
@@ -90,7 +94,7 @@ def send_email_notification(to_email, subject, message):
         server.quit()
         return True
     except Exception as e:
-        current_app.logger.error(f"E-posta gönderme hatası: {e}")
+        logger.error(f"E-posta gönderme hatası: {e}")
         return False
 def _setting_enabled(settings, key):
     return bool(settings.get(key, False))
@@ -125,12 +129,12 @@ def create_notification(user_id, ntype, device_id=None, farm_id=None, title=None
         })
     except Exception as exc:
         # Bildirim kaydedildi; WS yayını başarısız olsa da hatayı logla
-        current_app.logger.warning("Bildirim WebSocket yayın hatası: %s", exc)
+        logger.warning("Bildirim WebSocket yayın hatası: %s", exc)
 
     # E-posta bildirimi gönder (önemli bildirimler için)
-    if severity == "warning" and current_app.config.get("ALERT_EMAIL"):
+    if severity == "warning" and os.environ.get("ALERT_EMAIL"):
         send_email_notification(
-            current_app.config["ALERT_EMAIL"],
+            os.environ.get("ALERT_EMAIL"),
             doc["title"],
             doc["message"]
         )

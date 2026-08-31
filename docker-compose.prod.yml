@@ -1,10 +1,7 @@
-# ------------------------------------------------------------------
-# TOPRAK — ÜRETİM ORTAMI (Oracle Cloud Always Free VPS dahil her sunucuda)
+# TOPRAK — ÜRETİM ORTAMI
 # Kullanım:  cp .env.example .env  → düzenle →
 #            docker compose -f docker-compose.prod.yml up -d --build
-# ------------------------------------------------------------------
 services:
-  # ---------- MongoDB (dışa KAPALI, şifreli) ----------
   mongo:
     image: mongo:8.0
     container_name: toprak-mongo
@@ -25,7 +22,6 @@ services:
       timeout: 5s
       retries: 5
 
-  # ---------- Redis (Socket.IO mesaj kuyruğu + rate-limit deposu) ----------
   redis:
     image: redis:7-alpine
     container_name: toprak-redis
@@ -44,7 +40,6 @@ services:
       timeout: 3s
       retries: 5
 
-  # ---------- API (Gunicorn + eventlet, çoklu worker) ----------
   api:
     build:
       context: .
@@ -75,7 +70,6 @@ services:
     networks:
       - toprak-net
 
-  # ---------- Nginx (tek giriş noktası: 80) ----------
   nginx:
     image: nginx:1.27-alpine
     container_name: toprak-nginx

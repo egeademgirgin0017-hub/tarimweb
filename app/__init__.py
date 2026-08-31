@@ -157,7 +157,6 @@ def create_app():
     def forgot_page():
         return render_template("sifremi-unuttum.html")
 
-    # ---------- PWA (mobil) ----------
     @app.route("/mobile")
     def mobile_page():
         """Mobil ana sayfa (PWA). Telefonlardan ana ekrana eklenebilir."""

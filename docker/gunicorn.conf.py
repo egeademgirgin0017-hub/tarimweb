@@ -27,3 +27,4 @@ loglevel = os.getenv("GUNICORN_LOG_LEVEL", "info")
 # Uzun ömürlü worker'lar bellek sızıntısına karşı periyodik yeniden başlasın
 max_requests = int(os.getenv("GUNICORN_MAX_REQUESTS", "10000"))
 max_requests_jitter = int(os.getenv("GUNICORN_MAX_REQUESTS_JITTER", "500"))
+

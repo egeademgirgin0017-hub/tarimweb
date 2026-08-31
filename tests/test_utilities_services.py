@@ -11,8 +11,6 @@ from app.services import notifications
 from app.services.weather import get_irrigation_advice
 
 
-# ---------- utilities ----------
-
 def test_clean_str():
     assert clean_str("  merhaba  ") == "merhaba"
     assert clean_str(None) is None
@@ -100,8 +98,6 @@ def test_record_irrigation_event(mock_db):
     assert mock_db.notifications.count_documents({"type": "irrigation_done"}) == 1
 
 
-# ---------- weather service ----------
-
 def test_irrigation_advice_rain_expected():
     """Yağmur bekleniyorsa sulama önerilmez."""
     weather = {
@@ -162,3 +158,5 @@ def test_irrigation_advice_cool_humid():
     advice = get_irrigation_advice(weather, 40)
     assert advice["irrigate"] is False
     assert "serin" in advice["reason"].lower()
+
+

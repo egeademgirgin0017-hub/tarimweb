@@ -76,3 +76,5 @@ volumes:
 networks:
   toprak-net:
     driver: bridge
+
+
