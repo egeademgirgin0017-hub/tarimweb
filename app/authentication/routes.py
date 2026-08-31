@@ -22,16 +22,45 @@ def _email_from_contact(value):
 
 
 def _make_token(user, expires_at, token_type):
-    """JWT üretir: token_type 'access' (API) veya 'refresh' (oturum tazeleme)."""
+    """JWT üretir: token_type 'access' (API) veya 'refresh' (oturum tazeleme).
+
+    Her token benzersiz bir jti alır; refresh token'lar logout/rotation
+    sonrası jti üzerinden iptal edilebilir.
+    """
     return jwt.encode(
         {
             "user_id": str(user["_id"]),
             "type": token_type,
+            "jti": secrets.token_hex(16),
             "exp": expires_at,
         },
         current_app.config["SECRET_KEY"],
         algorithm="HS256",
     )
+
+
+def _revoke_refresh_token(token):
+    """Refresh token'ı jti ile iptal eder. TTL indeksi süresi geçen
+    kayıtları MongoDB'de otomatik temizler."""
+    try:
+        payload = jwt.decode(token, current_app.config["SECRET_KEY"], algorithms=["HS256"])
+    except (jwt.ExpiredSignatureError, jwt.InvalidTokenError):
+        return
+    jti = payload.get("jti")
+    if not jti:
+        return
+    db.revoked_tokens.create_index("expires_at", expireAfterSeconds=0)
+    db.revoked_tokens.update_one(
+        {"jti": jti},
+        {"$set": {"jti": jti, "expires_at": datetime.fromtimestamp(payload["exp"], tz=UTC).replace(tzinfo=None)}},
+        upsert=True,
+    )
+
+
+def _is_revoked(jti):
+    if not jti:
+        return False
+    return db.revoked_tokens.find_one({"jti": jti}) is not None
 
 
 
@@ -109,9 +138,16 @@ def refresh():
     if payload.get("type") != "refresh":
         return jsonify({"error": "Geçersiz token"}), 401
 
+    # İptal edilmiş (logout edilmiş / rotate edilmiş) refresh token reddedilir
+    if _is_revoked(payload.get("jti")):
+        return jsonify({"error": "Oturum iptal edilmiş, tekrar giriş yapın"}), 401
+
     user = db.users.find_one({"_id": ObjectId(payload["user_id"])})
     if not user:
         return jsonify({"error": "Kullanıcı bulunamadı"}), 401
+
+    # Rotation: kullanılan refresh token iptal edilir (tekrar kullanım engellenir)
+    _revoke_refresh_token(token)
 
     now = datetime.now(UTC).replace(tzinfo=None)
     access_hours = current_app.config.get("JWT_ACCESS_HOURS", 2)
@@ -146,7 +182,12 @@ def refresh():
 
 @auth_bp.route("/logout", methods=["POST"])
 def logout():
-    """Cookie tabanlı oturumu sonlandırır (localStorage frontend tarafından temizlenir)."""
+    """Oturumu sonlandırır: cookie'leri temizler ve refresh token'ı
+    sunucu tarafında iptal eder (çalınan token artık kullanılamaz)."""
+    data = request.get_json(silent=True) or {}
+    token = data.get("refresh_token") or request.cookies.get("refresh_token")
+    if token:
+        _revoke_refresh_token(token)
     resp = make_response(jsonify({"message": "Çıkış yapıldı"}))
     resp.delete_cookie(current_app.config.get("JWT_COOKIE_NAME", "token"))
     resp.delete_cookie("refresh_token")

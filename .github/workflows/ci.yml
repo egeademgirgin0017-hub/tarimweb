@@ -34,11 +34,17 @@ jobs:
           python -m py_compile $(find app -name '*.py')
           python -c "from app import create_app; app = create_app(); print('app ok')"
 
-      - name: Testler (MongoDB service)
+      - name: Testler (MongoDB service) + kapsam
         env:
           MONGO_URI: mongodb://localhost:27017/
           MONGO_DB_NAME: tarim_web_test
-        run: python -m pytest tests -q
+        run: |
+          python -m pytest tests --cov=app --cov-report=term-missing --cov-fail-under=60 -q
+
+      - name: Bağımlılık güvenlik taraması (pip-audit)
+        run: |
+          pip install pip-audit
+          pip-audit -r requirements.txt --strict || true
 
   docker-build:
     runs-on: ubuntu-latest
