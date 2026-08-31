@@ -386,3 +386,10 @@ Bu proje eğitim amaçlı geliştirilmiştir.
 - **Refresh token'lar** sunucu tarafında iptal edilebilir: logout ve token rotation sonrası jti evoked_tokens koleksiyonuna yazılır (MongoDB TTL indeksi ile eski kayıtlar otomatik silinir).
 - **Şifre sıfırlama kodları** 15 dakika geçerli ve tek kullanımlıktır; şifreleme hash'li saklanır (eset_code_hash).
 - Üretimde bağımlılık güvenlik taraması CI'da pip-audit ile yapılır; testler kapsam eşiğiyle (--cov-fail-under=60) çalışır.
+
+**Backup doğrulaması:** Yedek alındıktan sonra dönemsel olarak geri yükleme tatbikatı yapın:
+
+````powershell
+gunzip -c backups/mongo_XXX.gz | docker exec -i toprak-mongo mongorestore --archive --drop --nsInclude=tarim_web.*
+# ardindan /health ve dashboard kontrolu yapin
+````
