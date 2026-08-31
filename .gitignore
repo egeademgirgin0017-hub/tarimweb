@@ -15,4 +15,4 @@ generated/
 backups/
 
 # Çevre değişkenleri ve sırlar (sakla: .env.example kopyalanarak kullanılır)
-.env
+.env.coverage
