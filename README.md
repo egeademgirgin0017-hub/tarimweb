@@ -380,3 +380,9 @@ docker compose -f docker-compose.prod.yml down            # durdur
 ## 📝 Lisans
 
 Bu proje eğitim amaçlı geliştirilmiştir.
+## 🔐 Güvenlik Notları
+
+- **ESP32 cihazları** varsayılan olarak HTTP ile bağlanır (LAN içi geliştirme içindir). Üretimde cihaz trafiğini TLS (HTTPS) arkasına alın veya cihazları yalnızca izole/VPN'li ağda çalıştırın; device-token düz HTTP üzerinde ağda görünür.
+- **Refresh token'lar** sunucu tarafında iptal edilebilir: logout ve token rotation sonrası jti evoked_tokens koleksiyonuna yazılır (MongoDB TTL indeksi ile eski kayıtlar otomatik silinir).
+- **Şifre sıfırlama kodları** 15 dakika geçerli ve tek kullanımlıktır; şifreleme hash'li saklanır (eset_code_hash).
+- Üretimde bağımlılık güvenlik taraması CI'da pip-audit ile yapılır; testler kapsam eşiğiyle (--cov-fail-under=60) çalışır.
