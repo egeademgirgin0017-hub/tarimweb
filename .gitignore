@@ -23,3 +23,9 @@ backups/
 
 # Log dosyaları (makineye özel)
 logs/
+
+# Coverage artifacts
+.coverage
+cov_out.txt
+cov_err.txt
+pytest_*.txt
