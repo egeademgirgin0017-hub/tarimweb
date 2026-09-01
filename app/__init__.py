@@ -3,6 +3,7 @@ from flask import Flask, render_template, send_from_directory
 from flask_cors import CORS
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+from flask_wtf.csrf import CSRFProtect
 from werkzeug.middleware.proxy_fix import ProxyFix
 from app.core.config import Config
 
@@ -10,6 +11,8 @@ limiter = Limiter(
     key_func=get_remote_address,
     storage_uri=os.getenv("RATELIMIT_STORAGE_URI", "memory://"),
 )
+
+csrf = CSRFProtect()
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEMPLATE_DIR = os.path.join(BASE_DIR, "frontend", "templates")
@@ -39,6 +42,12 @@ def create_app():
     )
     CORS(app, supports_credentials=True, origins=cors_origins)
     limiter.init_app(app)
+    csrf.init_app(app)
+
+    # CSRF'i API endpoint'lerinden hariç tut (JWT kullanılar)
+    @csrf.exempt
+    def exempt_api():
+        pass
 
     app.config["JSON_AS_ASCII"] = False
 
@@ -83,21 +92,21 @@ def create_app():
     from app.notifications import notifications_bp
     from app.images import images_bp
     from app.weather import weather_bp
+    from app.export import export_bp
+    from app.admin import admin_bp
     from app.api import register_error_handlers, register_docs_routes
     from app.models import init_db_indexes
 
-    app.register_blueprint(sensors_bp)
-    app.register_blueprint(devices_bp)
-    app.register_blueprint(users_bp)
-    app.register_blueprint(auth_bp)
-    app.register_blueprint(farms_bp)
-    app.register_blueprint(crops_bp)
-    app.register_blueprint(irrigation_bp)
-    app.register_blueprint(fields_bp)
-    app.register_blueprint(analytics_bp)
-    app.register_blueprint(notifications_bp)
-    app.register_blueprint(images_bp)
-    app.register_blueprint(weather_bp)
+    # API blueprints - CSRF korumasından muaf (JWT kullanılar)
+    api_blueprints = [
+        sensors_bp, devices_bp, users_bp, auth_bp, farms_bp,
+        crops_bp, irrigation_bp, fields_bp, analytics_bp,
+        notifications_bp, images_bp, weather_bp, export_bp, admin_bp
+    ]
+    for bp in api_blueprints:
+        csrf.exempt(bp)
+        app.register_blueprint(bp)
+
     register_error_handlers(app)
     register_docs_routes(app)
     
@@ -152,6 +161,10 @@ def create_app():
     @app.route("/ayarlar")
     def ayarlar_page():
         return render_template("ayarlar.html")
+
+    @app.route("/admin")
+    def admin_page():
+        return render_template("admin.html")
 
     @app.route("/sifremi-unuttum")
     def forgot_page():

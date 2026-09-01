@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Paneli - Tarım Platformu</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f5f5f5; }
+        .header { background: #2c3e50; color: white; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; }
+        .header h1 { font-size: 1.5rem; }
+        .nav { background: #34495e; padding: 0.5rem 2rem; }
+        .nav a { color: #ecf0f1; text-decoration: none; margin-right: 1.5rem; font-size: 0.9rem; }
+        .nav a:hover { color: #3498db; }
+        .container { max-width: 1200px; margin: 2rem auto; padding: 0 1rem; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+        .stat-card { background: white; border-radius: 8px; padding: 1.5rem; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .stat-card h3 { color: #7f8c8d; font-size: 0.85rem; margin-bottom: 0.5rem; }
+        .stat-card .value { font-size: 2rem; font-weight: bold; color: #2c3e50; }
+        .section { background: white; border-radius: 8px; padding: 1.5rem; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 1rem; }
+        .section h2 { color: #2c3e50; margin-bottom: 1rem; font-size: 1.2rem; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 0.75rem; text-align: left; border-bottom: 1px solid #ecf0f1; }
+        th { background: #f8f9fa; color: #2c3e50; font-weight: 600; }
+        .btn { padding: 0.5rem 1rem; border: none; border-radius: 4px; cursor: pointer; font-size: 0.85rem; }
+        .btn-danger { background: #e74c3c; color: white; }
+        .btn-primary { background: #3498db; color: white; }
+        .badge { padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.75rem; }
+        .badge-admin { background: #e74c3c; color: white; }
+        .badge-user { background: #95a5a6; color: white; }
+        .loading { text-align: center; padding: 2rem; color: #7f8c8d; }
+        .error { background: #fee; color: #c0392b; padding: 1rem; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🌾 Admin Paneli</h1>
+        <div>
+            <span id="adminEmail"></span>
+            <a href="/dashboard" style="color: #3498db; margin-left: 1rem;">Panele Dön</a>
+        </div>
+    </div>
+    <div class="nav">
+        <a href="#stats">İstatistikler</a>
+        <a href="#users">Kullanıcılar</a>
+    </div>
+    <div class="container">
+        <div id="errorBox"></div>
+        <div id="statsSection" class="section">
+            <h2>Platform İstatistikleri</h2>
+            <div id="statsGrid" class="stats-grid">
+                <div class="loading">Yükleniyor...</div>
+            </div>
+        </div>
+        <div id="usersSection" class="section">
+            <h2>Kullanıcılar</h2>
+            <div id="usersTable">
+                <div class="loading">Yükleniyor...</div>
+            </div>
+        </div>
+    </div>
+    <script>
+        const token = localStorage.getItem('token');
+        if (!token) window.location.href = '/login';
+
+        async function api(url, options = {}) {
+            const res = await fetch(url, {
+                ...options,
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` }
+            });
+            if (res.status === 401) { window.location.href = '/login'; return; }
+            if (res.status === 403) {
+                document.getElementById('errorBox').innerHTML = '<div class="error">Admin yetkiniz yok!</div>';
+                return;
+            }
+            return res.json();
+        }
+
+        async function loadStats() {
+            const data = await api('/api/admin/stats');
+            if (!data) return;
+            const grid = document.getElementById('statsGrid');
+            grid.innerHTML = `
+                <div class="stat-card"><h3>Toplam Kullanici</h3><div class="value">${data.total_users}</div></div>
+                <div class="stat-card"><h3>Toplam Tarla</h3><div class="value">${data.total_farms}</div></div>
+                <div class="stat-card"><h3>Toplam Cihaz</h3><div class="value">${data.total_devices}</div></div>
+                <div class="stat-card"><h3>Online Cihaz</h3><div class="value">${data.online_devices}</div></div>
+                <div class="stat-card"><h3>Toplam Okuma</h3><div class="value">${data.total_readings}</div></div>
+                <div class="stat-card"><h3>Toplam Ekim</h3><div class="value">${data.total_crops}</div></div>
+                <div class="stat-card"><h3>Toplam Vana</h3><div class="value">${data.total_valves}</div></div>
+                <div class="stat-card"><h3>Toplam Bildirim</h3><div class="value">${data.total_notifications}</div></div>
+            `;
+        }
+
+        async function loadUsers() {
+            const data = await api('/api/admin/users');
+            if (!data) return;
+            const table = document.getElementById('usersTable');
+            if (data.users.length === 0) {
+                table.innerHTML = '<div class="loading">Kullanici bulunamadi</div>';
+                return;
+            }
+            table.innerHTML = `
+                <table>
+                    <thead><tr><th>Ad</th><th>Email</th><th>Sehir</th><th>Rol</th><th>Kayit Tarihi</th><th>Islemler</th></tr></thead>
+                    <tbody>
+                        ${data.users.map(u => `
+                            <tr>
+                                <td>${u.name}</td>
+                                <td>${u.email}</td>
+                                <td>${u.city || '-'}</td>
+                                <td><span class="badge badge-${u.role}">${u.role}</span></td>
+                                <td>${u.created_at ? new Date(u.created_at).toLocaleDateString('tr-TR') : '-'}</td>
+                                <td>
+                                    <button class="btn btn-primary" onclick="toggleRole('${u.user_id}', '${u.role === 'admin' ? 'user' : 'admin'}')">
+                                        ${u.role === 'admin' ? 'User Yap' : 'Admin Yap'}
+                                    </button>
+                                    <button class="btn btn-danger" onclick="deleteUser('${u.user_id}')">Sil</button>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        async function toggleRole(userId, newRole) {
+            if (!confirm(`Rolu "${newRole}" olarak degistirmek istediginize emin misiniz?`)) return;
+            await api(`/api/admin/users/${userId}/role`, { method: 'PATCH', body: JSON.stringify({ role: newRole }) });
+            loadUsers();
+        }
+
+        async function deleteUser(userId) {
+            if (!confirm('Bu kullaniciyi silmek istediginize emin misiniz?')) return;
+            await api(`/api/admin/users/${userId}`, { method: 'DELETE' });
+            loadUsers();
+        }
+
+        async function showAdminInfo() {
+            const data = await api('/api/users/me');
+            if (data) document.getElementById('adminEmail').textContent = data.email;
+        }
+
+        loadStats();
+        loadUsers();
+        showAdminInfo();
+    </script>
+</body>
+</html>

@@ -32,16 +32,8 @@ SWAGGER_HTML = """
 </html>
 """
 
-API_SPEC = {
-    "openapi": "3.0.0",
-    "info": {
-        "title": "Tarım Platformu API",
-        "version": "1.0.0",
-        "description": "Akıllı tarım platformu REST API dokümantasyonu"
-    },
-    "servers": [{"url": "/", "description": "Mevcut sunucu"}],
-    "paths": {}
-}
+# API spec ayrı dosyada tutulur (app/api/spec.py)
+from app.api.spec import API_SPEC
 
 
 def register_error_handlers(app):

@@ -7,6 +7,9 @@ token.txt
 *.pyc
 .pytest_cache/
 
+# Veri klasörleri (büyük veri dosyaları - gerektiğinde ayrıca indirilir)
+data/
+
 # ngrok link yayincisi uretimleri (makineye ozel, commit'lenmez)
 generated/
 

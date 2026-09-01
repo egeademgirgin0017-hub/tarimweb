@@ -147,6 +147,9 @@ tarimplatform/
 │   ├── api/                      # error handlers, swagger docs
 │   ├── main.py                   # uygulama giriş noktası
 │   └── __init__.py               # app factory
+├── data/                         # 📊 Referans verileri (il/ilçe, ürün bilgileri)
+│   ├── sehirler/                 # Türkiye 81 il verisi
+│   └── urunler/                  # Tarımsal ürün bilgileri
 ├── frontend/
 │   ├── static/                   # CSS, JS, görseller, PWA ikonları
 │   └── templates/                # HTML şablonlar
@@ -156,11 +159,20 @@ tarimplatform/
 │   ├── sw.js                     # Service worker (offline cache)
 │   └── icons/                    # PWA ikonları (192/512)
 ├── esp32-s3/                     # ESP32 firmware
-├── scripts/                      # yardımcı betikler
-│   ├── server_setup.sh           # VPS tek komut kurulum (Docker + firewall)
-│   ├── start_remote.bat          # ngrok ile internete aç (hızlı test)
-│   ├── seed_demo.py              # demo veri
-│   └── generate_pwa_icons.py     # PWA ikon üretici
+├── scripts/                      # Yardımcı betikler
+│   ├── backup/                   # Yedekleme betikleri
+│   │   ├── backup_mongo.bat
+│   │   └── backup_mongo.sh
+│   ├── dev/                      # Geliştirme betikleri
+│   │   ├── seed_demo.py          # Demo veri
+│   │   ├── generate_pwa_icons.py # PWA ikon üretici
+│   │   ├── serial_monitor.py     # Seri port monitörü
+│   │   └── ...                   # Diğer geliştirme betikleri
+│   └── setup/                    # Kurulum ve yapılandırma
+│       ├── server_setup.sh       # VPS tek komut kurulum
+│       ├── start_remote.bat      # ngrok ile internete aç
+│       ├── publish_link.py       # Link yayıncı
+│       └── sehirler_ilceler.py   # İl/ilçe listesi
 ├── tests/                        # pytest testleri
 ├── docker/                       # Docker yapılandırmaları
 │   ├── Dockerfile                # tek API imajı (geliştirme + üretim)
@@ -194,16 +206,16 @@ Detaylar: [mobile/README.md](mobile/README.md)
 
 ### MongoDB Yedeği (üretim)
 ```bash
-bash scripts/backup_mongo.sh        # anlık yedek → backups/mongo_*.gz
+bash scripts/backup/backup_mongo.sh        # anlık yedek → backups/mongo_*.gz
 ```
 Otomatikleştir (her gece 03:00, son 14 yedek tutulur):
 ```bash
 crontab -e
-0 3 * * * cd /root/toprak && bash scripts/backup_mongo.sh >> backups/cron.log 2>&1
+0 3 * * * cd /root/toprak && bash scripts/backup/backup_mongo.sh >> backups/cron.log 2>&1
 ```
 Geri yükleme: `gunzip -c backups/mongo_XXX.gz | docker exec -i toprak-mongo mongorestore --archive --nsInclude=tarim_web.*`
 
-Geliştirmede (Windows): `scripts\backup_mongo.bat`
+Geliştirmede (Windows): `scripts\\backup\\backup_mongo.bat`
 
 ### Site Ayakta mı? (Ücretsiz İzleme)
 1. [UptimeRobot.com](https://uptimerobot.com) ücretsiz hesabı aç

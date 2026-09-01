@@ -124,3 +124,26 @@ function fillFarmSelect(selectEl, farms, placeholder) {
     .concat(farms.map(f => '<option value="' + f._id + '">' + escapeHtml(f.name || 'Tarla') + '</option>'));
   selectEl.innerHTML = opts.join('');
 }
+
+// Admin linkini göster/gizle (tüm sayfalarda çalışır)
+function initAdminLink() {
+  const adminLink = document.getElementById('adminLink');
+  if (!adminLink) return;
+  const token = localStorage.getItem('token');
+  if (!token) return;
+  fetch('/api/users/me', { headers: { 'Authorization': `Bearer ${token}` } })
+    .then(res => res.json())
+    .then(data => {
+      if (data && data.role === 'admin') {
+        adminLink.style.display = 'block';
+      }
+    })
+    .catch(() => {});
+}
+
+// Sayfa yüklendiğinde admin linkini başlat
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initAdminLink);
+} else {
+  initAdminLink();
+}

@@ -1,0 +1,124 @@
+"""Admin paneli modülü."""
+from datetime import UTC, datetime
+from flask import Blueprint, request, jsonify
+from bson import ObjectId
+from bson.errors import InvalidId
+from app.database import db
+from app.core.security import user_auth_required
+
+admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
+
+
+def _require_admin(user_id):
+    """Admin yetkisi kontrolü."""
+    try:
+        user = db.users.find_one({"_id": ObjectId(user_id)})
+    except (InvalidId, TypeError):
+        return None
+    if not user or user.get("role") != "admin":
+        return None
+    return user
+
+
+@admin_bp.route("/users", methods=["GET"])
+@user_auth_required
+def list_users():
+    """Tüm kullanıcıları listele (admin)."""
+    if not _require_admin(request.user_id):
+        return jsonify({"error": "Yetkisiz erişim"}), 403
+
+    page = max(1, request.args.get("page", 1, type=int))
+    per_page = min(100, max(1, request.args.get("per_page", 20, type=int)))
+    skip = (page - 1) * per_page
+
+    total = db.users.count_documents({})
+    users = list(db.users.find().skip(skip).limit(per_page).sort("created_at", -1))
+
+    results = []
+    for u in users:
+        results.append({
+            "user_id": str(u["_id"]),
+            "name": u.get("name"),
+            "email": u.get("email"),
+            "city": u.get("city"),
+            "role": u.get("role", "user"),
+            "created_at": u.get("created_at").isoformat() + "Z" if isinstance(u.get("created_at"), datetime) else None,
+            "last_login": u.get("last_login").isoformat() + "Z" if isinstance(u.get("last_login"), datetime) else None,
+        })
+
+    return jsonify({
+        "count": len(results),
+        "total": total,
+        "page": page,
+        "per_page": per_page,
+        "users": results
+    }), 200
+
+
+@admin_bp.route("/users/<user_id>/role", methods=["PATCH"])
+@user_auth_required
+def update_user_role(user_id):
+    """Kullanıcı rolünü güncelle (admin)."""
+    if not _require_admin(request.user_id):
+        return jsonify({"error": "Yetkisiz erişim"}), 403
+
+    try:
+        oid = ObjectId(user_id)
+    except (InvalidId, TypeError):
+        return jsonify({"error": "Kullanıcı bulunamadı"}), 404
+
+    data = request.get_json(silent=True) or {}
+    role = data.get("role")
+
+    if role not in ("user", "admin"):
+        return jsonify({"error": "Geçersiz rol"}), 400
+
+    result = db.users.update_one({"_id": oid}, {"$set": {"role": role}})
+    if result.matched_count == 0:
+        return jsonify({"error": "Kullanıcı bulunamadı"}), 404
+
+    return jsonify({"message": "Rol güncellendi", "user_id": user_id, "role": role}), 200
+
+
+@admin_bp.route("/users/<user_id>", methods=["DELETE"])
+@user_auth_required
+def delete_user(user_id):
+    """Kullanıcı sil (admin)."""
+    if not _require_admin(request.user_id):
+        return jsonify({"error": "Yetkisiz erişim"}), 403
+
+    try:
+        oid = ObjectId(user_id)
+    except (InvalidId, TypeError):
+        return jsonify({"error": "Kullanıcı bulunamadı"}), 404
+
+    # Admin kendini silemez
+    if str(oid) == request.user_id:
+        return jsonify({"error": "Kendi hesabınızı silemezsiniz"}), 400
+
+    result = db.users.delete_one({"_id": oid})
+    if result.deleted_count == 0:
+        return jsonify({"error": "Kullanıcı bulunamadı"}), 404
+
+    return jsonify({"message": "Kullanıcı silindi"}), 200
+
+
+@admin_bp.route("/stats", methods=["GET"])
+@user_auth_required
+def admin_stats():
+    """Platform istatistikleri (admin)."""
+    if not _require_admin(request.user_id):
+        return jsonify({"error": "Yetkisiz erişim"}), 403
+
+    stats = {
+        "total_users": db.users.count_documents({}),
+        "total_farms": db.farms.count_documents({}),
+        "total_devices": db.devices.count_documents({}),
+        "total_readings": db.sensor_readings.count_documents({}),
+        "total_crops": db.crops.count_documents({}),
+        "total_valves": db.irrigation.count_documents({}),
+        "total_notifications": db.notifications.count_documents({}),
+        "online_devices": db.devices.count_documents({"status": "online"}),
+    }
+
+    return jsonify(stats), 200
