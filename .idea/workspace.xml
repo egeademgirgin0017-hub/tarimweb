@@ -3,8 +3,13 @@
   <component name="AutoImportSettings">
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
+  <component name="BackgroundAgentGlobalSettings">
+    <option name="selectedModelId" value="auto" />
+  </component>
   <component name="ChangeListManager">
-    <list default="true" id="1cccb2ab-d0c9-49ae-84d7-4e9616a9ebba" name="Changes" comment="" />
+    <list default="true" id="1cccb2ab-d0c9-49ae-84d7-4e9616a9ebba" name="Changes" comment="">
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -16,7 +21,7 @@
     </persistenceIdMap>
   </component>
   <component name="EmbeddingIndexingInfo">
-    <option name="cachedIndexableFilesCount" value="2809" />
+    <option name="cachedIndexableFilesCount" value="2830" />
   </component>
   <component name="FileTemplateManagerImpl">
     <option name="RECENT_TEMPLATES">
@@ -247,23 +252,23 @@
   </component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0246887910048132" />
-      <entry key="MS500" value="1.4831691100369286" />
-      <entry key="S2" value="2.120984978234655" />
-      <entry key="S5" value="2.830689319612492" />
-      <entry key="S10" value="3.8786854462621854" />
-      <entry key="S30" value="10.62891022965316" />
-      <entry key="S60" value="18.743309705753802" />
-      <entry key="M2" value="26.295252183937908" />
-      <entry key="M5" value="33.26272067333898" />
-      <entry key="M10" value="39.04518934324593" />
-      <entry key="M15" value="45.33235068632195" />
-      <entry key="M30" value="63.09922518274199" />
-      <entry key="H1" value="86.13119045903142" />
-      <entry key="H2" value="110.8546934589858" />
-      <entry key="H4" value="140.0849846336176" />
-      <entry key="D1" value="204.39224329353658" />
-      <entry key="W1" value="224.2821494213409" />
+      <entry key="MS100" value="1.8721732603435177" />
+      <entry key="MS500" value="4.997528144965809" />
+      <entry key="S2" value="14.09286136863201" />
+      <entry key="S5" value="26.6108459247825" />
+      <entry key="S10" value="36.79821558875995" />
+      <entry key="S30" value="52.23416103319458" />
+      <entry key="S60" value="63.29500451507472" />
+      <entry key="M2" value="72.99835382930546" />
+      <entry key="M5" value="81.73381808513524" />
+      <entry key="M10" value="88.19792177465189" />
+      <entry key="M15" value="94.70947076790783" />
+      <entry key="M30" value="112.70655653280177" />
+      <entry key="H1" value="135.88234944739378" />
+      <entry key="H2" value="160.7021186616666" />
+      <entry key="H4" value="189.99206763826703" />
+      <entry key="D1" value="254.370662094461" />
+      <entry key="W1" value="274.27879710637995" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -285,23 +290,23 @@
       <entry key="W1" value="0.0" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.048045810514424844" />
-      <entry key="MS500" value="0.9548454825673222" />
-      <entry key="S2" value="1.9487515625058038" />
-      <entry key="S5" value="2.751619027245437" />
-      <entry key="S10" value="3.8314324443196317" />
-      <entry key="S30" value="10.607412451561819" />
-      <entry key="S60" value="18.730569698152905" />
-      <entry key="M2" value="26.288089530813924" />
-      <entry key="M5" value="33.25959371733178" />
-      <entry key="M10" value="39.043532560462474" />
-      <entry key="M15" value="45.33117732408312" />
-      <entry key="M30" value="63.09853146989642" />
-      <entry key="H1" value="86.13076397901358" />
-      <entry key="H2" value="110.85440468992682" />
-      <entry key="H4" value="140.0847561836974" />
-      <entry key="D1" value="204.39216359330493" />
-      <entry key="W1" value="224.28213602719663" />
+      <entry key="MS100" value="1.7801952545927497" />
+      <entry key="MS500" value="4.945692930385076" />
+      <entry key="S2" value="14.052944131066493" />
+      <entry key="S5" value="26.562547780285588" />
+      <entry key="S10" value="36.75238383340694" />
+      <entry key="S30" value="52.206256144383644" />
+      <entry key="S60" value="63.27759294226049" />
+      <entry key="M2" value="72.98837226343385" />
+      <entry key="M5" value="81.7294228848807" />
+      <entry key="M10" value="88.19560511052062" />
+      <entry key="M15" value="94.70785177035434" />
+      <entry key="M30" value="112.70563714968512" />
+      <entry key="H1" value="135.8818093545043" />
+      <entry key="H2" value="160.70177288676564" />
+      <entry key="H4" value="189.99181064038402" />
+      <entry key="D1" value="254.37057762064782" />
+      <entry key="W1" value="274.2787830293613" />
     </decayedShown>
   </component>
   <component name="ProblemsViewState">
@@ -315,58 +320,73 @@
   <component name="ProjectLevelVcsManager">
     <ConfirmationsSetting value="2" id="Add" />
   </component>
+  <component name="ProjectSessionTemplates">
+    <option name="panelTemplate">
+      <template>
+        <option name="modeId" value="Agent" />
+        <option name="model">
+          <model>
+            <option name="modelType" value="builtin_id" />
+            <option name="modelValue" value="auto" />
+          </model>
+        </option>
+        <option name="targetType" value="BACKGROUND" />
+        <option name="worktreeMode" value="WORKSPACE" />
+      </template>
+    </option>
+  </component>
   <component name="ProjectViewState">
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "ASKED_MARK_IGNORED_FILES_AS_EXCLUDED": "true",
-    "ASKED_SHARE_PROJECT_CONFIGURATION_FILES": "true",
-    "Batch.add_user.executor": "Run",
-    "Batch.backup_mongo.executor": "Run",
-    "Batch.check_mongo.executor": "Run",
-    "Batch.get_token.executor": "Run",
-    "Batch.install.executor": "Run",
-    "Batch.open_ayarlar.executor": "Run",
-    "Batch.open_ekim-plani.executor": "Run",
-    "Batch.open_login.executor": "Run",
-    "Batch.register_user.executor": "Run",
-    "Batch.reset_db.executor": "Run",
-    "Batch.start_all.executor": "Run",
-    "Batch.start_mongo.executor": "Run",
-    "Batch.system.executor": "Run",
-    "Batch.test-docker.executor": "Run",
-    "Batch.toprak.executor": "Run",
-    "Batch.view_db.executor": "Run",
-    "DefaultHtmlFileTemplate": "HTML File",
-    "ModuleVcsDetector.initialDetectionPerformed": "true",
-    "Python.main.executor": "Run",
-    "RunOnceActivity.MCP Project settings loaded": "true",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
-    "RunOnceActivity.git.unshallow": "true",
-    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
-    "SHARE_PROJECT_CONFIGURATION_FILES": "true",
-    "SHELLCHECK.PATH": "C:\\Users\\egead\\AppData\\Roaming\\JetBrains\\PyCharm2026.1\\plugins\\Shell Script\\shellcheck.exe",
-    "Shell Script.backup_mongo.sh.executor": "Run",
-    "Shell Script.server_setup.sh.executor": "Run",
-    "codeWithMe.voiceChat.enabledByDefault": "false",
-    "com.intellij.ml.llm.matterhorn.ej.ui.settings.DefaultModelSelectionForGA.v1": "true",
-    "copilot.chat.legacySessionMetadata.migrated": "true",
-    "git-widget-placeholder": "main",
-    "junie.onboarding.icon.badge.shown": "true",
-    "kronk.content.tree.expanded.paths": "",
-    "last_opened_file_path": "C:/Users/egead/PycharmProjects/tarimplatform/frontend/templates",
-    "node.js.detected.package.eslint": "true",
-    "node.js.detected.package.tslint": "true",
-    "node.js.selected.package.eslint": "(autodetect)",
-    "node.js.selected.package.tslint": "(autodetect)",
-    "nodejs_package_manager_path": "npm",
-    "settings.editor.selected.configurable": "preferences.pluginManager",
-    "to.speed.mode.migration.done": "true"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;ASKED_MARK_IGNORED_FILES_AS_EXCLUDED&quot;: &quot;true&quot;,
+    &quot;ASKED_SHARE_PROJECT_CONFIGURATION_FILES&quot;: &quot;true&quot;,
+    &quot;Batch.add_user.executor&quot;: &quot;Run&quot;,
+    &quot;Batch.backup_mongo.executor&quot;: &quot;Run&quot;,
+    &quot;Batch.check_mongo.executor&quot;: &quot;Run&quot;,
+    &quot;Batch.get_token.executor&quot;: &quot;Run&quot;,
+    &quot;Batch.install.executor&quot;: &quot;Run&quot;,
+    &quot;Batch.open_ayarlar.executor&quot;: &quot;Run&quot;,
+    &quot;Batch.open_ekim-plani.executor&quot;: &quot;Run&quot;,
+    &quot;Batch.open_login.executor&quot;: &quot;Run&quot;,
+    &quot;Batch.register_user.executor&quot;: &quot;Run&quot;,
+    &quot;Batch.reset_db.executor&quot;: &quot;Run&quot;,
+    &quot;Batch.start_all.executor&quot;: &quot;Run&quot;,
+    &quot;Batch.start_mongo.executor&quot;: &quot;Run&quot;,
+    &quot;Batch.system.executor&quot;: &quot;Run&quot;,
+    &quot;Batch.test-docker.executor&quot;: &quot;Run&quot;,
+    &quot;Batch.toprak.executor&quot;: &quot;Run&quot;,
+    &quot;Batch.view_db.executor&quot;: &quot;Run&quot;,
+    &quot;DefaultHtmlFileTemplate&quot;: &quot;HTML File&quot;,
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;Python.main.executor&quot;: &quot;Run&quot;,
+    &quot;RunOnceActivity.MCP Project settings loaded&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
+    &quot;SHARE_PROJECT_CONFIGURATION_FILES&quot;: &quot;true&quot;,
+    &quot;SHELLCHECK.PATH&quot;: &quot;C:\\Users\\egead\\AppData\\Roaming\\JetBrains\\PyCharm2026.1\\plugins\\Shell Script\\shellcheck.exe&quot;,
+    &quot;Shell Script.backup_mongo.sh.executor&quot;: &quot;Run&quot;,
+    &quot;Shell Script.server_setup.sh.executor&quot;: &quot;Run&quot;,
+    &quot;codeWithMe.voiceChat.enabledByDefault&quot;: &quot;false&quot;,
+    &quot;com.intellij.ml.llm.matterhorn.ej.ui.settings.DefaultModelSelectionForGA.v1&quot;: &quot;true&quot;,
+    &quot;copilot.chat.legacySessionMetadata.migrated&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;main&quot;,
+    &quot;junie.onboarding.icon.badge.shown&quot;: &quot;true&quot;,
+    &quot;kronk.content.tree.expanded.paths&quot;: &quot;&quot;,
+    &quot;last_opened_file_path&quot;: &quot;C:/Users/egead/PycharmProjects/tarimplatform/frontend/templates&quot;,
+    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;preferences.pluginManager&quot;,
+    &quot;to.speed.mode.migration.done&quot;: &quot;true&quot;
   }
-}]]></component>
+}</component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
       <recent name="C:\Users\egead\PycharmProjects\tarimplatform\frontend\templates" />
