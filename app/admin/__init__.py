@@ -83,7 +83,7 @@ def update_user_role(user_id):
 @admin_bp.route("/users/<user_id>", methods=["DELETE"])
 @user_auth_required
 def delete_user(user_id):
-    """Kullanıcı sil (admin)."""
+    """Kullanıcı sil (admin) - ilişkili verilerle birlikte."""
     if not _require_admin(request.user_id):
         return jsonify({"error": "Yetkisiz erişim"}), 403
 
@@ -96,11 +96,25 @@ def delete_user(user_id):
     if str(oid) == request.user_id:
         return jsonify({"error": "Kendi hesabınızı silemezsiniz"}), 400
 
+    # Önce kullanıcıya ait cihazları bul (sensor readings silmek için)
+    user_devices = list(db.devices.find({"_id": {"$in": []}, "user_id": user_id}, {"_id": 1}))
+    device_ids = [str(d["_id"]) for d in user_devices]
+    
+    # İlişkili verileri sil
+    db.devices.delete_many({"user_id": user_id})
+    db.farms.delete_many({"user_id": user_id})
+    db.fields.delete_many({"user_id": user_id})
+    db.crops.delete_many({"user_id": user_id})
+    db.irrigation.delete_many({"user_id": user_id})
+    db.notifications.delete_many({"user_id": user_id})
+    db.sensor_readings.delete_many({"metadata.user_id": user_id})
+    
+    # Kullanıcıyı sil
     result = db.users.delete_one({"_id": oid})
     if result.deleted_count == 0:
         return jsonify({"error": "Kullanıcı bulunamadı"}), 404
 
-    return jsonify({"message": "Kullanıcı silindi"}), 200
+    return jsonify({"message": "Kullanıcı ve ilişkili veriler silindi"}), 200
 
 
 @admin_bp.route("/stats", methods=["GET"])

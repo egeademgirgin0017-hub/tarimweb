@@ -58,7 +58,6 @@ def _user_settings(user_id):
 
 def send_email_notification(to_email, subject, message):
     """E-posta bildirimi gönder."""
-    import os
     smtp_server = os.environ.get("SMTP_SERVER", "smtp.gmail.com")
     smtp_port = int(os.environ.get("SMTP_PORT", "587"))
     smtp_username = os.environ.get("SMTP_USERNAME", "")

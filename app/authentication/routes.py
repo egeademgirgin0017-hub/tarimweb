@@ -249,8 +249,8 @@ def reset_password():
 
     if not email or not code or not password:
         return jsonify({"error": "email, code ve password zorunludur"}), 400
-    if len(password) < 6:
-        return jsonify({"error": "Parola en az 6 karakter olmalı"}), 400
+    if len(password) < 8:
+        return jsonify({"error": "Parola en az 8 karakter olmalı"}), 400
 
     user = db.users.find_one({"email": email})
     expires = user.get("reset_code_expires") if user else None

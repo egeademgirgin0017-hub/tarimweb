@@ -5,57 +5,15 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="1cccb2ab-d0c9-49ae-84d7-4e9616a9ebba" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/app/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/__init__.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/api/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/api/__init__.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/devices/routes.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/devices/routes.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/farms/routes.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/farms/routes.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/irrigation/routes.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/irrigation/routes.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/users/routes.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/users/routes.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/static/session.js" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/static/session.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/templates/ayarlar.html" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/templates/ayarlar.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/templates/cihazlar.html" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/templates/cihazlar.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/templates/dashboard.html" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/templates/dashboard.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/templates/ekim-plani.html" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/templates/ekim-plani.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/templates/sulama.html" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/templates/sulama.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/requirements.txt" beforeDir="false" afterPath="$PROJECT_DIR$/requirements.txt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/backup_mongo.bat" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/backup_mongo.sh" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/generate_pwa_icons.py" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/publish_link.py" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/seed_demo.py" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/serial_monitor.py" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/server_setup.sh" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/start_remote.bat" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/starting_point/add_device.bat" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/starting_point/add_device.ps1" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/starting_point/add_farm.bat" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/starting_point/add_farm.ps1" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/starting_point/add_sensor_data.bat" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/starting_point/add_sensor_data.ps1" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/starting_point/add_user.bat" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/starting_point/add_user.ps1" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/starting_point/check_mongo.bat" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/starting_point/get_token.bat" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/starting_point/get_token.ps1" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/starting_point/install.bat" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/starting_point/open_ayarlar.bat" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/starting_point/open_cihazlar.bat" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/starting_point/open_dashboard.bat" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/starting_point/open_ekim-plani.bat" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/starting_point/open_login.bat" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/starting_point/open_register.bat" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/starting_point/open_sifremi-unuttum.bat" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/starting_point/open_sulama.bat" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/starting_point/register_user.bat" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/starting_point/reset_db.bat" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/starting_point/start_all.bat" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/starting_point/start_mongo.bat" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/starting_point/test-docker.bat" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/starting_point/view_db.bat" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/toprak.bat" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/admin/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/admin/__init__.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/authentication/routes.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/authentication/routes.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/devices/stats_endpoint.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/services/notifications.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/services/notifications.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/services/weather.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/services/weather.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/requirements-dev.txt" beforeDir="false" afterPath="$PROJECT_DIR$/requirements-dev.txt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_auth_refresh.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_auth_refresh.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -371,53 +329,54 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent">{
-  &quot;keyToString&quot;: {
-    &quot;ASKED_SHARE_PROJECT_CONFIGURATION_FILES&quot;: &quot;true&quot;,
-    &quot;Batch.add_user.executor&quot;: &quot;Run&quot;,
-    &quot;Batch.backup_mongo.executor&quot;: &quot;Run&quot;,
-    &quot;Batch.check_mongo.executor&quot;: &quot;Run&quot;,
-    &quot;Batch.get_token.executor&quot;: &quot;Run&quot;,
-    &quot;Batch.install.executor&quot;: &quot;Run&quot;,
-    &quot;Batch.open_ayarlar.executor&quot;: &quot;Run&quot;,
-    &quot;Batch.open_ekim-plani.executor&quot;: &quot;Run&quot;,
-    &quot;Batch.open_login.executor&quot;: &quot;Run&quot;,
-    &quot;Batch.register_user.executor&quot;: &quot;Run&quot;,
-    &quot;Batch.reset_db.executor&quot;: &quot;Run&quot;,
-    &quot;Batch.start_all.executor&quot;: &quot;Run&quot;,
-    &quot;Batch.start_mongo.executor&quot;: &quot;Run&quot;,
-    &quot;Batch.system.executor&quot;: &quot;Run&quot;,
-    &quot;Batch.test-docker.executor&quot;: &quot;Run&quot;,
-    &quot;Batch.toprak.executor&quot;: &quot;Run&quot;,
-    &quot;Batch.view_db.executor&quot;: &quot;Run&quot;,
-    &quot;DefaultHtmlFileTemplate&quot;: &quot;HTML File&quot;,
-    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
-    &quot;Python.main.executor&quot;: &quot;Run&quot;,
-    &quot;RunOnceActivity.MCP Project settings loaded&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
-    &quot;SHARE_PROJECT_CONFIGURATION_FILES&quot;: &quot;true&quot;,
-    &quot;SHELLCHECK.PATH&quot;: &quot;C:\\Users\\egead\\AppData\\Roaming\\JetBrains\\PyCharm2026.1\\plugins\\Shell Script\\shellcheck.exe&quot;,
-    &quot;Shell Script.backup_mongo.sh.executor&quot;: &quot;Run&quot;,
-    &quot;Shell Script.server_setup.sh.executor&quot;: &quot;Run&quot;,
-    &quot;codeWithMe.voiceChat.enabledByDefault&quot;: &quot;false&quot;,
-    &quot;com.intellij.ml.llm.matterhorn.ej.ui.settings.DefaultModelSelectionForGA.v1&quot;: &quot;true&quot;,
-    &quot;copilot.chat.legacySessionMetadata.migrated&quot;: &quot;true&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;main&quot;,
-    &quot;junie.onboarding.icon.badge.shown&quot;: &quot;true&quot;,
-    &quot;kronk.content.tree.expanded.paths&quot;: &quot;&quot;,
-    &quot;last_opened_file_path&quot;: &quot;C:/Users/egead/PycharmProjects/tarimplatform/frontend/templates&quot;,
-    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
-    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
-    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
-    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
-    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
-    &quot;settings.editor.selected.configurable&quot;: &quot;preferences.pluginManager&quot;,
-    &quot;to.speed.mode.migration.done&quot;: &quot;true&quot;
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "ASKED_MARK_IGNORED_FILES_AS_EXCLUDED": "true",
+    "ASKED_SHARE_PROJECT_CONFIGURATION_FILES": "true",
+    "Batch.add_user.executor": "Run",
+    "Batch.backup_mongo.executor": "Run",
+    "Batch.check_mongo.executor": "Run",
+    "Batch.get_token.executor": "Run",
+    "Batch.install.executor": "Run",
+    "Batch.open_ayarlar.executor": "Run",
+    "Batch.open_ekim-plani.executor": "Run",
+    "Batch.open_login.executor": "Run",
+    "Batch.register_user.executor": "Run",
+    "Batch.reset_db.executor": "Run",
+    "Batch.start_all.executor": "Run",
+    "Batch.start_mongo.executor": "Run",
+    "Batch.system.executor": "Run",
+    "Batch.test-docker.executor": "Run",
+    "Batch.toprak.executor": "Run",
+    "Batch.view_db.executor": "Run",
+    "DefaultHtmlFileTemplate": "HTML File",
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "Python.main.executor": "Run",
+    "RunOnceActivity.MCP Project settings loaded": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
+    "SHARE_PROJECT_CONFIGURATION_FILES": "true",
+    "SHELLCHECK.PATH": "C:\\Users\\egead\\AppData\\Roaming\\JetBrains\\PyCharm2026.1\\plugins\\Shell Script\\shellcheck.exe",
+    "Shell Script.backup_mongo.sh.executor": "Run",
+    "Shell Script.server_setup.sh.executor": "Run",
+    "codeWithMe.voiceChat.enabledByDefault": "false",
+    "com.intellij.ml.llm.matterhorn.ej.ui.settings.DefaultModelSelectionForGA.v1": "true",
+    "copilot.chat.legacySessionMetadata.migrated": "true",
+    "git-widget-placeholder": "main",
+    "junie.onboarding.icon.badge.shown": "true",
+    "kronk.content.tree.expanded.paths": "",
+    "last_opened_file_path": "C:/Users/egead/PycharmProjects/tarimplatform/frontend/templates",
+    "node.js.detected.package.eslint": "true",
+    "node.js.detected.package.tslint": "true",
+    "node.js.selected.package.eslint": "(autodetect)",
+    "node.js.selected.package.tslint": "(autodetect)",
+    "nodejs_package_manager_path": "npm",
+    "settings.editor.selected.configurable": "preferences.pluginManager",
+    "to.speed.mode.migration.done": "true"
   }
-}</component>
+}]]></component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
       <recent name="C:\Users\egead\PycharmProjects\tarimplatform\frontend\templates" />

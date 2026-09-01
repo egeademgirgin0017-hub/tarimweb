@@ -162,5 +162,5 @@ def test_reset_password_short_password_rejected(client):
         "email": "reset5@test.com", "code": code, "password": "123",
     })
     assert resp.status_code == 400
-    assert "6 karakter" in resp.get_json()["error"]
+    assert "8 karakter" in resp.get_json()["error"]
 

@@ -34,6 +34,7 @@ def get_weather_by_coords(lat, lon):
             "wind_speed": data["wind"]["speed"],
             "description": data["weather"][0]["description"],
             "icon": data["weather"][0]["icon"],
+            "rain_probability": data.get("pop", 0) * 100,
             "timestamp": datetime.now().isoformat()
         }
     except requests.RequestException as e:

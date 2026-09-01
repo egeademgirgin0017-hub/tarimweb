@@ -28,9 +28,7 @@ def create_app():
     )
     app.config.from_object(Config)
 
-    # Reverse proxy (Nginx) arkasında gerçek client IP'yi kullan →
-    # rate-limit ve loglar kullanıcı bazlı çalışır (aksi halde herkes
-    # nginx IP'sinden geliyor görünür ve liman herkesi birlikte kilitler)
+    # Reverse proxy (Nginx) arkasında gerçek client IP'yi kullan
     if Config.TRUST_PROXY:
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 
@@ -44,25 +42,9 @@ def create_app():
     limiter.init_app(app)
     csrf.init_app(app)
 
-    # CSRF'i API endpoint'lerinden hariç tut (JWT kullanılar)
-    @csrf.exempt
-    def exempt_api():
-        pass
-
     app.config["JSON_AS_ASCII"] = False
 
-    # Kritik yapılandırma uyarıları (docker logs'ta görünür)
-    if not Config.WEATHER_API_KEY:
-        app.logger.warning(
-            "WEATHER_API_KEY ayarlanmamis: hava durumu ve sulama onerisi "
-            "calismaz (openweathermap.org ucretsiz key alinabilir)"
-        )
-    if not Config.SMTP_USERNAME or not Config.SMTP_PASSWORD:
-        app.logger.warning(
-            "SMTP ayarlanmamis: e-posta bildirimleri ve sifre sifirlama "
-            "e-postasi gonderilemeyecek"
-        )
-
+    # Güvenlik başlıkları
     @app.after_request
     def apply_security_headers(response):
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
@@ -80,6 +62,7 @@ def create_app():
         )
         return response
 
+    # Blueprint importları
     from app.users.routes import users_bp
     from app.authentication.routes import auth_bp
     from app.devices.routes import devices_bp
@@ -109,15 +92,27 @@ def create_app():
 
     register_error_handlers(app)
     register_docs_routes(app)
-    
+
     # WebSocket başlat
     from app.services.websocket import init_socketio
     socketio = init_socketio(app)
-    
+
     try:
         init_db_indexes()
     except Exception as exc:
         app.logger.warning("İndeks oluşturulamadı: %s", exc)
+
+    # Kritik yapılandırma uyarıları
+    if not Config.WEATHER_API_KEY:
+        app.logger.warning(
+            "WEATHER_API_KEY ayarlanmamis: hava durumu ve sulama onerisi "
+            "calismaz (openweathermap.org ucretsiz key alinabilir)"
+        )
+    if not Config.SMTP_USERNAME or not Config.SMTP_PASSWORD:
+        app.logger.warning(
+            "SMTP ayarlanmamis: e-posta bildirimleri ve sifre sifirlama "
+            "e-postasi gonderilemeyecek"
+        )
 
     @app.route("/health")
     def health():
@@ -125,8 +120,6 @@ def create_app():
         try:
             db.command("ping")
         except Exception as e:
-            # Mongo erişilemiyorsa servis "sağlıklı" SAYILMAZ:
-            # izleme araçları (UptimeRobot vb.) 503 gördüğünde uyarı verir
             return {"status": "degraded", "mongo": f"error: {str(e)}", "websocket": True}, 503
         return {"status": "ok", "mongo": "connected", "websocket": True}
 
@@ -172,17 +165,17 @@ def create_app():
 
     @app.route("/mobile")
     def mobile_page():
-        """Mobil ana sayfa (PWA). Telefonlardan ana ekrana eklenebilir."""
+        """Mobil ana sayfa (PWA)."""
         return send_from_directory(MOBILE_DIR, "index.html")
 
     @app.route("/manifest.json")
     def pwa_manifest():
-        """PWA manifest — tarayıcıya uygulama bilgilerini verir."""
+        """PWA manifest."""
         return send_from_directory(MOBILE_DIR, "manifest.json", mimetype="application/manifest+json")
 
     @app.route("/sw.js")
     def service_worker():
-        """Service worker — offline cache desteği."""
+        """Service worker."""
         return send_from_directory(MOBILE_DIR, "sw.js", mimetype="application/javascript")
 
     return app
