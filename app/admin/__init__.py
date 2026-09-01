@@ -70,8 +70,8 @@ def update_user_role(user_id):
     data = request.get_json(silent=True) or {}
     role = data.get("role")
 
-    if role not in ("user", "admin"):
-        return jsonify({"error": "Geçersiz rol"}), 400
+    if role not in ("user", "admin", "viewer"):
+        return jsonify({"error": "Gecersiz rol. user, admin veya viewer olmali"}), 400
 
     result = db.users.update_one({"_id": oid}, {"$set": {"role": role}})
     if result.matched_count == 0:

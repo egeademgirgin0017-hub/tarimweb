@@ -17,7 +17,13 @@ DEFAULT_SETTINGS = {
     "alert_soil_low": True,
     "alert_device_offline": True,
     "alert_irrigation_done": False,
+    "alert_high_temp": True,
+    "alert_low_light": True,
     "weekly_email": True,
+    "monthly_email": False,
+    "email_on_alert": True,
+    "push_notifications": True,
+    "irrigation_alerts": True,
 }
 
 
@@ -119,6 +125,47 @@ def update_me():
     if not user:
         return jsonify({"error": "Kullanıcı bulunamadı"}), 404
     return jsonify(_public_user(user)), 200
+
+
+@users_bp.route("/preferences", methods=["GET"])
+@user_auth_required
+def get_preferences():
+    """Kullanicinin e-posta ve bildirim tercihlerini dondur."""
+    user = db.users.find_one({"_id": ObjectId(request.user_id)}, {"settings": 1})
+    if not user:
+        return jsonify({"error": "Kullanıcı bulunamadı"}), 404
+    settings = dict(DEFAULT_SETTINGS)
+    settings.update(user.get("settings") or {})
+    return jsonify({"preferences": settings}), 200
+
+
+@users_bp.route("/preferences", methods=["PUT"])
+@user_auth_required
+def update_preferences():
+    """E-posta ve bildirim tercihlerini guncelle.
+
+    Gonderilen anahtarlar DEFAULT_SETTINGS icinde olanlarla sinirlidir.
+    orn: {"weekly_email": true, "email_on_alert": false}
+    """
+    data = request.get_json(silent=True) or {}
+    try:
+        oid = ObjectId(request.user_id)
+    except (InvalidId, TypeError):
+        return jsonify({"error": "Kullanıcı bulunamadı"}), 404
+
+    updates = {key: bool(data[key]) for key in DEFAULT_SETTINGS if key in data}
+    if not updates:
+        return jsonify({"error": "Gecerli tercih anahtari bulunamadi"}), 400
+
+    # Mevcut ayarlarla birlestir
+    current = db.users.find_one({"_id": oid}, {"settings": 1}) or {}
+    merged = dict(DEFAULT_SETTINGS)
+    merged.update(current.get("settings") or {})
+    merged.update(updates)
+
+    db.users.update_one({"_id": oid}, {"$set": {"settings": merged}})
+    return jsonify({"preferences": merged, "updated": sorted(updates)}), 200
+
 
 @users_bp.route("/search", methods=["GET"])
 @user_auth_required

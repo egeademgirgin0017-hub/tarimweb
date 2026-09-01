@@ -1,6 +1,7 @@
 from functools import wraps
 from flask import request, jsonify, current_app
 import jwt
+from bson import ObjectId
 from app.database import db
 
 
@@ -58,3 +59,22 @@ def user_auth_required(f):
         request.user_id = payload["user_id"]
         return f(*args, **kwargs)
     return decorated
+
+
+def role_required(*roles):
+    """Belirli rollere sahip kullanıcıların erişimini kısıtlar.
+
+    Kullanım: @role_required("admin") veya @role_required("admin", "viewer")
+    """
+    def decorator(f):
+        @wraps(f)
+        def decorated(*args, **kwargs):
+            user = db.users.find_one({"_id": ObjectId(request.user_id)})
+            if not user:
+                return jsonify({"error": "Kullanıcı bulunamadı"}), 404
+            if user.get("role", "user") not in roles:
+                return jsonify({"error": "Bu işlem için yetkiniz yok"}), 403
+            request.user = user
+            return f(*args, **kwargs)
+        return decorated
+    return decorator
