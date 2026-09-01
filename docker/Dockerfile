@@ -1,33 +1,37 @@
-# TOPRAK — Flask API konteyner imajı (ÜRETİM)
-# Gunicorn + eventlet worker'lar ile çoklu kullanıcı desteği
+# TOPRAK - Production Dockerfile
 FROM python:3.12-slim
 
+# Set environment variables
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+# Set work directory
 WORKDIR /app
 
-# Bağımlılıkları önce kopyala (layer cache'i korur)
+# Install system dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Python dependencies
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Uygulama kodunu kopyala
-COPY app ./app
-COPY frontend ./frontend
-COPY mobile ./mobile
-COPY wsgi.py .
-COPY docker/gunicorn.conf.py ./gunicorn.conf.py
+# Copy project
+COPY . .
 
-# Gizli değerler (SECRET_KEY vb.) konteynere GİRMEZ —
-# çalışma anında ortam değişkeni / docker-compose.prod.yml ile verilir.
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+# Create non-root user
+RUN adduser --disabled-password --gecos "" appuser && chown -R appuser:appuser /app
+USER appuser
 
-# Non-root kullanıcı ile çalıştır (güvenlik)
-RUN useradd --create-home toprak \
-    && chown -R toprak:toprak /app
-USER toprak
+# Expose port
+EXPOSE 8000
 
-EXPOSE 5000
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD python -c "import requests; requests.get('http://localhost:8000/health')" || exit 1
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:5000/health', timeout=4)" || exit 1
-
-CMD ["gunicorn", "-c", "gunicorn.conf.py", "wsgi:app"]
+# Run with gunicorn
+CMD ["gunicorn", "-c", "docker/gunicorn.conf.py", "wsgi:app"]

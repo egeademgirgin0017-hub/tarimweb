@@ -1,80 +1,65 @@
-# ------------------------------------------------------------------
-# TOPRAK — GELİŞTİRME ORTAMI (tek geliştirme compose dosyası)
-# Kullanım:  docker compose up -d
-# Üretim için: docker compose -f docker-compose.prod.yml up -d --build
-# ------------------------------------------------------------------
-services:
-  mongo:
-    image: mongo:8.0
-    container_name: toprak-mongo
-    restart: unless-stopped
-    logging:
-      driver: json-file
-      options: { max-size: "10m", max-file: "3" }
-    ports:
-      - "27017:27017"                # yerelde çalışan Flask erişebilsin
-    volumes:
-      - tarim_db_data:/data/db       # eski geliştirme hacmi → veriler korunur
-    networks:
-      - toprak-net
-    healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+version: "3.8"
 
+services:
   api:
     build:
       context: .
-      dockerfile: docker/Dockerfile  # tek imaj: docker/Dockerfile
+      dockerfile: docker/Dockerfile
     container_name: toprak-api
-    restart: unless-stopped
-    logging:
-      driver: json-file
-      options: { max-size: "10m", max-file: "3" }
+    ports:
+      - "8000:8000"
+    environment:
+      - MONGO_URI=mongodb://mongo:27017/
+      - MONGO_DB_NAME=tarim_web
+      - SECRET_KEY=${SECRET_KEY:-change-me-in-production}
+      - REDIS_URL=redis://redis:6379/0
+      - RATELIMIT_STORAGE_URI=redis://redis:6379/0
+      - SOCKETIO_MESSAGE_QUEUE=redis://redis:6379/0
     depends_on:
       mongo:
         condition: service_healthy
-    env_file:
-      - .env                         # WEATHER_API_KEY, SMTP vb. geliştirme key'leri
-    environment:
-      MONGO_URI: mongodb://mongo:27017/
-      MONGO_DB_NAME: tarim_web
-      SECRET_KEY: dev-secret-change-me
-      FLASK_ENV: development
-    ports:
-      - "5000:5000"
-    volumes:
-      - .:/app                       # hot-reload: kod değişikliği anında yansır
-    # Geliştirmede Flask dev server + WebSocket (debug, otomatik yeniden yükleme)
-    command: python -c "from app import create_app; from app.services.websocket import socketio; app = create_app(); socketio.run(app, host='0.0.0.0', port=5000, debug=True, allow_unsafe_werkzeug=True)"
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
     networks:
-      - toprak-net
+      - toprak-network
 
-  mongo-express:
-    image: mongo-express:1.0.2
-    container_name: toprak-db-admin
-    restart: unless-stopped
-    logging:
-      driver: json-file
-      options: { max-size: "5m", max-file: "2" }
-    depends_on:
-      mongo:
-        condition: service_healthy
-    environment:
-      ME_CONFIG_MONGODB_URL: mongodb://mongo:27017/
-      ME_CONFIG_BASICAUTH_USERNAME: admin
-      ME_CONFIG_BASICAUTH_PASSWORD: admin123
+  mongo:
+    image: mongo:8.0
+    container_name: toprak-mongo
+    volumes:
+      - mongo-data:/data/db
     ports:
-      - "8081:8081"                  # http://localhost:8081 → veritabanı paneli
+      - "27017:27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ping:1})"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
     networks:
-      - toprak-net
+      - toprak-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: toprak-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - toprak-network
 
 volumes:
-  tarim_db_data:   # eski geliştirme hacmiyle aynı ad → mevcut veriler korunur
+  mongo-data:
+  redis-data:
 
 networks:
-  toprak-net:
+  toprak-network:
     driver: bridge
-
-

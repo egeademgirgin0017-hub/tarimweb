@@ -1,30 +1,38 @@
-# ------------------------------------------------------------------
-# TOPRAK — Gunicorn üretim yapılandırması (eventlet + WebSocket)
-# Kullanım: gunicorn -c docker/gunicorn.conf.py wsgi:app
-# ------------------------------------------------------------------
+# TOPRAK - Gunicorn Configuration
 import multiprocessing
 import os
 
-bind = "0.0.0.0:" + os.getenv("PORT", "5000")
+# Server socket
+bind = "0.0.0.0:8000"
+backlog = 2048
 
-# eventlet → binlerce eşzamanlı WebSocket bağlantısı tek worker'da
-# çalışabilir; Redis mesaj kuyruğu ile çoklu worker ölçeklenir.
+# Worker processes
+workers = int(os.getenv("GUNICORN_WORKERS", multiprocessing.cpu_count() * 2 + 1))
 worker_class = "eventlet"
-
-# 4 vCPU ARM (Oracle Always Free) için varsayılan: cpu*2+1
-workers = int(os.getenv("GUNICORN_WORKERS", str(multiprocessing.cpu_count() * 2 + 1)))
-
-worker_connections = int(os.getenv("GUNICORN_WORKER_CONNECTIONS", "1000"))
-timeout = int(os.getenv("GUNICORN_TIMEOUT", "120"))
+worker_connections = 1000
+timeout = 120
 keepalive = 5
-graceful_timeout = 30
 
-# Loglar stdout/stderr'a → docker logs ile izlenir
+# Logging
 accesslog = "-"
 errorlog = "-"
-loglevel = os.getenv("GUNICORN_LOG_LEVEL", "info")
+loglevel = os.getenv("LOG_LEVEL", "info")
+access_log_format = "%(h)s %(l)s %(u)s %(t)s \"%(r)s\" %(s)s %(b)s \"%(f)s\" \"%(a)s\""
 
-# Uzun ömürlü worker'lar bellek sızıntısına karşı periyodik yeniden başlasın
-max_requests = int(os.getenv("GUNICORN_MAX_REQUESTS", "10000"))
-max_requests_jitter = int(os.getenv("GUNICORN_MAX_REQUESTS_JITTER", "500"))
+# Process naming
+proc_name = "toprak-api"
 
+# Server mechanics
+daemon = False
+pidfile = None
+umfd = 10240
+tmp_upload_dir = None
+
+# SSL (uncomment for HTTPS)
+# keyfile = "/etc/ssl/private/toprak.key"
+# certfile = "/etc/ssl/certs/toprak.crt"
+
+# Security
+limit_request_line = 8190
+limit_request_fields = 100
+limit_request_field_size = 8190

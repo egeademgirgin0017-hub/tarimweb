@@ -1,26 +1,51 @@
-# Docker build context dışında tutulacaklar (hem geliştirme hem üretim build'i)
-.git/
-.idea/
-.venv/
-venv/
-__pycache__/
-**/__pycache__/
+# Git
+.git
+.gitignore
+
+# Python
+__pycache__
 *.py[cod]
-.pytest_cache/
+*$py.class
+*.so
+.Python
+.venv
+venv/
+ENV/
+env/
+
+# Testing
 .pytest_cache
-tests/
-scripts/
-esp32-s3/
-docker-compose*.yml
+.coverage
+htmlcov/
+.tox
+
+# IDE
+.idea
+.vscode
+*.swp
+*.swo
+
+# Docker
+docker-compose.yml
+docker-compose.prod.yml
+.docker/
+
+# Documentation
+*.md
+LICENSE
+
+# Local development
 .env
 .env.*
-!.env.example
-*.db
-*.sqlite
 *.log
-token.txt
-node_modules/
-.DS_Store
-docker/*.log
-generated/
+logs/
+
+# Database
+data/
 backups/
+
+# Mobile (not needed in container)
+mobile/
+
+# GitHub
+.github/
