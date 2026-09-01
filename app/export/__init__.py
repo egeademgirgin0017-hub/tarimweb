@@ -26,7 +26,7 @@ def export_data():
     output = io.StringIO()
 
     if data_type == "sensors":
-        readings = list(db.sensor_readings.find({"user_id": user_id}).sort("timestamp", -1))
+        readings = list(db.sensor_readings.find({"metadata.user_id": user_id}).sort("timestamp", -1))
         if fmt == "csv":
             writer = csv.writer(output)
             writer.writerow(["timestamp", "device_id", "soil_moisture", "temperature", "humidity", "light"])
