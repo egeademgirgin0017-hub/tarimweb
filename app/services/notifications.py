@@ -120,8 +120,40 @@ def _setting_enabled(settings, key):
     return bool(settings.get(key, False))
 
 
-def create_notification(user_id, ntype, device_id=None, farm_id=None, title=None, message=None, severity="info"):
-    """Kullanıcıya ait yeni bir bildirim kaydı oluşturur."""
+def _lookup_user_email(user_id):
+    """Kullanıcının e-posta adresini döndürür; bulamazsa None."""
+    oid = user_id if isinstance(user_id, ObjectId) else parse_object_id(user_id)
+    if oid is None:
+        return None
+    user = db.users.find_one({"_id": oid}, {"email": 1})
+    if not user:
+        return None
+    return user.get("email")
+
+
+def _lookup_device_name(device_id):
+    """Cihazın (opsiyonel) adını döndürür; bulamazsa None."""
+    if not device_id:
+        return None
+    oid = device_id if isinstance(device_id, ObjectId) else parse_object_id(device_id)
+    if oid is None:
+        dev = db.devices.find_one({"device_token": device_id}, {"device_name": 1})
+    else:
+        dev = db.devices.find_one({"_id": oid}, {"device_name": 1})
+    if not dev:
+        return None
+    return dev.get("device_name") or dev.get("name")
+
+
+def create_notification(user_id, ntype, device_id=None, farm_id=None,
+                        title=None, message=None, severity="info",
+                        device_name=None, value=None, threshold=None):
+    """Kullanıcıya ait yeni bir bildirim kaydı oluşturur.
+
+    Alert tipleri (soil_low, high_temp, low_light) için kullanıcıya
+    özel e-posta gönderilir; cihaz adı / değer / eşik bilgisi varsa
+    send_alert_email ile zenginleştirilir.
+    """
     template = ALERT_TYPES.get(ntype, {})
     doc = {
         "user_id": user_id,
@@ -135,7 +167,7 @@ def create_notification(user_id, ntype, device_id=None, farm_id=None, title=None
         "created_at": datetime.now(UTC).replace(tzinfo=None),
     }
     result = db.notifications.insert_one(doc)
-    
+
     # WebSocket ile bildirim gönder
     try:
         from app.services.websocket import broadcast_notification
@@ -151,14 +183,33 @@ def create_notification(user_id, ntype, device_id=None, farm_id=None, title=None
         # Bildirim kaydedildi; WS yayını başarısız olsa da hatayı logla
         logger.warning("Bildirim WebSocket yayın hatası: %s", exc)
 
-    # E-posta bildirimi gönder (önemli bildirimler için)
-    if severity == "warning" and os.environ.get("ALERT_EMAIL"):
+    # E-posta bildirimi: kullanıcıya özel uyarı e-postası gönder
+    if doc["severity"] == "warning" and ntype in ALERT_TYPES:
+        user_email = _lookup_user_email(user_id)
+        if user_email:
+            from app.email_templates import send_alert_email
+            dev_name = device_name or _lookup_device_name(device_id)
+            try:
+                send_alert_email(
+                    user_email, ntype, dev_name or "Cihaz",
+                    value if value is not None else threshold or template.get("threshold", 0),
+                    threshold or template.get("threshold", 0),
+                )
+            except Exception as exc:
+                logger.warning("Uyarı e-postası gönderme hatası: %s", exc)
+        elif os.environ.get("ALERT_EMAIL"):
+            send_email_notification(
+                os.environ.get("ALERT_EMAIL"),
+                doc["title"],
+                doc["message"]
+            )
+    elif doc["severity"] == "warning" and os.environ.get("ALERT_EMAIL"):
         send_email_notification(
             os.environ.get("ALERT_EMAIL"),
             doc["title"],
             doc["message"]
         )
-    
+
     return result
 
 
@@ -198,7 +249,11 @@ def evaluate_reading(user_id, device_id, farm_id, reading):
             continue
         if not _cooldown_passed(user_id, ntype, device_id):
             continue
-        result = create_notification(user_id, ntype, device_id=device_id, farm_id=farm_id)
+        result = create_notification(
+            user_id, ntype, device_id=device_id, farm_id=farm_id,
+            device_name=_lookup_device_name(device_id),
+            value=value, threshold=threshold,
+        )
         updated_ids.append(str(result.inserted_id))
 
     return updated_ids
