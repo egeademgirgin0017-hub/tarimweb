@@ -29,61 +29,20 @@
             max-width: 400px;
             width: 100%;
         }
-        .logo {
-            font-size: 48px;
-            margin-bottom: 10px;
-        }
-        h1 {
-            font-size: 28px;
-            margin-bottom: 10px;
-            font-weight: 700;
-        }
-        .subtitle {
-            font-size: 16px;
-            opacity: 0.9;
-            margin-bottom: 30px;
-        }
+        .logo { font-size: 48px; margin-bottom: 10px; }
+        h1 { font-size: 28px; margin-bottom: 10px; font-weight: 700; }
+        .subtitle { font-size: 16px; opacity: 0.9; margin-bottom: 30px; }
         .btn {
-            display: block;
-            width: 100%;
-            padding: 15px 20px;
-            margin: 10px 0;
-            border: none;
-            border-radius: 12px;
-            font-size: 16px;
-            font-weight: 600;
-            cursor: pointer;
-            text-decoration: none;
+            display: block; width: 100%; padding: 15px 20px; margin: 10px 0;
+            border: none; border-radius: 12px; font-size: 16px; font-weight: 600;
+            cursor: pointer; text-decoration: none;
             transition: transform 0.2s, box-shadow 0.2s;
         }
-        .btn-primary {
-            background: #fff;
-            color: #6fa82a;
-        }
-        .btn-secondary {
-            background: rgba(255,255,255,0.2);
-            color: #fff;
-            border: 2px solid #fff;
-        }
-        .btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
-        }
-        .status {
-            margin-top: 30px;
-            padding: 15px;
-            background: rgba(255,255,255,0.15);
-            border-radius: 10px;
-            font-size: 14px;
-        }
-        .install-hint {
-            display: none;
-            margin-top: 20px;
-            padding: 12px;
-            background: rgba(255,255,255,0.2);
-            border-radius: 8px;
-            font-size: 13px;
-        }
+        .btn-primary { background: #fff; color: #6fa82a; }
+        .btn-secondary { background: rgba(255,255,255,0.2); color: #fff; border: 2px solid #fff; }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+        .status { margin-top: 30px; padding: 15px; background: rgba(255,255,255,0.15); border-radius: 10px; font-size: 14px; }
+        .install-hint { display: none; margin-top: 20px; padding: 12px; background: rgba(255,255,255,0.2); border-radius: 8px; font-size: 13px; }
     </style>
 </head>
 <body>
@@ -91,30 +50,26 @@
         <div class="logo">🌱</div>
         <h1>TOPRAK</h1>
         <p class="subtitle">Akıllı Tarım İzleme Platformu</p>
-        
         <a href="/login" class="btn btn-primary">Giriş Yap</a>
         <a href="/register" class="btn btn-secondary">Kayıt Ol</a>
-        <a href="/dashboard" class="btn btn-secondary">Paneli Aç</a>
-        
-        <div class="status" id="status">
-            <p>📡 Bağlantı kontrol ediliyor...</p>
-        </div>
-        
+        <a href="/dashboard" class="btn btn-secondary">Panel</a>
+        <a href="/cihazlar" class="btn btn-secondary">Cihazlar</a>
+        <a href="/ekim-plani" class="btn btn-secondary">Ekim Planı</a>
+        <a href="/sulama" class="btn btn-secondary">Sulama</a>
+        <a href="/ayarlar" class="btn btn-secondary">Ayarlar</a>
+        <a href="/sifremi-unuttum" class="btn btn-secondary">Şifremi Unuttum</a>
+        <div class="status" id="status"><p>📡 Bağlantı kontrol ediliyor...</p></div>
         <div class="install-hint" id="installHint">
             <p>📱 Uygulamayı ana ekranınıza ekleyin!</p>
             <p style="margin-top:5px;opacity:0.8;">Tarayıcı menüsünden "Ana Ekrana Ekle" seçin</p>
         </div>
     </div>
-
     <script>
-        // Service Worker kaydet
         if ("serviceWorker" in navigator) {
             navigator.serviceWorker.register("/sw.js")
                 .then(reg => console.log("SW kaydedildi:", reg))
                 .catch(err => console.log("SW hatası:", err));
         }
-
-        // Online/offline durumu
         function updateStatus() {
             const status = document.getElementById("status");
             if (navigator.onLine) {
@@ -126,8 +81,6 @@
         window.addEventListener("online", updateStatus);
         window.addEventListener("offline", updateStatus);
         updateStatus();
-
-        // PWA install hint
         let deferredPrompt;
         window.addEventListener("beforeinstallprompt", (e) => {
             e.preventDefault();

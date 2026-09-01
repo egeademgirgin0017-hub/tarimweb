@@ -96,10 +96,6 @@ def delete_user(user_id):
     if str(oid) == request.user_id:
         return jsonify({"error": "Kendi hesabınızı silemezsiniz"}), 400
 
-    # Önce kullanıcıya ait cihazları bul (sensor readings silmek için)
-    user_devices = list(db.devices.find({"_id": {"$in": []}, "user_id": user_id}, {"_id": 1}))
-    device_ids = [str(d["_id"]) for d in user_devices]
-    
     # İlişkili verileri sil
     db.devices.delete_many({"user_id": user_id})
     db.farms.delete_many({"user_id": user_id})
