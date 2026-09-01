@@ -120,6 +120,27 @@ def create_app():
             "SMTP ayarlanmamis: e-posta bildirimleri ve sifre sifirlama "
             "e-postasi gonderilemeyecek"
         )
+    if not Config.VAPID_PUBLIC_KEY or not Config.VAPID_PRIVATE_KEY:
+        app.logger.warning(
+            "VAPID anahtarlari ayarlanmamis: push bildirimleri calismayacak "
+            "(scripts/generate_vapid_keys.py ile uretebilirsiniz)"
+        )
+
+    # Genel uretim dogrulamasi (ek uyarilar)
+    from app.core.config import validate_production_env
+
+    for warning in validate_production_env():
+        app.logger.warning("Yapilandirma uyarisi: %s", warning)
+
+    # Zamanlanmis gorevler (haftalik/aylik e-posta, eski veri temizligi)
+    if Config.SCHEDULER_ENABLED and not app.config.get("TESTING"):
+        try:
+            from app.services.scheduler import start_scheduler
+
+            start_scheduler(app)
+        except Exception as exc:
+            app.logger.warning("Zamanlayici baslatilamadi: %s", exc)
+
 
     @app.route("/health")
     def health():
@@ -169,6 +190,14 @@ def create_app():
     @app.route("/sifremi-unuttum")
     def forgot_page():
         return render_template("sifremi-unuttum.html")
+
+    @app.route("/harita")
+    def harita_page():
+        return render_template("harita.html")
+
+    @app.route("/karsilastirma")
+    def karsilastirma_page():
+        return render_template("karsilastirma.html")
 
     @app.route("/mobile")
     def mobile_page():

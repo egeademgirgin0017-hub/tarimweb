@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#8dc63f">
+<link rel="icon" type="image/png" href="/static/icons/icon-192.png">
+<title>TOPRAK — Harita</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --p376:#8dc63f; --field-800:#1c3526; --field-700:#234030; --field-500:#3a6b47;
+    --paper-0:#fbfaf5; --paper-200:#ece8da; --ink-900:#182a1f; --ink-600:#4b5c50; --err:#c1523c;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{min-height:100vh;font-family:'Manrope',sans-serif;color:var(--ink-900);
+    background:linear-gradient(160deg,var(--paper-200) 0%,#dcead0 45%,var(--paper-200) 100%);}
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:14px 28px;
+    background:rgba(251,250,245,0.8);backdrop-filter:blur(10px);border-bottom:1px solid rgba(35,64,48,0.08);}
+  .logo{display:flex;align-items:center;gap:9px;font-family:'Fraunces',serif;font-weight:600;font-size:18px;}
+  .logo-mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#9ed15a,#6fa82a);
+    display:flex;align-items:center;justify-content:center;color:var(--paper-0);}
+  .nav{display:flex;gap:6px;}
+  .nav a{text-decoration:none;font-size:13.5px;font-weight:700;color:var(--ink-600);padding:9px 14px;border-radius:8px;}
+  .nav a:hover{background:rgba(58,107,71,0.1);color:var(--field-800);}
+  .nav a.active{background:var(--field-700);color:var(--paper-0);}
+  .content{max-width:1100px;margin:0 auto;padding:26px 20px 40px;}
+  .hero h1{font-family:'Fraunces',serif;font-size:30px;margin:0 0 4px;}
+  .hero p{margin:0 0 18px;color:var(--ink-600);font-size:14.5px;}
+  .map-card{background:var(--paper-0);border:1px solid rgba(35,64,48,0.1);border-radius:16px;overflow:hidden;
+    box-shadow:0 8px 24px rgba(28,53,38,0.08);}
+  #map{height:520px;width:100%;}
+  .legend{display:flex;gap:18px;padding:12px 16px;border-top:1px solid rgba(35,64,48,0.08);font-size:13px;font-weight:600;color:var(--ink-600);}
+  .legend span{display:flex;align-items:center;gap:7px;}
+  .dot{width:12px;height:12px;border-radius:50%;display:inline-block;}
+  .dot.farm{background:#6fa82a;}
+  .dot.device{background:#5b9bd5;}
+  .dot.off{background:#c1523c;}
+  .empty{padding:60px 20px;text-align:center;color:var(--ink-600);}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="logo"><div class="logo-mark">🌱</div><span>TOPRAK</span></div>
+  <nav class="nav">
+    <a href="/dashboard">Panel</a>
+    <a href="/cihazlar">Cihazlar</a>
+    <a href="/harita" class="active">Harita</a>
+    <a href="/karsilastirma">Karşılaştır</a>
+    <a href="/ayarlar">Ayarlar</a>
+    <a href="/admin" id="adminLink" style="display:none;">Admin</a>
+  </nav>
+</header>
+
+<main class="content">
+  <div class="hero">
+    <h1>Harita</h1>
+    <p>Tarlalarınızı ve cihazlarınızı harita üzerinde görün.</p>
+  </div>
+  <div class="map-card">
+    <div id="map"></div>
+    <div class="legend">
+      <span><i class="dot farm"></i> Tarla</span>
+      <span><i class="dot device"></i> Cihaz (çevrimiçi)</span>
+      <span><i class="dot off"></i> Cihaz (çevrimdışı)</span>
+    </div>
+  </div>
+</main>
+
+<script src="/static/session.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  requireAuth();
+  bindLogout();
+
+  const map = L.map('map').setView([39.0, 35.0], 6);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18, attribution: '&copy; OpenStreetMap'
+  }).addTo(map);
+
+  const farmIcon = L.divIcon({className:'', html:'<div style="width:26px;height:26px;border-radius:50%;background:#6fa82a;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3);"></div>', iconSize:[26,26], iconAnchor:[13,13]});
+  function deviceIcon(online) {
+    const color = online ? '#5b9bd5' : '#c1523c';
+    return L.divIcon({className:'', html:'<div style="width:20px;height:20px;border-radius:50%;background:' + color + ';border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3);"></div>', iconSize:[20,20], iconAnchor:[10,10]});
+  }
+
+  api('/api/map/data').then(({ status, body }) => {
+    if (handleAuthError(status)) return;
+    if (status !== 200) return;
+    const pts = [];
+    (body.farms || []).forEach(f => {
+      const m = L.marker([f.latitude, f.longitude], {icon: farmIcon}).addTo(map);
+      m.bindPopup('<b>🏡 ' + escapeHtml(f.name) + '</b><br>' + escapeHtml(f.city || '') + ' ' + escapeHtml(f.district || ''));
+      pts.push([f.latitude, f.longitude]);
+    });
+    (body.devices || []).forEach(d => {
+      const online = d.status === 'online';
+      const m = L.marker([d.latitude, d.longitude], {icon: deviceIcon(online)}).addTo(map);
+      m.bindPopup('<b>📡 ' + escapeHtml(d.name) + '</b><br>Durum: ' + (online ? 'Çevrimiçi' : 'Çevrimdışı'));
+      pts.push([d.latitude, d.longitude]);
+    });
+    if (pts.length > 0) {
+      map.fitBounds(pts, {padding: [40, 40], maxZoom: 15});
+    } else {
+      document.getElementById('map').outerHTML =
+        '<div class="empty">Henüz koordinatlı tarla veya cihaz yok.<br>Tarla eklerken enlem/boylam girerek haritada görüntüleyebilirsiniz.</div>';
+    }
+  });
+</script>
+</body>
+</html>

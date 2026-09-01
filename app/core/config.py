@@ -41,3 +41,68 @@ class Config:
     # Çoklu worker ölçekleme için Redis mesaj kuyruğu (üretimde
     # "redis://redis:6379/0"); boşsa tek süreç modu
     SOCKETIO_MESSAGE_QUEUE = os.getenv("SOCKETIO_MESSAGE_QUEUE", "")
+
+    # Web Push (VAPID): push bildirimleri icin key pair gereklidir.
+    # Uretim anahtari: python -c "from pywebpush import webpush; ..." yerine
+    # `npx web-push generate-vapid-keys` veya app/core/vapid_keys.py scripti
+    VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY", "")
+    VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "")
+    VAPID_SUBJECT = os.getenv("VAPID_SUBJECT", "mailto:info@toprak.example")
+
+    # Zamanlanmis ozet e-postalar (pazartesi 09:00 UTC)
+    SCHEDULER_ENABLED = os.getenv("SCHEDULER_ENABLED", "true").lower() == "true"
+
+
+# Zorunlu uretim env degiskenleri dogrulamasi.
+# DEBUG/uygulama baslangicinda eksik kritik degerleri net sekilde bildirir.
+REQUIRED_IN_PRODUCTION = [
+    "SECRET_KEY",
+    "MONGO_URI",
+    "JWT_SECRET_KEY" if os.getenv("JWT_SECRET_KEY") else "SECRET_KEY",
+]
+
+
+def validate_production_env():
+    """Uretim icin kritik env degiskenlerini dogrula.
+
+    Returns:
+        list[str]: Eksik/uyari mesajlari (bos liste = sorun yok).
+    """
+    warnings = []
+
+    if not Config.SESSION_COOKIE_SECURE:
+        warnings.append(
+            "SESSION_COOKIE_SECURE=false: Uretimde HTTPS zorunludur, "
+            "true olarak ayarlayin."
+        )
+    if not Config.CORS_ORIGINS:
+        warnings.append(
+            "CORS_ORIGINS bos: Tum originlere izin veriliyor, "
+            "uretimde belirli originler listesi verin."
+        )
+    if Config.RATELIMIT_STORAGE_URI.startswith("memory"):
+        warnings.append(
+            "RATELIMIT_STORAGE_URI=memory://: Coklu worker'da rate limit "
+            "paylasilmaz, uretimde redis:// kullanin."
+        )
+    if Config.SECRET_KEY in (None, "", "dev-secret-change-me"):
+        warnings.append(
+            "SECRET_KEY varsayilan degerde: Guvenlik icin rastgele bir "
+            "deger girin (python -c \"import secrets; print(secrets.token_hex(32))\")."
+        )
+    if not Config.VAPID_PUBLIC_KEY or not Config.VAPID_PRIVATE_KEY:
+        warnings.append(
+            "VAPID anahtarlari eksik: Push bildirimleri calismayacak. "
+            "VAPID_PUBLIC_KEY ve VAPID_PRIVATE_KEY ayarlayin."
+        )
+    if not Config.SMTP_USERNAME or not Config.SMTP_PASSWORD:
+        warnings.append(
+            "SMTP bilgileri eksik: E-posta bildirimleri gonderilemeyecek."
+        )
+    if not Config.WEATHER_API_KEY:
+        warnings.append(
+            "WEATHER_API_KEY eksik: Hava durumu ozellikleri calismayacak."
+        )
+
+    return warnings
+
