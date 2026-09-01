@@ -687,10 +687,170 @@ API_SPEC = {
                 "parameters": [{"name": "q", "in": "query", "schema": {"type": "string"}}],
                 "responses": {"200": {"description": "Kullanıcı listesi"}, "401": {"description": "Yetkisiz erişim"}, "403": {"description": "Yetkisiz"}}
             }
+        },
+        "/api/users/preferences": {
+            "get": {
+                "summary": "E-posta ve bildirim tercihlerini getir",
+                "tags": ["Kullanıcılar"],
+                "security": [{"bearerAuth": []}],
+                "responses": {"200": {"description": "Tercihler"}, "401": {"description": "Yetkisiz erişim"}}
+            },
+            "put": {
+                "summary": "E-posta ve bildirim tercihlerini güncelle",
+                "tags": ["Kullanıcılar"],
+                "security": [{"bearerAuth": []}],
+                "requestBody": {
+                    "required": True,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "weekly_email": {"type": "boolean"},
+                                    "monthly_email": {"type": "boolean"},
+                                    "email_on_alert": {"type": "boolean"},
+                                    "push_notifications": {"type": "boolean"},
+                                    "irrigation_alerts": {"type": "boolean"}
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {"200": {"description": "Güncellenen tercihler"}, "400": {"description": "Geçersiz anahtar"}, "401": {"description": "Yetkisiz erişim"}}
+            }
+        },
+        "/api/search": {
+            "get": {
+                "summary": "Global arama (cihaz, tarla, parsel, ekim, vana)",
+                "tags": ["Arama"],
+                "security": [{"bearerAuth": []}],
+                "parameters": [
+                    {"name": "q", "in": "query", "required": True, "schema": {"type": "string"}},
+                    {"name": "limit", "in": "query", "schema": {"type": "integer", "default": 10, "maximum": 20}}
+                ],
+                "responses": {"200": {"description": "Arama sonuçları"}, "401": {"description": "Yetkisiz erişim"}}
+            }
+        },
+        "/api/search/suggest": {
+            "get": {
+                "summary": "Otomatik tamamlama önerileri",
+                "tags": ["Arama"],
+                "security": [{"bearerAuth": []}],
+                "parameters": [{"name": "q", "in": "query", "required": True, "schema": {"type": "string"}}],
+                "responses": {"200": {"description": "Öneri listesi"}, "401": {"description": "Yetkisiz erişim"}}
+            }
+        },
+        "/api/compare/devices": {
+            "get": {
+                "summary": "İki cihazın sensör istatistiklerini karşılaştır",
+                "tags": ["Karşılaştırma"],
+                "security": [{"bearerAuth": []}],
+                "parameters": [
+                    {"name": "device_a", "in": "query", "required": True, "schema": {"type": "string"}},
+                    {"name": "device_b", "in": "query", "required": True, "schema": {"type": "string"}},
+                    {"name": "hours", "in": "query", "schema": {"type": "integer", "default": 24, "maximum": 720}}
+                ],
+                "responses": {"200": {"description": "Karşılaştırma istatistikleri"}, "400": {"description": "Eksik/aynı cihaz"}, "404": {"description": "Cihaz bulunamadı"}, "401": {"description": "Yetkisiz erişim"}}
+            }
+        },
+        "/api/compare/devices/chart": {
+            "get": {
+                "summary": "Karşılaştırma için zaman serisi verisi",
+                "tags": ["Karşılaştırma"],
+                "security": [{"bearerAuth": []}],
+                "parameters": [
+                    {"name": "device_a", "in": "query", "required": True, "schema": {"type": "string"}},
+                    {"name": "device_b", "in": "query", "required": True, "schema": {"type": "string"}},
+                    {"name": "hours", "in": "query", "schema": {"type": "integer", "default": 24}}
+                ],
+                "responses": {"200": {"description": "Zaman serileri"}, "404": {"description": "Cihaz bulunamadı"}, "401": {"description": "Yetkisiz erişim"}}
+            }
+        },
+        "/api/map/data": {
+            "get": {
+                "summary": "Harita için tarla ve cihaz konumları",
+                "tags": ["Harita"],
+                "security": [{"bearerAuth": []}],
+                "responses": {"200": {"description": "Koordinatlı işaret listesi"}, "401": {"description": "Yetkisiz erişim"}}
+            }
+        },
+        "/api/map/farms/{farm_id}": {
+            "get": {
+                "summary": "Tarla harita detayı ve bağlı cihazlar",
+                "tags": ["Harita"],
+                "security": [{"bearerAuth": []}],
+                "parameters": [{"name": "farm_id", "in": "path", "required": True, "schema": {"type": "string"}}],
+                "responses": {"200": {"description": "Tarla detayı"}, "404": {"description": "Tarla bulunamadı"}, "401": {"description": "Yetkisiz erişim"}}
+            }
+        },
+        "/api/reports/weekly": {
+            "get": {
+                "summary": "Haftalık PDF rapor indir",
+                "tags": ["Raporlar"],
+                "security": [{"bearerAuth": []}],
+                "responses": {"200": {"description": "PDF dosyası"}, "401": {"description": "Yetkisiz erişim"}}
+            }
+        },
+        "/api/reports/monthly": {
+            "get": {
+                "summary": "Aylık PDF rapor indir",
+                "tags": ["Raporlar"],
+                "security": [{"bearerAuth": []}],
+                "responses": {"200": {"description": "PDF dosyası"}, "401": {"description": "Yetkisiz erişim"}}
+            }
+        },
+        "/api/excel/sensors": {
+            "get": {
+                "summary": "Sensör verilerini Excel'e aktar",
+                "tags": ["Excel"],
+                "security": [{"bearerAuth": []}],
+                "parameters": [{"name": "days", "in": "query", "schema": {"type": "integer", "default": 30}}],
+                "responses": {"200": {"description": "XLSX dosyası"}, "401": {"description": "Yetkisiz erişim"}}
+            }
+        },
+        "/api/excel/all": {
+            "get": {
+                "summary": "Tüm verileri çoklu sayfalı Excel'e aktar",
+                "tags": ["Excel"],
+                "security": [{"bearerAuth": []}],
+                "parameters": [{"name": "days", "in": "query", "schema": {"type": "integer", "default": 30}}],
+                "responses": {"200": {"description": "XLSX dosyası"}, "401": {"description": "Yetkisiz erişim"}}
+            }
+        },
+        "/api/push/subscribe": {
+            "post": {
+                "summary": "Push bildirim aboneliği başlat",
+                "tags": ["Push Bildirim"],
+                "security": [{"bearerAuth": []}],
+                "responses": {"200": {"description": "Abonelik kaydedildi"}, "401": {"description": "Yetkisiz erişim"}}
+            }
+        },
+        "/api/push/vapid-public-key": {
+            "get": {
+                "summary": "VAPID genel anahtarını getir",
+                "tags": ["Push Bildirim"],
+                "security": [{"bearerAuth": []}],
+                "responses": {"200": {"description": "VAPID anahtarı"}}
+            }
+        },
+        "/api/email/weekly-summary": {
+            "post": {
+                "summary": "Haftalık özet e-postası gönder",
+                "tags": ["E-posta"],
+                "security": [{"bearerAuth": []}],
+                "responses": {"200": {"description": "E-posta gönderildi"}, "401": {"description": "Yetkisiz erişim"}}
+            }
         }
     },
     "tags": [
         {"name": "Kullanıcılar", "description": "Kullanıcı kaydı, giriş ve profil yönetimi"},
+        {"name": "Arama", "description": "Global arama ve öneriler"},
+        {"name": "Karşılaştırma", "description": "Cihaz karşılaştırma"},
+        {"name": "Harita", "description": "Tarla ve cihaz konumları"},
+        {"name": "Raporlar", "description": "PDF rapor oluşturma"},
+        {"name": "Excel", "description": "Excel dışa aktarma"},
+        {"name": "Push Bildirim", "description": "Tarayıcı push bildirimleri"},
+        {"name": "E-posta", "description": "E-posta bildirim şablonları"},
         {"name": "Cihazlar", "description": "IoT cihaz kaydı ve yönetimi"},
         {"name": "Sensörler", "description": "Sensör verisi gönderme ve sorgulama"},
         {"name": "Tarlalar", "description": "Tarla ve parsel yönetimi"},

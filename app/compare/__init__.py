@@ -10,9 +10,10 @@ compare_bp = Blueprint("compare", __name__, url_prefix="/api/compare")
 
 def _get_device(device_id, user_id):
     """Kullanicinin cihazini getir."""
+    from bson.errors import InvalidId
     try:
         oid = ObjectId(device_id)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, InvalidId):
         return None
     return db.devices.find_one({"_id": oid, "user_id": user_id})
 

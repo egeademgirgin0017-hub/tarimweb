@@ -69,9 +69,10 @@ def map_data():
 def farm_detail(farm_id):
     """Tek bir tarlanin harita detayini dondur."""
     from bson import ObjectId
+    from bson.errors import InvalidId
     try:
         oid = ObjectId(farm_id)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, InvalidId):
         return jsonify({"error": "Tarla bulunamadi"}), 404
 
     farm = db.farms.find_one({"_id": oid, "user_id": request.user_id})

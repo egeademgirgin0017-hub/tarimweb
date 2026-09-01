@@ -12,5 +12,6 @@ python-dateutil==2.9.0
 gunicorn==23.0.0
 eventlet==0.38.0
 redis==6.2.0
-Flask-WTF==1.2.2reportlab==5.0.1
+Flask-WTF==1.2.2
+reportlab==5.0.1
 openpyxl==3.1.5
