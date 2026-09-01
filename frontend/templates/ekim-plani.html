@@ -433,10 +433,24 @@
 
     <div class="panel">
       <div class="panel-head">
-        <h3>Toprak uygunluğu</h3>
-        <span class="range">Son ölçüm</span>
+        <h3>Ürün tavsiyesi</h3>
+        <span class="range">İdeal aralıklar + son ölçüm</span>
       </div>
-      <p id="soilHint" style="font-size:13.5px; color:var(--ink-600); line-height:1.7; margin:0;">
+      <div class="page-form" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+        <select id="adviceProduct" style="flex:1; min-width:160px;">
+          <option value="">Ürün seçin…</option>
+        </select>
+        <select id="adviceDevice" style="flex:1; min-width:160px;">
+          <option value="">Cihaz (opsiyonel)</option>
+        </select>
+        <button type="button" class="action-btn" id="adviceBtn" style="background:var(--field-700);color:var(--paper-0);border:none;border-radius:10px;padding:9px 14px;font-family:'Manrope',sans-serif;font-size:12.5px;font-weight:700;cursor:pointer;">Tavsiye al</button>
+      </div>
+      <div id="adviceResult" style="display:none; font-size:13.5px; line-height:1.8;">
+        <p id="adviceSummary" style="margin:0 0 10px; font-weight:700;"></p>
+        <div id="adviceRanges" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;"></div>
+        <p id="adviceNote" style="margin:0; color:var(--ink-600); font-size:12.5px;"></p>
+      </div>
+      <p id="soilHint" style="font-size:13.5px; color:var(--ink-600); line-height:1.7; margin:12px 0 0;">
         Sensör verisi bekleniyor.
       </p>
     </div>
@@ -507,6 +521,65 @@
       document.getElementById('cropForm').reset();
       loadCrops();
     }).finally(() => { btn.disabled = false; });
+  });
+
+  // ---------- Ürün tavsiyesi ----------
+  let adviceDevices = [];
+  function fillAdviceDevices() {
+    const sel = document.getElementById('adviceDevice');
+    sel.innerHTML = '<option value="">Cihaz (opsiyonel)</option>' +
+      adviceDevices.map(d => '<option value="' + d._id + '">' + escapeHtml(d.device_name || 'Cihaz') + '</option>').join('');
+  }
+  fillAdviceDevices();
+
+  api('/api/devices').then(({ status, body }) => {
+    if (status === 200) {
+      adviceDevices = body.devices || body || [];
+      fillAdviceDevices();
+    }
+  });
+
+  api('/api/crops/products').then(({ status, body }) => {
+    if (status === 200 && body.products) {
+      const sel = document.getElementById('adviceProduct');
+      sel.innerHTML = '<option value="">Ürün seçin…</option>' +
+        body.products.map(p => '<option value="' + escapeHtml(p) + '">' + escapeHtml(p) + '</option>').join('');
+    }
+  });
+
+  document.getElementById('adviceBtn').addEventListener('click', () => {
+    const btn = document.getElementById('adviceBtn');
+    const product = document.getElementById('adviceProduct').value;
+    if (!product) { alert('Önce bir ürün seçin.'); return; }
+    const deviceId = document.getElementById('adviceDevice').value;
+    let url = '/api/crops/advice?product=' + encodeURIComponent(product);
+    if (deviceId) url += '&device_id=' + encodeURIComponent(deviceId);
+    btn.disabled = true;
+    btn.textContent = 'Hesaplanıyor…';
+    api(url).then(({ status, body }) => {
+      if (handleAuthError(status)) return;
+      btn.disabled = false;
+      btn.textContent = 'Tavsiye al';
+      if (status !== 200) { alert(body.error || 'Tavsiye alınamadı.'); return; }
+      document.getElementById('adviceSummary').textContent =
+        (body.known ? '🌱 ' : '❔ ') + body.product + ' — ' + body.summary;
+      const colors = { 'uygun': '#3a6b47', 'dusuk': '#c1523c', 'yuksek': '#d9ad45', 'veri_yok': '#7c8c80' };
+      document.getElementById('adviceRanges').innerHTML = Object.keys(body.ranges).map(key => {
+        const r = body.ranges[key];
+        const ev = (body.evaluation || {})[key];
+        const statusTxt = ev && ev.value !== null
+          ? ' · <b style="color:' + (colors[ev.status] || '#7c8c80') + ';">' + ev.value + ' (' + ev.status + ')</b>'
+          : '';
+        return '<span style="background:var(--paper-100);border-radius:10px;padding:7px 12px;font-size:12.5px;">' +
+          escapeHtml(r.label) + ': <b>' + r.min + '–' + r.max + '</b>' + statusTxt + '</span>';
+      }).join('');
+      document.getElementById('adviceNote').textContent = '💡 ' + body.note;
+      document.getElementById('adviceResult').style.display = 'block';
+    }).catch(() => {
+      btn.disabled = false;
+      btn.textContent = 'Tavsiye al';
+      alert('Bağlantı hatası.');
+    });
   });
 
   loadCrops();

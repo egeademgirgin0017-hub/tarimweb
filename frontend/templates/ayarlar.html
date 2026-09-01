@@ -501,6 +501,28 @@
 
     <div class="panel">
       <div class="panel-head">
+        <h3>Uyarı eşikleri</h3>
+        <span class="range">Bildirimler bu değerlere göre tetiklenir</span>
+      </div>
+      <div class="settings-form">
+        <div class="s-field">
+          <label>Toprak nem alt sınırı (%) — 5-80</label>
+          <input type="number" id="thSoil" min="5" max="80" step="1">
+        </div>
+        <div class="s-field">
+          <label>Sıcaklık üst sınırı (°C) — 25-60</label>
+          <input type="number" id="thTemp" min="25" max="60">
+        </div>
+        <div class="s-field">
+          <label>Işık alt sınırı — 0-500</label>
+          <input type="number" id="thLight" min="0" max="500">
+        </div>
+        <button type="button" class="action-btn" id="saveThresholdsBtn" style="align-self:flex-start;background:var(--field-700);color:var(--paper-0);border:none;border-radius:10px;padding:9px 14px;font-family:'Manrope',sans-serif;font-size:12.5px;font-weight:700;cursor:pointer;">Eşikleri kaydet</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
         <h3>Raporlar ve Dışa Aktarma</h3>
       </div>
       <div class="settings-form">
@@ -646,6 +668,43 @@
         handleAuthError(status);
       });
     });
+  });
+
+  // ---------- Uyarı eşikleri ----------
+  api('/api/users/thresholds').then(({ status, body }) => {
+    if (status === 200 && body.thresholds) {
+      document.getElementById('thSoil').value = body.thresholds.soil_low;
+      document.getElementById('thTemp').value = body.thresholds.high_temp;
+      document.getElementById('thLight').value = body.thresholds.low_light;
+    }
+  });
+
+  document.getElementById('saveThresholdsBtn').addEventListener('click', () => {
+    const btn = document.getElementById('saveThresholdsBtn');
+    btn.disabled = true;
+    btn.textContent = 'Kaydediliyor…';
+    api('/api/users/thresholds', {
+      method: 'PUT',
+      body: JSON.stringify({
+        soil_low: parseFloat(document.getElementById('thSoil').value),
+        high_temp: parseFloat(document.getElementById('thTemp').value),
+        low_light: parseFloat(document.getElementById('thLight').value)
+      })
+    })
+      .then(({ status, body }) => {
+        btn.disabled = false;
+        btn.textContent = 'Eşikleri kaydet';
+        if (status === 200 && body.thresholds) {
+          btn.textContent = '✓ Kaydedildi';
+          document.getElementById('thSoil').value = body.thresholds.soil_low;
+          document.getElementById('thTemp').value = body.thresholds.high_temp;
+          document.getElementById('thLight').value = body.thresholds.low_light;
+          setTimeout(() => { btn.textContent = 'Eşikleri kaydet'; }, 2000);
+        } else {
+          alert(body.error || 'Eşikler kaydedilemedi.');
+        }
+      })
+      .catch(() => { btn.disabled = false; btn.textContent = 'Eşikleri kaydet'; alert('Bağlantı hatası.'); });
   });
 </script>
 

@@ -26,6 +26,30 @@ DEFAULT_SETTINGS = {
     "irrigation_alerts": True,
 }
 
+# Kullanici bazli uyar esikleri: bildirim servisi bu degerleri kullanir.
+DEFAULT_THRESHOLDS = {
+    "soil_low": 25,    # toprak nemi bu degerin altina duserse uyari (%)
+    "high_temp": 40,   # sicaklik bu degerin ustune cikarsa uyari (°C)
+    "low_light": 50,   # isik bu degerin altina duserse uyari (lux x)
+}
+THRESHOLD_LIMITS = {
+    "soil_low": (5, 80),
+    "high_temp": (25, 60),
+    "low_light": (0, 500),
+}
+
+
+def _normalize_thresholds(stored):
+    """Kayitli esikleri varsayilanlarla birlestirip sinirlara ceker."""
+    out = dict(DEFAULT_THRESHOLDS)
+    stored = stored or {}
+    for key in DEFAULT_THRESHOLDS:
+        value = stored.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            lo, hi = THRESHOLD_LIMITS[key]
+            out[key] = min(hi, max(lo, value))
+    return out
+
 
 def _public_user(user):
     settings = dict(DEFAULT_SETTINGS)
@@ -165,6 +189,55 @@ def update_preferences():
 
     db.users.update_one({"_id": oid}, {"$set": {"settings": merged}})
     return jsonify({"preferences": merged, "updated": sorted(updates)}), 200
+
+
+@users_bp.route("/thresholds", methods=["GET"])
+@user_auth_required
+def get_thresholds():
+    """Kullanicinin uyar esiklerini dondur."""
+    user = db.users.find_one({"_id": ObjectId(request.user_id)}, {"thresholds": 1})
+    if not user:
+        return jsonify({"error": "Kullanıcı bulunamadı"}), 404
+    return jsonify({"thresholds": _normalize_thresholds(user.get("thresholds"))}), 200
+
+
+@users_bp.route("/thresholds", methods=["PUT"])
+@user_auth_required
+def update_thresholds():
+    """Uyar esiklerini guncelle.
+
+    orn: {"soil_low": 30, "high_temp": 38, "low_light": 40}
+    Degerler THRESHOLD_LIMITS araligina cekilir, gecersiz anahtarlar reddedilir.
+    """
+    data = request.get_json(silent=True) or {}
+    try:
+        oid = ObjectId(request.user_id)
+    except (InvalidId, TypeError):
+        return jsonify({"error": "Kullanıcı bulunamadı"}), 404
+
+    updates = {}
+    for key in DEFAULT_THRESHOLDS:
+        if key not in data:
+            continue
+        value = data[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return jsonify({"error": f"{key} sayısal bir değer olmalı"}), 400
+        lo, hi = THRESHOLD_LIMITS[key]
+        if not (lo <= value <= hi):
+            return jsonify({
+                "error": f"{key} {lo}-{hi} aralığında olmalı (alınan: {value})"
+            }), 400
+        updates[key] = value
+
+    if not updates:
+        return jsonify({"error": "Geçerli eşik anahtarı bulunamadı"}), 400
+
+    db.users.update_one({"_id": oid}, {"$set": {"thresholds": updates}})
+    user = db.users.find_one({"_id": oid}, {"thresholds": 1}) or {}
+    return jsonify({
+        "thresholds": _normalize_thresholds(user.get("thresholds")),
+        "updated": sorted(updates),
+    }), 200
 
 
 @users_bp.route("/search", methods=["GET"])

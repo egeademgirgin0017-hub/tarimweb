@@ -121,6 +121,60 @@ def update_crop(crop_id):
     return jsonify(_as_json(crop)), 200
 
 
+@crops_bp.route("/products", methods=["GET"])
+@user_auth_required
+def list_products():
+    """Tavsiye bilgi tabanindaki urunleri dondur."""
+    from app.crops.advice import PRODUCT_RANGES
+
+    products = sorted(PRODUCT_RANGES.keys())
+    return jsonify({"count": len(products), "products": products}), 200
+
+
+@crops_bp.route("/advice", methods=["GET"])
+@user_auth_required
+def crop_advice():
+    """Urun bazli sulama/bakim tavsiyesi.
+
+    ?product=Domates (zorunlu) & device_id=... (opsiyonel: cihazin son
+    olcumuyle degerlendirme yapilir). Cihaz baska kullanıcıya aitse 404.
+    """
+    from app.crops.advice import build_advice_response
+
+    product = (request.args.get("product") or "").strip()
+    if not product:
+        return jsonify({"error": "product parametresi gerekli"}), 400
+
+    reading = None
+    device_id = (request.args.get("device_id") or "").strip()
+    if device_id:
+        try:
+            oid = ObjectId(device_id)
+        except (InvalidId, TypeError):
+            return jsonify({"error": "Cihaz bulunamadı"}), 404
+        device = db.devices.find_one({"_id": oid, "user_id": request.user_id})
+        if not device:
+            return jsonify({"error": "Cihaz bulunamadı veya size ait değil"}), 404
+        last = db.sensor_readings.find_one(
+            {"metadata.device_id": device_id},
+            sort=[("timestamp", -1)],
+        )
+        if last:
+            reading = {
+                "soil_moisture": last.get("soil_moisture"),
+                "temperature": last.get("temperature"),
+                "humidity": last.get("humidity"),
+            }
+        else:
+            reading = {
+                "soil_moisture": device.get("last_soil_moisture"),
+                "temperature": device.get("last_temperature"),
+                "humidity": None,
+            }
+
+    return jsonify(build_advice_response(product, reading)), 200
+
+
 @crops_bp.route("/<crop_id>", methods=["DELETE"])
 @user_auth_required
 def delete_crop(crop_id):

@@ -56,6 +56,27 @@ def _user_settings(user_id):
     return user.get("settings") or {}
 
 
+def _user_thresholds(user_id):
+    """Kullanicinin ozel esiklerini dondur; yoksa varsayilanlari kullan."""
+    from app.users.routes import DEFAULT_THRESHOLDS, THRESHOLD_LIMITS
+
+    oid = user_id if isinstance(user_id, ObjectId) else parse_object_id(user_id)
+    stored = {}
+    if oid is not None:
+        user = db.users.find_one({"_id": oid}, {"thresholds": 1})
+        stored = (user or {}).get("thresholds") or {}
+
+    out = {}
+    for ntype, template in ALERT_TYPES.items():
+        value = stored.get(ntype)
+        lo, hi = THRESHOLD_LIMITS.get(ntype, (0, 10000))
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and lo <= value <= hi:
+            out[ntype] = value
+        else:
+            out[ntype] = template["threshold"]
+    return out
+
+
 def send_email_notification(to_email, subject, message):
     """E-posta bildirimi gönder."""
     smtp_server = os.environ.get("SMTP_SERVER", "smtp.gmail.com")
@@ -156,6 +177,7 @@ def _cooldown_passed(user_id, ntype, device_id):
 def evaluate_reading(user_id, device_id, farm_id, reading):
     """Bir sensör okumasını eşiklerle karşılaştırıp bildirim üretir."""
     settings = _user_settings(user_id)
+    thresholds = _user_thresholds(user_id)
     updated_ids = []
 
     checks = {
@@ -170,7 +192,7 @@ def evaluate_reading(user_id, device_id, farm_id, reading):
             continue
         if template.get("setting") and not _setting_enabled(settings, template["setting"]):
             continue
-        threshold = template["threshold"]
+        threshold = thresholds[ntype]
         triggered = value < threshold if ntype in ("soil_low", "low_light") else value > threshold
         if not triggered:
             continue
