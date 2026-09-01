@@ -77,6 +77,8 @@ def create_app():
     from app.weather import weather_bp
     from app.export import export_bp
     from app.admin import admin_bp
+    from app.reports.routes import reports_bp
+    from app.push import push_bp
     from app.api import register_error_handlers, register_docs_routes
     from app.models import init_db_indexes
 
@@ -84,7 +86,7 @@ def create_app():
     api_blueprints = [
         sensors_bp, devices_bp, users_bp, auth_bp, farms_bp,
         crops_bp, irrigation_bp, fields_bp, analytics_bp,
-        notifications_bp, images_bp, weather_bp, export_bp, admin_bp
+        notifications_bp, images_bp, weather_bp, export_bp, admin_bp, reports_bp, push_bp
     ]
     for bp in api_blueprints:
         csrf.exempt(bp)
