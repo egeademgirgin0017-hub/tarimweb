@@ -623,6 +623,8 @@
     <a href="/cihazlar">Cihazlar</a>
     <a href="/ekim-plani">Ekim Planı</a>
     <a href="/sulama">Sulama</a>
+    <a href="/harita">Harita</a>
+    <a href="/karsilastirma">Karşılaştır</a>
     <a href="/ayarlar">Ayarlar</a>
     <a href="/admin" id="adminLink" style="display:none;">Admin</a>
   </nav>
@@ -660,7 +662,34 @@
     <div>
       <h1 id="greetingText">Merhaba 👋</h1>
       <p>Tarlanızın bugünkü durumu aşağıda özetlendi.</p>
+      <div class="global-search" id="globalSearchWrap">
+        <input type="text" id="globalSearch" placeholder="🔍 Cihaz, tarla, parsel ara…" autocomplete="off">
+        <div class="search-results" id="searchResults" style="display:none;"></div>
+      </div>
     </div>
+  .global-search{position:relative;margin-top:12px;max-width:340px;}
+  .global-search input{
+    width:100%;padding:9px 14px;border:1.5px solid rgba(35,64,48,0.18);border-radius:10px;
+    font-family:'Manrope',sans-serif;font-size:13.5px;background:var(--paper-0);color:var(--ink-900);
+  }
+  .global-search input:focus{outline:none;border-color:var(--field-500);}
+  .search-results{
+    position:absolute;top:calc(100% + 6px);left:0;right:0;background:var(--paper-0);
+    border:1px solid rgba(35,64,48,0.12);border-radius:12px;box-shadow:0 10px 28px rgba(28,53,38,0.15);
+    max-height:280px;overflow-y:auto;z-index:50;
+  }
+  .search-results .sr-item{
+    display:flex;align-items:center;gap:9px;padding:10px 14px;cursor:pointer;
+    font-size:13.5px;border-bottom:1px solid rgba(35,64,48,0.06);
+  }
+  .search-results .sr-item:last-child{border-bottom:none;}
+  .search-results .sr-item:hover{background:var(--paper-100);}
+  .search-results .sr-type{
+    font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;
+    color:var(--field-500);background:rgba(127,176,105,0.15);padding:2px 8px;border-radius:6px;flex:none;
+  }
+  .search-results .sr-empty{padding:14px;color:var(--ink-400);font-size:13px;text-align:center;}
+
     <div class="hero-badges">
       <div class="badge"><span class="dot" id="statusDot"></span> <span id="statusText">Cihaz durumu kontrol ediliyor</span></div>
       <div class="badge">Cihaz ID <span class="mono" id="deviceIdText">—</span></div>
@@ -772,6 +801,69 @@
 
 <script src="/static/session.js"></script>
 <script>
+  // ---------- Global arama ----------
+  (function initGlobalSearch() {
+    const input = document.getElementById('globalSearch');
+    const resultsEl = document.getElementById('searchResults');
+    if (!input || !resultsEl) return;
+
+    let debounceTimer = null;
+    const TYPE_ICONS = { device: '📡', farm: '🏡', field: '🌱', crop: '🌾', valve: '💧' };
+    const TYPE_LABELS = { device: 'Cihaz', farm: 'Tarla', field: 'Parsel', crop: 'Ekim', valve: 'Vana' };
+
+    function hideResults() {
+      setTimeout(() => { resultsEl.style.display = 'none'; }, 200);
+    }
+
+    function renderResults(groups) {
+      const flat = [];
+      Object.keys(groups).forEach(key => {
+        (groups[key] || []).forEach(it => flat.push(it));
+      });
+      if (!flat.length) {
+        resultsEl.innerHTML = '<div class="sr-empty">Sonuç bulunamadı</div>';
+        resultsEl.style.display = 'block';
+        return;
+      }
+      resultsEl.innerHTML = flat.map(it => {
+        const icon = TYPE_ICONS[it.type] || '📄';
+        const label = TYPE_LABELS[it.type] || it.type;
+        const title = it.name || it.title || it.id || '';
+        return '<div class="sr-item" data-url="' + (it.url || '/dashboard') + '">' +
+          '<span>' + icon + '</span>' +
+          '<span style="flex:1;">' + escapeHtml(title) +
+          (it.subtitle ? ' <span style="color:var(--ink-400);font-size:12px;">' + escapeHtml(it.subtitle) + '</span>' : '') +
+          '</span>' +
+          '<span class="sr-type">' + label + '</span></div>';
+      }).join('');
+      resultsEl.style.display = 'block';
+      resultsEl.querySelectorAll('.sr-item').forEach(el => {
+        el.addEventListener('mousedown', () => {
+          window.location.href = el.dataset.url;
+        });
+      });
+    }
+
+    input.addEventListener('input', () => {
+      const q = input.value.trim();
+      clearTimeout(debounceTimer);
+      if (q.length < 2) { resultsEl.style.display = 'none'; return; }
+      debounceTimer = setTimeout(() => {
+        api('/api/search?q=' + encodeURIComponent(q) + '&limit=5')
+          .then(({ status, body }) => {
+            if (status !== 200) { resultsEl.style.display = 'none'; return; }
+            renderResults(body.results || {});
+          })
+          .catch(() => { resultsEl.style.display = 'none'; });
+      }, 250);
+    });
+
+    input.addEventListener('blur', hideResults);
+    input.addEventListener('focus', () => {
+      if (input.value.trim().length >= 2 && resultsEl.innerHTML) resultsEl.style.display = 'block';
+    });
+  })();
+
   const token = localStorage.getItem('token');
 
   if (!token) {

@@ -49,7 +49,7 @@ def _get_styles():
         fontName="Helvetica-Bold",
     ))
     styles.add(ParagraphStyle(
-        name="BodyText",
+        name="ReportBodyText",
         fontSize=10,
         textColor=DARK,
         spaceAfter=4,
@@ -115,8 +115,8 @@ def generate_weekly_report(user_id):
     # Kullanici bilgisi
     user = db.users.find_one({"_id": __import__("bson").ObjectId(user_id)})
     if user:
-        elements.append(Paragraph(f"Kullanici: {user.get("name", "-")}", styles["BodyText"]))
-        elements.append(Paragraph(f"E-posta: {user.get("email", "-")}", styles["BodyText"]))
+        elements.append(Paragraph(f"Kullanici: {user.get("name", "-")}", styles["ReportBodyText"]))
+        elements.append(Paragraph(f"E-posta: {user.get("email", "-")}", styles["ReportBodyText"]))
     elements.append(Spacer(1, 12))
 
     # Ozet istatistikler
@@ -169,7 +169,7 @@ def generate_weekly_report(user_id):
             ])
         elements.append(_make_table(table_data, col_widths=[3*cm, 2.5*cm, 2.5*cm, 2*cm, 2.5*cm, 2*cm]))
     else:
-        elements.append(Paragraph("Bu hafta kayitli okuma bulunamadi.", styles["BodyText"]))
+        elements.append(Paragraph("Bu hafta kayitli okuma bulunamadi.", styles["ReportBodyText"]))
 
     elements.append(Spacer(1, 16))
 
@@ -207,7 +207,7 @@ def generate_weekly_report(user_id):
             ])
         elements.append(_make_table(notif_data, col_widths=[2.5*cm, 3*cm, 4*cm, 5*cm]))
     else:
-        elements.append(Paragraph("Bildirim bulunamadi.", styles["BodyText"]))
+        elements.append(Paragraph("Bildirim bulunamadi.", styles["ReportBodyText"]))
 
     # Alt bilgi
     elements.append(Spacer(1, 30))
@@ -250,7 +250,7 @@ def generate_monthly_report(user_id):
     # Kullanici bilgisi
     user = db.users.find_one({"_id": __import__("bson").ObjectId(user_id)})
     if user:
-        elements.append(Paragraph(f"Kullanici: {user.get("name", "-")}", styles["BodyText"]))
+        elements.append(Paragraph(f"Kullanici: {user.get("name", "-")}", styles["ReportBodyText"]))
     elements.append(Spacer(1, 12))
 
     # Ozet
@@ -283,7 +283,7 @@ def generate_monthly_report(user_id):
         ]
         elements.append(_make_table(stat_data, col_widths=[4*cm, 4*cm, 4*cm, 4*cm]))
     else:
-        elements.append(Paragraph("Bu ay kayitli okuma bulunamadi.", styles["BodyText"]))
+        elements.append(Paragraph("Bu ay kayitli okuma bulunamadi.", styles["ReportBodyText"]))
 
     elements.append(Spacer(1, 16))
 

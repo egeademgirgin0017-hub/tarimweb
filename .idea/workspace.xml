@@ -6,9 +6,10 @@
   <component name="ChangeListManager">
     <list default="true" id="1cccb2ab-d0c9-49ae-84d7-4e9616a9ebba" name="Changes" comment="">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/__init__.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/core/config.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/core/config.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/templates/ayarlar.html" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/templates/ayarlar.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/templates/dashboard.html" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/templates/dashboard.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/templates/harita.html" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/templates/harita.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/templates/karsilastirma.html" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/templates/karsilastirma.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_frontend_smoke.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_frontend_smoke.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />

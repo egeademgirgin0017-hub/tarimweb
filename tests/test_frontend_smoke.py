@@ -12,7 +12,10 @@ MOBILE_DIR = Path(__file__).resolve().parents[1] / "mobile"
 
 # Oturum sayfaları: bu sayfalar session.js içermeli ve ortak fonksiyonları kendileri
 # tanımlamaktansa session.js'ten almalı.
-AUTH_PAGES_WITH_SESSION_JS = ["cihazlar.html", "ekim-plani.html", "sulama.html", "ayarlar.html"]
+AUTH_PAGES_WITH_SESSION_JS = [
+    "cihazlar.html", "ekim-plani.html", "sulama.html", "ayarlar.html",
+    "harita.html", "karsilastirma.html",
+]
 DUPLICATE_FUNCTIONS = ["function logout()", "function authHeaders()", "function handleAuthError("]
 
 
@@ -57,7 +60,11 @@ def test_critical_element_ids_exist():
         "cihazlar.html": ["deviceForm", "deviceFarm", "deviceList", "logoutBtn"],
         "sulama.html": ["valveForm", "valveFarm", "valveList", "logoutBtn"],
         "ekim-plani.html": ["cropForm", "cropFarm", "cropList", "logoutBtn"],
-        "ayarlar.html": ["saveProfileBtn", "setName", "setCity", "logoutBtn"],
+        "ayarlar.html": ["saveProfileBtn", "setName", "setCity", "logoutBtn",
+                         "savePrefsBtn", "setPush", "setWeekly"],
+        "harita.html": ["map", "logoutBtn"],
+        "karsilastirma.html": ["devA", "devB", "days", "compareBtn",
+                               "statsGrid", "chart", "logoutBtn"],
         "login.html": ["loginForm", "identifier", "pw"],
         "register.html": ["regForm"],
         "sifremi-unuttum.html": ["resetForm", "confirmForm"],
@@ -66,6 +73,37 @@ def test_critical_element_ids_exist():
         content = _read(page)
         for elem_id in ids:
             assert f'id="{elem_id}"' in content, f"{page} eksik: {elem_id}"
+
+
+def test_new_pages_served(client):
+    """Harita ve karşılaştırma sayfaları 200 dönmeli."""
+    resp = client.get("/harita")
+    assert resp.status_code == 200
+    assert b"TOPRAK" in resp.data
+
+    resp = client.get("/karsilastirma")
+    assert resp.status_code == 200
+    assert b"TOPRAK" in resp.data
+
+
+def test_new_pages_use_map_and_chart_libraries():
+    """Harita Leaflet, karşılaştırma Chart.js kullanmalı."""
+    harita = _read("harita.html")
+    assert "leaflet" in harita.lower()
+    assert "/api/map/data" in harita
+
+    karsilastirma = _read("karsilastirma.html")
+    assert "chart.js" in karsilastirma.lower()
+    assert "/api/compare/devices" in karsilastirma
+
+
+def test_ayarlar_page_has_download_buttons():
+    """Ayarlar sayfası rapor/Excel indirme butonlarını içermeli."""
+    content = _read("ayarlar.html")
+    for url in ("/api/reports/weekly", "/api/reports/monthly",
+                "/api/excel/all", "/api/excel/sensors", "/api/excel/devices"):
+        assert url in content, f"Indirme butonu eksik: {url}"
+    assert "dl-btn" in content
 
 
 def test_api_calls_match_backend_routes():
