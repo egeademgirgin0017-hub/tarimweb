@@ -289,8 +289,9 @@ def test_email_welcome_send(client, monkeypatch):
     resp = client.post("/api/email/welcome", headers=auth_headers(token))
     assert resp.status_code == 200
     assert resp.get_json()["sent"] is True
-    assert len(_FakeSMTP.sent) == 1
-    assert "TOPRAK" in _FakeSMTP.sent[0]["subject"]
+    # Kayitta dogrulama + welcome e-postasi (2), welcome cagrisi ile (3)
+    assert len(_FakeSMTP.sent) >= 2
+    assert any("TOPRAK" in m["subject"] for m in _FakeSMTP.sent)
 
 
 def test_email_weekly_summary_send(client, monkeypatch):

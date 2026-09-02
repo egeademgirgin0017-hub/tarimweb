@@ -470,6 +470,21 @@
         <div class="empty-note">Vanalar yükleniyor...</div>
       </div>
     </div>
+
+    <div class="panel" style="margin-top:16px;">
+      <div class="panel-head">
+        <h3>🤖 Otomatik sulama kuralları</h3>
+        <span class="range" id="ruleCount">0 kural</span>
+      </div>
+      <form class="page-form" id="ruleForm" style="margin-bottom:16px;">
+        <select id="ruleValve"></select>
+        <input id="ruleSoil" type="number" min="0" max="100" placeholder="Nem % altında" required>
+        <button type="submit" class="action-btn" id="ruleSubmit">Kural ekle</button>
+      </form>
+      <div class="device-list" id="ruleList">
+        <div class="empty-note">Kurallar yükleniyor...</div>
+      </div>
+    </div>
   </section>
 
 </main>
@@ -500,6 +515,10 @@
       const farms = farmRes.body.farms || [];
       const devices = (devRes.body && devRes.body.devices) || [];
       fillFarmSelect(document.getElementById('valveFarm'), farms);
+      const ruleSel = document.getElementById('ruleValve');
+      ruleSel.innerHTML = valves.length
+        ? valves.map(v => '<option value="' + v._id + '">' + escapeHtml(v.name) + '</option>').join('')
+        : '<option value="">Önce vana ekleyin</option>';
       const open = valves.filter(v => v.status === 'açık').length;
       document.getElementById('openValves').textContent = open;
       document.getElementById('valveTotal').textContent = valves.length;
@@ -570,6 +589,61 @@
     }).finally(() => { btn.disabled = false; });
   });
 
+  document.getElementById('ruleForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const valveId = document.getElementById('ruleValve').value;
+    const soil = parseFloat(document.getElementById('ruleSoil').value);
+    if (!valveId) { alert('Önce bir vana ekleyin.'); return; }
+    const btn = document.getElementById('ruleSubmit');
+    btn.disabled = true;
+    api('/api/irrigation/rules', {
+      method: 'POST',
+      body: JSON.stringify({ valve_id: valveId, soil_below: soil })
+    }).then(({ status, body }) => {
+      if (handleAuthError(status)) return;
+      if (status !== 201) { alert(body.error || 'Kural eklenemedi'); return; }
+      document.getElementById('ruleSoil').value = '';
+      loadRules();
+    }).finally(() => { btn.disabled = false; });
+  });
+
+  function loadRules() {
+    api('/api/irrigation/rules').then(({ status, body }) => {
+      if (handleAuthError(status)) return;
+      const rules = (body && body.rules) || [];
+      document.getElementById('ruleCount').textContent = rules.length + ' kural';
+      const wrap = document.getElementById('ruleList');
+      if (!rules.length) {
+        wrap.innerHTML = '<div class="empty-note">Kural yok. Vana seçip nem eşiği belirleyin — toprak kuruyunca vana otomatik açılır.</div>';
+        return;
+      }
+      wrap.innerHTML = rules.map(r => {
+        const on = r.enabled !== false;
+        return '<div class="device-row"><span class="signal-dot' + (on ? '' : ' offline') + '"></span>' +
+          '<div class="device-info"><strong>' + escapeHtml(r.valve_name || 'Vana') + '</strong>' +
+          '<span>Nem %' + r.soil_below + ' altında → otomatik aç' + (r.last_triggered ? ' · Son: ' + new Date(r.last_triggered).toLocaleString('tr-TR') : '') + '</span></div>' +
+          '<button type="button" class="action-btn ghost" data-rule="' + r._id + '">' + (on ? 'Kapat' : 'Aç') + '</button>' +
+          '<button type="button" class="action-btn ghost" data-del="' + r._id + '" style="color:#c0392b;">Sil</button></div>';
+      }).join('');
+      wrap.querySelectorAll('button[data-rule]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          api('/api/irrigation/rules/' + btn.dataset.rule, {
+            method: 'PATCH', body: JSON.stringify({ enabled: btn.textContent.trim() === 'Kapat' ? false : true })
+          }).then(() => loadRules());
+        });
+      });
+      wrap.querySelectorAll('button[data-del]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (!confirm('Bu kural silinsin mi?')) return;
+          api('/api/irrigation/rules/' + btn.dataset.del, { method: 'DELETE' }).then(() => loadRules());
+        });
+      });
+    }).catch(() => {
+      document.getElementById('ruleList').innerHTML = '<div class="empty-note">Kurallar yüklenemedi.</div>';
+    });
+  }
+
+  loadRules();
   loadIrrigation();
 </script>
 

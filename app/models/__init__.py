@@ -20,3 +20,7 @@ def init_db_indexes():
     db.sensor_readings.create_index([("metadata.device_id", 1), ("timestamp", -1)])
     db.sensor_readings.create_index([("metadata.user_id", 1), ("timestamp", -1)])
     db.notifications.create_index([("user_id", 1), ("created_at", -1)])
+    db.irrigation_rules.create_index([("user_id", 1)])
+    db.irrigation_rules.create_index([("enabled", 1)])
+    db.email_tokens.create_index("token", unique=True)
+    db.email_tokens.create_index([("expires_at", 1)], expireAfterSeconds=0)

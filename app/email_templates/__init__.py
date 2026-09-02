@@ -72,6 +72,24 @@ def _send_email(to_email, subject, html_content):
         return False
 
 
+def send_email_verification(to_email, user_name, verify_url):
+    """E-posta dogrulama linki gonderir."""
+    html = f"""\
+<html><body style="font-family:Arial,sans-serif;color:#222;">
+  <h2 style="color:#2e7d32;">Merhaba {user_name},</h2>
+  <p>TOPRAK hesabini dogrulamak icin asagidaki butona tikla:</p>
+  <p style="text-align:center;margin:28px 0;">
+    <a href="{verify_url}"
+       style="background:#2e7d32;color:#fff;padding:12px 28px;border-radius:8px;
+              text-decoration:none;font-weight:bold;">E-postami Dogrula</a>
+  </p>
+  <p style="color:#888;font-size:13px;">Bu linke tiklayamazsan, adresi tarayicina kopyala:<br>
+     <span style="font-size:12px;">{verify_url}</span></p>
+  <p style="color:#888;font-size:12px;">Bu istek senin tarafindan yapilmadiysa bu e-postayi yok sayabilirsin.</p>
+</body></html>"""
+    return _send_email(to_email, "TOPRAK - E-posta Dogrulama", html)
+
+
 def send_welcome_email(to_email, user_name):
     """Hosgeldin e-postasi gonder."""
     content = f"""

@@ -52,6 +52,79 @@ def send_scheduled_emails(kind):
     return {"sent": sent, "skipped": skipped}
 
 
+def run_auto_irrigation_rules():
+    """Aktif otomatik sulama kurallarini degerlendir.
+
+    Her kural icin vananin tarlasindaki son toprak nemini kontrol eder;
+    esik altina dustuyse vanayi acar ve bildirim gonderir.
+    """
+    from bson import ObjectId
+    from bson.errors import InvalidId
+
+    rules = list(db.irrigation_rules.find({"enabled": True}))
+    triggered = 0
+    for rule in rules:
+        valve_id = rule.get("valve_id")
+        try:
+            void = ObjectId(valve_id)
+        except (InvalidId, TypeError):
+            continue
+        valve = db.irrigation.find_one({"_id": void})
+        if not valve or valve.get("status") in ("open", "açık"):
+            continue  # vana zaten acik
+
+        # Son sensor okumasini bul (vananin tarlasindaki cihazlardan)
+        device_ids = []
+        farm_id = valve.get("farm_id")
+        if farm_id:
+            device_ids = [
+                str(d["_id"]) for d in db.devices.find({"farm_id": farm_id})
+            ]
+        if not device_ids:
+            device_ids = [
+                str(d["_id"]) for d in db.devices.find({"user_id": rule["user_id"]})
+            ]
+        if not device_ids:
+            continue
+
+        last = db.sensor_readings.find_one(
+            {"metadata.device_id": {"$in": device_ids}},
+            sort=[("timestamp", -1)],
+        )
+        if not last or last.get("soil_moisture") is None:
+            continue
+
+        if last["soil_moisture"] < rule.get("soil_below", 0):
+            db.irrigation.update_one(
+                {"_id": void},
+                {"$set": {
+                    "status": "open",
+                    "opened_at": datetime.now(UTC).replace(tzinfo=None),
+                }},
+            )
+            db.irrigation_rules.update_one(
+                {"_id": rule["_id"]},
+                {"$set": {"last_triggered": datetime.now(UTC).replace(tzinfo=None)}},
+            )
+            triggered += 1
+            try:
+                from app.services.notifications import create_notification
+                create_notification(
+                    user_id=rule["user_id"],
+                    title="Otomatik sulama baslatildi",
+                    message=(
+                        f"Toprak nemi %{last['soil_moisture']} seviyesine dustu; "
+                        f"'{rule.get('valve_name')}' vanasi otomatik acildi."
+                    ),
+                    type_="irrigation",
+                )
+            except Exception:
+                logger.exception("Otomatik sulama bildirimi gonderilemedi")
+    if triggered:
+        logger.info("Otomatik sulama: %d vana acildi", triggered)
+    return triggered
+
+
 def cleanup_old_sensor_data():
     """Belirtilen gunden eski sensor okumalarini sil (TTL benzeri)."""
     cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(
@@ -95,6 +168,15 @@ def start_scheduler(app):
         minute=0,
         args=["monthly"],
         id="monthly_summary_emails",
+        replace_existing=True,
+    )
+
+    # Otomatik sulama kurallari: Her 5 dakikada bir
+    scheduler.add_job(
+        run_auto_irrigation_rules,
+        trigger="interval",
+        minutes=5,
+        id="auto_irrigation_rules",
         replace_existing=True,
     )
 

@@ -1,6 +1,6 @@
 import re
 
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, current_app
 from werkzeug.security import generate_password_hash
 from datetime import UTC, datetime
 from bson import ObjectId
@@ -97,12 +97,24 @@ def register():
         "city": city,
         "password_hash": generate_password_hash(password),
         "role": "user",
+        "email_verified": False,
         "settings": dict(DEFAULT_SETTINGS),
         "created_at": datetime.now(UTC).replace(tzinfo=None),
         "last_login": None,
     }
 
     result = db.users.insert_one(user_doc)
+
+    # Dogrulama e-postasi gonder (hata kaydi olsa da kayit basarili kalsin)
+    try:
+        from app.authentication.routes import _issue_email_verification
+        _issue_email_verification({
+            "_id": result.inserted_id,
+            "email": email,
+            "name": name,
+        })
+    except Exception:
+        current_app.logger.exception("Kayit dogrulama e-postasi gonderilemedi")
 
     return jsonify({"message": "Kullanıcı oluşturuldu", "user_id": str(result.inserted_id)}), 201
 

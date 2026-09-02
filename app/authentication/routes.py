@@ -271,3 +271,57 @@ def reset_password():
         },
     )
     return jsonify({"message": "Şifre güncellendi"}), 200
+
+# ---------------- E-posta dogrulama ----------------
+
+
+def _issue_email_verification(user):
+    """Kullanici icin dogrulama tokeni uretir, kaydeder ve e-postalar."""
+    token = secrets.token_urlsafe(32)
+    db.email_tokens.insert_one({
+        "user_id": str(user["_id"]),
+        "token": token,
+        "purpose": "email_verify",
+        "created_at": datetime.now(UTC).replace(tzinfo=None),
+        "expires_at": datetime.now(UTC).replace(tzinfo=None) + timedelta(hours=24),
+    })
+    base_url = current_app.config.get("PUBLIC_BASE_URL", "http://127.0.0.1:5000")
+    verify_url = f"{base_url}/api/authentication/verify-email/{token}"
+    try:
+        from app.email_templates import send_email_verification as _send
+        _send(user["email"], user.get("name", ""), verify_url)
+    except Exception:
+        current_app.logger.exception("Dogrulama e-postasi gonderilemedi")
+    return token
+
+
+@auth_bp.route("/verify-email/<token>", methods=["GET"])
+def verify_email(token):
+    """E-postadaki dogrulama linkini isler."""
+    if not token:
+        return jsonify({"error": "Token gerekli"}), 400
+    rec = db.email_tokens.find_one({"token": token, "purpose": "email_verify"})
+    if not rec:
+        return jsonify({"error": "Gecersiz veya kullanilmis dogrulama linki"}), 400
+    expires = rec.get("expires_at")
+    if expires and expires < datetime.now(UTC).replace(tzinfo=None):
+        return jsonify({"error": "Dogrulama linkinin suresi dolmus"}), 400
+    db.users.update_one(
+        {"_id": ObjectId(rec["user_id"])},
+        {"$set": {"email_verified": True}},
+    )
+    db.email_tokens.delete_one({"_id": rec["_id"]})
+    return jsonify({"message": "E-posta dogrulandi"}), 200
+
+
+@auth_bp.route("/resend-verification", methods=["POST"])
+@limiter.limit("3 per hour")
+def resend_verification():
+    """Dogrulama e-postasini tekrar gonder."""
+    data = request.get_json(silent=True) or {}
+    email = str(data.get("email") or "").strip().lower()
+    user = db.users.find_one({"email": email})
+    # Kullanici varligi bilgi sizdirmamak icin her durumda ayni cevap
+    if user and not user.get("email_verified"):
+        _issue_email_verification(user)
+    return jsonify({"message": "Eger hesap dogrulanmadiysa dogrulama e-postasi gonderildi"}), 200

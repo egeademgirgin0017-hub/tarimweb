@@ -17,6 +17,9 @@ class Config:
     TRUST_PROXY = os.getenv("TRUST_PROXY", "false").lower() == "true"
     # JWT httpOnly cookie ayarları (üretimde SESSION_COOKIE_SECURE=true)
     SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true"
+
+    # Genel adres (e-posta dogrulama linkleri icin)
+    PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "http://127.0.0.1:5000")
     FORCE_HTTPS = os.getenv("FORCE_HTTPS", "false").lower() == "true"
     JWT_COOKIE_NAME = os.getenv("JWT_COOKIE_NAME", "token")
     # JWT süreleri: access kısa ömürlü, refresh uzun (kullanıcı tekrar
@@ -106,4 +109,9 @@ def validate_production_env():
         )
 
     return warnings
+
+
+
+# Genel adres (e-posta dogrulama linkleri icin)
+PUBLIC_BASE_URL = os.getenv('PUBLIC_BASE_URL', 'http://127.0.0.1:5000')
 

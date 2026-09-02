@@ -182,3 +182,104 @@ def schedule_irrigation(valve_id):
             valve[key] = value.isoformat() + "Z"
 
     return jsonify(valve), 200
+
+
+# ---------------- Otomatik sulama kurallari ----------------
+
+@irrigation_bp.route("/rules", methods=["GET"])
+@user_auth_required
+def list_rules():
+    rules = list(db.irrigation_rules.find({"user_id": request.user_id}).sort("created_at", -1))
+    for r in rules:
+        r["_id"] = str(r["_id"])
+        for key, value in list(r.items()):
+            if isinstance(value, datetime):
+                r[key] = value.isoformat() + "Z"
+    return jsonify({"count": len(rules), "rules": rules}), 200
+
+
+@irrigation_bp.route("/rules", methods=["POST"])
+@user_auth_required
+def create_rule():
+    """Otomatik sulama kurali: toprak nemi esik altina dusince vanayi ac.
+
+    Body: { valve_id, soil_below (0-100), enabled (opsiyonel, default true) }
+    """
+    data = request.get_json(silent=True) or {}
+    valve_id = data.get("valve_id")
+    threshold = data.get("soil_below")
+
+    if not valve_id:
+        return jsonify({"error": "valve_id zorunludur"}), 400
+    if not isinstance(threshold, (int, float)) or isinstance(threshold, bool) or not 0 <= threshold <= 100:
+        return jsonify({"error": "soil_below 0-100 arasi sayisal olmalidir"}), 400
+
+    try:
+        void = ObjectId(valve_id)
+    except (InvalidId, TypeError):
+        return jsonify({"error": "Vana bulunamadi"}), 404
+    valve = db.irrigation.find_one({"_id": void, "user_id": request.user_id})
+    if not valve:
+        return jsonify({"error": "Vana bulunamadi"}), 404
+
+    rule = {
+        "user_id": request.user_id,
+        "valve_id": valve_id,
+        "valve_name": valve.get("name"),
+        "farm_id": valve.get("farm_id"),
+        "farm_name": valve.get("farm_name"),
+        "soil_below": float(threshold),
+        "enabled": bool(data.get("enabled", True)),
+        "created_at": datetime.now(UTC).replace(tzinfo=None),
+        "last_triggered": None,
+    }
+    result = db.irrigation_rules.insert_one(rule)
+    rule["_id"] = str(result.inserted_id)
+    for key, value in list(rule.items()):
+        if isinstance(value, datetime):
+            rule[key] = value.isoformat() + "Z"
+    return jsonify({"message": "Kural olusturuldu", "rule": rule}), 201
+
+
+@irrigation_bp.route("/rules/<rule_id>", methods=["PATCH"])
+@user_auth_required
+def update_rule(rule_id):
+    try:
+        oid = ObjectId(rule_id)
+    except (InvalidId, TypeError):
+        return jsonify({"error": "Kural bulunamadi"}), 404
+    rule = db.irrigation_rules.find_one({"_id": oid, "user_id": request.user_id})
+    if not rule:
+        return jsonify({"error": "Kural bulunamadi"}), 404
+
+    data = request.get_json(silent=True) or {}
+    updates = {}
+    if "soil_below" in data:
+        t = data["soil_below"]
+        if not isinstance(t, (int, float)) or isinstance(t, bool) or not 0 <= t <= 100:
+            return jsonify({"error": "soil_below 0-100 arasi sayisal olmalidir"}), 400
+        updates["soil_below"] = float(t)
+    if "enabled" in data:
+        updates["enabled"] = bool(data["enabled"])
+
+    if updates:
+        db.irrigation_rules.update_one({"_id": oid}, {"$set": updates})
+        rule.update(updates)
+    rule["_id"] = str(rule["_id"])
+    for key, value in list(rule.items()):
+        if isinstance(value, datetime):
+            rule[key] = value.isoformat() + "Z"
+    return jsonify(rule), 200
+
+
+@irrigation_bp.route("/rules/<rule_id>", methods=["DELETE"])
+@user_auth_required
+def delete_rule(rule_id):
+    try:
+        oid = ObjectId(rule_id)
+    except (InvalidId, TypeError):
+        return jsonify({"error": "Kural bulunamadi"}), 404
+    result = db.irrigation_rules.delete_one({"_id": oid, "user_id": request.user_id})
+    if result.deleted_count == 0:
+        return jsonify({"error": "Kural bulunamadi"}), 404
+    return jsonify({"message": "Kural silindi"}), 200
