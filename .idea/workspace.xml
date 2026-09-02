@@ -9,6 +9,16 @@
   <component name="ChangeListManager">
     <list default="true" id="1cccb2ab-d0c9-49ae-84d7-4e9616a9ebba" name="Changes" comment="">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/authentication/routes.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/authentication/routes.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/core/config.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/core/config.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/email_templates/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/email_templates/__init__.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/irrigation/routes.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/irrigation/routes.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/models/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/models/__init__.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/services/scheduler.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/services/scheduler.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/users/routes.py" beforeDir="false" afterPath="$PROJECT_DIR$/app/users/routes.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/templates/sulama.html" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/templates/sulama.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/requirements.txt" beforeDir="false" afterPath="$PROJECT_DIR$/requirements.txt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_modules_coverage.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_modules_coverage.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -21,7 +31,7 @@
     </persistenceIdMap>
   </component>
   <component name="EmbeddingIndexingInfo">
-    <option name="cachedIndexableFilesCount" value="2830" />
+    <option name="cachedIndexableFilesCount" value="2831" />
   </component>
   <component name="FileTemplateManagerImpl">
     <option name="RECENT_TEMPLATES">
@@ -252,23 +262,23 @@
   </component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.8721732603435177" />
-      <entry key="MS500" value="4.997528144965809" />
-      <entry key="S2" value="14.09286136863201" />
-      <entry key="S5" value="26.6108459247825" />
-      <entry key="S10" value="36.79821558875995" />
-      <entry key="S30" value="52.23416103319458" />
-      <entry key="S60" value="63.29500451507472" />
-      <entry key="M2" value="72.99835382930546" />
-      <entry key="M5" value="81.73381808513524" />
-      <entry key="M10" value="88.19792177465189" />
-      <entry key="M15" value="94.70947076790783" />
-      <entry key="M30" value="112.70655653280177" />
-      <entry key="H1" value="135.88234944739378" />
-      <entry key="H2" value="160.7021186616666" />
-      <entry key="H4" value="189.99206763826703" />
-      <entry key="D1" value="254.370662094461" />
-      <entry key="W1" value="274.27879710637995" />
+      <entry key="MS100" value="1.0" />
+      <entry key="MS500" value="1.0" />
+      <entry key="S2" value="1.0" />
+      <entry key="S5" value="1.0" />
+      <entry key="S10" value="1.0" />
+      <entry key="S30" value="1.0" />
+      <entry key="S60" value="1.0" />
+      <entry key="M2" value="1.0" />
+      <entry key="M5" value="1.000000000000041" />
+      <entry key="M10" value="1.0000007438439762" />
+      <entry key="M15" value="1.0002406288170955" />
+      <entry key="M30" value="1.1332791882002842" />
+      <entry key="H1" value="5.765179933921221" />
+      <entry key="H2" value="34.22826308208323" />
+      <entry key="H4" value="96.7685915141473" />
+      <entry key="D1" value="267.09009551553726" />
+      <entry key="W1" value="325.73656952466945" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -290,23 +300,23 @@
       <entry key="W1" value="0.0" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="1.7801952545927497" />
-      <entry key="MS500" value="4.945692930385076" />
-      <entry key="S2" value="14.052944131066493" />
-      <entry key="S5" value="26.562547780285588" />
-      <entry key="S10" value="36.75238383340694" />
-      <entry key="S30" value="52.206256144383644" />
-      <entry key="S60" value="63.27759294226049" />
-      <entry key="M2" value="72.98837226343385" />
-      <entry key="M5" value="81.7294228848807" />
-      <entry key="M10" value="88.19560511052062" />
-      <entry key="M15" value="94.70785177035434" />
-      <entry key="M30" value="112.70563714968512" />
-      <entry key="H1" value="135.8818093545043" />
-      <entry key="H2" value="160.70177288676564" />
-      <entry key="H4" value="189.99181064038402" />
-      <entry key="D1" value="254.37057762064782" />
-      <entry key="W1" value="274.2787830293613" />
+      <entry key="MS100" value="0.14968483807736607" />
+      <entry key="MS500" value="0.6839676519512454" />
+      <entry key="S2" value="0.9094082518007331" />
+      <entry key="S5" value="0.9627278962766586" />
+      <entry key="S10" value="0.9811869833404123" />
+      <entry key="S30" value="0.9936892526915011" />
+      <entry key="S60" value="0.9968396323840165" />
+      <entry key="M2" value="0.9984185657248249" />
+      <entry key="M5" value="0.9993671259244625" />
+      <entry key="M10" value="0.9996842567191652" />
+      <entry key="M15" value="1.0000296250050476" />
+      <entry key="M30" value="1.1331731008763841" />
+      <entry key="H1" value="5.765113574756637" />
+      <entry key="H2" value="34.22817984009373" />
+      <entry key="H4" value="96.76847195917583" />
+      <entry key="D1" value="267.090017886378" />
+      <entry key="W1" value="325.7365548406995" />
     </decayedShown>
   </component>
   <component name="ProblemsViewState">
