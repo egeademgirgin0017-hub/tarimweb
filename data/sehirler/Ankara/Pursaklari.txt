@@ -1,1 +1,2 @@
-Pursaklari
+40.040000 enlem
+32.895000 boylam

@@ -7,7 +7,7 @@ services:
       dockerfile: docker/Dockerfile
     container_name: toprak-api
     ports:
-      - "8000:8000"
+      - "8000:5000"
     environment:
       - MONGO_URI=mongodb://mongo:27017/
       - MONGO_DB_NAME=tarim_web

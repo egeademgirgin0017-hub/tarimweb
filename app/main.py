@@ -4,4 +4,22 @@ from app.services.websocket import socketio
 app = create_app()
 
 if __name__ == "__main__":
-    socketio.run(app, debug=True, host="0.0.0.0", port=5000)
+    import sys
+
+    # --port <N> ya da --port=<N> şeklinde komut satırı argümanını destekle (varsayılan: 5000)
+    port = 5000
+    args = sys.argv[1:]
+    for i, arg in enumerate(args):
+        if arg == "--port" and i + 1 < len(args):
+            try:
+                port = int(args[i + 1])
+            except ValueError:
+                pass
+        elif arg.startswith("--port="):
+            try:
+                port = int(arg.split("=", 1)[1])
+            except ValueError:
+                pass
+
+    print(f"TOPRAK sunucu baslatiliyor: http://0.0.0.0:{port}")
+    socketio.run(app, debug=True, host="0.0.0.0", port=port, allow_unsafe_werkzeug=True)

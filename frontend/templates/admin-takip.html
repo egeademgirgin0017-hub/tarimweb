@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Admin Takip — TOPRAK</title>
+<style>
+:root{--field-500:#7fb069;--ink-900:#233027;--paper-0:#faf8f3;--paper-100:#f1ede3;--red:#c94f4f;}
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',sans-serif;}
+body{background:var(--paper-0);color:var(--ink-900);min-height:100vh;}
+header{background:var(--ink-900);color:#fff;padding:16px 24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;}
+header h1{font-size:20px;}
+header a{color:#9fd18a;text-decoration:none;font-size:14px;}
+.container{max-width:1100px;margin:24px auto;padding:0 16px;}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:24px;}
+.stat-card{background:#fff;border-radius:12px;padding:18px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,0.06);}
+.stat-card .num{font-size:28px;font-weight:800;color:var(--field-500);}
+.stat-card .lbl{font-size:12.5px;color:#777;margin-top:4px;}
+.user-card{background:#fff;border-radius:14px;padding:20px;margin-bottom:16px;box-shadow:0 2px 10px rgba(0,0,0,0.06);}
+.user-head{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;cursor:pointer;}
+.user-head h3{font-size:16px;}
+.user-head .email{font-size:13px;color:#777;}
+.badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
+.badge{font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:20px;background:var(--paper-100);}
+.badge.online{background:#e2f3d8;color:#3d7a2a;}
+.badge.offline{background:#fbe0e0;color:var(--red);}
+.badge.role{background:#e3ecf7;color:#2c5aa0;}
+.detail{display:none;margin-top:14px;border-top:1px solid #eee;padding-top:14px;}
+.user-card.open .detail{display:block;}
+h4{font-size:13.5px;margin:12px 0 8px;color:var(--field-500);text-transform:uppercase;letter-spacing:.04em;}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+th{text-align:left;padding:6px 8px;background:var(--paper-100);font-size:11.5px;text-transform:uppercase;color:#666;}
+td{padding:7px 8px;border-bottom:1px solid #f0f0f0;}
+.empty{color:#999;font-size:13px;padding:8px 0;}
+#msg{display:none;background:#fbe0e0;color:var(--red);padding:10px 14px;border-radius:10px;margin-bottom:16px;font-size:13.5px;}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;}
+.dot.on{background:#4caf50;}.dot.off{background:#ccc;}
+</style>
+</head>
+<body>
+<header>
+  <h1>👑 Admin Takip</h1>
+  <a href="/admin">← Admin Paneli</a>
+</header>
+<div class="container">
+  <div id="msg"></div>
+  <div class="summary" id="summary"></div>
+  <div id="users"></div>
+</div>
+<script>
+const API='http://127.0.0.1:5000/api';
+function esc(s){const d=document.createElement('div');d.textContent=s==null?'':String(s);return d.innerHTML;}
+function showErr(m){const el=document.getElementById('msg');el.textContent=m;el.style.display='block';}
+
+async function load(){
+  try{
+    const token=localStorage.getItem('token')||sessionStorage.getItem('token');
+    if(!token){location.href='/login';return;}
+    const res=await fetch(API+'/admin/overview',{headers:{'Authorization':'Bearer '+token}});
+    if(res.status===401||res.status===403){showErr('Yetkisiz erişim. Admin hesabıyla giriş yapın.');return;}
+    if(!res.ok)throw new Error('API hatası: '+res.status);
+    const data=await res.json();
+    render(data.users);
+  }catch(e){showErr('Veri yüklenemedi: '+e.message);}
+}
+
+function render(users){
+  const totF=users.reduce((a,u)=>a+u.farm_count,0);
+  const totD=users.reduce((a,u)=>a+u.device_count,0);
+  const totO=users.reduce((a,u)=>a+u.online_devices,0);
+  document.getElementById('summary').innerHTML=
+    `<div class="stat-card"><div class="num">${users.length}</div><div class="lbl">Kullanıcı</div></div>`+
+    `<div class="stat-card"><div class="num">${totF}</div><div class="lbl">Toplam Tarla</div></div>`+
+    `<div class="stat-card"><div class="num">${totD}</div><div class="lbl">Toplam Cihaz</div></div>`+
+    `<div class="stat-card"><div class="num">${totO}</div><div class="lbl">Çevrim İçi Cihaz</div></div>`;
+
+  const box=document.getElementById('users');
+  if(!users.length){box.innerHTML='<div class="user-card"><div class="empty">Kayıt yok.</div></div>';return;}
+  box.innerHTML=users.map((u,i)=>`
+  <div class="user-card" id="uc${i}">
+    <div class="user-head" onclick="document.getElementById('uc${i}').classList.toggle('open')">
+      <div>
+        <h3>${esc(u.name)||'İsimsiz'} ${u.role==='admin'?'👑':''}</h3>
+        <div class="email">${esc(u.email)}</div>
+      </div>
+      <div class="badges">
+        <span class="badge role">${esc(u.role)}</span>
+        <span class="badge">🌱 ${u.farm_count} tarla</span>
+        <span class="badge">📡 ${u.device_count} cihaz</span>
+        <span class="badge ${u.online_devices?'online':'offline'}">● ${u.online_devices} çevrim içi</span>
+      </div>
+    </div>
+    <div class="detail">
+      <h4>🌾 Tarlalar</h4>
+      ${u.farms.length?`<table><tr><th>Ad</th><th>İl</th><th>İlçe</th><th>Konum</th></tr>
+        ${u.farms.map(f=>`<tr><td>${esc(f.name)}</td><td>${esc(f.city)||'—'}</td><td>${esc(f.district)||'—'}</td>
+        <td>${f.latitude!=null?esc(f.latitude)+', '+esc(f.longitude):'—'}</td></tr>`).join('')}</table>`:'<div class="empty">Tarla yok.</div>'}
+      <h4>📡 Cihazlar</h4>
+      ${u.devices.length?`<table><tr><th>Ad</th><th>Durum</th><th>Tarla</th><th>Konum</th></tr>
+        ${u.devices.map(d=>`<tr><td>${esc(d.name)}</td>
+        <td><span class="dot ${d.status==='online'?'on':'off'}"></span>${esc(d.status)||'?'}</td>
+        <td>${esc(d.farm)||'—'}</td><td>${esc(d.location)||'—'}</td></tr>`).join('')}</table>`:'<div class="empty">Cihaz yok.</div>'}
+    </div>
+  </div>`).join('');
+}
+load();
+</script>
+</body>
+</html>

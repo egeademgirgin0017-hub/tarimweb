@@ -361,6 +361,8 @@
     padding:8px 10px; font-family:'Manrope', sans-serif; font-size:12.5px; color:var(--ink-900);
   }
   .device-row{cursor:pointer;}
+        .link-farm-select { margin-top: 4px; padding: 3px 8px; border-radius: 6px; border: 1px solid rgba(35,64,48,0.2); font-size: 11.5px; max-width: 160px; }
+
 </style>
 </head>
 <body>
@@ -486,12 +488,24 @@
     ]).then(([devRes, farmRes]) => {
       if (handleAuthError(devRes.status) || handleAuthError(farmRes.status)) return;
       const devices = (devRes.body.devices || []);
-      const farms = farmRes.body.farms || [];
-      fillFarmSelect(document.getElementById('deviceFarm'), farms);
+      farmsCache = farmRes.body.farms || [];
+      fillFarmSelect(document.getElementById('deviceFarm'), farmsCache);
       renderDevices(devices);
     }).catch(() => {
       document.getElementById('deviceList').innerHTML = '<div class="empty-note">Cihazlar yüklenemedi.</div>';
     });
+  }
+
+  let farmsCache = [];
+
+  function linkFarm(ev, deviceId, farmId) {
+    ev.stopPropagation();
+    if (!farmId) return;
+    api('/api/devices/' + deviceId, { method: 'PATCH', body: JSON.stringify({ farm_id: farmId }) })
+      .then(res => {
+        if (res && !res.ok) { alert('Bağlanamadı'); return; }
+        loadDevices();
+      });
   }
 
   function renderDevices(devices) {
@@ -520,10 +534,16 @@
       const onlineRow = d.status === 'online';
       const place = d.farm_name || d.location || 'Tarla bağlı değil';
       const metric = d.last_soil_moisture != null ? (d.last_soil_moisture + '%') : (onlineRow ? 'Çevrimiçi' : 'Çevrimdışı');
+      const farmSelect = farmsCache.length
+        ? '<select class="link-farm-select" onchange="linkFarm(event, \'' + d._id + '\', this.value)">' +
+          '<option value="">Tarlaya bağla…</option>' +
+          farmsCache.map(f => '<option value="' + f._id + '"' + (d.farm_id === f._id ? ' selected' : '') + '>' + escapeHtml(f.name) + '</option>').join('') +
+          '</select>'
+        : '';
       return '<div class="device-row" data-id="' + d._id + '">' +
         '<span class="signal-dot' + (onlineRow ? '' : ' offline') + '"></span>' +
         '<div class="device-info"><strong>' + escapeHtml(d.device_name || d._id) + '</strong>' +
-        '<span>' + escapeHtml(place) + '</span></div>' +
+        '<span>' + escapeHtml(place) + '</span>' + farmSelect + '</div>' +
         '<div class="device-metric"' + (onlineRow ? '' : ' style="color:var(--ink-400);"') + '>' + escapeHtml(metric) + '</div></div>';
     }).join('');
 

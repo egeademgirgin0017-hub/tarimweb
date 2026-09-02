@@ -1,1 +1,2 @@
-Yenimahalle
+39.970000 enlem
+32.810000 boylam

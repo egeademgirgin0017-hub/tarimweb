@@ -8,7 +8,7 @@ import sys
 
 # Test DB'sini app import'undan ÖNCE ayarla (app.database modül import'u okur)
 os.environ["MONGO_DB_NAME"] = "tarim_web_test"
-os.environ["SECRET_KEY"] = "test-secret-key"
+os.environ["SECRET_KEY"] = "test-secret-key-that-is-32-bytes!"
 
 import pytest  # noqa: E402
 
@@ -26,17 +26,12 @@ def app():
     test_app = create_app()
     test_app.config.update(TESTING=True)
 
-    # Test DB'sini temizle
-    from pymongo import version_tuple as pymongo_version
-    for collection in db.list_collection_names():
-        if collection not in ("system.views",):
-            db.drop_collection(collection)
+    # Test DB'sini temizle (drop_database çok daha hızlı)
+    db.client.drop_database(db.name)
 
     yield test_app
 
-    for collection in db.list_collection_names():
-        if collection not in ("system.views",):
-            db.drop_collection(collection)
+    db.client.drop_database(db.name)
 
 
 @pytest.fixture()

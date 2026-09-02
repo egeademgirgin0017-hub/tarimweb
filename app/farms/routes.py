@@ -1,9 +1,23 @@
+import re
+import unicodedata
+
 from flask import Blueprint, request, jsonify
 from datetime import UTC, datetime
 from bson import ObjectId
 from bson.errors import InvalidId
 from app.database import db
 from app.core.security import user_auth_required
+
+
+def _norm_name(value):
+    """Turkce karakter/aksiyan duyarsiz isim normalizasyonu."""
+    if not value:
+        return ""
+    text = unicodedata.normalize("NFD", str(value).lower())
+    text = "".join(c for c in text if unicodedata.category(c) != "Mn")
+    text = text.replace("\u0131", "i").replace("\u0130", "i")
+    return re.sub(r"\s+", " ", text).strip()
+
 
 farms_bp = Blueprint("farms", __name__, url_prefix="/api/farms")
 
@@ -21,6 +35,20 @@ def create_farm():
 
     if not name:
         return jsonify({"error": "name zorunludur"}), 400
+
+    # Il/ilce secilmisse koordinatlari sehirler koleksiyonundan otomatik doldur
+    if (latitude is None or longitude is None) and city:
+        sehir = next((d for d in db.sehirler.find({}) if _norm_name(d.get("name")) == _norm_name(city)), None)
+        if sehir:
+            if district:
+                for ilce in sehir.get("ilceler", []):
+                    if _norm_name(ilce.get("name")) == _norm_name(district) and ilce.get("latitude") is not None:
+                        latitude = ilce.get("latitude")
+                        longitude = ilce.get("longitude")
+                        break
+            if latitude is None and sehir.get("latitude") is not None:
+                latitude = sehir.get("latitude")
+                longitude = sehir.get("longitude")
 
     farm_doc = {
         "user_id": request.user_id,

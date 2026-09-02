@@ -1,5 +1,5 @@
 import os
-from flask import Flask, render_template, send_from_directory
+from flask import Flask, render_template, send_from_directory, redirect, request
 from flask_cors import CORS
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -44,20 +44,33 @@ def create_app():
 
     app.config["JSON_AS_ASCII"] = False
 
+    @app.before_request
+    def force_https():
+        """Üretimde http isteklerini https'e yönlendir (FORCE_HTTPS=true)."""
+        if (app.config.get("FORCE_HTTPS")
+                and request.headers.get("X-Forwarded-Proto", request.scheme) == "http"):
+            url = request.url.replace("http://", "https://", 1)
+            return redirect(url, code=301)
+        return None
+
     # Güvenlik başlıkları
     @app.after_request
     def apply_security_headers(response):
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
+        if app.config.get("FORCE_HTTPS"):
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
         response.headers.setdefault(
             "Content-Security-Policy",
-            "default-src 'self'; "
-            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-            "font-src 'self' https://fonts.gstatic.com; "
-            "script-src 'self' 'unsafe-inline' https://cdn.socket.io https://cdn.jsdelivr.net; "
-            "img-src 'self' data:; "
-            "connect-src 'self' ws: wss:; "
+            "default-src 'self' data: blob:; "
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://cdn.jsdelivr.net; "
+            "font-src 'self' data: https://fonts.googleapis.com https://fonts.gstatic.com; "
+            "script-src 'self' 'unsafe-inline' https://cdn.socket.io https://cdn.jsdelivr.net https://unpkg.com; "
+            "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; "
+            "connect-src 'self' ws: wss: data: blob: https://fonts.googleapis.com https://fonts.gstatic.com https://cdn.jsdelivr.net https://cdn.socket.io https://unpkg.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org; "
             "base-uri 'self'; form-action 'self'",
         )
         return response
@@ -187,6 +200,12 @@ def create_app():
     def admin_page():
         return render_template("admin.html")
 
+    @app.route("/admin-takip")
+    def admin_takip_page():
+        """Admin takip sayfasi (kullanici/tarla/cihaz)."""
+        return render_template("admin-takip.html")
+
+    @app.route("/sifremi-unuttum")
     @app.route("/sifremi-unuttum")
     def forgot_page():
         return render_template("sifremi-unuttum.html")

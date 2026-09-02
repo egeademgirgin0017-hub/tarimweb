@@ -1,1 +1,2 @@
-Merkez
+42.0268 enlem
+35.1511 boylam

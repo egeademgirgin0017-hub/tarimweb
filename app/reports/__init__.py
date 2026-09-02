@@ -107,7 +107,7 @@ def generate_weekly_report(user_id):
     elements.append(Paragraph("TOPRAK", styles["ReportTitle"]))
     elements.append(Paragraph("Akilli Tarim Izleme Platformu", styles["ReportSubtitle"]))
     elements.append(Paragraph(
-        f"Haftalik Rapor - {now.strftime("%d.%m.%Y")}",
+        f'Haftalik Rapor - {now.strftime("%d.%m.%Y")}',
         styles["ReportSubtitle"]
     ))
     elements.append(Spacer(1, 20))
@@ -115,8 +115,8 @@ def generate_weekly_report(user_id):
     # Kullanici bilgisi
     user = db.users.find_one({"_id": __import__("bson").ObjectId(user_id)})
     if user:
-        elements.append(Paragraph(f"Kullanici: {user.get("name", "-")}", styles["ReportBodyText"]))
-        elements.append(Paragraph(f"E-posta: {user.get("email", "-")}", styles["ReportBodyText"]))
+        elements.append(Paragraph(f'Kullanici: {user.get("name", "-")}', styles["ReportBodyText"]))
+        elements.append(Paragraph(f'E-posta: {user.get("email", "-")}', styles["ReportBodyText"]))
     elements.append(Spacer(1, 12))
 
     # Ozet istatistikler
@@ -212,7 +212,7 @@ def generate_weekly_report(user_id):
     # Alt bilgi
     elements.append(Spacer(1, 30))
     elements.append(Paragraph(
-        f"Bu rapot TOPRAK Akilli Tarim Platformu tarafindan otomatik olusturulmustur. - {now.strftime("%d.%m.%Y %H:%M")}",
+        f'Bu rapot TOPRAK Akilli Tarim Platformu tarafindan otomatik olusturulmustur. - {now.strftime("%d.%m.%Y %H:%M")}',
         ParagraphStyle("Footer", fontSize=8, textColor=GRAY, alignment=TA_CENTER)
     ))
 
@@ -242,7 +242,7 @@ def generate_monthly_report(user_id):
     elements.append(Paragraph("TOPRAK", styles["ReportTitle"]))
     elements.append(Paragraph("Akilli Tarim Izleme Platformu", styles["ReportSubtitle"]))
     elements.append(Paragraph(
-        f"Aylik Rapor - {now.strftime("%B %Y")}",
+        f'Aylik Rapor - {now.strftime("%B %Y")}',
         styles["ReportSubtitle"]
     ))
     elements.append(Spacer(1, 20))
@@ -250,7 +250,7 @@ def generate_monthly_report(user_id):
     # Kullanici bilgisi
     user = db.users.find_one({"_id": __import__("bson").ObjectId(user_id)})
     if user:
-        elements.append(Paragraph(f"Kullanici: {user.get("name", "-")}", styles["ReportBodyText"]))
+        elements.append(Paragraph(f'Kullanici: {user.get("name", "-")}', styles["ReportBodyText"]))
     elements.append(Spacer(1, 12))
 
     # Ozet
@@ -310,7 +310,7 @@ def generate_monthly_report(user_id):
     # Alt bilgi
     elements.append(Spacer(1, 30))
     elements.append(Paragraph(
-        f"Bu rapot TOPRAK Akilli Tarim Platformu tarafindan otomatik olusturulmustur. - {now.strftime("%d.%m.%Y %H:%M")}",
+        f'Bu rapot TOPRAK Akilli Tarim Platformu tarafindan otomatik olusturulmustur. - {now.strftime("%d.%m.%Y %H:%M")}',
         ParagraphStyle("Footer", fontSize=8, textColor=GRAY, alignment=TA_CENTER)
     ))
 

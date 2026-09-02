@@ -113,6 +113,65 @@ def delete_user(user_id):
     return jsonify({"message": "Kullanıcı ve ilişkili veriler silindi"}), 200
 
 
+@admin_bp.route("/overview", methods=["GET"])
+@user_auth_required
+def admin_overview():
+    """Kullanici bazli tarla ve cihaz takibi (admin)."""
+    if not _require_admin(request.user_id):
+        return jsonify({"error": "Yetkisiz erişim"}), 403
+
+    users = list(db.users.find({}, {"name": 1, "email": 1, "city": 1, "role": 1}))
+    overview = []
+    for u in users:
+        uid = str(u["_id"])
+        farms = list(db.farms.find({"user_id": uid}))
+        devices = list(db.devices.find({"user_id": uid}))
+
+        farm_list = []
+        farm_name_by_id = {}
+        for f in farms:
+            fid = str(f["_id"])
+            farm_name_by_id[fid] = f.get("name")
+            farm_list.append({
+                "name": f.get("name"),
+                "city": f.get("city"),
+                "district": f.get("district"),
+                "latitude": f.get("latitude"),
+                "longitude": f.get("longitude"),
+            })
+
+        device_list = []
+        online = 0
+        for d in devices:
+            if d.get("status") == "online":
+                online += 1
+            device_list.append({
+                "name": d.get("device_name"),
+                "status": d.get("status"),
+                "location": d.get("location"),
+                "farm": farm_name_by_id.get(str(d.get("farm_id"))) if d.get("farm_id") else None,
+                "last_seen": d.get("last_seen").isoformat() + "Z" if isinstance(d.get("last_seen"), datetime) else None,
+            })
+
+        overview.append({
+            "user_id": uid,
+            "name": u.get("name"),
+            "email": u.get("email"),
+            "city": u.get("city"),
+            "role": u.get("role", "user"),
+            "farm_count": len(farm_list),
+            "device_count": len(device_list),
+            "online_devices": online,
+            "farms": farm_list,
+            "devices": device_list,
+        })
+
+    return jsonify({
+        "count": len(overview),
+        "users": overview,
+    }), 200
+
+
 @admin_bp.route("/stats", methods=["GET"])
 @user_auth_required
 def admin_stats():

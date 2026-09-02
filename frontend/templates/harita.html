@@ -7,8 +7,7 @@
 <meta name="theme-color" content="#8dc63f">
 <link rel="icon" type="image/png" href="/static/icons/icon-192.png">
 <title>TOPRAK — Harita</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/leaflet/leaflet.css">
 <style>
   :root{
     --p376:#8dc63f; --field-800:#1c3526; --field-700:#234030; --field-500:#3a6b47;
@@ -35,6 +34,8 @@
   #map{height:520px;width:100%;}
   .legend{display:flex;gap:18px;padding:12px 16px;border-top:1px solid rgba(35,64,48,0.08);font-size:13px;font-weight:600;color:var(--ink-600);}
   .legend span{display:flex;align-items:center;gap:7px;}
+  .chk{display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none;}
+  .chk input{width:15px;height:15px;accent-color:#3a6b47;cursor:pointer;margin:0;}
   .dot{width:12px;height:12px;border-radius:50%;display:inline-block;}
   .dot.farm{background:#6fa82a;}
   .dot.device{background:#5b9bd5;}
@@ -86,15 +87,17 @@
   <div class="map-card">
     <div id="map"></div>
     <div class="legend">
-      <span><i class="dot farm"></i> Tarla</span>
-      <span><i class="dot device"></i> Cihaz (çevrimiçi)</span>
-      <span><i class="dot off"></i> Cihaz (çevrimdışı)</span>
+      <span><label class="chk"><input type="checkbox" id="chkCity" checked> <i class="dot" style="background:#e67e22;"></i> İl</label></span>
+      <span><label class="chk"><input type="checkbox" id="chkDistrict" checked> <i class="dot" style="background:rgba(230,126,34,0.6);"></i> İlçe</label></span>
+      <span><label class="chk"><input type="checkbox" id="chkFarm" checked> <i class="dot farm"></i> Tarla</label></span>
+      <span><label class="chk"><input type="checkbox" id="chkOnline" checked> <i class="dot device"></i> Cihaz (çevrimiçi)</label></span>
+      <span><label class="chk"><input type="checkbox" id="chkOffline" checked> <i class="dot off"></i> Cihaz (çevrimdışı)</label></span>
     </div>
   </div>
 </main>
 
 <script src="/static/session.js"></script>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/static/leaflet/leaflet.js"></script>
 <script>
   requireAuth();
   applyUserChip();
@@ -106,26 +109,88 @@
   }).addTo(map);
 
   const farmIcon = L.divIcon({className:'', html:'<div style="width:26px;height:26px;border-radius:50%;background:#6fa82a;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3);"></div>', iconSize:[26,26], iconAnchor:[13,13]});
+  const cityIcon = L.divIcon({className:'', html:'<div style="width:22px;height:22px;border-radius:50%;background:#e67e22;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3);"></div>', iconSize:[22,22], iconAnchor:[11,11]});
+  const districtIcon = L.divIcon({className:'', html:'<div style="width:12px;height:12px;border-radius:50%;background:rgba(230,126,34,0.6);border:1.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.2);"></div>', iconSize:[12,12], iconAnchor:[6,6]});
   function deviceIcon(online) {
     const color = online ? '#5b9bd5' : '#c1523c';
     return L.divIcon({className:'', html:'<div style="width:20px;height:20px;border-radius:50%;background:' + color + ';border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3);"></div>', iconSize:[20,20], iconAnchor:[10,10]});
   }
 
+  // Kategori katmanlari (tik kutulari ile goster/gizle)
+  const layers = {
+    city: L.layerGroup(),
+    district: L.layerGroup(),
+    farm: L.layerGroup(),
+    online: L.layerGroup(),
+    offline: L.layerGroup()
+  };
+  const chkMap = {
+    city: 'chkCity',
+    district: 'chkDistrict',
+    farm: 'chkFarm',
+    online: 'chkOnline',
+    offline: 'chkOffline'
+  };
+
+  function applyFilters() {
+    Object.keys(layers).forEach(key => {
+      const box = document.getElementById(chkMap[key]);
+      if (box && box.checked) {
+        layers[key].addTo(map);
+      } else {
+        map.removeLayer(layers[key]);
+      }
+    });
+  }
+
+  Object.keys(chkMap).forEach(key => {
+    const box = document.getElementById(chkMap[key]);
+    if (box) box.addEventListener('change', applyFilters);
+  });
+
+  console.log('Harita verisi yukleniyor...');
   api('/api/map/data').then(({ status, body }) => {
+    console.log('Harita verisi alindi:', status, body);
     if (handleAuthError(status)) return;
-    if (status !== 200) return;
+    if (status !== 200) {
+      console.error('Harita verisi alinamadi:', status);
+      return;
+    }
     const pts = [];
+    
+    // Şehirler ve ilçeler
+    (body.cities || []).forEach(c => {
+      if (c.type === 'district') {
+        const m = L.marker([c.latitude, c.longitude], {icon: districtIcon});
+        m.bindPopup('<b>📍 ' + escapeHtml(c.district) + '</b><br>' + escapeHtml(c.name));
+        layers.district.addLayer(m);
+      } else {
+        const m = L.marker([c.latitude, c.longitude], {icon: cityIcon});
+        m.bindPopup('<b>🏙️ ' + escapeHtml(c.name) + '</b><br>Merkez');
+        layers.city.addLayer(m);
+      }
+      pts.push([c.latitude, c.longitude]);
+    });
+    
+    // Tarlalar
     (body.farms || []).forEach(f => {
-      const m = L.marker([f.latitude, f.longitude], {icon: farmIcon}).addTo(map);
+      const m = L.marker([f.latitude, f.longitude], {icon: farmIcon});
       m.bindPopup('<b>🏡 ' + escapeHtml(f.name) + '</b><br>' + escapeHtml(f.city || '') + ' ' + escapeHtml(f.district || ''));
+      layers.farm.addLayer(m);
       pts.push([f.latitude, f.longitude]);
     });
+    
+    // Cihazlar
     (body.devices || []).forEach(d => {
       const online = d.status === 'online';
-      const m = L.marker([d.latitude, d.longitude], {icon: deviceIcon(online)}).addTo(map);
+      const m = L.marker([d.latitude, d.longitude], {icon: deviceIcon(online)});
       m.bindPopup('<b>📡 ' + escapeHtml(d.name) + '</b><br>Durum: ' + (online ? 'Çevrimiçi' : 'Çevrimdışı'));
+      (online ? layers.online : layers.offline).addLayer(m);
       pts.push([d.latitude, d.longitude]);
     });
+    
+    console.log('Toplam nokta sayisi:', pts.length);
+    applyFilters();
     if (pts.length > 0) {
       map.fitBounds(pts, {padding: [40, 40], maxZoom: 15});
     } else {

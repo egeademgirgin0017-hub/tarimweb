@@ -40,6 +40,9 @@ self.addEventListener("fetch", (event) => {
     // Skip API requests
     if (event.request.url.includes("/api/")) return;
 
+// Skip cross-origin requests (CDNs etc.) - don't intercept them
+    const url = new URL(event.request.url);
+    if (url.origin !== self.location.origin) return;
     event.respondWith(
         fetch(event.request)
             .then((response) => {
