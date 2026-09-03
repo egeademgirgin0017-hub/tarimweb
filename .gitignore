@@ -29,3 +29,9 @@ logs/
 cov_out.txt
 cov_err.txt
 pytest_*.txt
+
+# React Native mobil uygulama bagimliliklari ve Expo onbellegi
+tarim-mobile/node_modules/
+tarim-mobile/.expo/
+tarim-mobile/dist/
+tarim-mobile/*.log
