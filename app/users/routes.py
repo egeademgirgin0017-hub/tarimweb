@@ -240,9 +240,7 @@ def register():
     errors = register_schema.validate(data)
     if errors:
         return (
-            jsonify(
-                {"success": False, "error": "Dogrulama hatasi", "messages": errors}
-            ),
+            jsonify({"success": False, "error": "Dogrulama hatasi", "messages": errors}),
             400,
         )
 

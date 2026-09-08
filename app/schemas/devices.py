@@ -53,9 +53,7 @@ class DeviceUpdateSchema(Schema):
     location = fields.Dict()
     farm_id = fields.String()
     field_id = fields.String()
-    status = fields.String(
-        validate=validate.OneOf(["active", "inactive", "maintenance"])
-    )
+    status = fields.String(validate=validate.OneOf(["active", "inactive", "maintenance"]))
 
 
 class DeviceResponseSchema(Schema):

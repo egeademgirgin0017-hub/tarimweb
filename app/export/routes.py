@@ -99,11 +99,7 @@ def export_irrigation_csv():
     """Sulama kayıtlarını CSV olarak dışa aktar."""
     user = g.current_user
 
-    data = list(
-        db.irrigation_records.find({"owner_id": ObjectId(user["_id"])}).sort(
-            "start_time", -1
-        )
-    )
+    data = list(db.irrigation_records.find({"owner_id": ObjectId(user["_id"])}).sort("start_time", -1))
 
     output = io.StringIO()
     writer = csv.writer(output)
@@ -155,9 +151,7 @@ def export_data():
     # Tanimli veri tipleri ve sorgu stratejileri
     if data_type == "irrigation":
         query = {"owner_id": ObjectId(user["_id"])}
-        rows = list(
-            db.irrigation_records.find(query).sort("start_time", -1).limit(limit)
-        )
+        rows = list(db.irrigation_records.find(query).sort("start_time", -1).limit(limit))
     elif data_type == "farms":
         query = {"owner_id": ObjectId(user["_id"])}
         rows = list(db.farms.find(query).sort("created_at", -1).limit(limit))
@@ -167,11 +161,7 @@ def export_data():
         rows = list(db.sensor_readings.find(query).sort("timestamp", -1).limit(limit))
     else:
         return (
-            jsonify(
-                {
-                    "error": f"Geçersiz type: {data_type}. Kullanılabilir: sensors, farms, irrigation"
-                }
-            ),
+            jsonify({"error": f"Geçersiz type: {data_type}. Kullanılabilir: sensors, farms, irrigation"}),
             400,
         )
 

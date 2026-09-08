@@ -153,9 +153,7 @@ class AutomationEngine:
             )
 
         # Event tetikle
-        EventBus.emit(
-            "alert_sent", {"user_id": user_id, "message": message, "data": data}
-        )
+        EventBus.emit("alert_sent", {"user_id": user_id, "message": message, "data": data})
 
     def _send_notification(self, data: dict, message: str):
         """Bildirim gönder"""
@@ -187,9 +185,7 @@ def handle_irrigation_completed(data):
     # Sensör verilerini kontrol et
     field_id = data.get("field_id")
     if field_id:
-        latest_data = db.sensor_data.find_one(
-            {"field_id": ObjectId(field_id)}, sort=[("timestamp", -1)]
-        )
+        latest_data = db.sensor_data.find_one({"field_id": ObjectId(field_id)}, sort=[("timestamp", -1)])
         if latest_data:
             automation_engine.evaluate_all(latest_data)
 

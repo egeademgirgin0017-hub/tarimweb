@@ -57,9 +57,7 @@ def create_crop():
     }
     result = db.crops.insert_one(doc)
     return (
-        jsonify(
-            {"message": "Ekim planı kaydedildi", "crop_id": str(result.inserted_id)}
-        ),
+        jsonify({"message": "Ekim planı kaydedildi", "crop_id": str(result.inserted_id)}),
         201,
     )
 

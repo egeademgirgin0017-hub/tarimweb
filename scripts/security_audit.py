@@ -79,9 +79,7 @@ class SecurityAuditor:
                     matches = re.findall(pattern, content, re.IGNORECASE)
                     for match in matches:
                         if "os.getenv" not in match and "config" not in match.lower():
-                            self.issues.append(
-                                f"Potansiyel hardcoded secret: {file}:{match}"
-                            )
+                            self.issues.append(f"Potansiyel hardcoded secret: {file}:{match}")
             except Exception:
                 pass
 
@@ -98,9 +96,7 @@ class SecurityAuditor:
 
             # Kontrol: flask-limiter var mı?
             if "flask-limiter" not in content:
-                self.issues.append(
-                    "flask-limiter yüklü değil (rate limiting için gerekli)"
-                )
+                self.issues.append("flask-limiter yüklü değil (rate limiting için gerekli)")
             else:
                 self.passed.append("flask-limiter yüklü")
 

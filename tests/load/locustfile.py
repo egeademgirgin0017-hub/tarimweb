@@ -36,9 +36,7 @@ class TarimPlatformUser(HttpUser):
 
         # Try to login
         user = random.choice(TEST_USERS)
-        response = self.client.post(
-            "/api/authentication/login", json=user, name="/api/authentication/login"
-        )
+        response = self.client.post("/api/authentication/login", json=user, name="/api/authentication/login")
 
         if response.status_code == 200:
             data = response.json()
@@ -63,9 +61,7 @@ class TarimPlatformUser(HttpUser):
     @task(3)
     def list_farms(self):
         """List user's farms."""
-        response = self.client.get(
-            "/api/farms/", headers=self.get_headers(), name="/api/farms/"
-        )
+        response = self.client.get("/api/farms/", headers=self.get_headers(), name="/api/farms/")
 
         if response.status_code == 200:
             self.farms = response.json().get("farms", [])
@@ -73,9 +69,7 @@ class TarimPlatformUser(HttpUser):
     @task(3)
     def list_devices(self):
         """List user's devices."""
-        response = self.client.get(
-            "/api/devices/", headers=self.get_headers(), name="/api/devices/"
-        )
+        response = self.client.get("/api/devices/", headers=self.get_headers(), name="/api/devices/")
 
         if response.status_code == 200:
             self.devices = response.json().get("devices", [])
@@ -142,9 +136,7 @@ class TarimPlatformUser(HttpUser):
     def search(self):
         """Search functionality."""
         query = random.choice(["tarla", "sulama", "sensor", "cihaz", "ekim"])
-        self.client.get(
-            f"/api/search?q={query}", headers=self.get_headers(), name="/api/search"
-        )
+        self.client.get(f"/api/search?q={query}", headers=self.get_headers(), name="/api/search")
 
 
 class AnonymousUser(HttpUser):

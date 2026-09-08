@@ -121,17 +121,13 @@ class CropPredictor:
             confidence += 0.25
 
         # Generate recommendations
-        recommendations = cls._generate_recommendations(
-            crop_type, soil_data, weather_data
-        )
+        recommendations = cls._generate_recommendations(crop_type, soil_data, weather_data)
 
         return {
             "crop_type": crop_type,
             "area_hectares": area_hectares,
             "predicted_yield_tons": round(predicted_yield, 2),
-            "yield_per_hectare": (
-                round(predicted_yield / area_hectares, 2) if area_hectares > 0 else 0
-            ),
+            "yield_per_hectare": (round(predicted_yield / area_hectares, 2) if area_hectares > 0 else 0),
             "confidence": round(confidence, 2),
             "soil_factor": round(soil_factor, 2),
             "weather_factor": round(weather_factor, 2),
@@ -174,9 +170,7 @@ class CropPredictor:
         return max(0.7, min(1.3, factor))
 
     @classmethod
-    def _calculate_weather_factor(
-        cls, crop_type: str, weather_data: Optional[dict]
-    ) -> float:
+    def _calculate_weather_factor(cls, crop_type: str, weather_data: Optional[dict]) -> float:
         """Calculate weather factor (0.6 to 1.4)."""
         if not weather_data:
             return 1.0
@@ -192,9 +186,7 @@ class CropPredictor:
         if avg_temp and "temp_min" in optimal and "temp_max" in optimal:
             if optimal["temp_min"] <= avg_temp <= optimal["temp_max"]:
                 factor *= 1.2
-            elif (
-                avg_temp < optimal["temp_min"] - 5 or avg_temp > optimal["temp_max"] + 5
-            ):
+            elif avg_temp < optimal["temp_min"] - 5 or avg_temp > optimal["temp_max"] + 5:
                 factor *= 0.7
 
         # Rainfall factor
@@ -202,10 +194,7 @@ class CropPredictor:
         if rainfall and "rain_min" in optimal and "rain_max" in optimal:
             if optimal["rain_min"] <= rainfall <= optimal["rain_max"]:
                 factor *= 1.2
-            elif (
-                rainfall < optimal["rain_min"] * 0.5
-                or rainfall > optimal["rain_max"] * 1.5
-            ):
+            elif rainfall < optimal["rain_min"] * 0.5 or rainfall > optimal["rain_max"] * 1.5:
                 factor *= 0.6
 
         return max(0.6, min(1.4, factor))
@@ -220,18 +209,12 @@ class CropPredictor:
             ph = soil_data.get("ph")
             if ph and "ph_min" in optimal:
                 if ph < optimal["ph_min"]:
-                    recommendations.append(
-                        f"Toprak pH değeri düşük ({ph}). Kireçleme önerilir."
-                    )
+                    recommendations.append(f"Toprak pH değeri düşük ({ph}). Kireçleme önerilir.")
                 elif ph > optimal.get("ph_max", 7.5):
-                    recommendations.append(
-                        f"Toprak pH değeri yüksek ({ph}). Sülfat gübreleri ekleyin."
-                    )
+                    recommendations.append(f"Toprak pH değeri yüksek ({ph}). Sülfat gübreleri ekleyin.")
 
         if not recommendations:
-            recommendations.append(
-                "Mevcut koşullar uygun görünüyor. Düzenli sulama ve gübreleme yapın."
-            )
+            recommendations.append("Mevcut koşullar uygun görünüyor. Düzenli sulama ve gübreleme yapın.")
 
         return recommendations
 

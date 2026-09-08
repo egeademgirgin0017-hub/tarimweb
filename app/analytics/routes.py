@@ -46,9 +46,7 @@ def get_farm_analytics(farm_id):
     # Çiftlik erişim kontrolü
     from app.database import db
 
-    farm = db.farms.find_one(
-        {"_id": __import__("bson").ObjectId(farm_id), "owner_id": g.current_user["_id"]}
-    )
+    farm = db.farms.find_one({"_id": __import__("bson").ObjectId(farm_id), "owner_id": g.current_user["_id"]})
 
     if not farm:
         return jsonify({"error": "Farm not found or access denied"}), 404
@@ -163,9 +161,7 @@ def get_dashboard():
             "farm_name": farm.get("name", "Unknown"),
             "field_count": db.fields.count_documents({"farm_id": farm["_id"]}),
             "device_count": db.devices.count_documents({"farm_id": farm["_id"]}),
-            "active_alerts": db.alerts.count_documents(
-                {"farm_id": farm["_id"], "status": "active"}
-            ),
+            "active_alerts": db.alerts.count_documents({"farm_id": farm["_id"], "status": "active"}),
         }
         dashboard["farms"].append(farm_summary)
 

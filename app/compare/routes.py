@@ -26,9 +26,7 @@ def compare_fields():
 
     fields = []
     for fid in field_ids:
-        field = db.fields.find_one(
-            {"_id": ObjectId(fid), "owner_id": ObjectId(user["_id"])}
-        )
+        field = db.fields.find_one({"_id": ObjectId(fid), "owner_id": ObjectId(user["_id"])})
         if field:
             field["_id"] = str(field["_id"])
             fields.append(field)
@@ -80,9 +78,7 @@ def compare_crops():
 
     crops = []
     for cid in crop_ids:
-        crop = db.crops.find_one(
-            {"_id": ObjectId(cid), "owner_id": ObjectId(user["_id"])}
-        )
+        crop = db.crops.find_one({"_id": ObjectId(cid), "owner_id": ObjectId(user["_id"])})
         if crop:
             crop["_id"] = str(crop["_id"])
             crops.append(crop)

@@ -127,11 +127,7 @@ def main():
         lat, lng = IL_MERKEZLERI.get(il_name, (None, None))
 
         merkez_txt = il_dir / "merkez.txt"
-        coords = (
-            parse_txt(merkez_txt.read_text(encoding="utf-8"))
-            if merkez_txt.exists()
-            else None
-        )
+        coords = parse_txt(merkez_txt.read_text(encoding="utf-8")) if merkez_txt.exists() else None
         if not coords and lat is not None:
             coords = (lat, lng)
         if coords:

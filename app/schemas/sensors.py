@@ -50,12 +50,8 @@ class SensorQuerySchema(Schema):
     sensor_type = fields.String(required=False)
     start_date = fields.DateTime(required=False)
     end_date = fields.DateTime(required=False)
-    limit = fields.Integer(
-        required=False, validate=validate.Range(min=1, max=1000), load_default=100
-    )
-    offset = fields.Integer(
-        required=False, validate=validate.Range(min=0), load_default=0
-    )
+    limit = fields.Integer(required=False, validate=validate.Range(min=1, max=1000), load_default=100)
+    offset = fields.Integer(required=False, validate=validate.Range(min=0), load_default=0)
     aggregate = fields.String(
         required=False,
         validate=validate.OneOf(["hourly", "daily", "weekly", "monthly"]),

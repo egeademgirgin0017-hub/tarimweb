@@ -58,9 +58,7 @@ class AnomalyDetector:
                 if z_score > 3:
                     result["anomaly"] = True
                     result["severity"] = "warning"
-                    result["reason"] = (
-                        f"Statistical outlier (z-score: {z_score:.2f}, mean: {mean:.1f}, std: {std:.1f})"
-                    )
+                    result["reason"] = f"Statistical outlier (z-score: {z_score:.2f}, mean: {mean:.1f}, std: {std:.1f})"
                 elif z_score > 2:
                     result["anomaly"] = True
                     result["severity"] = "info"
@@ -79,9 +77,7 @@ class AnomalyDetector:
         return anomalies
 
     @classmethod
-    def _get_sensor_stats(
-        cls, device_id: str, sensor_type: str, hours: int = 24
-    ) -> Optional[dict]:
+    def _get_sensor_stats(cls, device_id: str, sensor_type: str, hours: int = 24) -> Optional[dict]:
         """Get statistical summary of recent sensor readings."""
         cutoff = datetime.utcnow() - timedelta(hours=hours)
 
@@ -129,9 +125,7 @@ class AnomalyDetector:
         cutoff = datetime.utcnow() - timedelta(hours=hours)
 
         anomalies = list(
-            db.anomalies.find(
-                {"device_id": device_id, "timestamp": {"$gte": cutoff}}
-            ).sort("timestamp", -1)
+            db.anomalies.find({"device_id": device_id, "timestamp": {"$gte": cutoff}}).sort("timestamp", -1)
         )
 
         by_severity = {}
@@ -153,9 +147,7 @@ class AnomalyDetector:
         }
 
     @classmethod
-    def record_anomaly(
-        cls, device_id: str, sensor_type: str, value: float, severity: str, reason: str
-    ) -> dict:
+    def record_anomaly(cls, device_id: str, sensor_type: str, value: float, severity: str, reason: str) -> dict:
         """Record a detected anomaly."""
         anomaly = {
             "device_id": device_id,
@@ -168,8 +160,6 @@ class AnomalyDetector:
         db.anomalies.insert_one(anomaly)
 
         if severity == "critical":
-            logger.warning(
-                f"CRITICAL anomaly: {device_id}/{sensor_type} = {value} ({reason})"
-            )
+            logger.warning(f"CRITICAL anomaly: {device_id}/{sensor_type} = {value} ({reason})")
 
         return anomaly

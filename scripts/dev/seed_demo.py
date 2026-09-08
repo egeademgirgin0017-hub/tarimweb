@@ -101,9 +101,7 @@ def main() -> int:
             print("Sensör POST başarısız:", status, body)
             return 1
 
-    status, body = api(
-        "/api/sensors/data/" + device_id + "?limit=12", "GET", headers=auth
-    )
+    status, body = api("/api/sensors/data/" + device_id + "?limit=12", "GET", headers=auth)
     print("Okuma sayısı:", body.get("count"), "HTTP", status)
     print("Panel: http://127.0.0.1:5000/dashboard  (ciftci2@test.com / 12345678)")
     return 0

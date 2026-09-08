@@ -67,9 +67,7 @@ def export_sensors_to_excel(user_id, days=30):
     # Veriler
     since = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=days)
     readings = list(
-        db.sensor_readings.find(
-            {"metadata.user_id": user_id, "timestamp": {"$gte": since}}
-        ).sort("timestamp", -1)
+        db.sensor_readings.find({"metadata.user_id": user_id, "timestamp": {"$gte": since}}).sort("timestamp", -1)
     )
 
     for row, r in enumerate(readings, 2):
@@ -79,9 +77,7 @@ def export_sensors_to_excel(user_id, days=30):
             column=1,
             value=ts.strftime("%d/%m/%Y %H:%M") if isinstance(ts, datetime) else "-",
         )
-        ws.cell(
-            row=row, column=2, value=r.get("metadata", {}).get("device_id", "-")[:12]
-        )
+        ws.cell(row=row, column=2, value=r.get("metadata", {}).get("device_id", "-")[:12])
         ws.cell(row=row, column=3, value=r.get("temperature"))
         ws.cell(row=row, column=4, value=r.get("humidity"))
         ws.cell(row=row, column=5, value=r.get("soil_moisture"))
@@ -151,20 +147,12 @@ def export_devices_to_excel(user_id):
         ws.cell(
             row=row,
             column=4,
-            value=(
-                last_seen.strftime("%d/%m/%Y %H:%M")
-                if isinstance(last_seen, datetime)
-                else "-"
-            ),
+            value=(last_seen.strftime("%d/%m/%Y %H:%M") if isinstance(last_seen, datetime) else "-"),
         )
         ws.cell(
             row=row,
             column=5,
-            value=(
-                created_at.strftime("%d/%m/%Y")
-                if isinstance(created_at, datetime)
-                else "-"
-            ),
+            value=(created_at.strftime("%d/%m/%Y") if isinstance(created_at, datetime) else "-"),
         )
 
     _auto_width(ws)
@@ -225,11 +213,7 @@ def export_irrigation_to_excel(user_id):
         ws.cell(
             row=row,
             column=5,
-            value=(
-                last_run.strftime("%d/%m/%Y %H:%M")
-                if isinstance(last_run, datetime)
-                else "-"
-            ),
+            value=(last_run.strftime("%d/%m/%Y %H:%M") if isinstance(last_run, datetime) else "-"),
         )
 
     _auto_width(ws)
@@ -261,9 +245,7 @@ def export_all_to_excel(user_id, days=30):
 
     since = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=days)
     readings = list(
-        db.sensor_readings.find(
-            {"metadata.user_id": user_id, "timestamp": {"$gte": since}}
-        )
+        db.sensor_readings.find({"metadata.user_id": user_id, "timestamp": {"$gte": since}})
         .sort("timestamp", -1)
         .limit(1000)
     )
@@ -275,9 +257,7 @@ def export_all_to_excel(user_id, days=30):
             column=1,
             value=ts.strftime("%d/%m/%Y %H:%M") if isinstance(ts, datetime) else "-",
         )
-        ws1.cell(
-            row=row, column=2, value=r.get("metadata", {}).get("device_id", "-")[:12]
-        )
+        ws1.cell(row=row, column=2, value=r.get("metadata", {}).get("device_id", "-")[:12])
         ws1.cell(row=row, column=3, value=r.get("temperature"))
         ws1.cell(row=row, column=4, value=r.get("humidity"))
         ws1.cell(row=row, column=5, value=r.get("soil_moisture"))
@@ -300,11 +280,7 @@ def export_all_to_excel(user_id, days=30):
         ws2.cell(
             row=row,
             column=4,
-            value=(
-                last_seen.strftime("%d/%m/%Y %H:%M")
-                if isinstance(last_seen, datetime)
-                else "-"
-            ),
+            value=(last_seen.strftime("%d/%m/%Y %H:%M") if isinstance(last_seen, datetime) else "-"),
         )
     _auto_width(ws2)
 

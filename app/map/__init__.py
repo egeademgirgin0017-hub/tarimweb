@@ -104,10 +104,7 @@ def map_data():
                         lat, lon = s.get("latitude"), s.get("longitude")
                         break
                     for ilce in s.get("ilceler", []):
-                        if (
-                            _norm_name(ilce.get("name")) == _norm(loc)
-                            and ilce.get("latitude") is not None
-                        ):
+                        if _norm_name(ilce.get("name")) == _norm(loc) and ilce.get("latitude") is not None:
                             lat, lon = ilce.get("latitude"), ilce.get("longitude")
                             break
                     if lat is not None:
@@ -143,17 +140,13 @@ def map_data():
 @user_auth_required
 def regions():
     """Il/ilce secme listeleri (hafif)."""
-    sehirler = list(
-        db.sehirler.find({}, {"name": 1, "ilceler.name": 1}).sort("name", 1)
-    )
+    sehirler = list(db.sehirler.find({}, {"name": 1, "ilceler.name": 1}).sort("name", 1))
     data = []
     for s in sehirler:
         data.append(
             {
                 "il": s.get("name", ""),
-                "ilceler": sorted(
-                    [i.get("name", "") for i in s.get("ilceler", []) if i.get("name")]
-                ),
+                "ilceler": sorted([i.get("name", "") for i in s.get("ilceler", []) if i.get("name")]),
             }
         )
     return jsonify({"regions": data}), 200

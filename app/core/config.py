@@ -34,9 +34,7 @@ class Config:
     RATELIMIT_DEFAULT = os.getenv("RATELIMIT_DEFAULT", "100 per minute, 20 per second")
 
     # Rate limit yanıt başlıkları (X-RateLimit-*) istemcilere gönderilsin
-    RATELIMIT_HEADERS_ENABLED = (
-        os.getenv("RATELIMIT_HEADERS_ENABLED", "true").lower() == "true"
-    )
+    RATELIMIT_HEADERS_ENABLED = os.getenv("RATELIMIT_HEADERS_ENABLED", "true").lower() == "true"
 
     # CORS: üretimde virgülle ayrılmış origin listesi verin
     CORS_ORIGINS = os.getenv("CORS_ORIGINS", "")
@@ -46,9 +44,7 @@ class Config:
     TRUST_PROXY = os.getenv("TRUST_PROXY", "false").lower() == "true"
 
     # JWT httpOnly cookie ayarları
-    SESSION_COOKIE_SECURE = (
-        os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true"
-    )
+    SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true"
 
     # Genel adres (e-posta dogrulama linkleri icin)
     PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "http://127.0.0.1:5000")
@@ -107,19 +103,12 @@ def validate_config():
     warnings = []
 
     if not Config.SESSION_COOKIE_SECURE:
-        warnings.append(
-            "SESSION_COOKIE_SECURE=false: Uretimde HTTPS zorunludur, "
-            "true olarak ayarlayin."
-        )
+        warnings.append("SESSION_COOKIE_SECURE=false: Uretimde HTTPS zorunludur, " "true olarak ayarlayin.")
     if not Config.CORS_ORIGINS:
-        warnings.append(
-            "CORS_ORIGINS bos: Tum originlere izin veriliyor, "
-            "uretimde belirli originler listesi verin."
-        )
+        warnings.append("CORS_ORIGINS bos: Tum originlere izin veriliyor, " "uretimde belirli originler listesi verin.")
     if Config.RATELIMIT_STORAGE_URI.startswith("memory"):
         warnings.append(
-            "RATELIMIT_STORAGE_URI=memory://: Coklu worker'da rate limit "
-            "paylasilmaz, uretimde redis:// kullanin."
+            "RATELIMIT_STORAGE_URI=memory://: Coklu worker'da rate limit " "paylasilmaz, uretimde redis:// kullanin."
         )
     if not Config.TRUST_PROXY:
         warnings.append(

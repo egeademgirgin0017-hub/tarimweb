@@ -175,6 +175,4 @@ def on_test_stop(environment, **kwargs):
     print(f"Total requests: {environment.stats.total.num_requests}")
     print(f"Failed requests: {environment.stats.total.num_failures}")
     print(f"Average response time: {environment.stats.total.avg_response_time:.2f}ms")
-    print(
-        f"95th percentile: {environment.stats.total.get_response_time_percentile(0.95):.2f}ms"
-    )
+    print(f"95th percentile: {environment.stats.total.get_response_time_percentile(0.95):.2f}ms")

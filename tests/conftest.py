@@ -85,9 +85,7 @@ def register_user(client, email="test@ciftci.com"):
 
 def login_and_token(client, email="test@ciftci.com", password="12345678"):
     """Yardımcı: giriş yapar ve JWT token döndürür."""
-    resp = client.post(
-        "/api/authentication/login", json={"email": email, "password": password}
-    )
+    resp = client.post("/api/authentication/login", json={"email": email, "password": password})
     return resp.get_json()["token"]
 
 
@@ -98,9 +96,7 @@ def auth_headers(token):
 def register_device_and_token(client, token, **overrides):
     """Yardımcı: cihaz kaydeder ve device_token döndürür."""
     payload = {"device_name": "Test Sensör", "location": "Tarla 1", **overrides}
-    resp = client.post(
-        "/api/devices/register", json=payload, headers=auth_headers(token)
-    )
+    resp = client.post("/api/devices/register", json=payload, headers=auth_headers(token))
     return resp.get_json()
 
 

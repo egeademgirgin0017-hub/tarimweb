@@ -12,9 +12,7 @@ def subscribe():
     user = g.current_user
     data = request.get_json()
 
-    result = PushService.register_subscription(
-        user_id=str(user["_id"]), subscription=data.get("subscription", {})
-    )
+    result = PushService.register_subscription(user_id=str(user["_id"]), subscription=data.get("subscription", {}))
 
     return jsonify(result)
 
@@ -35,9 +33,7 @@ def get_notifications():
     user = g.current_user
     limit = request.args.get("limit", 50, type=int)
 
-    notifications = PushService.get_user_notifications(
-        user_id=str(user["_id"]), limit=limit
-    )
+    notifications = PushService.get_user_notifications(user_id=str(user["_id"]), limit=limit)
 
     return jsonify(notifications)
 

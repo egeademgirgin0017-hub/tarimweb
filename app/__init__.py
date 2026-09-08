@@ -54,11 +54,7 @@ def create_app():
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 
     # CORS: CORS_ORIGINS verilmişse kısıtlı, yoksa geliştirme için açık
-    cors_origins = (
-        [o.strip() for o in Config.CORS_ORIGINS.split(",") if o.strip()]
-        if Config.CORS_ORIGINS
-        else "*"
-    )
+    cors_origins = [o.strip() for o in Config.CORS_ORIGINS.split(",") if o.strip()] if Config.CORS_ORIGINS else "*"
     CORS(app, supports_credentials=True, origins=cors_origins)
     # init_app'ten ONCE etkinlestir: flask-limiter 3.x, init aninda devre disiysa
     # after_request header hook'larini hic kaydetmiyor (test suite'te sirali
@@ -108,10 +104,7 @@ def create_app():
 
     @app.before_request
     def force_https():
-        if (
-            app.config.get("FORCE_HTTPS")
-            and request.headers.get("X-Forwarded-Proto", request.scheme) == "http"
-        ):
+        if app.config.get("FORCE_HTTPS") and request.headers.get("X-Forwarded-Proto", request.scheme) == "http":
             url = request.url.replace("http://", "https://", 1)
             return redirect(url, code=301)
         return None
@@ -122,9 +115,7 @@ def create_app():
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
         if app.config.get("FORCE_HTTPS"):
-            response.headers.setdefault(
-                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
-            )
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         response.headers.setdefault(
             "Content-Security-Policy",
             "default-src 'self' data: blob:; "
@@ -348,14 +339,10 @@ def create_app():
 
     @app.route("/manifest.json")
     def pwa_manifest():
-        return send_from_directory(
-            MOBILE_DIR, "manifest.json", mimetype="application/manifest+json"
-        )
+        return send_from_directory(MOBILE_DIR, "manifest.json", mimetype="application/manifest+json")
 
     @app.route("/sw.js")
     def service_worker():
-        return send_from_directory(
-            MOBILE_DIR, "sw.js", mimetype="application/javascript"
-        )
+        return send_from_directory(MOBILE_DIR, "sw.js", mimetype="application/javascript")
 
     return app

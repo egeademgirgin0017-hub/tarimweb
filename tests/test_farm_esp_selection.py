@@ -39,9 +39,7 @@ def _register_device(client, token, **kwargs):
         "district": "Selçuklu",
         **kwargs,
     }
-    resp = client.post(
-        "/api/admin/devices/register", json=payload, headers=auth_headers(token)
-    )
+    resp = client.post("/api/admin/devices/register", json=payload, headers=auth_headers(token))
     return resp
 
 
@@ -148,9 +146,7 @@ def test_device_belongs_to_other_user_rejected(client):
     from app.database import db
 
     user1 = db.users.find_one({"email": "sahip@test.com"})
-    db.devices.update_one(
-        {"_id": ObjectId(device_doc_id)}, {"$set": {"user_id": str(user1["_id"])}}
-    )
+    db.devices.update_one({"_id": ObjectId(device_doc_id)}, {"$set": {"user_id": str(user1["_id"])}})
 
     # İkinci kullanıcı cihazı göremez ve tarla kuramaz
     user2_token = _user_token(client, email="diger@test.com")

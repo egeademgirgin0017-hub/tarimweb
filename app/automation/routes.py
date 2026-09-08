@@ -18,9 +18,7 @@ def get_rules():
             {
                 "name": rule.name,
                 "enabled": rule.enabled,
-                "last_triggered": (
-                    rule.last_triggered.isoformat() if rule.last_triggered else None
-                ),
+                "last_triggered": (rule.last_triggered.isoformat() if rule.last_triggered else None),
             }
         )
 
@@ -101,13 +99,9 @@ def create_rule():
     }
 
     actions = {
-        "start_irrigation": lambda d: automation_engine._trigger_irrigation(
-            d, f"Auto: {name}"
-        ),
+        "start_irrigation": lambda d: automation_engine._trigger_irrigation(d, f"Auto: {name}"),
         "send_alert": lambda d: automation_engine._send_alert(d, f"Alert: {name}"),
-        "send_notification": lambda d: automation_engine._send_notification(
-            d, f"Notification: {name}"
-        ),
+        "send_notification": lambda d: automation_engine._send_notification(d, f"Notification: {name}"),
     }
 
     condition = conditions.get(condition_type)
@@ -115,18 +109,12 @@ def create_rule():
 
     if not condition:
         return (
-            jsonify(
-                {
-                    "error": f"Invalid condition_type. Choose from: {list(conditions.keys())}"
-                }
-            ),
+            jsonify({"error": f"Invalid condition_type. Choose from: {list(conditions.keys())}"}),
             400,
         )
     if not action:
         return (
-            jsonify(
-                {"error": f"Invalid action_type. Choose from: {list(actions.keys())}"}
-            ),
+            jsonify({"error": f"Invalid action_type. Choose from: {list(actions.keys())}"}),
             400,
         )
 

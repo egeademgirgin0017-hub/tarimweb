@@ -38,9 +38,7 @@ def subscribe():
     }
 
     # Varsa güncelle, yoksa ekle
-    db.push_subscriptions.update_one(
-        {"endpoint": data["endpoint"]}, {"$set": subscription}, upsert=True
-    )
+    db.push_subscriptions.update_one({"endpoint": data["endpoint"]}, {"$set": subscription}, upsert=True)
 
     return jsonify({"message": "Abonelik oluşturuldu"}), 201
 
@@ -56,9 +54,7 @@ def unsubscribe():
     if not data or not data.get("endpoint"):
         return jsonify({"error": "endpoint gerekli"}), 400
 
-    db.push_subscriptions.delete_one(
-        {"user_id": ObjectId(user["_id"]), "endpoint": data["endpoint"]}
-    )
+    db.push_subscriptions.delete_one({"user_id": ObjectId(user["_id"]), "endpoint": data["endpoint"]})
 
     return jsonify({"message": "Abonelik iptal edildi"})
 
@@ -96,9 +92,7 @@ def send_test_push():
     except Exception:
         current_app.logger.exception("Test bildirimi gonderilemedi")
 
-    return jsonify(
-        {"message": "Test bildirimi gonderildi", "notification": notification}
-    )
+    return jsonify({"message": "Test bildirimi gonderildi", "notification": notification})
 
 
 @push_bp.route("/send", methods=["POST"])
@@ -131,11 +125,7 @@ def send_push():
                 },
                 data=data.get("body"),
                 vapid_private_key=current_app.config.get("VAPID_PRIVATE_KEY", ""),
-                vapid_claims={
-                    "sub": current_app.config.get(
-                        "VAPID_SUBJECT", "mailto:info@toprak.example"
-                    )
-                },
+                vapid_claims={"sub": current_app.config.get("VAPID_SUBJECT", "mailto:info@toprak.example")},
             )
             sent_count += 1
         except Exception as e:

@@ -70,9 +70,7 @@ def create_valve():
 @irrigation_bp.route("", methods=["GET"])
 @user_auth_required
 def list_valves():
-    valves = list(
-        db.irrigation.find({"user_id": request.user_id}).sort("created_at", -1)
-    )
+    valves = list(db.irrigation.find({"user_id": request.user_id}).sort("created_at", -1))
     return jsonify({"count": len(valves), "valves": [_as_json(v) for v in valves]}), 200
 
 
@@ -199,9 +197,7 @@ def schedule_irrigation(valve_id):
 @irrigation_bp.route("/rules", methods=["GET"])
 @user_auth_required
 def list_rules():
-    rules = list(
-        db.irrigation_rules.find({"user_id": request.user_id}).sort("created_at", -1)
-    )
+    rules = list(db.irrigation_rules.find({"user_id": request.user_id}).sort("created_at", -1))
     for r in rules:
         r["_id"] = str(r["_id"])
         for key, value in list(r.items()):
@@ -223,11 +219,7 @@ def create_rule():
 
     if not valve_id:
         return jsonify({"error": "valve_id zorunludur"}), 400
-    if (
-        not isinstance(threshold, (int, float))
-        or isinstance(threshold, bool)
-        or not 0 <= threshold <= 100
-    ):
+    if not isinstance(threshold, (int, float)) or isinstance(threshold, bool) or not 0 <= threshold <= 100:
         return jsonify({"error": "soil_below 0-100 arasi sayisal olmalidir"}), 400
 
     try:

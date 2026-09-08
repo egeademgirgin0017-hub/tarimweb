@@ -16,9 +16,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 # Proje kökünü path'e ekle
-sys.path.insert(
-    0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-)
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from app.core.config import Config
 
@@ -50,9 +48,7 @@ def create_backup():
             "--gzip",
         ]
 
-        result = subprocess.run(
-            cmd, capture_output=True, text=True, timeout=300  # 5 dakika timeout
-        )
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=300)  # 5 dakika timeout
 
         if result.returncode != 0:
             print(f"HATA: mongodump başarısız: {result.stderr}")
@@ -72,9 +68,7 @@ def create_backup():
 
         # Boyut bilgisi
         size_mb = archive_path.stat().st_size / (1024 * 1024)
-        print(
-            f"[{datetime.now()}] Backup tamamlandı: {archive_path.name} ({size_mb:.1f} MB)"
-        )
+        print(f"[{datetime.now()}] Backup tamamlandı: {archive_path.name} ({size_mb:.1f} MB)")
 
         return True
 

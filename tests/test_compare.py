@@ -91,9 +91,7 @@ def test_compare_other_users_device_rejected(client):
 
     register_user(client, email="baska@ciftci.com")
     token_b = login_and_token(client, email="baska@ciftci.com")
-    dev_other = register_device_and_token(
-        client, token_b, device_name="Başkasının Cihazı"
-    )["device_id"]
+    dev_other = register_device_and_token(client, token_b, device_name="Başkasının Cihazı")["device_id"]
 
     resp = client.get(
         f"/api/compare/devices?device_a={dev_a}&device_b={dev_other}",

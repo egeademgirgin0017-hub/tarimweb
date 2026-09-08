@@ -11,11 +11,7 @@ r = requests.post(LOGIN, json=creds)
 print("login_status:", r.status_code)
 print(
     "login_body keys:",
-    (
-        list(r.json().keys())
-        if r.headers.get("content-type", "").startswith("application/json")
-        else r.text[:100]
-    ),
+    (list(r.json().keys()) if r.headers.get("content-type", "").startswith("application/json") else r.text[:100]),
 )
 
 tok = r.json().get("token", "")

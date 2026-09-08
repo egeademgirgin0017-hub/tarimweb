@@ -129,25 +129,15 @@ def generate_weekly_report(user_id):
 
     # Baslik
     elements.append(Paragraph("TOPRAK", styles["ReportTitle"]))
-    elements.append(
-        Paragraph("Akilli Tarim Izleme Platformu", styles["ReportSubtitle"])
-    )
-    elements.append(
-        Paragraph(
-            f'Haftalik Rapor - {now.strftime("%d.%m.%Y")}', styles["ReportSubtitle"]
-        )
-    )
+    elements.append(Paragraph("Akilli Tarim Izleme Platformu", styles["ReportSubtitle"]))
+    elements.append(Paragraph(f'Haftalik Rapor - {now.strftime("%d.%m.%Y")}', styles["ReportSubtitle"]))
     elements.append(Spacer(1, 20))
 
     # Kullanici bilgisi
     user = db.users.find_one({"_id": __import__("bson").ObjectId(user_id)})
     if user:
-        elements.append(
-            Paragraph(f'Kullanici: {user.get("name", "-")}', styles["ReportBodyText"])
-        )
-        elements.append(
-            Paragraph(f'E-posta: {user.get("email", "-")}', styles["ReportBodyText"])
-        )
+        elements.append(Paragraph(f'Kullanici: {user.get("name", "-")}', styles["ReportBodyText"]))
+        elements.append(Paragraph(f'E-posta: {user.get("email", "-")}', styles["ReportBodyText"]))
     elements.append(Spacer(1, 12))
 
     # Ozet istatistikler
@@ -155,16 +145,10 @@ def generate_weekly_report(user_id):
 
     farm_count = db.farms.count_documents({"user_id": user_id})
     device_count = db.devices.count_documents({"user_id": user_id})
-    online_devices = db.devices.count_documents(
-        {"user_id": user_id, "status": "online"}
-    )
+    online_devices = db.devices.count_documents({"user_id": user_id, "status": "online"})
     total_readings = db.sensor_readings.count_documents({"metadata.user_id": user_id})
-    week_readings = db.sensor_readings.count_documents(
-        {"metadata.user_id": user_id, "timestamp": {"$gte": week_ago}}
-    )
-    unread_notifications = db.notifications.count_documents(
-        {"user_id": user_id, "read": False}
-    )
+    week_readings = db.sensor_readings.count_documents({"metadata.user_id": user_id, "timestamp": {"$gte": week_ago}})
+    unread_notifications = db.notifications.count_documents({"user_id": user_id, "read": False})
 
     stat_data = [
         [
@@ -187,17 +171,13 @@ def generate_weekly_report(user_id):
     elements.append(Paragraph("Son 7 Gun - Sensor Okumalari", styles["SectionHeader"]))
 
     recent_readings = list(
-        db.sensor_readings.find(
-            {"metadata.user_id": user_id, "timestamp": {"$gte": week_ago}}
-        )
+        db.sensor_readings.find({"metadata.user_id": user_id, "timestamp": {"$gte": week_ago}})
         .sort("timestamp", -1)
         .limit(50)
     )
 
     if recent_readings:
-        table_data = [
-            ["Tarih", "Cihaz", "Sicaklik (°C)", "Nem (%)", "Toprak Nem (%)", "Isik"]
-        ]
+        table_data = [["Tarih", "Cihaz", "Sicaklik (°C)", "Nem (%)", "Toprak Nem (%)", "Isik"]]
         for r in recent_readings[:20]:
             ts = r.get("timestamp")
             ts_str = ts.strftime("%d/%m %H:%M") if isinstance(ts, datetime) else "-"
@@ -219,9 +199,7 @@ def generate_weekly_report(user_id):
             )
         )
     else:
-        elements.append(
-            Paragraph("Bu hafta kayitli okuma bulunamadi.", styles["ReportBodyText"])
-        )
+        elements.append(Paragraph("Bu hafta kayitli okuma bulunamadi.", styles["ReportBodyText"]))
 
     elements.append(Spacer(1, 16))
 
@@ -232,11 +210,7 @@ def generate_weekly_report(user_id):
         device_data = [["Cihaz Adi", "Konum", "Durum", "Son Gorulme"]]
         for d in devices:
             last_seen = d.get("last_seen")
-            last_str = (
-                last_seen.strftime("%d/%m/%Y %H:%M")
-                if isinstance(last_seen, datetime)
-                else "-"
-            )
+            last_str = last_seen.strftime("%d/%m/%Y %H:%M") if isinstance(last_seen, datetime) else "-"
             device_data.append(
                 [
                     d.get("device_name", "-"),
@@ -245,17 +219,13 @@ def generate_weekly_report(user_id):
                     last_str,
                 ]
             )
-        elements.append(
-            _make_table(device_data, col_widths=[4 * cm, 4 * cm, 3 * cm, 4 * cm])
-        )
+        elements.append(_make_table(device_data, col_widths=[4 * cm, 4 * cm, 3 * cm, 4 * cm]))
 
     elements.append(Spacer(1, 16))
 
     # Bildirimler
     elements.append(Paragraph("Son Bildirimler", styles["SectionHeader"]))
-    notifications = list(
-        db.notifications.find({"user_id": user_id}).sort("created_at", -1).limit(10)
-    )
+    notifications = list(db.notifications.find({"user_id": user_id}).sort("created_at", -1).limit(10))
     if notifications:
         notif_data = [["Tarih", "Tip", "Baslik", "Mesaj"]]
         for n in notifications:
@@ -269,9 +239,7 @@ def generate_weekly_report(user_id):
                     n.get("message", "-")[:50],
                 ]
             )
-        elements.append(
-            _make_table(notif_data, col_widths=[2.5 * cm, 3 * cm, 4 * cm, 5 * cm])
-        )
+        elements.append(_make_table(notif_data, col_widths=[2.5 * cm, 3 * cm, 4 * cm, 5 * cm]))
     else:
         elements.append(Paragraph("Bildirim bulunamadi.", styles["ReportBodyText"]))
 
@@ -308,45 +276,27 @@ def generate_monthly_report(user_id):
 
     # Baslik
     elements.append(Paragraph("TOPRAK", styles["ReportTitle"]))
-    elements.append(
-        Paragraph("Akilli Tarim Izleme Platformu", styles["ReportSubtitle"])
-    )
-    elements.append(
-        Paragraph(f'Aylik Rapor - {now.strftime("%B %Y")}', styles["ReportSubtitle"])
-    )
+    elements.append(Paragraph("Akilli Tarim Izleme Platformu", styles["ReportSubtitle"]))
+    elements.append(Paragraph(f'Aylik Rapor - {now.strftime("%B %Y")}', styles["ReportSubtitle"]))
     elements.append(Spacer(1, 20))
 
     # Kullanici bilgisi
     user = db.users.find_one({"_id": __import__("bson").ObjectId(user_id)})
     if user:
-        elements.append(
-            Paragraph(f'Kullanici: {user.get("name", "-")}', styles["ReportBodyText"])
-        )
+        elements.append(Paragraph(f'Kullanici: {user.get("name", "-")}', styles["ReportBodyText"]))
     elements.append(Spacer(1, 12))
 
     # Ozet
     elements.append(Paragraph("Aylik Ozet", styles["SectionHeader"]))
 
     month_readings = list(
-        db.sensor_readings.find(
-            {"metadata.user_id": user_id, "timestamp": {"$gte": month_ago}}
-        ).sort("timestamp", -1)
+        db.sensor_readings.find({"metadata.user_id": user_id, "timestamp": {"$gte": month_ago}}).sort("timestamp", -1)
     )
 
     if month_readings:
-        temps = [
-            r.get("temperature")
-            for r in month_readings
-            if r.get("temperature") is not None
-        ]
-        humidities = [
-            r.get("humidity") for r in month_readings if r.get("humidity") is not None
-        ]
-        soils = [
-            r.get("soil_moisture")
-            for r in month_readings
-            if r.get("soil_moisture") is not None
-        ]
+        temps = [r.get("temperature") for r in month_readings if r.get("temperature") is not None]
+        humidities = [r.get("humidity") for r in month_readings if r.get("humidity") is not None]
+        soils = [r.get("soil_moisture") for r in month_readings if r.get("soil_moisture") is not None]
 
         def safe_stats(values):
             if not values:
@@ -367,13 +317,9 @@ def generate_monthly_report(user_id):
             ["Nem (%)", str(h_min), str(h_max), str(h_avg)],
             ["Toprak Nem (%)", str(s_min), str(s_max), str(s_avg)],
         ]
-        elements.append(
-            _make_table(stat_data, col_widths=[4 * cm, 4 * cm, 4 * cm, 4 * cm])
-        )
+        elements.append(_make_table(stat_data, col_widths=[4 * cm, 4 * cm, 4 * cm, 4 * cm]))
     else:
-        elements.append(
-            Paragraph("Bu ay kayitli okuma bulunamadi.", styles["ReportBodyText"])
-        )
+        elements.append(Paragraph("Bu ay kayitli okuma bulunamadi.", styles["ReportBodyText"]))
 
     elements.append(Spacer(1, 16))
 
@@ -385,9 +331,7 @@ def generate_monthly_report(user_id):
         for d in devices:
             did = str(d["_id"])
             total = db.sensor_readings.count_documents({"metadata.device_id": did})
-            monthly = db.sensor_readings.count_documents(
-                {"metadata.device_id": did, "timestamp": {"$gte": month_ago}}
-            )
+            monthly = db.sensor_readings.count_documents({"metadata.device_id": did, "timestamp": {"$gte": month_ago}})
             dev_data.append(
                 [
                     d.get("device_name", "-"),
@@ -396,9 +340,7 @@ def generate_monthly_report(user_id):
                     str(monthly),
                 ]
             )
-        elements.append(
-            _make_table(dev_data, col_widths=[4 * cm, 3 * cm, 4 * cm, 4 * cm])
-        )
+        elements.append(_make_table(dev_data, col_widths=[4 * cm, 3 * cm, 4 * cm, 4 * cm]))
 
     # Alt bilgi
     elements.append(Spacer(1, 30))

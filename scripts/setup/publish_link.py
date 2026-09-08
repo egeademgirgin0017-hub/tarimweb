@@ -61,9 +61,7 @@ def start_ngrok() -> None:
     ]
     if domain:
         cmd.append(f"--domain={domain}")
-    print(
-        f"  ngrok baslatiliyor{' (sabit domain: ' + domain + ')' if domain else ''}..."
-    )
+    print(f"  ngrok baslatiliyor{' (sabit domain: ' + domain + ')' if domain else ''}...")
     subprocess.Popen(
         cmd,
         stdout=subprocess.DEVNULL,

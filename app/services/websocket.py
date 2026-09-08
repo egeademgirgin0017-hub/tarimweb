@@ -18,9 +18,7 @@ _sensor_last_reading = {}
 def init_socketio(app):
     """Initialize SocketIO with the Flask app."""
     # Test ortaminda message queue kullanma (flask-socketio test client queue ile calisamaz)
-    message_queue = (
-        None if app.config.get("TESTING") else app.config.get("SOCKETIO_MESSAGE_QUEUE")
-    )
+    message_queue = None if app.config.get("TESTING") else app.config.get("SOCKETIO_MESSAGE_QUEUE")
     socketio.init_app(
         app,
         cors_allowed_origins="*",

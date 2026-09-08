@@ -30,18 +30,11 @@ def get_fields():
         query["farm_id"] = ObjectId(farm_id)
 
     total = db.fields.count_documents(query)
-    fields = list(
-        db.fields.find(query)
-        .sort("created_at", -1)
-        .skip((page - 1) * per_page)
-        .limit(per_page)
-    )
+    fields = list(db.fields.find(query).sort("created_at", -1).skip((page - 1) * per_page).limit(per_page))
 
     for field in fields:
         field["_id"] = str(field["_id"])
-        field["crop_count"] = db.crops.count_documents(
-            {"field_id": ObjectId(field["_id"])}
-        )
+        field["crop_count"] = db.crops.count_documents({"field_id": ObjectId(field["_id"])})
 
     return jsonify(
         {
@@ -64,9 +57,7 @@ def get_field(field_id):
     user = g.current_user
 
     try:
-        field = db.fields.find_one(
-            {"_id": ObjectId(field_id), "owner_id": ObjectId(user["_id"])}
-        )
+        field = db.fields.find_one({"_id": ObjectId(field_id), "owner_id": ObjectId(user["_id"])})
     except Exception:
         return jsonify({"error": "Geçersiz alan ID"}), 400
 
@@ -153,9 +144,7 @@ def delete_field(field_id):
     """Alan sil."""
     user = g.current_user
 
-    result = db.fields.delete_one(
-        {"_id": ObjectId(field_id), "owner_id": ObjectId(user["_id"])}
-    )
+    result = db.fields.delete_one({"_id": ObjectId(field_id), "owner_id": ObjectId(user["_id"])})
 
     if result.deleted_count == 0:
         return jsonify({"error": "Alan bulunamadı"}), 404

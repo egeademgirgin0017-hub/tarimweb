@@ -19,9 +19,7 @@ class TestMetricsService:
     def test_increment_disabled(self):
         # Devre dışıyken increment hiçbir şey yapmamalı
         service = MetricsService()
-        service.increment(
-            "http_requests_total", {"method": "GET", "endpoint": "/", "status": "200"}
-        )
+        service.increment("http_requests_total", {"method": "GET", "endpoint": "/", "status": "200"})
 
     def test_increment_enabled(self):
         service = MetricsService()
@@ -34,9 +32,7 @@ class TestMetricsService:
             {"method": "GET", "endpoint": "/", "status": "200"},
             value=2,
         )
-        mock_counter.labels.assert_called_once_with(
-            method="GET", endpoint="/", status="200"
-        )
+        mock_counter.labels.assert_called_once_with(method="GET", endpoint="/", status="200")
 
     def test_increment_unknown_metric(self):
         service = MetricsService()
@@ -98,10 +94,9 @@ class TestHealthChecker:
             assert result["status"] == "unhealthy"
 
     def test_full_check_contains_all(self):
-        with patch.object(
-            HealthChecker, "check_redis", return_value={"status": "healthy"}
-        ), patch.object(
-            HealthChecker, "check_mongodb", return_value={"status": "healthy"}
+        with (
+            patch.object(HealthChecker, "check_redis", return_value={"status": "healthy"}),
+            patch.object(HealthChecker, "check_mongodb", return_value={"status": "healthy"}),
         ):
             result = HealthChecker.full_check()
             assert "redis" in result

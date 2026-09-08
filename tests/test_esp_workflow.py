@@ -98,9 +98,7 @@ class Tester:
             return False
         h = {"Authorization": f"Bearer {self.token}"}
         try:
-            r = self.s.post(
-                f"{BASE_URL}/api/devices/register", json=TEST_DEVICE, headers=h
-            )
+            r = self.s.post(f"{BASE_URL}/api/devices/register", json=TEST_DEVICE, headers=h)
             print(f"  Status: {r.status_code}")
             if r.status_code == 201:
                 d = r.json()
@@ -167,9 +165,7 @@ class Tester:
                 d = r.json()
                 ok(f"{d.get('count')} okuma")
                 for rd in d.get("readings", [])[:3]:
-                    print(
-                        f"  T:{rd.get('temperature')}C H:{rd.get('humidity')}% S:{rd.get('soil_moisture')}%"
-                    )
+                    print(f"  T:{rd.get('temperature')}C H:{rd.get('humidity')}% S:{rd.get('soil_moisture')}%")
                 return True
             err(f"{r.status_code}")
             return False
@@ -206,15 +202,9 @@ class Tester:
             if r.status_code == 200:
                 d = r.json()
                 ok("Ozet alindi")
-                print(
-                    f"  Tarla:{d.get('farms')} Cihaz:{d.get('devices',{}).get('total')}"
-                )
-                print(
-                    f"  Online:{d.get('devices',{}).get('online')} Ekim:{d.get('crops')}"
-                )
-                print(
-                    f"  Vana:{d.get('valves',{}).get('active')} Okuma:{d.get('sensor_readings')}"
-                )
+                print(f"  Tarla:{d.get('farms')} Cihaz:{d.get('devices',{}).get('total')}")
+                print(f"  Online:{d.get('devices',{}).get('online')} Ekim:{d.get('crops')}")
+                print(f"  Vana:{d.get('valves',{}).get('active')} Okuma:{d.get('sensor_readings')}")
                 return True
             err(f"{r.status_code}")
             return False

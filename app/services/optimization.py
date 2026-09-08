@@ -89,9 +89,7 @@ class QueryOptimizer:
         if additional_query:
             query.update(additional_query)
 
-        return QueryOptimizer.paginate(
-            collection, query, page, per_page, sort_by="created_at", sort_order=-1
-        )
+        return QueryOptimizer.paginate(collection, query, page, per_page, sort_by="created_at", sort_order=-1)
 
     @staticmethod
     def search_text(
@@ -126,9 +124,7 @@ class QueryOptimizer:
         interval: str = "hour",
     ) -> List[dict]:
         """Aggregate sensor data by time interval."""
-        interval_ms = {"minute": 60000, "hour": 3600000, "day": 86400000}.get(
-            interval, 3600000
-        )
+        interval_ms = {"minute": 60000, "hour": 3600000, "day": 86400000}.get(interval, 3600000)
 
         pipeline = [
             {

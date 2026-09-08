@@ -271,11 +271,7 @@ class HealthChecker:
 
             return {
                 "status": "active",
-                "farm_rooms": len(
-                    get_room_subscribers("farm")
-                    if isinstance(get_room_subscribers, dict)
-                    else {}
-                ),
+                "farm_rooms": len(get_room_subscribers("farm") if isinstance(get_room_subscribers, dict) else {}),
             }
         except Exception:
             return {"status": "unknown"}

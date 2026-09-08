@@ -27,17 +27,13 @@ def token_required(f):
 
         # Cookie'den token al (fallback)
         if not token:
-            token = request.cookies.get(
-                current_app.config.get("JWT_COOKIE_NAME", "token")
-            )
+            token = request.cookies.get(current_app.config.get("JWT_COOKIE_NAME", "token"))
 
         if not token:
             return jsonify({"error": "Yetkilendirme token'ı eksik"}), 401
 
         try:
-            payload = jwt.decode(
-                token, current_app.config["SECRET_KEY"], algorithms=["HS256"]
-            )
+            payload = jwt.decode(token, current_app.config["SECRET_KEY"], algorithms=["HS256"])
 
             if payload.get("type") != "access":
                 return jsonify({"error": "Geçersiz token tipi"}), 401
@@ -79,17 +75,13 @@ def admin_required(f):
             if auth_header.startswith("Bearer "):
                 token = auth_header[7:]
             if not token:
-                token = request.cookies.get(
-                    current_app.config.get("JWT_COOKIE_NAME", "token")
-                )
+                token = request.cookies.get(current_app.config.get("JWT_COOKIE_NAME", "token"))
 
             if not token:
                 return jsonify({"error": "Yetkilendirme token'ı eksik"}), 401
 
             try:
-                payload = jwt.decode(
-                    token, current_app.config["SECRET_KEY"], algorithms=["HS256"]
-                )
+                payload = jwt.decode(token, current_app.config["SECRET_KEY"], algorithms=["HS256"])
                 if payload.get("type") != "access":
                     return jsonify({"error": "Geçersiz token tipi"}), 401
                 user = db.users.find_one({"_id": ObjectId(payload["user_id"])})
@@ -117,9 +109,7 @@ def verify_token(token):
         dict: Token payload veya None (geçersizse)
     """
     try:
-        payload = jwt.decode(
-            token, current_app.config["SECRET_KEY"], algorithms=["HS256"]
-        )
+        payload = jwt.decode(token, current_app.config["SECRET_KEY"], algorithms=["HS256"])
 
         if payload.get("type") != "access":
             return None
@@ -176,9 +166,7 @@ def _token_required_legacy():
         return None
 
     try:
-        payload = jwt.decode(
-            token, current_app.config["SECRET_KEY"], algorithms=["HS256"]
-        )
+        payload = jwt.decode(token, current_app.config["SECRET_KEY"], algorithms=["HS256"])
 
         if payload.get("type") != "access":
             return None

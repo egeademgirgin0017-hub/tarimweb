@@ -234,12 +234,8 @@ def build_advice_response(product_name, reading=None):
                 for m in problems:
                     d = evaluation[m]
                     if d["status"] == "düşük":
-                        parts.append(
-                            f"{METRIC_LABELS[m].lower()} düşük ({d['value']}, ideal {d['min']}-{d['max']})"
-                        )
+                        parts.append(f"{METRIC_LABELS[m].lower()} düşük ({d['value']}, ideal {d['min']}-{d['max']})")
                     else:
-                        parts.append(
-                            f"{METRIC_LABELS[m].lower()} yüksek ({d['value']}, ideal {d['min']}-{d['max']})"
-                        )
+                        parts.append(f"{METRIC_LABELS[m].lower()} yüksek ({d['value']}, ideal {d['min']}-{d['max']})")
                 response["summary"] = "Dikkat: " + ", ".join(parts) + "."
     return response

@@ -19,9 +19,7 @@ class Database:
     def init_app(self, app):
         """Flask uygulaması ile başlat (idempotent - çift init'e dayanıklı)."""
         if self.client is not None and self._db is not None:
-            app.logger.info(
-                "MongoDB zaten bagli (%s) - yeniden init atlandi", self._db.name
-            )
+            app.logger.info("MongoDB zaten bagli (%s) - yeniden init atlandi", self._db.name)
             return
 
         mongo_uri = app.config.get("MONGO_URI", "mongodb://localhost:27017/")

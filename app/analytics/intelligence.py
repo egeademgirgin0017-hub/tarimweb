@@ -33,11 +33,7 @@ class AnalyticsIntelligence:
         historical = list(db.crops.aggregate(pipeline))
 
         # Get current crop status
-        current_crops = list(
-            db.crops.find(
-                {"farm_id": farm_id, "status": {"$in": ["planted", "growing"]}}
-            )
-        )
+        current_crops = list(db.crops.find({"farm_id": farm_id, "status": {"$in": ["planted", "growing"]}}))
 
         predictions = []
         for crop in current_crops:
@@ -51,9 +47,7 @@ class AnalyticsIntelligence:
                         "predicted_yield_per_hectare": round(hist["avg_yield"], 2),
                         "confidence": min(0.9, hist["count"] * 0.1),
                         "hectares": crop.get("hectares", 0),
-                        "estimated_total": round(
-                            hist["avg_yield"] * crop.get("hectares", 0), 2
-                        ),
+                        "estimated_total": round(hist["avg_yield"] * crop.get("hectares", 0), 2),
                     }
                 )
 
@@ -95,9 +89,7 @@ class AnalyticsIntelligence:
                 "total_liters": water.get("total_water_liters", 0),
                 "irrigation_sessions": water.get("irrigation_count", 0),
                 "avg_per_session_liters": round(water.get("avg_per_session", 0), 1),
-                "liters_per_hectare": round(
-                    water.get("total_water_liters", 0) / total_hectares, 1
-                ),
+                "liters_per_hectare": round(water.get("total_water_liters", 0) / total_hectares, 1),
             },
         }
 

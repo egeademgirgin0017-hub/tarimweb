@@ -89,9 +89,7 @@ class OTAManager:
         return {"update_id": str(result.inserted_id), "status": "in_progress"}
 
     @staticmethod
-    def complete_update(
-        device_id: str, firmware_version: str, success: bool, error_msg: str = ""
-    ) -> Optional[dict]:
+    def complete_update(device_id: str, firmware_version: str, success: bool, error_msg: str = "") -> Optional[dict]:
         """Mark an OTA update as completed or failed."""
         status = "completed" if success else "failed"
 
@@ -118,9 +116,7 @@ class OTAManager:
     @staticmethod
     def get_update_history(device_id: str) -> list:
         """Get OTA update history for a device."""
-        return list(
-            db.ota_updates.find({"device_id": device_id}).sort("started_at", -1)
-        )
+        return list(db.ota_updates.find({"device_id": device_id}).sort("started_at", -1))
 
     @staticmethod
     def get_firmware_binary(firmware_id: str) -> Optional[dict]:

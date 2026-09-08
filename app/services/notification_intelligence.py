@@ -30,9 +30,7 @@ class NotificationIntelligence:
     }
 
     @classmethod
-    def should_send(
-        cls, user_id: str, notification_type: str, priority: NotificationPriority
-    ) -> bool:
+    def should_send(cls, user_id: str, notification_type: str, priority: NotificationPriority) -> bool:
         """Check if notification should be sent (deduplication and cooldown)."""
         cooldown = cls.COOLDOWN_MINUTES[priority]
 
@@ -64,9 +62,7 @@ class NotificationIntelligence:
     ) -> Optional[dict]:
         """Create a notification if it passes deduplication rules."""
         if not force and not cls.should_send(user_id, notification_type, priority):
-            logger.debug(
-                f"Notification suppressed (cooldown): {notification_type} for user {user_id}"
-            )
+            logger.debug(f"Notification suppressed (cooldown): {notification_type} for user {user_id}")
             return None
 
         notification = {
@@ -83,19 +79,13 @@ class NotificationIntelligence:
         result = db.notifications.insert_one(notification)
         notification["_id"] = result.inserted_id
 
-        logger.info(
-            f"Notification created: {notification_type} for user {user_id} ({priority.name})"
-        )
+        logger.info(f"Notification created: {notification_type} for user {user_id} ({priority.name})")
         return notification
 
     @classmethod
     def get_unread(cls, user_id: str, limit: int = 50) -> list:
         """Get unread notifications for a user."""
-        return list(
-            db.notifications.find({"user_id": user_id, "read": False})
-            .sort("created_at", -1)
-            .limit(limit)
-        )
+        return list(db.notifications.find({"user_id": user_id, "read": False}).sort("created_at", -1).limit(limit))
 
     @classmethod
     def get_all(
@@ -110,9 +100,7 @@ class NotificationIntelligence:
         if notification_type:
             query["type"] = notification_type
 
-        return list(
-            db.notifications.find(query).sort("created_at", -1).skip(skip).limit(limit)
-        )
+        return list(db.notifications.find(query).sort("created_at", -1).skip(skip).limit(limit))
 
     @classmethod
     def mark_read(cls, notification_id: str, user_id: str) -> bool:
@@ -141,8 +129,6 @@ class NotificationIntelligence:
     def trim_old_notifications(cls, days: int = 90) -> int:
         """Remove old read notifications."""
         cutoff = datetime.utcnow() - timedelta(days=days)
-        result = db.notifications.delete_many(
-            {"read": True, "created_at": {"$lt": cutoff}}
-        )
+        result = db.notifications.delete_many({"read": True, "created_at": {"$lt": cutoff}})
         logger.info(f"Trimmed {result.deleted_count} old notifications")
         return result.deleted_count

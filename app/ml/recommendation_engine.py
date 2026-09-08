@@ -99,9 +99,7 @@ class RecommendationEngine:
             "pamuk": {"nitrogen": 65, "phosphorus": 35, "potassium": 45},
         }
 
-        optimal = OPTIMAL_NUTRIENTS.get(
-            crop_type.lower(), {"nitrogen": 60, "phosphorus": 30, "potassium": 40}
-        )
+        optimal = OPTIMAL_NUTRIENTS.get(crop_type.lower(), {"nitrogen": 60, "phosphorus": 30, "potassium": 40})
 
         recommendations = []
         deficiencies = []
@@ -117,9 +115,7 @@ class RecommendationEngine:
                     "optimal": optimal["nitrogen"],
                     "deficit": optimal["nitrogen"] - nitrogen,
                     "fertilizer": "Amonyum sülfat veya üre",
-                    "amount_kg_per_hectare": round(
-                        (optimal["nitrogen"] - nitrogen) * 0.2, 1
-                    ),
+                    "amount_kg_per_hectare": round((optimal["nitrogen"] - nitrogen) * 0.2, 1),
                 }
             )
 
@@ -134,9 +130,7 @@ class RecommendationEngine:
                     "optimal": optimal["phosphorus"],
                     "deficit": optimal["phosphorus"] - phosphorus,
                     "fertilizer": "Triple süper fosfat",
-                    "amount_kg_per_hectare": round(
-                        (optimal["phosphorus"] - phosphorus) * 0.15, 1
-                    ),
+                    "amount_kg_per_hectare": round((optimal["phosphorus"] - phosphorus) * 0.15, 1),
                 }
             )
 
@@ -151,9 +145,7 @@ class RecommendationEngine:
                     "optimal": optimal["potassium"],
                     "deficit": optimal["potassium"] - potassium,
                     "fertilizer": "Potasyum sülfat",
-                    "amount_kg_per_hectare": round(
-                        (optimal["potassium"] - potassium) * 0.18, 1
-                    ),
+                    "amount_kg_per_hectare": round((optimal["potassium"] - potassium) * 0.18, 1),
                 }
             )
 
@@ -267,11 +259,7 @@ class RecommendationEngine:
                     {
                         "crop": crop,
                         "suitability_score": score,
-                        "suitability_level": (
-                            "excellent"
-                            if score >= 90
-                            else "good" if score >= 70 else "moderate"
-                        ),
+                        "suitability_level": ("excellent" if score >= 90 else "good" if score >= 70 else "moderate"),
                     }
                 )
 

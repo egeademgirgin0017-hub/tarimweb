@@ -25,9 +25,7 @@ class TestPagination:
         mock_collection.find.return_value = mock_cursor
         mock_collection.count_documents.return_value = 50
 
-        result = QueryOptimizer.paginate(
-            mock_collection, {"user_id": "abc"}, page=2, per_page=20
-        )
+        result = QueryOptimizer.paginate(mock_collection, {"user_id": "abc"}, page=2, per_page=20)
 
         assert result["pagination"]["page"] == 2
         assert result["pagination"]["total"] == 50
@@ -58,9 +56,7 @@ class TestPagination:
         mock_cursor.sort.return_value = mock_cursor
         mock_cursor.skip.return_value = mock_cursor
         mock_cursor.limit.return_value = mock_cursor
-        mock_cursor.__iter__ = MagicMock(
-            return_value=iter(ObjectId() for _ in range(5))
-        )
+        mock_cursor.__iter__ = MagicMock(return_value=iter(ObjectId() for _ in range(5)))
 
         mock_collection = MagicMock()
         mock_collection.find.return_value = mock_cursor

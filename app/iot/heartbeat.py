@@ -32,15 +32,11 @@ class HeartbeatMonitor:
         db.heartbeats.insert_one(heartbeat)
 
         # Update device last_seen
-        db.devices.update_one(
-            {"device_id": device_id}, {"$set": {"last_seen": now, "status": "online"}}
-        )
+        db.devices.update_one({"device_id": device_id}, {"$set": {"last_seen": now, "status": "online"}})
 
         # Trim old heartbeats (keep last 24h per device)
         cutoff = now - timedelta(hours=24)
-        db.heartbeats.delete_many(
-            {"device_id": device_id, "timestamp": {"$lt": cutoff}}
-        )
+        db.heartbeats.delete_many({"device_id": device_id, "timestamp": {"$lt": cutoff}})
 
         return heartbeat
 
@@ -48,9 +44,7 @@ class HeartbeatMonitor:
     def check_device_health(cls, device_id: str) -> dict:
         """Check if a device is healthy based on heartbeat history."""
         now = datetime.utcnow()
-        last_heartbeat = db.heartbeats.find_one(
-            {"device_id": device_id}, sort=[("timestamp", -1)]
-        )
+        last_heartbeat = db.heartbeats.find_one({"device_id": device_id}, sort=[("timestamp", -1)])
 
         if not last_heartbeat:
             return {
@@ -78,14 +72,8 @@ class HeartbeatMonitor:
         # Calculate uptime percentage (last 24h)
         day_ago = now - timedelta(hours=24)
         total_expected = 24 * 60 * 60 / cls.HEARTBEAT_INTERVAL_SECONDS
-        actual_heartbeats = db.heartbeats.count_documents(
-            {"device_id": device_id, "timestamp": {"$gte": day_ago}}
-        )
-        uptime_pct = (
-            min(100, (actual_heartbeats / total_expected) * 100)
-            if total_expected > 0
-            else 0
-        )
+        actual_heartbeats = db.heartbeats.count_documents({"device_id": device_id, "timestamp": {"$gte": day_ago}})
+        uptime_pct = min(100, (actual_heartbeats / total_expected) * 100) if total_expected > 0 else 0
 
         return {
             "device_id": device_id,
@@ -111,9 +99,7 @@ class HeartbeatMonitor:
             if not health["healthy"]:
                 offline_devices.append(device["device_id"])
                 # Update device status
-                db.devices.update_one(
-                    {"device_id": device["device_id"]}, {"$set": {"status": "offline"}}
-                )
+                db.devices.update_one({"device_id": device["device_id"]}, {"$set": {"status": "offline"}})
 
         if offline_devices:
             logger.warning(f"Devices offline: {offline_devices}")
@@ -125,7 +111,7 @@ class HeartbeatMonitor:
         """Get heartbeat history for a device."""
         cutoff = datetime.utcnow() - timedelta(hours=hours)
         return list(
-            db.heartbeats.find(
-                {"device_id": device_id, "timestamp": {"$gte": cutoff}}, {"_id": 0}
-            ).sort("timestamp", -1)
+            db.heartbeats.find({"device_id": device_id, "timestamp": {"$gte": cutoff}}, {"_id": 0}).sort(
+                "timestamp", -1
+            )
         )

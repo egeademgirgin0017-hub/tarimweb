@@ -89,8 +89,7 @@ def heartbeat():
                 jsonify(
                     ApiResponse(
                         success=False,
-                        error="Cihaz kaydoldu ancak admin onayı gerekiyor. "
-                        "Lütfen admin panelinden yetkilendirin.",
+                        error="Cihaz kaydoldu ancak admin onayı gerekiyor. " "Lütfen admin panelinden yetkilendirin.",
                         data={"device_id": device_id, "authorized": False},
                     ).__dict__
                 ),
@@ -148,11 +147,7 @@ def sensor_data():
 
     if not device_id or not readings:
         return (
-            jsonify(
-                ApiResponse(
-                    success=False, error="device_id ve readings gerekli"
-                ).__dict__
-            ),
+            jsonify(ApiResponse(success=False, error="device_id ve readings gerekli").__dict__),
             400,
         )
 
@@ -204,11 +199,7 @@ def sensor_data():
         result = db.sensor_data.insert_one(record)
         saved.append(str(result.inserted_id))
 
-    return jsonify(
-        ApiResponse(
-            success=True, data={"saved_count": len(saved), "ids": saved}
-        ).__dict__
-    )
+    return jsonify(ApiResponse(success=True, data={"saved_count": len(saved), "ids": saved}).__dict__)
 
 
 @iot_bp.route("/devices", methods=["GET"])
@@ -257,9 +248,7 @@ def send_command(device_id):
             404,
         )
 
-    return jsonify(
-        ApiResponse(success=True, message=f"Komut kuyruğa eklendi: {command}").__dict__
-    )
+    return jsonify(ApiResponse(success=True, message=f"Komut kuyruğa eklendi: {command}").__dict__)
 
 
 @iot_bp.route("/stats", methods=["GET"])

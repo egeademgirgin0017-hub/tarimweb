@@ -70,9 +70,7 @@ def test_farm_delete(client):
 def test_farm_delete_not_found(client):
     """Var olmayan tarla silme testi."""
     token = setup_user(client)
-    resp = client.delete(
-        "/api/farms/600000000000000000000000", headers=auth_headers(token)
-    )
+    resp = client.delete("/api/farms/600000000000000000000000", headers=auth_headers(token))
     assert resp.status_code == 404
 
 
@@ -193,9 +191,7 @@ def test_crop_delete(client):
 
 def test_crop_requires_name(client):
     token = setup_user(client)
-    resp = client.post(
-        "/api/crops", json={"farm_id": None}, headers=auth_headers(token)
-    )
+    resp = client.post("/api/crops", json={"farm_id": None}, headers=auth_headers(token))
     assert resp.status_code == 400
 
 
@@ -256,9 +252,7 @@ def test_device_delete(client):
 def test_device_delete_not_found(client):
     """Var olmayan cihaz silme testi."""
     token = setup_user(client)
-    resp = client.delete(
-        "/api/devices/600000000000000000000000", headers=auth_headers(token)
-    )
+    resp = client.delete("/api/devices/600000000000000000000000", headers=auth_headers(token))
     assert resp.status_code == 404
 
 

@@ -23,11 +23,7 @@ def check_anomaly():
 
     if not all([device_id, sensor_type, value]):
         return (
-            jsonify(
-                ApiResponse(
-                    success=False, error="device_id, sensor_type ve value gerekli"
-                ).__dict__
-            ),
+            jsonify(ApiResponse(success=False, error="device_id, sensor_type ve value gerekli").__dict__),
             400,
         )
 
@@ -73,11 +69,7 @@ def anomaly_history():
     for a in anomalies:
         a["_id"] = str(a["_id"])
 
-    return jsonify(
-        ApiResponse(
-            success=True, data={"anomalies": anomalies, "count": len(anomalies)}
-        ).__dict__
-    )
+    return jsonify(ApiResponse(success=True, data={"anomalies": anomalies, "count": len(anomalies)}).__dict__)
 
 
 @ml_bp.route("/predict/yield", methods=["POST"])
@@ -112,17 +104,11 @@ def optimize_irrigation():
 
     if not field_area or not crop_name:
         return (
-            jsonify(
-                ApiResponse(
-                    success=False, error="field_area ve crop_name gerekli"
-                ).__dict__
-            ),
+            jsonify(ApiResponse(success=False, error="field_area ve crop_name gerekli").__dict__),
             400,
         )
 
-    result = irrigation_optimizer.calculate_optimal_schedule(
-        float(field_area), crop_name, soil_type, weather_forecast
-    )
+    result = irrigation_optimizer.calculate_optimal_schedule(float(field_area), crop_name, soil_type, weather_forecast)
 
     return jsonify(ApiResponse(success=True, data=result).__dict__)
 

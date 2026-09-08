@@ -41,12 +41,8 @@ def _serialize_device(d):
         "status": d.get("status", "offline"),
         "authorized": d.get("authorized", True),
         "registered_by": d.get("registered_by"),
-        "authorized_at": (
-            auth_at.isoformat() + "Z" if isinstance(auth_at, datetime) else None
-        ),
-        "last_seen": (
-            last_seen.isoformat() + "Z" if isinstance(last_seen, datetime) else None
-        ),
+        "authorized_at": (auth_at.isoformat() + "Z" if isinstance(auth_at, datetime) else None),
+        "last_seen": (last_seen.isoformat() + "Z" if isinstance(last_seen, datetime) else None),
         "created_at": dt.isoformat() + "Z" if isinstance(dt, datetime) else None,
     }
 
@@ -75,14 +71,10 @@ def list_users():
                 "city": u.get("city"),
                 "role": u.get("role", "user"),
                 "created_at": (
-                    u.get("created_at").isoformat() + "Z"
-                    if isinstance(u.get("created_at"), datetime)
-                    else None
+                    u.get("created_at").isoformat() + "Z" if isinstance(u.get("created_at"), datetime) else None
                 ),
                 "last_login": (
-                    u.get("last_login").isoformat() + "Z"
-                    if isinstance(u.get("last_login"), datetime)
-                    else None
+                    u.get("last_login").isoformat() + "Z" if isinstance(u.get("last_login"), datetime) else None
                 ),
             }
         )
@@ -215,15 +207,9 @@ def admin_overview():
                     "name": d.get("device_name"),
                     "status": d.get("status"),
                     "location": d.get("location"),
-                    "farm": (
-                        farm_name_by_id.get(str(d.get("farm_id")))
-                        if d.get("farm_id")
-                        else None
-                    ),
+                    "farm": (farm_name_by_id.get(str(d.get("farm_id"))) if d.get("farm_id") else None),
                     "last_seen": (
-                        d.get("last_seen").isoformat() + "Z"
-                        if isinstance(d.get("last_seen"), datetime)
-                        else None
+                        d.get("last_seen").isoformat() + "Z" if isinstance(d.get("last_seen"), datetime) else None
                     ),
                 }
             )
@@ -332,17 +318,12 @@ def list_farms_admin():
 
     user_oids = _valid_object_ids({f["user_id"] for f in farms if f.get("user_id")})
     users_by_id = (
-        {
-            str(u["_id"]): u.get("name")
-            for u in db.users.find({"_id": {"$in": user_oids}}, {"name": 1})
-        }
+        {str(u["_id"]): u.get("name") for u in db.users.find({"_id": {"$in": user_oids}}, {"name": 1})}
         if user_oids
         else {}
     )
 
-    device_oids = _valid_object_ids(
-        {f["device_id"] for f in farms if f.get("device_id")}
-    )
+    device_oids = _valid_object_ids({f["device_id"] for f in farms if f.get("device_id")})
     devices_by_id = (
         {
             str(d["_id"]): d.get("device_name")
@@ -365,9 +346,7 @@ def list_farms_admin():
                 "owner_name": users_by_id.get(f.get("user_id")),
                 "device_id": f.get("device_id"),
                 "device_name": devices_by_id.get(f.get("device_id")),
-                "created_at": (
-                    created.isoformat() + "Z" if isinstance(created, datetime) else None
-                ),
+                "created_at": (created.isoformat() + "Z" if isinstance(created, datetime) else None),
             }
         )
 
@@ -477,9 +456,7 @@ def delete_farm_admin(farm_id):
 
     farm_id_str = str(oid)
     # Tarlaya bağlı cihazların bağlantısını kaldır
-    db.devices.update_many(
-        {"farm_id": farm_id_str}, {"$unset": {"farm_id": "", "user_id": ""}}
-    )
+    db.devices.update_many({"farm_id": farm_id_str}, {"$unset": {"farm_id": "", "user_id": ""}})
 
     db.farms.delete_one({"_id": oid})
     return jsonify({"message": "Tarla silindi"}), 200
@@ -504,9 +481,7 @@ def register_device_admin():
 
     if not device_unique_id:
         return (
-            jsonify(
-                {"error": "device_id zorunludur (ESP32 tarafından rapor edilen kimlik)"}
-            ),
+            jsonify({"error": "device_id zorunludur (ESP32 tarafından rapor edilen kimlik)"}),
             400,
         )
     if not device_name:
@@ -640,9 +615,7 @@ def list_pending_devices():
     if not _require_admin(request.user_id):
         return jsonify({"error": "Yetkisiz erişim"}), 403
 
-    devices = list(
-        db.devices.find({"authorized": {"$ne": True}}).sort("created_at", -1)
-    )
+    devices = list(db.devices.find({"authorized": {"$ne": True}}).sort("created_at", -1))
     results = [_serialize_device(d) for d in devices]
     return jsonify({"count": len(results), "devices": results}), 200
 
@@ -657,9 +630,7 @@ def device_stats_admin():
     stats = {
         "total_devices": db.devices.count_documents({}),
         "authorized_devices": db.devices.count_documents({"authorized": True}),
-        "unauthorized_devices": db.devices.count_documents(
-            {"authorized": {"$ne": True}}
-        ),
+        "unauthorized_devices": db.devices.count_documents({"authorized": {"$ne": True}}),
         "online_devices": db.devices.count_documents({"status": "online"}),
         "offline_devices": db.devices.count_documents({"status": {"$ne": "online"}}),
     }
@@ -828,9 +799,7 @@ def esp_status():
     last_24h = db.sensor_data.count_documents(
         {
             "device_id": device_id,
-            "timestamp": {
-                "$gte": datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=24)
-            },
+            "timestamp": {"$gte": datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=24)},
         }
     )
 

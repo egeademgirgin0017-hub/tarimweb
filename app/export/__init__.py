@@ -27,9 +27,7 @@ def export_data():
     output = io.StringIO()
 
     if data_type == "sensors":
-        readings = list(
-            db.sensor_readings.find({"metadata.user_id": user_id}).sort("timestamp", -1)
-        )
+        readings = list(db.sensor_readings.find({"metadata.user_id": user_id}).sort("timestamp", -1))
         if fmt == "csv":
             writer = csv.writer(output)
             writer.writerow(
@@ -46,11 +44,7 @@ def export_data():
                 md = r.get("metadata", {})
                 writer.writerow(
                     [
-                        (
-                            r.get("timestamp", "").isoformat()
-                            if isinstance(r.get("timestamp"), datetime)
-                            else ""
-                        ),
+                        (r.get("timestamp", "").isoformat() if isinstance(r.get("timestamp"), datetime) else ""),
                         md.get("device_id", ""),
                         r.get("soil_moisture", ""),
                         r.get("temperature", ""),
@@ -146,11 +140,7 @@ def export_data():
 
     else:
         return (
-            jsonify(
-                {
-                    "error": "Gecersiz type. sensors, farms, crops veya irrigation kullanin"
-                }
-            ),
+            jsonify({"error": "Gecersiz type. sensors, farms, crops veya irrigation kullanin"}),
             400,
         )
 

@@ -1,10 +1,6 @@
 import os, subprocess, sys
 
-os.chdir(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    if False
-    else os.getcwd()
-)
+os.chdir(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) if False else os.getcwd())
 r = subprocess.run(
     [
         os.path.join(".venv", "Scripts", "python.exe"),

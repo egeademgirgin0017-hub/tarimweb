@@ -55,9 +55,7 @@ def upload_image():
     filename = f"{uuid.uuid4().hex}.{ext}"
 
     # Kaydet
-    upload_dir = os.path.join(
-        current_app.root_path, "..", "frontend", "static", "uploads"
-    )
+    upload_dir = os.path.join(current_app.root_path, "..", "frontend", "static", "uploads")
     os.makedirs(upload_dir, exist_ok=True)
 
     file_path = os.path.join(upload_dir, filename)
@@ -93,11 +91,7 @@ def get_images():
     """Kullanıcının görsellerini listele."""
     user = g.current_user
 
-    images = list(
-        db.images.find({"owner_id": ObjectId(user["_id"])})
-        .sort("uploaded_at", -1)
-        .limit(50)
-    )
+    images = list(db.images.find({"owner_id": ObjectId(user["_id"])}).sort("uploaded_at", -1).limit(50))
 
     for img in images:
         img["_id"] = str(img["_id"])
@@ -112,17 +106,13 @@ def delete_image(image_id):
     """Görsel sil."""
     user = g.current_user
 
-    image = db.images.find_one(
-        {"_id": ObjectId(image_id), "owner_id": ObjectId(user["_id"])}
-    )
+    image = db.images.find_one({"_id": ObjectId(image_id), "owner_id": ObjectId(user["_id"])})
 
     if not image:
         return jsonify({"error": "Görsel bulunamadı"}), 404
 
     # Dosyayı sil
-    upload_dir = os.path.join(
-        current_app.root_path, "..", "frontend", "static", "uploads"
-    )
+    upload_dir = os.path.join(current_app.root_path, "..", "frontend", "static", "uploads")
     file_path = os.path.join(upload_dir, image["filename"])
 
     if os.path.exists(file_path):

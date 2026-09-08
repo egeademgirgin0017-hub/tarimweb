@@ -31,9 +31,7 @@ def real_time_data(field_id: str):
 
     # Son 1 saatlik veriler
     recent = list(
-        db.sensors.find({"field_id": field_id, "timestamp": {"$gte": one_hour_ago}})
-        .sort("timestamp", -1)
-        .limit(60)
+        db.sensors.find({"field_id": field_id, "timestamp": {"$gte": one_hour_ago}}).sort("timestamp", -1).limit(60)
     )
 
     if not recent:
@@ -88,11 +86,7 @@ def real_time_data(field_id: str):
             "averages_1h": {
                 "temperature": round(sum(temps) / len(temps), 1) if temps else None,
                 "humidity": round(sum(humids) / len(humids), 1) if humids else None,
-                "soil_moisture": (
-                    round(sum(soil_moistures) / len(soil_moistures), 1)
-                    if soil_moistures
-                    else None
-                ),
+                "soil_moisture": (round(sum(soil_moistures) / len(soil_moistures), 1) if soil_moistures else None),
             },
             "trends": {
                 "temperature": calc_trend(recent_10, older_10, "temperature"),
@@ -116,9 +110,7 @@ def predict_yield(field_id: str):
 
     if not crop_type:
         # Alana ait son ekimden ürün tipini al
-        last_crop = db.crops.find_one(
-            {"field_id": field_id}, sort=[("planting_date", -1)]
-        )
+        last_crop = db.crops.find_one({"field_id": field_id}, sort=[("planting_date", -1)])
         if last_crop:
             crop_type = last_crop.get("crop_type", "unknown")
         else:
@@ -160,14 +152,10 @@ def field_summary(field_id: str):
     one_hour_ago = now - timedelta(hours=1)
 
     # Son sensör verisi
-    latest_sensor = db.sensors.find_one(
-        {"field_id": field_id}, sort=[("timestamp", -1)]
-    )
+    latest_sensor = db.sensors.find_one({"field_id": field_id}, sort=[("timestamp", -1)])
 
     # Aktif cihazlar
-    active_devices = db.devices.count_documents(
-        {"field_id": field_id, "status": "active"}
-    )
+    active_devices = db.devices.count_documents({"field_id": field_id, "status": "active"})
 
     # Son 24 saat istatistikleri
     twenty_four_h_ago = now - timedelta(hours=24)
@@ -196,15 +184,11 @@ def field_summary(field_id: str):
     )
 
     # Aktif sulama
-    active_irrigation = db.irrigation.find_one(
-        {"field_id": field_id, "status": "active"}
-    )
+    active_irrigation = db.irrigation.find_one({"field_id": field_id, "status": "active"})
 
     # Son uyarılar
     recent_alerts = list(
-        db.alerts.find({"field_id": field_id, "timestamp": {"$gte": twenty_four_h_ago}})
-        .sort("timestamp", -1)
-        .limit(5)
+        db.alerts.find({"field_id": field_id, "timestamp": {"$gte": twenty_four_h_ago}}).sort("timestamp", -1).limit(5)
     )
 
     summary = {
@@ -212,32 +196,20 @@ def field_summary(field_id: str):
         "field_name": field.get("name", "Bilinmeyen Alan"),
         "field_size": field.get("size_hectares"),
         "status": "active" if latest_sensor else "offline",
-        "last_reading": (
-            latest_sensor["timestamp"].isoformat() if latest_sensor else None
-        ),
+        "last_reading": (latest_sensor["timestamp"].isoformat() if latest_sensor else None),
         "active_devices": active_devices,
         "current_conditions": {
             "temperature": latest_sensor.get("temperature") if latest_sensor else None,
             "humidity": latest_sensor.get("humidity") if latest_sensor else None,
-            "soil_moisture": (
-                latest_sensor.get("soil_moisture") if latest_sensor else None
-            ),
+            "soil_moisture": (latest_sensor.get("soil_moisture") if latest_sensor else None),
         },
         "daily_stats": (
             {
-                "avg_temp": (
-                    round(daily_stats[0]["avg_temp"], 1) if daily_stats else None
-                ),
+                "avg_temp": (round(daily_stats[0]["avg_temp"], 1) if daily_stats else None),
                 "min_temp": daily_stats[0]["min_temp"] if daily_stats else None,
                 "max_temp": daily_stats[0]["max_temp"] if daily_stats else None,
-                "avg_humidity": (
-                    round(daily_stats[0]["avg_humidity"], 1) if daily_stats else None
-                ),
-                "avg_soil_moisture": (
-                    round(daily_stats[0]["avg_soil_moisture"], 1)
-                    if daily_stats
-                    else None
-                ),
+                "avg_humidity": (round(daily_stats[0]["avg_humidity"], 1) if daily_stats else None),
+                "avg_soil_moisture": (round(daily_stats[0]["avg_soil_moisture"], 1) if daily_stats else None),
                 "reading_count": daily_stats[0]["reading_count"] if daily_stats else 0,
             }
             if daily_stats
@@ -245,11 +217,7 @@ def field_summary(field_id: str):
         ),
         "active_irrigation": {
             "is_active": active_irrigation is not None,
-            "duration_remaining": (
-                active_irrigation.get("remaining_minutes")
-                if active_irrigation
-                else None
-            ),
+            "duration_remaining": (active_irrigation.get("remaining_minutes") if active_irrigation else None),
             "started_at": (
                 active_irrigation.get("started_at").isoformat()
                 if active_irrigation and active_irrigation.get("started_at")
@@ -306,9 +274,7 @@ def control_device(device_id: str):
     }
 
     if new_state == "on" and duration_minutes:
-        update_data["auto_off_at"] = datetime.now(UTC) + timedelta(
-            minutes=duration_minutes
-        )
+        update_data["auto_off_at"] = datetime.now(UTC) + timedelta(minutes=duration_minutes)
 
     db.devices.update_one({"_id": ObjectId(device_id)}, {"$set": update_data})
 
@@ -322,11 +288,7 @@ def control_device(device_id: str):
             "device_id": device_id,
             "previous_state": current_state,
             "new_state": new_state,
-            "auto_off_at": (
-                update_data.get("auto_off_at").isoformat()
-                if update_data.get("auto_off_at")
-                else None
-            ),
+            "auto_off_at": (update_data.get("auto_off_at").isoformat() if update_data.get("auto_off_at") else None),
             "message": f"Cihaz {new_state} konumuna getirildi.",
         }
     )
@@ -366,12 +328,8 @@ def automation_rules():
 
     rule = {
         "name": data["name"],
-        "condition": data[
-            "condition"
-        ],  # e.g., {"sensor": "soil_moisture", "operator": "<", "value": 30}
-        "action": data[
-            "action"
-        ],  # e.g., {"device_type": "irrigation", "command": "on", "duration": 15}
+        "condition": data["condition"],  # e.g., {"sensor": "soil_moisture", "operator": "<", "value": 30}
+        "action": data["action"],  # e.g., {"device_type": "irrigation", "command": "on", "duration": 15}
         "field_id": data["field_id"],
         "is_active": True,
         "created_at": datetime.now(UTC),

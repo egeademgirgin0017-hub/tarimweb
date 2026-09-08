@@ -14,9 +14,7 @@ def full_setup(client):
     token = login_and_token(client)
     headers = auth_headers(token)
 
-    farm_resp = client.post(
-        "/api/farms", json={"name": "Sulama Tarlası"}, headers=headers
-    )
+    farm_resp = client.post("/api/farms", json={"name": "Sulama Tarlası"}, headers=headers)
     farm_id = farm_resp.get_json()["farm_id"]
 
     device = register_device_and_token(client, token, farm_id=farm_id)
@@ -27,9 +25,7 @@ def test_sensor_data_flow(client):
     headers, farm_id, device_token = full_setup(client)
 
     # Geçersiz device-token
-    resp = client.post(
-        "/api/sensors/data", json={"temperature": 24}, headers={"device-token": "bad"}
-    )
+    resp = client.post("/api/sensors/data", json={"temperature": 24}, headers={"device-token": "bad"})
     assert resp.status_code == 401
 
     # Normal okuma
@@ -78,9 +74,7 @@ def test_sensor_data_triggers_alert_notification(client):
 
 def test_sensor_simulate_and_analytics(client):
     headers, farm_id, device_token = full_setup(client)
-    device_id = client.get("/api/devices", headers=headers).get_json()["devices"][0][
-        "_id"
-    ]
+    device_id = client.get("/api/devices", headers=headers).get_json()["devices"][0]["_id"]
 
     resp = client.post(
         "/api/sensors/simulate",
@@ -126,23 +120,17 @@ def test_irrigation_valve_and_notification(client):
     assert resp.get_json()["count"] == 1
 
     # Aç (bildirim: alert_irrigation_done varsayılan False, eşik üretmez)
-    resp = client.patch(
-        f"/api/irrigation/{valve_id}", json={"status": "açık"}, headers=headers
-    )
+    resp = client.patch(f"/api/irrigation/{valve_id}", json={"status": "açık"}, headers=headers)
     assert resp.status_code == 200
     assert resp.get_json()["status"] == "açık"
 
     # Kapa
-    resp = client.patch(
-        f"/api/irrigation/{valve_id}", json={"status": "kapalı"}, headers=headers
-    )
+    resp = client.patch(f"/api/irrigation/{valve_id}", json={"status": "kapalı"}, headers=headers)
     assert resp.status_code == 200
     assert resp.get_json()["status"] == "kapalı"
 
     # Geçersiz durum
-    resp = client.patch(
-        f"/api/irrigation/{valve_id}", json={"status": "patlak"}, headers=headers
-    )
+    resp = client.patch(f"/api/irrigation/{valve_id}", json={"status": "patlak"}, headers=headers)
     assert resp.status_code == 400
 
 
@@ -189,9 +177,7 @@ def test_notifications_read_flow(client):
     notif = resp.get_json()["notifications"][0]
 
     # Okundu yap
-    resp = client.patch(
-        f"/api/notifications/{notif['_id']}", json={"read": True}, headers=headers
-    )
+    resp = client.patch(f"/api/notifications/{notif['_id']}", json={"read": True}, headers=headers)
     assert resp.status_code == 200
     assert resp.get_json()["read"] is True
 

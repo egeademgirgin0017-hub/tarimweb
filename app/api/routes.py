@@ -294,9 +294,7 @@ def ws_events_doc():
                     "disconnect": {"description": "Bağlantı kesildi"},
                     "subscribe": {
                         "description": "Kanala abone ol",
-                        "payload": {
-                            "channel": "farm:{id} | device:{id} | notifications"
-                        },
+                        "payload": {"channel": "farm:{id} | device:{id} | notifications"},
                     },
                     "unsubscribe": {
                         "description": "Kanal aboneliğini iptal et",

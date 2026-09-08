@@ -74,9 +74,7 @@ def create_farm():
         farm_doc["longitude"] = device.get("longitude") or longitude
 
     # Il/ilce secilmisse koordinatlari sehirler koleksiyonundan otomatik doldur
-    if (
-        farm_doc.get("latitude") is None or farm_doc.get("longitude") is None
-    ) and farm_doc.get("city"):
+    if (farm_doc.get("latitude") is None or farm_doc.get("longitude") is None) and farm_doc.get("city"):
         # Hizli yol: exact eslesme (indeks dostu tek sorgu)
         sehir = db.sehirler.find_one({"name": farm_doc["city"]})
         if sehir is None:
@@ -85,9 +83,7 @@ def create_farm():
             sehir = next(
                 (
                     d
-                    for d in db.sehirler.find(
-                        {}, {"name": 1, "latitude": 1, "longitude": 1, "ilceler": 1}
-                    )
+                    for d in db.sehirler.find({}, {"name": 1, "latitude": 1, "longitude": 1, "ilceler": 1})
                     if _norm_name(d.get("name")) == city_norm
                 ),
                 None,
@@ -250,20 +246,14 @@ def farm_stats(farm_id):
     farm_id_str = str(farm["_id"])
 
     # Tarlaya bagli cihazlar
-    devices = list(
-        db.devices.find({"farm_id": farm_id_str, "user_id": request.user_id})
-    )
+    devices = list(db.devices.find({"farm_id": farm_id_str, "user_id": request.user_id}))
     device_ids = [str(d["_id"]) for d in devices]
 
     # Sensor okumalari sayisi
-    total_readings = db.sensor_readings.count_documents(
-        {"metadata.device_id": {"$in": device_ids}}
-    )
+    total_readings = db.sensor_readings.count_documents({"metadata.device_id": {"$in": device_ids}})
 
     # Sulama vanaları
-    valves = list(
-        db.irrigation.find({"farm_id": farm_id_str, "user_id": request.user_id})
-    )
+    valves = list(db.irrigation.find({"farm_id": farm_id_str, "user_id": request.user_id}))
 
     stats = {
         "farm_id": farm_id_str,
@@ -281,10 +271,7 @@ def farm_stats(farm_id):
         ],
         "total_readings": total_readings,
         "valve_count": len(valves),
-        "valves": [
-            {"id": str(v["_id"]), "name": v.get("name"), "status": v.get("status")}
-            for v in valves
-        ],
+        "valves": [{"id": str(v["_id"]), "name": v.get("name"), "status": v.get("status")} for v in valves],
     }
 
     return jsonify(stats), 200

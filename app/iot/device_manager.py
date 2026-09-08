@@ -62,9 +62,7 @@ class DeviceManager:
         return db.devices.find_one({"device_id": device_id})
 
     @staticmethod
-    def update_status(
-        device_id: str, status: str, metadata: Optional[dict] = None
-    ) -> Optional[dict]:
+    def update_status(device_id: str, status: str, metadata: Optional[dict] = None) -> Optional[dict]:
         """Update device status (online/offline/sleeping/error)."""
         update = {
             "status": status,
@@ -80,9 +78,7 @@ class DeviceManager:
         )
 
     @staticmethod
-    def send_command(
-        device_id: str, command: str, payload: Optional[dict] = None
-    ) -> Optional[dict]:
+    def send_command(device_id: str, command: str, payload: Optional[dict] = None) -> Optional[dict]:
         """Queue a command for a device to pick up."""
         cmd_doc = {
             "device_id": device_id,
@@ -121,9 +117,7 @@ class DeviceManager:
         return commands
 
     @staticmethod
-    def acknowledge_command(
-        command_id: str, result: Optional[dict] = None
-    ) -> Optional[dict]:
+    def acknowledge_command(command_id: str, result: Optional[dict] = None) -> Optional[dict]:
         """Acknowledge command execution by device."""
         return db.device_commands.find_one_and_update(
             {"_id": ObjectId(command_id)},

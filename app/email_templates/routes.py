@@ -28,11 +28,7 @@ def welcome():
         jsonify(
             {
                 "sent": sent,
-                "message": (
-                    "Hosgeldin e-postasi gonderildi"
-                    if sent
-                    else "E-posta gonderilemedi"
-                ),
+                "message": ("Hosgeldin e-postasi gonderildi" if sent else "E-posta gonderilemedi"),
             }
         ),
         200,
@@ -54,9 +50,7 @@ def weekly_summary():
         jsonify(
             {
                 "sent": sent,
-                "message": (
-                    "Haftalik ozet gonderildi" if sent else "E-posta gonderilemedi"
-                ),
+                "message": ("Haftalik ozet gonderildi" if sent else "E-posta gonderilemedi"),
             }
         ),
         200,
@@ -78,9 +72,7 @@ def test_email():
         jsonify(
             {
                 "sent": sent,
-                "message": (
-                    "Test e-postasi gonderildi" if sent else "E-posta gonderilemedi"
-                ),
+                "message": ("Test e-postasi gonderildi" if sent else "E-posta gonderilemedi"),
             }
         ),
         200,

@@ -54,18 +54,14 @@ class MLService:
             }
 
         avg_yield = statistics.mean(yields_per_decare)
-        stdev_yield = (
-            statistics.stdev(yields_per_decare) if len(yields_per_decare) > 1 else 0
-        )
+        stdev_yield = statistics.stdev(yields_per_decare) if len(yields_per_decare) > 1 else 0
 
         # Adjust based on current sensor conditions
         adjustment = MLService._calculate_condition_adjustment(farm_id)
         predicted_yield = avg_yield * (1 + adjustment)
 
         # Confidence based on data points and variance
-        confidence = min(
-            95, max(30, 100 - stdev_yield * 10 - (50 / max(1, len(yields_per_decare))))
-        )
+        confidence = min(95, max(30, 100 - stdev_yield * 10 - (50 / max(1, len(yields_per_decare)))))
 
         return {
             "farm_id": farm_id,
@@ -90,11 +86,7 @@ class MLService:
 
         for sensor in sensors:
             sensor_id = str(sensor["_id"])
-            recent = list(
-                db.sensor_readings.find({"sensor_id": sensor_id})
-                .sort("timestamp", -1)
-                .limit(24)
-            )
+            recent = list(db.sensor_readings.find({"sensor_id": sensor_id}).sort("timestamp", -1).limit(24))
 
             if not recent:
                 continue
@@ -120,19 +112,13 @@ class MLService:
     @staticmethod
     def detect_anomalies(sensor_id, window_size=24, threshold_stdev=2.5):
         """Detect anomalies in sensor readings using statistical methods."""
-        readings = list(
-            db.sensor_readings.find({"sensor_id": sensor_id})
-            .sort("timestamp", -1)
-            .limit(window_size * 2)
-        )
+        readings = list(db.sensor_readings.find({"sensor_id": sensor_id}).sort("timestamp", -1).limit(window_size * 2))
 
         if len(readings) < window_size:
             return {
                 "sensor_id": sensor_id,
                 "anomalies_detected": 0,
-                "message": "Yeterli veri yok, en az {} okuma gerekli.".format(
-                    window_size
-                ),
+                "message": "Yeterli veri yok, en az {} okuma gerekli.".format(window_size),
             }
 
         values = [r["value"] for r in readings]
@@ -176,9 +162,7 @@ class MLService:
         """Optimize irrigation schedule based on soil moisture trends."""
         # Get recent soil moisture readings
         readings = list(
-            db.sensor_readings.find({"sensor_id": sensor_id})
-            .sort("timestamp", -1)
-            .limit(72)  # Last 72 readings
+            db.sensor_readings.find({"sensor_id": sensor_id}).sort("timestamp", -1).limit(72)  # Last 72 readings
         )
 
         if len(readings) < 12:
@@ -237,11 +221,7 @@ class MLService:
             "sensor_id": sensor_id,
             "current_moisture": round(current_moisture, 1),
             "trend_slope": round(slope, 4),
-            "trend_direction": (
-                "decreasing"
-                if slope < -0.1
-                else ("increasing" if slope > 0.1 else "stable")
-            ),
+            "trend_direction": ("decreasing" if slope < -0.1 else ("increasing" if slope > 0.1 else "stable")),
             "recommendation": recommendation,
             "urgency": urgency,
             "message": message,
@@ -338,9 +318,7 @@ class MLService:
         return {
             "farm_id": farm_id,
             "city": city,
-            "avg_soil_moisture": (
-                round(avg_soil_moisture, 1) if avg_soil_moisture else None
-            ),
+            "avg_soil_moisture": (round(avg_soil_moisture, 1) if avg_soil_moisture else None),
             "recommendations": recommendations,
         }
 

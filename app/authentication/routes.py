@@ -36,9 +36,7 @@ def _make_token(user, expires_at, token_type):
 
 def _revoke_refresh_token(token):
     try:
-        payload = jwt.decode(
-            token, current_app.config["SECRET_KEY"], algorithms=["HS256"]
-        )
+        payload = jwt.decode(token, current_app.config["SECRET_KEY"], algorithms=["HS256"])
     except (jwt.ExpiredSignatureError, jwt.InvalidTokenError):
         return
     jti = payload.get("jti")
@@ -50,9 +48,7 @@ def _revoke_refresh_token(token):
         {
             "$set": {
                 "jti": jti,
-                "expires_at": datetime.fromtimestamp(payload["exp"], tz=UTC).replace(
-                    tzinfo=None
-                ),
+                "expires_at": datetime.fromtimestamp(payload["exp"], tz=UTC).replace(tzinfo=None),
             }
         },
         upsert=True,
@@ -85,9 +81,7 @@ def login():
     errors = login_schema.validate(data)
     if errors:
         return (
-            jsonify(
-                {"success": False, "error": "Dogrulama hatasi", "messages": errors}
-            ),
+            jsonify({"success": False, "error": "Dogrulama hatasi", "messages": errors}),
             400,
         )
 
@@ -151,9 +145,7 @@ def refresh():
     if not token:
         return jsonify({"error": "refresh_token gerekli"}), 400
     try:
-        payload = jwt.decode(
-            token, current_app.config["SECRET_KEY"], algorithms=["HS256"]
-        )
+        payload = jwt.decode(token, current_app.config["SECRET_KEY"], algorithms=["HS256"])
     except jwt.ExpiredSignatureError:
         return jsonify({"error": "Refresh token süresi dolmuş"}), 401
     except jwt.InvalidTokenError:
@@ -202,9 +194,7 @@ def refresh():
 
 @auth_bp.route("/logout", methods=["POST"])
 def logout():
-    token = request.cookies.get("refresh_token") or (
-        request.get_json(silent=True) or {}
-    ).get("refresh_token")
+    token = request.cookies.get("refresh_token") or (request.get_json(silent=True) or {}).get("refresh_token")
     if token:
         _revoke_refresh_token(token)
     resp = make_response(jsonify({"message": "Çıkış yapıldı"}))
@@ -250,8 +240,7 @@ def forgot_password():
         {
             "$set": {
                 "reset_code_hash": generate_password_hash(str(code)),
-                "reset_code_expires": datetime.now(UTC).replace(tzinfo=None)
-                + timedelta(minutes=15),
+                "reset_code_expires": datetime.now(UTC).replace(tzinfo=None) + timedelta(minutes=15),
             }
         },
     )
@@ -353,8 +342,6 @@ def resend_verification():
     if user and not user.get("email_verified"):
         _issue_email_verification(user)
     return (
-        jsonify(
-            {"message": "Eger hesap dogrulanmadiysa dogrulama e-postasi gonderildi"}
-        ),
+        jsonify({"message": "Eger hesap dogrulanmadiysa dogrulama e-postasi gonderildi"}),
         200,
     )

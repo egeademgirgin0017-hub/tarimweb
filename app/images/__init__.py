@@ -105,15 +105,8 @@ def list_images():
         limit = 50
 
     items = []
-    total = db_instance.db["fs.files"].count_documents(
-        {"metadata.user_id": request.user_id}
-    )
-    for doc in (
-        _get_fs()
-        .find({"metadata.user_id": request.user_id})
-        .sort("upload_date", -1)
-        .limit(limit)
-    ):
+    total = db_instance.db["fs.files"].count_documents({"metadata.user_id": request.user_id})
+    for doc in _get_fs().find({"metadata.user_id": request.user_id}).sort("upload_date", -1).limit(limit):
         items.append(_as_json(doc, owner=request.user_id))
     return jsonify({"count": len(items), "total": total, "images": items}), 200
 

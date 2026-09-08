@@ -30,11 +30,7 @@ class APIVersion:
                     version = v
                     break
 
-        return (
-            version
-            if version in APIVersion.SUPPORTED_VERSIONS
-            else APIVersion.DEFAULT_VERSION
-        )
+        return version if version in APIVersion.SUPPORTED_VERSIONS else APIVersion.DEFAULT_VERSION
 
     @staticmethod
     def versioned(f):
@@ -68,9 +64,7 @@ def version_response(data, version=None):
             "data": data,
             "meta": {
                 "api_version": "v2",
-                "timestamp": __import__("datetime")
-                .datetime.now(__import__("datetime").UTC)
-                .isoformat(),
+                "timestamp": __import__("datetime").datetime.now(__import__("datetime").UTC).isoformat(),
                 "request_id": request.headers.get("X-Request-ID", ""),
             },
         }

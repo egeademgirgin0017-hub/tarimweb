@@ -58,10 +58,7 @@ def init_logging(
     fmt = _formatter()
 
     # Zaten eklenmiş handler'ları tekrar ekleme (idempotent)
-    if any(
-        isinstance(h, (RotatingFileHandler, TimedRotatingFileHandler))
-        for h in root_logger.handlers
-    ):
+    if any(isinstance(h, (RotatingFileHandler, TimedRotatingFileHandler)) for h in root_logger.handlers):
         return
 
     # 1) Genel uygulama log dosyası (günlük rotasyon)
@@ -97,9 +94,7 @@ def init_logging(
     # 4) SQL/verbose kütüphaneleri gürültüyü azalt
     for noisy in ("urllib3", "requests", "werkzeug", "socketio", "engineio"):
         noisy_logger = logging.getLogger(noisy)
-        noisy_logger.setLevel(
-            getattr(logging, os.getenv("LOG_LEVEL_NOISY", "WARNING").upper())
-        )
+        noisy_logger.setLevel(getattr(logging, os.getenv("LOG_LEVEL_NOISY", "WARNING").upper()))
 
     # Rotasyona takılmayan kritik modüller için ayrı hata logu
     error_log = logging.getLogger("error")
