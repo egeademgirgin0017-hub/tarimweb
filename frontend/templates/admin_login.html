@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Admin Girişi - TOPRAK Tarım Platformu</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #1a252f 0%, #2c3e50 60%, #34495e 100%);
+            padding: 1rem;
+        }
+        .card {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+            width: 100%;
+            max-width: 400px;
+            overflow: hidden;
+        }
+        .card-head {
+            background: #2c3e50;
+            color: white;
+            padding: 1.75rem 2rem;
+            text-align: center;
+        }
+        .card-head .logo { font-size: 2rem; }
+        .card-head h1 { font-size: 1.25rem; margin-top: 0.4rem; }
+        .card-head p { font-size: 0.8rem; color: #95a5a6; margin-top: 0.25rem; }
+        .card-body { padding: 2rem; }
+        .field { margin-bottom: 1.1rem; }
+        label { display: block; font-size: 0.8rem; font-weight: 600; color: #555; margin-bottom: 0.35rem; }
+        input {
+            width: 100%;
+            padding: 0.7rem 0.85rem;
+            border: 1.5px solid #dcdfe4;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            transition: border-color 0.2s;
+        }
+        input:focus { outline: none; border-color: #3498db; }
+        .btn {
+            width: 100%;
+            padding: 0.8rem;
+            border: none;
+            border-radius: 8px;
+            background: #2c3e50;
+            color: white;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-top: 0.4rem;
+        }
+        .btn:hover { background: #3498db; }
+        .btn:disabled { background: #95a5a6; cursor: not-allowed; }
+        .msg {
+            display: none;
+            padding: 0.7rem 0.9rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            margin-bottom: 1rem;
+        }
+        .msg-error { display: block; background: #fdecea; color: #c0392b; border: 1px solid #f5c6cb; }
+        .msg-info { display: block; background: #eaf4fd; color: #2471a3; border: 1px solid #bee5eb; }
+        .footer { text-align: center; padding: 0 2rem 1.5rem; }
+        .footer a { color: #7f8c8d; font-size: 0.78rem; text-decoration: none; }
+        .footer a:hover { color: #3498db; }
+        .spinner {
+            display: inline-block;
+            width: 14px; height: 14px;
+            border: 2px solid rgba(255,255,255,0.35);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            vertical-align: middle;
+            margin-right: 0.4rem;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div class="card-head">
+            <div class="logo">🌱</div>
+            <h1>TOPRAK Admin Girişi</h1>
+            <p>Yetkili yönetici erişimi</p>
+        </div>
+        <div class="card-body">
+            <div id="msg" class="msg"></div>
+            <form id="loginForm" autocomplete="on">
+                <div class="field">
+                    <label for="email">E-posta</label>
+                    <input type="email" id="email" name="email"
+                           value="egeademgirgin0017@gmail.com" required autocomplete="username">
+                </div>
+                <div class="field">
+                    <label for="password">Şifre</label>
+                    <input type="password" id="password" name="password"
+                           placeholder="Şifreniz" required autocomplete="current-password">
+                </div>
+                <button type="submit" id="loginBtn" class="btn">🔐 Admin Girişi Yap</button>
+            </form>
+        </div>
+        <div class="footer">
+            <a href="/">← Ana siteye dön</a>
+            &nbsp;|&nbsp;
+            <a href="/admin">Panele git →</a>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('loginForm');
+        const btn = document.getElementById('loginBtn');
+        const msg = document.getElementById('msg');
+
+        function showMsg(text, cls) {
+            msg.className = 'msg ' + cls;
+            msg.textContent = text;
+        }
+
+        function resetBtn() {
+            btn.disabled = false;
+            btn.textContent = '🔐 Admin Girişi Yap';
+        }
+
+        // Zaten admin token'ı varsa direkt panele git
+        (function () {
+            const tok = localStorage.getItem('token');
+            if (!tok) return;
+            showMsg('Mevcut oturum kontrol ediliyor...', 'msg-info');
+            fetch('/api/admin/stats', { headers: { Authorization: 'Bearer ' + tok } })
+                .then(r => { if (r.status === 200) window.location.href = '/admin'; })
+                .catch(() => {});
+        })();
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span>Giriş yapılıyor...';
+            msg.className = 'msg';
+
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+
+            try {
+                // 1) Normal giriş
+                const res = await fetch('/api/authentication/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+                const body = await res.json().catch(() => ({}));
+
+                if (res.status !== 200 || !body.token) {
+                    const hata = body.error ? body.error : 'E-posta veya şifre hatalı';
+                    showMsg('❌ ' + hata, 'msg-error');
+                    resetBtn();
+                    return;
+                }
+
+                // 2) Admin rolü doğrulaması (sunucu tarafı)
+                const chk = await fetch('/api/admin/stats', {
+                    headers: { Authorization: 'Bearer ' + body.token }
+                });
+
+                if (chk.status !== 200) {
+                    showMsg('⛔ Bu hesabın admin yetkisi yok. Yönetici ile iletişime geçin.', 'msg-error');
+                    resetBtn();
+                    return;
+                }
+
+                // 3) Başarılı: token'ı kaydet ve panele yönlendir
+                localStorage.setItem('token', body.token);
+                if (body.name) localStorage.setItem('userName', body.name);
+                if (body.email) localStorage.setItem('userEmail', body.email);
+                showMsg('✅ Admin girişi başarılı, panele yönlendiriliyorsunuz...', 'msg-info');
+                setTimeout(() => { window.location.href = '/admin'; }, 600);
+
+            } catch (err) {
+                showMsg('❌ Sunucuya ulaşılamadı: ' + err.message, 'msg-error');
+                resetBtn();
+            }
+        });
+    </script>
+</body>
+</html>

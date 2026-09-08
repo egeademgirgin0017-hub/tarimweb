@@ -87,7 +87,7 @@ def write_link_files(url: str) -> None:
     Ayrıca admin panel linki (aynı sunucu, /admin yolu) için
     ADMIN_LINK.txt + admin QR'ı üretir ve HTML sayfasına ayrı kart olarak ekler.
     """
-    admin_url = url.rstrip("/") + "/admin"
+    admin_url = url.rstrip("/") + "/admin/login"
     LINK_TXT.write_text(url + "\n", encoding="utf-8")
     ADMIN_LINK_TXT.write_text(admin_url + "\n", encoding="utf-8")
 
@@ -150,7 +150,7 @@ def send_telegram(url: str) -> None:
     try:
         text = (f"🌱 TOPRAK canli link hazır!\n\n{url}\n\n"
                 f"📱 Mobil: {url}/mobile\n"
-                f"🛡️ Admin: {url}/admin\n"
+                f"🛡️ Admin: {url}/admin/login\n"
                 f"(PC acik kaldikca gecerli)")
         requests.get(
             f"https://api.telegram.org/bot{token}/sendMessage",
@@ -190,7 +190,7 @@ def main() -> int:
     print("-" * 52)
     print(f"  🌱 {url}")
     print(f"  📱 {url}/mobile")
-    print(f"  🛡️ Admin: {url}/admin")
+    print(f"  🛡️ Admin: {url}/admin/login")
     print("-" * 52)
     if not os.getenv("NGROK_DOMAIN"):
         print("  Kalici link icin: dashboard.ngrok.com > Domains >")

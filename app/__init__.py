@@ -300,6 +300,10 @@ def create_app():
     def admin_page():
         return render_template("admin.html")
 
+    @app.route("/admin/login")
+    def admin_login_page():
+        return render_template("admin_login.html")
+
     @app.route("/admin-takip")
     def admin_takip_page():
         return render_template("admin-takip.html")
