@@ -1,4 +1,5 @@
 """Iki cihazin sensor verilerini karsilastiran modul."""
+
 from flask import Blueprint, request, jsonify
 from datetime import UTC, datetime, timedelta
 from bson import ObjectId
@@ -11,6 +12,7 @@ compare_bp = Blueprint("compare", __name__, url_prefix="/api/compare")
 def _get_device(device_id, user_id):
     """Kullanicinin cihazini getir."""
     from bson.errors import InvalidId
+
     try:
         oid = ObjectId(device_id)
     except (TypeError, ValueError, InvalidId):
@@ -59,7 +61,9 @@ def _build_stats(device, since, prev_cutoff):
             [r.get(field) for r in readings if r.get(field) is not None]
         )
 
-    prev_temps = [r.get("temperature") for r in prev if r.get("temperature") is not None]
+    prev_temps = [
+        r.get("temperature") for r in prev if r.get("temperature") is not None
+    ]
     stats["previous_period"] = {
         "readings": len(prev),
         "avg_temp": round(sum(prev_temps) / len(prev_temps), 1) if prev_temps else None,
@@ -111,14 +115,21 @@ def compare_devices():
             winner = "A"
         else:
             winner = "B"
-        summary.append({"metric": label, "device_a": val_a, "device_b": val_b, "better": winner})
+        summary.append(
+            {"metric": label, "device_a": val_a, "device_b": val_b, "better": winner}
+        )
 
-    return jsonify({
-        "hours": hours,
-        "device_a": stats_a,
-        "device_b": stats_b,
-        "summary": summary,
-    }), 200
+    return (
+        jsonify(
+            {
+                "hours": hours,
+                "device_a": stats_a,
+                "device_b": stats_b,
+                "summary": summary,
+            }
+        ),
+        200,
+    )
 
 
 @compare_bp.route("/devices/chart", methods=["GET"])
@@ -159,23 +170,32 @@ def compare_chart():
             if r.get(key) is None:
                 continue
             ts = r.get("timestamp")
-            result.append({
-                "timestamp": ts.isoformat() + "Z" if isinstance(ts, datetime) else None,
-                "value": r.get(key),
-            })
+            result.append(
+                {
+                    "timestamp": (
+                        ts.isoformat() + "Z" if isinstance(ts, datetime) else None
+                    ),
+                    "value": r.get(key),
+                }
+            )
         return result
 
-    return jsonify({
-        "device_a": {
-            "name": dev_a.get("device_name"),
-            "temperature": _series(readings_a, "temperature"),
-            "soil_moisture": _series(readings_a, "soil_moisture"),
-            "humidity": _series(readings_a, "humidity"),
-        },
-        "device_b": {
-            "name": dev_b.get("device_name"),
-            "temperature": _series(readings_b, "temperature"),
-            "soil_moisture": _series(readings_b, "soil_moisture"),
-            "humidity": _series(readings_b, "humidity"),
-        },
-    }), 200
+    return (
+        jsonify(
+            {
+                "device_a": {
+                    "name": dev_a.get("device_name"),
+                    "temperature": _series(readings_a, "temperature"),
+                    "soil_moisture": _series(readings_a, "soil_moisture"),
+                    "humidity": _series(readings_a, "humidity"),
+                },
+                "device_b": {
+                    "name": dev_b.get("device_name"),
+                    "temperature": _series(readings_b, "temperature"),
+                    "soil_moisture": _series(readings_b, "soil_moisture"),
+                    "humidity": _series(readings_b, "humidity"),
+                },
+            }
+        ),
+        200,
+    )

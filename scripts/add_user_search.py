@@ -37,7 +37,7 @@ def search_users():
     return jsonify({"count": len(results), "users": results}), 200
 '''
 
-routes_path = r'C:\Users\egead\PycharmProjects\tarimplatform\app\users\routes.py'
-with open(routes_path, 'a', encoding='utf-8') as f:
+routes_path = r"C:\Users\egead\PycharmProjects\tarimplatform\app\users\routes.py"
+with open(routes_path, "a", encoding="utf-8") as f:
     f.write(content)
-print('Done')
+print("Done")

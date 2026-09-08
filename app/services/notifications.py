@@ -4,6 +4,7 @@ Sensör okumaları kullanıcı ayarlarındaki (DEFAULT_SETTINGS) eşiklerle
 karşılaştırılarak bildirim oluşturur. Aynı eşik olayının kısa sürede
 tekrarlanmasını önlemek için bir pencere (cooldown) uygulanır.
 """
+
 import logging
 import os
 import smtplib
@@ -58,9 +59,9 @@ def _user_settings(user_id):
 
 # Esik degerleri ve sinirlari (users modulunden bagimsiz tutulur)
 DEFAULT_THRESHOLDS = {
-    "soil_low": 25,    # toprak nemi bu degerin altina duserse uyari (%)
-    "high_temp": 40,   # sicaklik bu degerin ustune cikarsa uyari (°C)
-    "low_light": 50,   # isik bu degerin altina duserse uyari (lux x)
+    "soil_low": 25,  # toprak nemi bu degerin altina duserse uyari (%)
+    "high_temp": 40,  # sicaklik bu degerin ustune cikarsa uyari (°C)
+    "low_light": 50,  # isik bu degerin altina duserse uyari (lux x)
 }
 THRESHOLD_LIMITS = {
     "soil_low": (5, 80),
@@ -81,7 +82,11 @@ def _user_thresholds(user_id):
     for ntype, template in ALERT_TYPES.items():
         value = stored.get(ntype)
         lo, hi = THRESHOLD_LIMITS.get(ntype, (0, 10000))
-        if isinstance(value, (int, float)) and not isinstance(value, bool) and lo <= value <= hi:
+        if (
+            isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and lo <= value <= hi
+        ):
             out[ntype] = value
         else:
             out[ntype] = template["threshold"]
@@ -94,16 +99,16 @@ def send_email_notification(to_email, subject, message):
     smtp_port = int(os.environ.get("SMTP_PORT", "587"))
     smtp_username = os.environ.get("SMTP_USERNAME", "")
     smtp_password = os.environ.get("SMTP_PASSWORD", "")
-    
+
     if not smtp_username or not smtp_password:
         return False
-    
+
     try:
         msg = MIMEMultipart()
         msg["From"] = smtp_username
         msg["To"] = to_email
         msg["Subject"] = f"[Tarım Platformu] {subject}"
-        
+
         html = f"""
         <html>
         <body style="font-family: Arial, sans-serif; padding: 20px;">
@@ -117,7 +122,7 @@ def send_email_notification(to_email, subject, message):
         </html>
         """
         msg.attach(MIMEText(html, "html"))
-        
+
         server = smtplib.SMTP(smtp_server, smtp_port)
         server.starttls()
         server.login(smtp_username, smtp_password)
@@ -135,10 +140,7 @@ def send_push_notification(user_id, title, body, data=None):
         from app.services.push_service import PushService
 
         result = PushService.send_notification(
-            user_id=str(user_id),
-            title=title,
-            body=body,
-            data=data or {}
+            user_id=str(user_id), title=title, body=body, data=data or {}
         )
         return result.get("success", False)
     except Exception as e:
@@ -192,9 +194,18 @@ def _is_legacy_title_call(ntype, device_id, farm_id, title, message):
     )
 
 
-def create_notification(user_id, ntype, device_id=None, farm_id=None,
-                        title=None, message=None, severity="info",
-                        device_name=None, value=None, threshold=None):
+def create_notification(
+    user_id,
+    ntype,
+    device_id=None,
+    farm_id=None,
+    title=None,
+    message=None,
+    severity="info",
+    device_name=None,
+    value=None,
+    threshold=None,
+):
     """Kullanıcıya ait yeni bir bildirim kaydı oluşturur.
 
     Alert tipleri (soil_low, high_temp, low_light) için kullanıcıya
@@ -225,14 +236,18 @@ def create_notification(user_id, ntype, device_id=None, farm_id=None,
     # WebSocket ile bildirim gönder
     try:
         from app.services.websocket import broadcast_notification
-        broadcast_notification(user_id, {
-            "id": str(result.inserted_id),
-            "type": ntype,
-            "title": doc["title"],
-            "message": doc["message"],
-            "severity": doc["severity"],
-            "created_at": doc["created_at"].isoformat()
-        })
+
+        broadcast_notification(
+            user_id,
+            {
+                "id": str(result.inserted_id),
+                "type": ntype,
+                "title": doc["title"],
+                "message": doc["message"],
+                "severity": doc["severity"],
+                "created_at": doc["created_at"].isoformat(),
+            },
+        )
     except Exception as exc:
         # Bildirim kaydedildi; WS yayını başarısız olsa da hatayı logla
         logger.warning("Bildirim WebSocket yayın hatası: %s", exc)
@@ -242,26 +257,29 @@ def create_notification(user_id, ntype, device_id=None, farm_id=None,
         user_email = _lookup_user_email(user_id)
         if user_email:
             from app.email_templates import send_alert_email
+
             dev_name = device_name or _lookup_device_name(device_id)
             try:
                 send_alert_email(
-                    user_email, ntype, dev_name or "Cihaz",
-                    value if value is not None else threshold or template.get("threshold", 0),
+                    user_email,
+                    ntype,
+                    dev_name or "Cihaz",
+                    (
+                        value
+                        if value is not None
+                        else threshold or template.get("threshold", 0)
+                    ),
                     threshold or template.get("threshold", 0),
                 )
             except Exception as exc:
                 logger.warning("Uyarı e-postası gönderme hatası: %s", exc)
         elif os.environ.get("ALERT_EMAIL"):
             send_email_notification(
-                os.environ.get("ALERT_EMAIL"),
-                doc["title"],
-                doc["message"]
+                os.environ.get("ALERT_EMAIL"), doc["title"], doc["message"]
             )
     elif doc["severity"] == "warning" and os.environ.get("ALERT_EMAIL"):
         send_email_notification(
-            os.environ.get("ALERT_EMAIL"),
-            doc["title"],
-            doc["message"]
+            os.environ.get("ALERT_EMAIL"), doc["title"], doc["message"]
         )
 
     return result
@@ -315,7 +333,9 @@ def check_threshold_alerts(readings):
 
 
 def _cooldown_passed(user_id, ntype, device_id):
-    cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=COOLDOWN_MINUTES)
+    cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(
+        minutes=COOLDOWN_MINUTES
+    )
     query = {
         "user_id": user_id,
         "type": ntype,
@@ -342,18 +362,28 @@ def evaluate_reading(user_id, device_id, farm_id, reading):
         template = ALERT_TYPES[ntype]
         if value is None:
             continue
-        if template.get("setting") and not _setting_enabled(settings, template["setting"]):
+        if template.get("setting") and not _setting_enabled(
+            settings, template["setting"]
+        ):
             continue
         threshold = thresholds[ntype]
-        triggered = value < threshold if ntype in ("soil_low", "low_light") else value > threshold
+        triggered = (
+            value < threshold
+            if ntype in ("soil_low", "low_light")
+            else value > threshold
+        )
         if not triggered:
             continue
         if not _cooldown_passed(user_id, ntype, device_id):
             continue
         result = create_notification(
-            user_id, ntype, device_id=device_id, farm_id=farm_id,
+            user_id,
+            ntype,
+            device_id=device_id,
+            farm_id=farm_id,
             device_name=_lookup_device_name(device_id),
-            value=value, threshold=threshold,
+            value=value,
+            threshold=threshold,
         )
         updated_ids.append(str(result.inserted_id))
 
@@ -375,15 +405,17 @@ def record_irrigation_event(user_id, valve, status):
     else:
         return None
 
-    result = db.notifications.insert_one({
-        "user_id": user_id,
-        "type": ntype,
-        "title": title,
-        "message": message,
-        "severity": "info",
-        "read": False,
-        "valve_id": str(valve["_id"]),
-        "farm_id": valve.get("farm_id"),
-        "created_at": datetime.now(UTC).replace(tzinfo=None),
-    })
+    result = db.notifications.insert_one(
+        {
+            "user_id": user_id,
+            "type": ntype,
+            "title": title,
+            "message": message,
+            "severity": "info",
+            "read": False,
+            "valve_id": str(valve["_id"]),
+            "farm_id": valve.get("farm_id"),
+            "created_at": datetime.now(UTC).replace(tzinfo=None),
+        }
+    )
     return str(result.inserted_id)

@@ -1,5 +1,11 @@
 """Tarla, parsel (field), ekim planı (crop) ve cihaz uçlarının testleri."""
-from tests.conftest import register_user, login_and_token, auth_headers, register_device_and_token
+
+from tests.conftest import (
+    register_user,
+    login_and_token,
+    auth_headers,
+    register_device_and_token,
+)
 
 
 def setup_user(client):
@@ -9,7 +15,11 @@ def setup_user(client):
 
 
 def create_farm(client, token, name="Merkez Tarla"):
-    resp = client.post("/api/farms", json={"name": name, "city": "Konya", "district": "Selçuklu"}, headers=auth_headers(token))
+    resp = client.post(
+        "/api/farms",
+        json={"name": name, "city": "Konya", "district": "Selçuklu"},
+        headers=auth_headers(token),
+    )
     assert resp.status_code == 201
     return resp.get_json()["farm_id"]
 
@@ -34,7 +44,11 @@ def test_farm_update(client):
     token = setup_user(client)
     farm_id = create_farm(client, token)
 
-    resp = client.patch(f"/api/farms/{farm_id}", json={"name": "Yeni Tarla", "city": "Ankara"}, headers=auth_headers(token))
+    resp = client.patch(
+        f"/api/farms/{farm_id}",
+        json={"name": "Yeni Tarla", "city": "Ankara"},
+        headers=auth_headers(token),
+    )
     assert resp.status_code == 200
     assert resp.get_json()["name"] == "Yeni Tarla"
     assert resp.get_json()["city"] == "Ankara"
@@ -56,7 +70,9 @@ def test_farm_delete(client):
 def test_farm_delete_not_found(client):
     """Var olmayan tarla silme testi."""
     token = setup_user(client)
-    resp = client.delete("/api/farms/600000000000000000000000", headers=auth_headers(token))
+    resp = client.delete(
+        "/api/farms/600000000000000000000000", headers=auth_headers(token)
+    )
     assert resp.status_code == 404
 
 
@@ -65,9 +81,16 @@ def test_field_crud(client):
     farm_id = create_farm(client, token)
 
     # Oluştur
-    resp = client.post("/api/fields", json={
-        "farm_id": farm_id, "name": "Parsel A", "area_hectare": 2.5, "crop_name": "Buğday"
-    }, headers=auth_headers(token))
+    resp = client.post(
+        "/api/fields",
+        json={
+            "farm_id": farm_id,
+            "name": "Parsel A",
+            "area_hectare": 2.5,
+            "crop_name": "Buğday",
+        },
+        headers=auth_headers(token),
+    )
     assert resp.status_code == 201
     field_id = resp.get_json()["field_id"]
 
@@ -77,7 +100,11 @@ def test_field_crud(client):
     assert resp.get_json()["count"] == 1
 
     # Güncelle
-    resp = client.patch(f"/api/fields/{field_id}", json={"crop_name": "Mısır"}, headers=auth_headers(token))
+    resp = client.patch(
+        f"/api/fields/{field_id}",
+        json={"crop_name": "Mısır"},
+        headers=auth_headers(token),
+    )
     assert resp.status_code == 200
     assert resp.get_json()["crop_name"] == "Mısır"
 
@@ -92,7 +119,11 @@ def test_field_requires_owned_farm(client):
     token = setup_user(client)
 
     # Var olmayan tarlaya parsel eklenemez
-    resp = client.post("/api/fields", json={"farm_id": "600000000000000000000000", "name": "X"}, headers=auth_headers(token))
+    resp = client.post(
+        "/api/fields",
+        json={"farm_id": "600000000000000000000000", "name": "X"},
+        headers=auth_headers(token),
+    )
     assert resp.status_code == 404
 
 
@@ -100,9 +131,16 @@ def test_crop_crud(client):
     token = setup_user(client)
     farm_id = create_farm(client, token)
 
-    resp = client.post("/api/crops", json={
-        "crop_name": "Ayçiçeği", "farm_id": farm_id, "plant_date": "2026-04-01", "status": "Planlandı"
-    }, headers=auth_headers(token))
+    resp = client.post(
+        "/api/crops",
+        json={
+            "crop_name": "Ayçiçeği",
+            "farm_id": farm_id,
+            "plant_date": "2026-04-01",
+            "status": "Planlandı",
+        },
+        headers=auth_headers(token),
+    )
     assert resp.status_code == 201
     crop_id = resp.get_json()["crop_id"]
 
@@ -117,10 +155,18 @@ def test_crop_update(client):
     token = setup_user(client)
     farm_id = create_farm(client, token)
 
-    resp = client.post("/api/crops", json={"crop_name": "Ayçiçeği", "farm_id": farm_id}, headers=auth_headers(token))
+    resp = client.post(
+        "/api/crops",
+        json={"crop_name": "Ayçiçeği", "farm_id": farm_id},
+        headers=auth_headers(token),
+    )
     crop_id = resp.get_json()["crop_id"]
 
-    resp = client.patch(f"/api/crops/{crop_id}", json={"status": "Ekildi", "harvest_date": "2026-08-01"}, headers=auth_headers(token))
+    resp = client.patch(
+        f"/api/crops/{crop_id}",
+        json={"status": "Ekildi", "harvest_date": "2026-08-01"},
+        headers=auth_headers(token),
+    )
     assert resp.status_code == 200
     assert resp.get_json()["status"] == "Ekildi"
     assert resp.get_json()["harvest_date"] == "2026-08-01"
@@ -131,7 +177,11 @@ def test_crop_delete(client):
     token = setup_user(client)
     farm_id = create_farm(client, token)
 
-    resp = client.post("/api/crops", json={"crop_name": "Ayçiçeği", "farm_id": farm_id}, headers=auth_headers(token))
+    resp = client.post(
+        "/api/crops",
+        json={"crop_name": "Ayçiçeği", "farm_id": farm_id},
+        headers=auth_headers(token),
+    )
     crop_id = resp.get_json()["crop_id"]
 
     resp = client.delete(f"/api/crops/{crop_id}", headers=auth_headers(token))
@@ -143,7 +193,9 @@ def test_crop_delete(client):
 
 def test_crop_requires_name(client):
     token = setup_user(client)
-    resp = client.post("/api/crops", json={"farm_id": None}, headers=auth_headers(token))
+    resp = client.post(
+        "/api/crops", json={"farm_id": None}, headers=auth_headers(token)
+    )
     assert resp.status_code == 400
 
 
@@ -178,7 +230,11 @@ def test_device_update(client):
     data = register_device_and_token(client, token)
     device_id = data["device_id"]
 
-    resp = client.patch(f"/api/devices/{device_id}", json={"device_name": "Yeni Sensör", "status": "online"}, headers=auth_headers(token))
+    resp = client.patch(
+        f"/api/devices/{device_id}",
+        json={"device_name": "Yeni Sensör", "status": "online"},
+        headers=auth_headers(token),
+    )
     assert resp.status_code == 200
     assert resp.get_json()["device_name"] == "Yeni Sensör"
     assert resp.get_json()["status"] == "online"
@@ -200,7 +256,9 @@ def test_device_delete(client):
 def test_device_delete_not_found(client):
     """Var olmayan cihaz silme testi."""
     token = setup_user(client)
-    resp = client.delete("/api/devices/600000000000000000000000", headers=auth_headers(token))
+    resp = client.delete(
+        "/api/devices/600000000000000000000000", headers=auth_headers(token)
+    )
     assert resp.status_code == 404
 
 
@@ -214,7 +272,11 @@ def test_device_cannot_modify_other_user(client):
     register_user(client, email="other@test.com")
     token2 = login_and_token(client, email="other@test.com")
 
-    resp = client.patch(f"/api/devices/{device_id}", json={"device_name": "Hack"}, headers=auth_headers(token2))
+    resp = client.patch(
+        f"/api/devices/{device_id}",
+        json={"device_name": "Hack"},
+        headers=auth_headers(token2),
+    )
     assert resp.status_code == 404
 
     resp = client.delete(f"/api/devices/{device_id}", headers=auth_headers(token2))

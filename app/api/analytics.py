@@ -1,6 +1,7 @@
 """
 Analytics API Routes - Smart insights and dashboard data.
 """
+
 from flask import Blueprint, request, jsonify
 from app import limiter
 from app.analytics.intelligence import AnalyticsIntelligence

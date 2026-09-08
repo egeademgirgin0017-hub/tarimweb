@@ -1,4 +1,5 @@
 """Excel Export modulu."""
+
 from io import BytesIO
 from datetime import UTC, datetime, timedelta
 
@@ -51,22 +52,36 @@ def export_sensors_to_excel(user_id, days=30):
     ws.title = "Sensor Verileri"
 
     # Baslik
-    headers = ["Tarih", "Cihaz ID", "Sicaklik (°C)", "Nem (%)", "Toprak Nem (%)", "Isik"]
+    headers = [
+        "Tarih",
+        "Cihaz ID",
+        "Sicaklik (°C)",
+        "Nem (%)",
+        "Toprak Nem (%)",
+        "Isik",
+    ]
     for col, header in enumerate(headers, 1):
         ws.cell(row=1, column=col, value=header)
     _style_header(ws, 1, len(headers))
 
     # Veriler
     since = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=days)
-    readings = list(db.sensor_readings.find({
-        "metadata.user_id": user_id,
-        "timestamp": {"$gte": since}
-    }).sort("timestamp", -1))
+    readings = list(
+        db.sensor_readings.find(
+            {"metadata.user_id": user_id, "timestamp": {"$gte": since}}
+        ).sort("timestamp", -1)
+    )
 
     for row, r in enumerate(readings, 2):
         ts = r.get("timestamp")
-        ws.cell(row=row, column=1, value=ts.strftime("%d/%m/%Y %H:%M") if isinstance(ts, datetime) else "-")
-        ws.cell(row=row, column=2, value=r.get("metadata", {}).get("device_id", "-")[:12])
+        ws.cell(
+            row=row,
+            column=1,
+            value=ts.strftime("%d/%m/%Y %H:%M") if isinstance(ts, datetime) else "-",
+        )
+        ws.cell(
+            row=row, column=2, value=r.get("metadata", {}).get("device_id", "-")[:12]
+        )
         ws.cell(row=row, column=3, value=r.get("temperature"))
         ws.cell(row=row, column=4, value=r.get("humidity"))
         ws.cell(row=row, column=5, value=r.get("soil_moisture"))
@@ -100,7 +115,11 @@ def export_farms_to_excel(user_id):
         ws.cell(row=row, column=3, value=f.get("district", "-"))
         ws.cell(row=row, column=4, value=f.get("latitude"))
         ws.cell(row=row, column=5, value=f.get("longitude"))
-        ws.cell(row=row, column=6, value=ts.strftime("%d/%m/%Y") if isinstance(ts, datetime) else "-")
+        ws.cell(
+            row=row,
+            column=6,
+            value=ts.strftime("%d/%m/%Y") if isinstance(ts, datetime) else "-",
+        )
 
     _auto_width(ws)
 
@@ -129,8 +148,24 @@ def export_devices_to_excel(user_id):
         ws.cell(row=row, column=1, value=d.get("device_name", "-"))
         ws.cell(row=row, column=2, value=d.get("location", "-") or "-")
         ws.cell(row=row, column=3, value=d.get("status", "-"))
-        ws.cell(row=row, column=4, value=last_seen.strftime("%d/%m/%Y %H:%M") if isinstance(last_seen, datetime) else "-")
-        ws.cell(row=row, column=5, value=created_at.strftime("%d/%m/%Y") if isinstance(created_at, datetime) else "-")
+        ws.cell(
+            row=row,
+            column=4,
+            value=(
+                last_seen.strftime("%d/%m/%Y %H:%M")
+                if isinstance(last_seen, datetime)
+                else "-"
+            ),
+        )
+        ws.cell(
+            row=row,
+            column=5,
+            value=(
+                created_at.strftime("%d/%m/%Y")
+                if isinstance(created_at, datetime)
+                else "-"
+            ),
+        )
 
     _auto_width(ws)
 
@@ -187,7 +222,15 @@ def export_irrigation_to_excel(user_id):
         ws.cell(row=row, column=2, value=v.get("farm_name", "-") or "-")
         ws.cell(row=row, column=3, value=v.get("status", "-"))
         ws.cell(row=row, column=4, value=v.get("schedule", "-") or "-")
-        ws.cell(row=row, column=5, value=last_run.strftime("%d/%m/%Y %H:%M") if isinstance(last_run, datetime) else "-")
+        ws.cell(
+            row=row,
+            column=5,
+            value=(
+                last_run.strftime("%d/%m/%Y %H:%M")
+                if isinstance(last_run, datetime)
+                else "-"
+            ),
+        )
 
     _auto_width(ws)
 
@@ -204,21 +247,37 @@ def export_all_to_excel(user_id, days=30):
     # Sayfa 1: Sensor Verileri
     ws1 = wb.active
     ws1.title = "Sensor Verileri"
-    headers = ["Tarih", "Cihaz ID", "Sicaklik (°C)", "Nem (%)", "Toprak Nem (%)", "Isik"]
+    headers = [
+        "Tarih",
+        "Cihaz ID",
+        "Sicaklik (°C)",
+        "Nem (%)",
+        "Toprak Nem (%)",
+        "Isik",
+    ]
     for col, header in enumerate(headers, 1):
         ws1.cell(row=1, column=col, value=header)
     _style_header(ws1, 1, len(headers))
 
     since = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=days)
-    readings = list(db.sensor_readings.find({
-        "metadata.user_id": user_id,
-        "timestamp": {"$gte": since}
-    }).sort("timestamp", -1).limit(1000))
+    readings = list(
+        db.sensor_readings.find(
+            {"metadata.user_id": user_id, "timestamp": {"$gte": since}}
+        )
+        .sort("timestamp", -1)
+        .limit(1000)
+    )
 
     for row, r in enumerate(readings, 2):
         ts = r.get("timestamp")
-        ws1.cell(row=row, column=1, value=ts.strftime("%d/%m/%Y %H:%M") if isinstance(ts, datetime) else "-")
-        ws1.cell(row=row, column=2, value=r.get("metadata", {}).get("device_id", "-")[:12])
+        ws1.cell(
+            row=row,
+            column=1,
+            value=ts.strftime("%d/%m/%Y %H:%M") if isinstance(ts, datetime) else "-",
+        )
+        ws1.cell(
+            row=row, column=2, value=r.get("metadata", {}).get("device_id", "-")[:12]
+        )
         ws1.cell(row=row, column=3, value=r.get("temperature"))
         ws1.cell(row=row, column=4, value=r.get("humidity"))
         ws1.cell(row=row, column=5, value=r.get("soil_moisture"))
@@ -238,7 +297,15 @@ def export_all_to_excel(user_id, days=30):
         ws2.cell(row=row, column=1, value=d.get("device_name", "-"))
         ws2.cell(row=row, column=2, value=d.get("location", "-") or "-")
         ws2.cell(row=row, column=3, value=d.get("status", "-"))
-        ws2.cell(row=row, column=4, value=last_seen.strftime("%d/%m/%Y %H:%M") if isinstance(last_seen, datetime) else "-")
+        ws2.cell(
+            row=row,
+            column=4,
+            value=(
+                last_seen.strftime("%d/%m/%Y %H:%M")
+                if isinstance(last_seen, datetime)
+                else "-"
+            ),
+        )
     _auto_width(ws2)
 
     # Sayfa 3: Ciftlikler

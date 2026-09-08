@@ -15,7 +15,20 @@ import app as app_module  # noqa: E402
 
 flask_app = app_module.create_app()
 rules = sorted(str(r) for r in flask_app.url_map.iter_rules())
-keys = ["compare", "/map", "search", "sensors", "farms", "fields", "images", "weather", "export", "admin", "reports", "push"]
+keys = [
+    "compare",
+    "/map",
+    "search",
+    "sensors",
+    "farms",
+    "fields",
+    "images",
+    "weather",
+    "export",
+    "admin",
+    "reports",
+    "push",
+]
 for rule in rules:
     if any(k in rule for k in keys):
         print(rule)

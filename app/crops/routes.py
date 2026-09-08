@@ -56,7 +56,12 @@ def create_crop():
         "created_at": datetime.now(UTC).replace(tzinfo=None),
     }
     result = db.crops.insert_one(doc)
-    return jsonify({"message": "Ekim planı kaydedildi", "crop_id": str(result.inserted_id)}), 201
+    return (
+        jsonify(
+            {"message": "Ekim planı kaydedildi", "crop_id": str(result.inserted_id)}
+        ),
+        201,
+    )
 
 
 @crops_bp.route("", methods=["GET"])

@@ -1,4 +1,5 @@
 """E-posta bildirim sablonlari ve gonderimi."""
+
 import logging
 import os
 import smtplib
@@ -15,9 +16,11 @@ def _is_test_env():
     """pytest altinda veya TESTING=True app context icinde isek True."""
     try:
         import os as _os
+
         if _os.environ.get("PYTEST_RUNNING"):
             return True
         from flask import has_app_context, current_app
+
         if has_app_context() and current_app.config.get("TESTING"):
             return True
     except Exception:
@@ -125,9 +128,14 @@ def send_password_reset(to_email, user_name, reset_code):
     return _send_email(to_email, "TOPRAK - Sifre Sifirlama Kodu", html)
 
 
-def send_weekly_summary_email(to_email, user_name, farms=None,
-                              total_sensor_readings=0, active_alerts=0,
-                                                            irrigation_events=0):
+def send_weekly_summary_email(
+    to_email,
+    user_name,
+    farms=None,
+    total_sensor_readings=0,
+    active_alerts=0,
+    irrigation_events=0,
+):
     """Haftalik ozet e-postasi gonderir."""
     farm_rows = "".join(
         f"<tr><td style='padding:8px 12px;'>{f.get('name','')}</td>"

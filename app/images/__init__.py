@@ -3,6 +3,7 @@
 Tarla/parsel/cihaz fotoğraflarının GridFS üzerinde saklanmasını sağlar.
 İstek yükleme, listeleme ve bilgi alma uçlarını içerir.
 """
+
 import io
 from datetime import UTC, datetime
 
@@ -26,6 +27,7 @@ def _get_fs():
     if _fs is None:
         _fs = GridFS(db_instance.db)
     return _fs
+
 
 # Yükleme güvenliği: en fazla 10 MB, yalnızca görsel dosyalar
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -60,9 +62,14 @@ def upload_image():
     filename = file.filename
     ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
     if ext not in ALLOWED_EXTENSIONS:
-        return jsonify({
-            "error": "İzin verilen uzantılar: png, jpg, jpeg, webp, gif",
-        }), 400
+        return (
+            jsonify(
+                {
+                    "error": "İzin verilen uzantılar: png, jpg, jpeg, webp, gif",
+                }
+            ),
+            400,
+        )
 
     content_type = file.content_type or ""
     if not content_type.startswith(ALLOWED_MIME_PREFIX):
@@ -79,7 +86,12 @@ def upload_image():
         "uploaded_at": datetime.now(UTC).replace(tzinfo=None),
     }
 
-    file_id = _get_fs().put(io.BytesIO(payload), filename=filename, content_type=content_type, metadata=metadata)
+    file_id = _get_fs().put(
+        io.BytesIO(payload),
+        filename=filename,
+        content_type=content_type,
+        metadata=metadata,
+    )
     return jsonify({"message": "Görsel yüklendi", "image_id": str(file_id)}), 201
 
 
@@ -93,9 +105,12 @@ def list_images():
         limit = 50
 
     items = []
-    total = db_instance.db["fs.files"].count_documents({"metadata.user_id": request.user_id})
+    total = db_instance.db["fs.files"].count_documents(
+        {"metadata.user_id": request.user_id}
+    )
     for doc in (
-        _get_fs().find({"metadata.user_id": request.user_id})
+        _get_fs()
+        .find({"metadata.user_id": request.user_id})
         .sort("upload_date", -1)
         .limit(limit)
     ):

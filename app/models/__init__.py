@@ -1,4 +1,5 @@
 """MongoDB indexes and collection schemas."""
+
 import logging
 from app.database import db
 
@@ -12,6 +13,7 @@ def init_db_indexes():
     Bu fonksiyon idempotent'tir; modul seviyesindeki sozlugu bozmaz.
     """
     from app.models.indexes import init_db_indexes as _init_canonical
+
     return _init_canonical()
 
 
@@ -24,7 +26,7 @@ def get_index_stats():
             index_info = collection.index_information()
             stats[collection_name] = {
                 "index_count": len(index_info),
-                "indexes": list(index_info.keys())
+                "indexes": list(index_info.keys()),
             }
         except Exception as e:
             stats[collection_name] = {"error": str(e)}

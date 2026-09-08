@@ -3,6 +3,7 @@
 Admin, Excel export, PDF raporlar, CSV/JSON export, push notification ve
 e-posta şablonu modüllerinin kapsamını artırır.
 """
+
 from io import BytesIO
 
 from bson import ObjectId
@@ -22,6 +23,7 @@ def _make_user(client, email=None, role="user"):
     assert resp.status_code in (200, 201), resp.get_json()
     token = login_and_token(client, email=email)
     from app.database import db
+
     user = db.users.find_one({"email": email})
     if role != "user":
         db.users.update_one({"_id": user["_id"]}, {"$set": {"role": role}})
@@ -30,13 +32,17 @@ def _make_user(client, email=None, role="user"):
 
 
 def _make_farm(client, token):
-    resp = client.post("/api/farms", json={
-        "name": f"Tarla {uuid_suffix()}",
-        "city": "Konya",
-        "district": "Çumra",
-        "latitude": 37.57,
-        "longitude": 32.78,
-    }, headers=auth_headers(token))
+    resp = client.post(
+        "/api/farms",
+        json={
+            "name": f"Tarla {uuid_suffix()}",
+            "city": "Konya",
+            "district": "Çumra",
+            "latitude": 37.57,
+            "longitude": 32.78,
+        },
+        headers=auth_headers(token),
+    )
     assert resp.status_code in (200, 201), resp.get_json()
     return resp.get_json()
 
@@ -44,6 +50,7 @@ def _make_farm(client, token):
 # ---------------------------------------------------------------------------
 # Admin modülü
 # ---------------------------------------------------------------------------
+
 
 def test_admin_users_requires_admin(client):
     token, _ = _make_user(client)
@@ -109,8 +116,6 @@ def test_admin_update_role_unknown_user(client):
     assert resp.status_code == 404
 
 
-
-
 # ---------------------------------------------------------------------------
 # Excel export modülü
 # ---------------------------------------------------------------------------
@@ -140,9 +145,14 @@ def test_excel_farms_with_data(client):
 
 def test_excel_devices(client):
     token, _ = _make_user(client)
-    resp = client.post("/api/devices/register", json={
-        "device_name": "ExcelCihaz", "location": "Konya",
-    }, headers=auth_headers(token))
+    resp = client.post(
+        "/api/devices/register",
+        json={
+            "device_name": "ExcelCihaz",
+            "location": "Konya",
+        },
+        headers=auth_headers(token),
+    )
     assert resp.status_code in (200, 201)
     resp = client.get("/api/excel/devices", headers=auth_headers(token))
     _assert_xlsx(resp)
@@ -158,6 +168,7 @@ def test_excel_all_multi_sheet(client):
     token, _ = _make_user(client)
     _make_farm(client, token)
     from openpyxl import load_workbook
+
     resp = client.get("/api/excel/all?days=7", headers=auth_headers(token))
     _assert_xlsx(resp)
     wb = load_workbook(BytesIO(resp.data))
@@ -171,22 +182,28 @@ def test_excel_requires_auth(client):
         assert resp.status_code == 401
 
 
-
 # ---------------------------------------------------------------------------
 # CSV/JSON export modülü
 # ---------------------------------------------------------------------------
+
 
 def test_export_json_sensors(client):
     token, user = _make_user(client)
     from datetime import UTC, datetime
     from app.database import db
-    db.sensor_readings.insert_one({
-        "metadata": {"user_id": str(user["_id"]), "device_id": "dev1"},
-        "soil_moisture": 42, "temperature": 21.5, "humidity": 55,
-        "timestamp": datetime.now(UTC).replace(tzinfo=None),
-    })
-    resp = client.get("/api/export/data?format=json&type=sensors",
-                      headers=auth_headers(token))
+
+    db.sensor_readings.insert_one(
+        {
+            "metadata": {"user_id": str(user["_id"]), "device_id": "dev1"},
+            "soil_moisture": 42,
+            "temperature": 21.5,
+            "humidity": 55,
+            "timestamp": datetime.now(UTC).replace(tzinfo=None),
+        }
+    )
+    resp = client.get(
+        "/api/export/data?format=json&type=sensors", headers=auth_headers(token)
+    )
     assert resp.status_code == 200
     body = resp.get_json()
     # JSON export düz liste döndürür
@@ -198,8 +215,9 @@ def test_export_json_sensors(client):
 def test_export_csv_farms(client):
     token, _ = _make_user(client)
     _make_farm(client, token)
-    resp = client.get("/api/export/data?format=csv&type=farms",
-                      headers=auth_headers(token))
+    resp = client.get(
+        "/api/export/data?format=csv&type=farms", headers=auth_headers(token)
+    )
     assert resp.status_code == 200
     text = resp.data.decode("utf-8")
     assert len(text.splitlines()) >= 2  # başlık + en az bir satır
@@ -220,18 +238,27 @@ def test_export_requires_auth(client):
 # Push notification modülü
 # ---------------------------------------------------------------------------
 
+
 def test_push_subscribe_and_unsubscribe(client):
     token, _ = _make_user(client)
-    sub = {"endpoint": "https://fcm.googleapis.com/abc", "keys": {"p256dh": "k", "auth": "a"}}
-    resp = client.post("/api/push/subscribe",
-                       json={"subscription": sub}, headers=auth_headers(token))
+    sub = {
+        "endpoint": "https://fcm.googleapis.com/abc",
+        "keys": {"p256dh": "k", "auth": "a"},
+    }
+    resp = client.post(
+        "/api/push/subscribe", json={"subscription": sub}, headers=auth_headers(token)
+    )
     assert resp.status_code == 201
 
     from app.database import db
+
     assert db.push_subscriptions.count_documents({"endpoint": sub["endpoint"]}) == 1
 
-    resp = client.post("/api/push/unsubscribe",
-                       json={"endpoint": sub["endpoint"]}, headers=auth_headers(token))
+    resp = client.post(
+        "/api/push/unsubscribe",
+        json={"endpoint": sub["endpoint"]},
+        headers=auth_headers(token),
+    )
     assert resp.status_code == 200
     assert db.push_subscriptions.count_documents({"endpoint": sub["endpoint"]}) == 0
 
@@ -259,6 +286,7 @@ def test_push_vapid_key_endpoint(client):
 # E-posta şablon modülü (SMTP mock'lanır)
 # ---------------------------------------------------------------------------
 
+
 class _FakeSMTP:
     """smtplib.SMTP yerine geçen sahte sunucu."""
 
@@ -282,6 +310,7 @@ class _FakeSMTP:
 
 def test_email_welcome_send(client, monkeypatch):
     from app import email_templates as et
+
     monkeypatch.setattr(et.smtplib, "SMTP", _FakeSMTP)
     monkeypatch.setattr(et, "SMTP_USERNAME", "test_user")
     monkeypatch.setattr(et, "SMTP_PASSWORD", "test_pass")
@@ -298,6 +327,7 @@ def test_email_welcome_send(client, monkeypatch):
 
 def test_email_weekly_summary_send(client, monkeypatch):
     from app import email_templates as et
+
     monkeypatch.setattr(et.smtplib, "SMTP", _FakeSMTP)
     monkeypatch.setattr(et, "SMTP_USERNAME", "test_user")
     monkeypatch.setattr(et, "SMTP_PASSWORD", "test_pass")
@@ -311,6 +341,7 @@ def test_email_weekly_summary_send(client, monkeypatch):
 
 def test_email_test_endpoint(client, monkeypatch):
     from app import email_templates as et
+
     monkeypatch.setattr(et.smtplib, "SMTP", _FakeSMTP)
     monkeypatch.setattr(et, "SMTP_USERNAME", "test_user")
     monkeypatch.setattr(et, "SMTP_PASSWORD", "test_pass")
@@ -325,16 +356,22 @@ def test_email_test_endpoint(client, monkeypatch):
 def test_email_templates_have_html_structure():
     """Şablonlar TOPRAK marka içermeli ve tüm fonksiyonlar tanımlı olmalı."""
     from app import email_templates as et
+
     assert "TOPRAK" in et.EMAIL_FOOTER
-    for fn in ("send_welcome_email", "send_password_reset_email",
-               "send_weekly_summary_email", "send_alert_email",
-               "send_irrigation_notification"):
+    for fn in (
+        "send_welcome_email",
+        "send_password_reset_email",
+        "send_weekly_summary_email",
+        "send_alert_email",
+        "send_irrigation_notification",
+    ):
         assert callable(getattr(et, fn)), f"{fn} tanımsız"
 
 
 def test_email_fails_gracefully_without_smtp_config(monkeypatch):
     """SMTP yapılandırması yoksa sessizce False dönmeli."""
     from app import email_templates as et
+
     monkeypatch.setattr(et, "SMTP_USERNAME", "")
     monkeypatch.setattr(et, "SMTP_PASSWORD", "")
     assert et.send_welcome_email("a@b.com", "Test") is False
@@ -342,6 +379,7 @@ def test_email_fails_gracefully_without_smtp_config(monkeypatch):
 
 def test_email_alert_and_irrigation_templates(monkeypatch):
     from app import email_templates as et
+
     monkeypatch.setattr(et.smtplib, "SMTP", _FakeSMTP)
     monkeypatch.setattr(et, "SMTP_USERNAME", "test_user")
     monkeypatch.setattr(et, "SMTP_PASSWORD", "test_pass")
@@ -355,6 +393,7 @@ def test_email_alert_and_irrigation_templates(monkeypatch):
 
 def test_email_password_reset_template(monkeypatch):
     from app import email_templates as et
+
     monkeypatch.setattr(et.smtplib, "SMTP", _FakeSMTP)
     monkeypatch.setattr(et, "SMTP_USERNAME", "test_user")
     monkeypatch.setattr(et, "SMTP_PASSWORD", "test_pass")
@@ -362,7 +401,6 @@ def test_email_password_reset_template(monkeypatch):
 
     assert et.send_password_reset_email("a@b.com", "123456") is True
     assert len(_FakeSMTP.sent) == 1
-
 
 
 def test_push_test_notification(client, monkeypatch):
@@ -374,12 +412,18 @@ def test_push_test_notification(client, monkeypatch):
         sent["payload"] = payload
 
     from app.services import websocket
+
     monkeypatch.setattr(websocket, "broadcast_notification", fake_broadcast)
 
     token, user = _make_user(client)
-    resp = client.post("/api/push/test", json={
-        "title": "Selam", "message": "Deneme",
-    }, headers=auth_headers(token))
+    resp = client.post(
+        "/api/push/test",
+        json={
+            "title": "Selam",
+            "message": "Deneme",
+        },
+        headers=auth_headers(token),
+    )
     assert resp.status_code == 200
     assert sent["user_id"] == str(user["_id"])
     assert sent["payload"]["title"] == "Selam"
@@ -395,6 +439,7 @@ def test_push_requires_auth(client):
 # ---------------------------------------------------------------------------
 # PDF rapor modülü
 # ---------------------------------------------------------------------------
+
 
 def test_weekly_pdf_report(client):
     token, _ = _make_user(client)
@@ -416,22 +461,28 @@ def test_reports_require_auth(client):
     resp = client.get("/api/reports/weekly")
     assert resp.status_code == 401
 
+
 def test_admin_delete_user_cascades(client):
     token, admin = _make_user(client, role="admin")
     other_token, other = _make_user(client, email=f"d{uuid_suffix()}@ciftci.com")
     _make_farm(client, other_token)
 
-    resp = client.delete(f"/api/admin/users/{other['_id']}", headers=auth_headers(token))
+    resp = client.delete(
+        f"/api/admin/users/{other['_id']}", headers=auth_headers(token)
+    )
     assert resp.status_code == 200
 
     from app.database import db
+
     assert db.users.find_one({"_id": other["_id"]}) is None
     assert db.farms.count_documents({"user_id": str(other["_id"])}) == 0
 
 
 def test_admin_delete_self_forbidden(client):
     token, admin = _make_user(client, role="admin")
-    resp = client.delete(f"/api/admin/users/{admin['_id']}", headers=auth_headers(token))
+    resp = client.delete(
+        f"/api/admin/users/{admin['_id']}", headers=auth_headers(token)
+    )
     assert resp.status_code == 400
 
 

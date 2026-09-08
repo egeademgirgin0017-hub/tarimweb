@@ -3,6 +3,7 @@
 Testler ayrı bir MongoDB veritabanı (tarim_web_test) kullanır ve her
 test öncesi temizler. Ortam değişkenleri app import'undan önce ayarlanır.
 """
+
 import os
 import sys
 
@@ -39,7 +40,7 @@ _email_templates.SMTP_PASSWORD = ""
 
 # test_esp_workflow.py canlı sunucu gerektiren uçtan uca script'tir;
 # pytest tarafından test olarak toplanmamalıdır (elle çalıştırılır: python tests/test_esp_workflow.py)
-collect_ignore = ['test_esp_workflow.py']
+collect_ignore = ["test_esp_workflow.py"]
 
 
 @pytest.fixture()
@@ -51,6 +52,7 @@ def app():
     # Rate limit sayaçlarını sıfırla (testler arası paylasilan memory storage
     # birlikli IP limitini tuketip sonraki testleri 429'a dusurebilir)
     from app import limiter as _limiter
+
     _limiter.reset()
 
     # Test DB'sini temizle (drop_database çok daha hızlı)
@@ -69,18 +71,23 @@ def client(app):
 
 def register_user(client, email="test@ciftci.com"):
     """Yardımcı: eksiksiz bir kullanıcı kaydı."""
-    resp = client.post("/api/users/register", json={
-        "name": "Test Çiftçi",
-        "email": email,
-        "password": "12345678",
-        "city": "Konya",
-    })
+    resp = client.post(
+        "/api/users/register",
+        json={
+            "name": "Test Çiftçi",
+            "email": email,
+            "password": "12345678",
+            "city": "Konya",
+        },
+    )
     return resp
 
 
 def login_and_token(client, email="test@ciftci.com", password="12345678"):
     """Yardımcı: giriş yapar ve JWT token döndürür."""
-    resp = client.post("/api/authentication/login", json={"email": email, "password": password})
+    resp = client.post(
+        "/api/authentication/login", json={"email": email, "password": password}
+    )
     return resp.get_json()["token"]
 
 
@@ -91,10 +98,13 @@ def auth_headers(token):
 def register_device_and_token(client, token, **overrides):
     """Yardımcı: cihaz kaydeder ve device_token döndürür."""
     payload = {"device_name": "Test Sensör", "location": "Tarla 1", **overrides}
-    resp = client.post("/api/devices/register", json=payload, headers=auth_headers(token))
+    resp = client.post(
+        "/api/devices/register", json=payload, headers=auth_headers(token)
+    )
     return resp.get_json()
 
 
 def uuid_suffix():
     import uuid
+
     return uuid.uuid4().hex[:8]

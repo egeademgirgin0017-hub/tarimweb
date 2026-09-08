@@ -1,4 +1,5 @@
 """Analitik modülü. Dashboard ve raporlama için özet/hayat verisi uçları."""
+
 from datetime import UTC, datetime, timedelta
 
 from flask import Blueprint, jsonify, request
@@ -17,21 +18,32 @@ def summary():
     user_id = request.user_id
 
     farm_count = db.farms.count_documents({"user_id": user_id})
-    devices = list(db.devices.find({"user_id": user_id}, {"device_name": 1, "status": 1, "last_seen": 1, "_id": 1}))
+    devices = list(
+        db.devices.find(
+            {"user_id": user_id},
+            {"device_name": 1, "status": 1, "last_seen": 1, "_id": 1},
+        )
+    )
     device_count = len(devices)
     online_count = sum(1 for d in devices if d.get("status") == "online")
     offline_count = device_count - online_count
 
     crop_count = db.crops.count_documents({"user_id": user_id})
     valve_count = db.irrigation.count_documents({"user_id": user_id})
-    active_valves = db.irrigation.count_documents({"user_id": user_id, "status": "açık"})
+    active_valves = db.irrigation.count_documents(
+        {"user_id": user_id, "status": "açık"}
+    )
 
     reading_count = db.sensor_readings.count_documents({"metadata.user_id": user_id})
-    unread_notifications = db.notifications.count_documents({"user_id": user_id, "read": False})
+    unread_notifications = db.notifications.count_documents(
+        {"user_id": user_id, "read": False}
+    )
 
     # Son okuma özeti (tüm cihazların en son okuması)
     latest = list(
-        db.sensor_readings.find({"metadata.user_id": user_id}).sort("timestamp", -1).limit(1)
+        db.sensor_readings.find({"metadata.user_id": user_id})
+        .sort("timestamp", -1)
+        .limit(1)
     )
 
     last_reading = None
@@ -43,20 +55,29 @@ def summary():
         }
         last_reading["timestamp"] = r["timestamp"].isoformat() + "Z"
 
-    return jsonify({
-        "farms": farm_count,
-        "devices": {
-            "total": device_count,
-            "online": online_count,
-            "offline": offline_count,
-            "online_percent": round(online_count / device_count * 100, 1) if device_count else 0,
-        },
-        "crops": crop_count,
-        "valves": {"total": valve_count, "active": active_valves},
-        "sensor_readings": reading_count,
-        "unread_notifications": unread_notifications,
-        "last_reading": last_reading,
-    }), 200
+    return (
+        jsonify(
+            {
+                "farms": farm_count,
+                "devices": {
+                    "total": device_count,
+                    "online": online_count,
+                    "offline": offline_count,
+                    "online_percent": (
+                        round(online_count / device_count * 100, 1)
+                        if device_count
+                        else 0
+                    ),
+                },
+                "crops": crop_count,
+                "valves": {"total": valve_count, "active": active_valves},
+                "sensor_readings": reading_count,
+                "unread_notifications": unread_notifications,
+                "last_reading": last_reading,
+            }
+        ),
+        200,
+    )
 
 
 @analytics_bp.route("/readings", methods=["GET"])
@@ -89,11 +110,7 @@ def readings_trend():
     cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=hours)
     query["timestamp"] = {"$gte": cutoff}
 
-    readings = list(
-        db.sensor_readings.find(query)
-        .sort("timestamp", -1)
-        .limit(limit)
-    )
+    readings = list(db.sensor_readings.find(query).sort("timestamp", -1).limit(limit))
     readings.reverse()
 
     result = []
@@ -127,4 +144,9 @@ def crop_summary():
         {"$group": {"_id": "$status", "count": {"$sum": 1}}},
     ]
     rows = list(db.crops.aggregate(pipeline))
-    return jsonify({"distribution": {r["_id"] or "Belirtilmemiş": r["count"] for r in rows}}), 200
+    return (
+        jsonify(
+            {"distribution": {r["_id"] or "Belirtilmemiş": r["count"] for r in rows}}
+        ),
+        200,
+    )

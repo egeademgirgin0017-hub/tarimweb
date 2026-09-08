@@ -1,19 +1,22 @@
 """
 API Request/Response şemaları - OpenAPI dokümantasyonu için tip tanımları.
 """
+
 from dataclasses import dataclass, field
 from typing import Optional, List, Any
 from datetime import datetime
 
 
-def coerce_float(data: dict, key: str, default: Optional[float] = None) -> Optional[float]:
+def coerce_float(
+    data: dict, key: str, default: Optional[float] = None
+) -> Optional[float]:
     """Dictionary'den float değer al, geçersizse default döndür.
-    
+
     Args:
         data: Kaynak dictionary
         key: Aranan anahtar
         default: Geçersiz değer durumunda döndürülecek varsayılan değer
-        
+
     Returns:
         Float değer veya default
     """
@@ -28,11 +31,11 @@ def coerce_float(data: dict, key: str, default: Optional[float] = None) -> Optio
 
 def require_fields(data: dict, *fields: str) -> Optional[str]:
     """Zorunlu alanların kontrolü.
-    
+
     Args:
         data: Kontrol edilecek dictionary
         *fields: Zorunlu alan isimleri
-        
+
     Returns:
         Eksik alan adı veya None (tamamsa)
     """
@@ -45,6 +48,7 @@ def require_fields(data: dict, *fields: str) -> Optional[str]:
 @dataclass
 class ApiResponse:
     """Standart API yanıtı"""
+
     success: bool = True
     message: str = ""
     data: Optional[Any] = None
@@ -55,15 +59,16 @@ class ApiResponse:
 @dataclass
 class PaginationMeta:
     """Pagination meta verisi"""
+
     page: int = 1
     per_page: int = 20
     total: int = 0
     pages: int = 0
-    
+
     @property
     def has_next(self) -> bool:
         return self.page < self.pages
-    
+
     @property
     def has_prev(self) -> bool:
         return self.page > 1
@@ -72,6 +77,7 @@ class PaginationMeta:
 @dataclass
 class FarmSchema:
     """Çiftlik şeması"""
+
     id: str = ""
     name: str = ""
     city: str = ""
@@ -87,6 +93,7 @@ class FarmSchema:
 @dataclass
 class FieldSchema:
     """Tarla şeması"""
+
     id: str = ""
     name: str = ""
     farm_id: str = ""
@@ -100,6 +107,7 @@ class FieldSchema:
 @dataclass
 class CropSchema:
     """Ürün şeması"""
+
     id: str = ""
     name: str = ""
     category: str = ""
@@ -112,6 +120,7 @@ class CropSchema:
 @dataclass
 class DeviceSchema:
     """IoT cihaz şeması"""
+
     id: str = ""
     name: str = ""
     device_type: str = ""
@@ -126,6 +135,7 @@ class DeviceSchema:
 @dataclass
 class SensorReadingSchema:
     """Sensör okuma şeması"""
+
     id: str = ""
     device_id: str = ""
     sensor_type: str = ""
@@ -138,6 +148,7 @@ class SensorReadingSchema:
 @dataclass
 class WeatherDataSchema:
     """Hava durumu şeması"""
+
     temperature: float = 0.0
     feels_like: float = 0.0
     humidity: int = 0
@@ -153,6 +164,7 @@ class WeatherDataSchema:
 @dataclass
 class IrrigationScheduleSchema:
     """Sulama programı şeması"""
+
     id: str = ""
     field_id: str = ""
     farm_id: str = ""
@@ -166,6 +178,7 @@ class IrrigationScheduleSchema:
 @dataclass
 class NotificationSchema:
     """Bildirim şeması"""
+
     id: str = ""
     user_id: str = ""
     type: str = ""
@@ -179,6 +192,7 @@ class NotificationSchema:
 @dataclass
 class UserPreferencesSchema:
     """Kullanıcı tercihleri şeması"""
+
     user_id: str = ""
     language: str = "tr"
     units: str = "metric"

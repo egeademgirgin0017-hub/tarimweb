@@ -1,6 +1,7 @@
 """
 Anomaly Detector - Detect unusual patterns in sensor data and device behavior.
 """
+
 import logging
 import statistics
 from datetime import datetime, timedelta
@@ -13,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 class AnomalyDetector:
     """Detect anomalies in IoT sensor readings and device behavior."""
-    
+
     # Thresholds for common sensors
     THRESHOLDS = {
         "temperature": {"min": -20, "max": 60, "unit": "°C"},
@@ -23,7 +24,7 @@ class AnomalyDetector:
         "light": {"min": 0, "max": 100000, "unit": "lux"},
         "battery": {"min": 10, "max": 100, "unit": "%"},
     }
-    
+
     @classmethod
     def check_reading(cls, device_id: str, sensor_type: str, value: float) -> dict:
         """Check if a single reading is anomalous."""
@@ -35,16 +36,18 @@ class AnomalyDetector:
             "severity": "normal",
             "reason": None,
         }
-        
+
         # Check absolute thresholds
         threshold = cls.THRESHOLDS.get(sensor_type)
         if threshold:
             if value < threshold["min"] or value > threshold["max"]:
                 result["anomaly"] = True
                 result["severity"] = "critical"
-                result["reason"] = f"Value {value} outside range [{threshold['min']}, {threshold['max']}] {threshold['unit']}"
+                result["reason"] = (
+                    f"Value {value} outside range [{threshold['min']}, {threshold['max']}] {threshold['unit']}"
+                )
                 return result
-        
+
         # Check statistical anomalies (z-score based)
         stats = cls._get_sensor_stats(device_id, sensor_type, hours=24)
         if stats and stats["count"] >= 10:
@@ -55,14 +58,16 @@ class AnomalyDetector:
                 if z_score > 3:
                     result["anomaly"] = True
                     result["severity"] = "warning"
-                    result["reason"] = f"Statistical outlier (z-score: {z_score:.2f}, mean: {mean:.1f}, std: {std:.1f})"
+                    result["reason"] = (
+                        f"Statistical outlier (z-score: {z_score:.2f}, mean: {mean:.1f}, std: {std:.1f})"
+                    )
                 elif z_score > 2:
                     result["anomaly"] = True
                     result["severity"] = "info"
                     result["reason"] = f"Slightly unusual (z-score: {z_score:.2f})"
-        
+
         return result
-    
+
     @classmethod
     def check_batch(cls, device_id: str, readings: dict) -> list:
         """Check multiple readings at once."""
@@ -72,65 +77,72 @@ class AnomalyDetector:
             if result["anomaly"]:
                 anomalies.append(result)
         return anomalies
-    
+
     @classmethod
-    def _get_sensor_stats(cls, device_id: str, sensor_type: str, hours: int = 24) -> Optional[dict]:
+    def _get_sensor_stats(
+        cls, device_id: str, sensor_type: str, hours: int = 24
+    ) -> Optional[dict]:
         """Get statistical summary of recent sensor readings."""
         cutoff = datetime.utcnow() - timedelta(hours=hours)
-        
+
         pipeline = [
-            {"$match": {
-                "device_id": device_id,
-                "sensor_type": sensor_type,
-                "timestamp": {"$gte": cutoff}
-            }},
-            {"$group": {
-                "_id": None,
-                "values": {"$push": "$value"},
-                "count": {"$sum": 1},
-                "mean": {"$avg": "$value"},
-                "min": {"$min": "$value"},
-                "max": {"$max": "$value"},
-            }}
+            {
+                "$match": {
+                    "device_id": device_id,
+                    "sensor_type": sensor_type,
+                    "timestamp": {"$gte": cutoff},
+                }
+            },
+            {
+                "$group": {
+                    "_id": None,
+                    "values": {"$push": "$value"},
+                    "count": {"$sum": 1},
+                    "mean": {"$avg": "$value"},
+                    "min": {"$min": "$value"},
+                    "max": {"$max": "$value"},
+                }
+            },
         ]
-        
+
         result = list(db.sensor_readings.aggregate(pipeline))
         if not result:
             return None
-        
+
         stats = result[0]
         if stats["count"] < 2:
             return {"count": stats["count"], "mean": stats["mean"], "std": 0}
-        
+
         # Calculate standard deviation
         try:
             stats["std"] = statistics.stdev(stats["values"])
         except statistics.StatisticsError:
             stats["std"] = 0
-        
+
         del stats["values"]  # Remove raw values from result
         del stats["_id"]
         return stats
-    
+
     @classmethod
     def get_anomaly_summary(cls, device_id: str, hours: int = 24) -> dict:
         """Get a summary of all anomalies for a device in a time period."""
         cutoff = datetime.utcnow() - timedelta(hours=hours)
-        
-        anomalies = list(db.anomalies.find({
-            "device_id": device_id,
-            "timestamp": {"$gte": cutoff}
-        }).sort("timestamp", -1))
-        
+
+        anomalies = list(
+            db.anomalies.find(
+                {"device_id": device_id, "timestamp": {"$gte": cutoff}}
+            ).sort("timestamp", -1)
+        )
+
         by_severity = {}
         by_sensor = {}
         for a in anomalies:
             sev = a.get("severity", "unknown")
             by_severity[sev] = by_severity.get(sev, 0) + 1
-            
+
             sensor = a.get("sensor_type", "unknown")
             by_sensor[sensor] = by_sensor.get(sensor, 0) + 1
-        
+
         return {
             "device_id": device_id,
             "period_hours": hours,
@@ -139,10 +151,11 @@ class AnomalyDetector:
             "by_sensor": by_sensor,
             "recent": anomalies[:5],
         }
-    
+
     @classmethod
-    def record_anomaly(cls, device_id: str, sensor_type: str, value: float,
-                      severity: str, reason: str) -> dict:
+    def record_anomaly(
+        cls, device_id: str, sensor_type: str, value: float, severity: str, reason: str
+    ) -> dict:
         """Record a detected anomaly."""
         anomaly = {
             "device_id": device_id,
@@ -153,8 +166,10 @@ class AnomalyDetector:
             "timestamp": datetime.utcnow(),
         }
         db.anomalies.insert_one(anomaly)
-        
+
         if severity == "critical":
-            logger.warning(f"CRITICAL anomaly: {device_id}/{sensor_type} = {value} ({reason})")
-        
+            logger.warning(
+                f"CRITICAL anomaly: {device_id}/{sensor_type} = {value} ({reason})"
+            )
+
         return anomaly

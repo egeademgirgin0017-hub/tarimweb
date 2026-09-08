@@ -1,5 +1,7 @@
 """TOPRAK PWA ikonlarını üretir (saf Python, PIL gerektirmez)."""
+
 import struct, zlib, os
+
 
 def make_png(path, size):
     """Basit yeşil degradeli ikon + içte beyaz yaprak benzeri desen."""
@@ -33,6 +35,7 @@ def make_png(path, size):
     with open(path, "wb") as f:
         f.write(png)
     print(f"OK: {path} ({size}x{size})")
+
 
 base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # proje koku
 os.makedirs(os.path.join(base, "mobile", "icons"), exist_ok=True)

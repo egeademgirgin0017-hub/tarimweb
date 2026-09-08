@@ -1,4 +1,5 @@
 """Kullanıcı ve kimlik doğrulama uçlarının testleri."""
+
 import io
 
 from tests.conftest import auth_headers, login_and_token, register_user
@@ -23,23 +24,43 @@ def test_index_redirects_to_login_page(client):
 def test_register_validation(client):
     """Kısa şifre ve geçersiz e-posta reddedilmeli."""
     # 7 karakterlik şifre → 400
-    resp = client.post("/api/users/register", json={
-        "name": "Ali", "email": "kisa@sifre.com", "password": "1234567",
-    })
+    resp = client.post(
+        "/api/users/register",
+        json={
+            "name": "Ali",
+            "email": "kisa@sifre.com",
+            "password": "1234567",
+        },
+    )
     assert resp.status_code == 400
     # Geçersiz e-posta → 400
-    resp = client.post("/api/users/register", json={
-        "name": "Ali", "email": "gecersiz-eposta", "password": "12345678",
-    })
+    resp = client.post(
+        "/api/users/register",
+        json={
+            "name": "Ali",
+            "email": "gecersiz-eposta",
+            "password": "12345678",
+        },
+    )
     assert resp.status_code == 400
     # Büyük harfli e-posta normalize edilir → aynı email ile ikinci kayıt 409
-    r1 = client.post("/api/users/register", json={
-        "name": "Ali", "email": "Buyuk@Ciftci.COM", "password": "12345678",
-    })
+    r1 = client.post(
+        "/api/users/register",
+        json={
+            "name": "Ali",
+            "email": "Buyuk@Ciftci.COM",
+            "password": "12345678",
+        },
+    )
     assert r1.status_code == 201
-    r2 = client.post("/api/users/register", json={
-        "name": "Veli", "email": "buyuk@ciftci.com", "password": "12345678",
-    })
+    r2 = client.post(
+        "/api/users/register",
+        json={
+            "name": "Veli",
+            "email": "buyuk@ciftci.com",
+            "password": "12345678",
+        },
+    )
     assert r2.status_code == 409
 
 
@@ -82,11 +103,17 @@ def test_register_and_login(client):
     assert resp.status_code == 409
 
     # Wrong password
-    resp = client.post("/api/authentication/login", json={"email": "test@ciftci.com", "password": "wrong"})
+    resp = client.post(
+        "/api/authentication/login",
+        json={"email": "test@ciftci.com", "password": "wrong"},
+    )
     assert resp.status_code == 401
 
     # Correct login
-    resp = client.post("/api/authentication/login", json={"email": "test@ciftci.com", "password": "12345678"})
+    resp = client.post(
+        "/api/authentication/login",
+        json={"email": "test@ciftci.com", "password": "12345678"},
+    )
     assert resp.status_code == 200
     assert resp.get_json()["token"]
 
@@ -104,20 +131,32 @@ def test_forgot_password_and_reset(client):
 
     if code:
         # Yanlış kod reddedilir
-        bad = client.post("/api/authentication/reset", json={
-            "email": "test@ciftci.com", "code": "000000", "password": "yenisifre99"
-        })
+        bad = client.post(
+            "/api/authentication/reset",
+            json={
+                "email": "test@ciftci.com",
+                "code": "000000",
+                "password": "yenisifre99",
+            },
+        )
         assert bad.status_code == 400
 
-        good = client.post("/api/authentication/reset", json={
-            "email": "test@ciftci.com", "code": code, "password": "yenisifre99"
-        })
+        good = client.post(
+            "/api/authentication/reset",
+            json={"email": "test@ciftci.com", "code": code, "password": "yenisifre99"},
+        )
         assert good.status_code == 200
 
         # Eski şifreyle giriş başarısız, yeni şifreyle başarılı
-        old = client.post("/api/authentication/login", json={"email": "test@ciftci.com", "password": "12345678"})
+        old = client.post(
+            "/api/authentication/login",
+            json={"email": "test@ciftci.com", "password": "12345678"},
+        )
         assert old.status_code == 401
-        new = client.post("/api/authentication/login", json={"email": "test@ciftci.com", "password": "yenisifre99"})
+        new = client.post(
+            "/api/authentication/login",
+            json={"email": "test@ciftci.com", "password": "yenisifre99"},
+        )
         assert new.status_code == 200
 
 
@@ -129,6 +168,7 @@ def test_me_requires_auth(client):
 def test_me_and_update(client):
     register_user(client)
     from tests.conftest import login_and_token, auth_headers
+
     token = login_and_token(client)
     resp = client.get("/api/users/me", headers=auth_headers(token))
     assert resp.status_code == 200
@@ -136,7 +176,11 @@ def test_me_and_update(client):
     assert body["name"] == "Test Çiftçi"
     assert body["settings"]["alert_soil_low"] is True
 
-    resp = client.patch("/api/users/me", json={"name": "Yeni İsim", "settings": {"alert_soil_low": False}}, headers=auth_headers(token))
+    resp = client.patch(
+        "/api/users/me",
+        json={"name": "Yeni İsim", "settings": {"alert_soil_low": False}},
+        headers=auth_headers(token),
+    )
     assert resp.status_code == 200
     assert resp.get_json()["name"] == "Yeni İsim"
     assert resp.get_json()["settings"]["alert_soil_low"] is False

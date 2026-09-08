@@ -8,6 +8,7 @@ Ne yapar?
 
 Kullanım:  python scripts/publish_link.py
 """
+
 import os
 import subprocess
 import sys
@@ -45,18 +46,24 @@ def start_ngrok() -> None:
     """ngrok'u .env ayarlarına göre başlatır."""
     if os.name == "nt":
         # Eski ngrok süreçlerini temizle (port çakışmasını önler)
-        subprocess.run(["taskkill", "/f", "/im", "ngrok.exe"],
-                       capture_output=True)
+        subprocess.run(["taskkill", "/f", "/im", "ngrok.exe"], capture_output=True)
     domain = os.getenv("NGROK_DOMAIN", "").strip()
     # Hedef adres .env'deki NGROK_LOCAL_PORT ya da varsayilan 127.0.0.1:8090.
     # 'localhost' kullanMA: IPv6'ya (::1) cozulur, Docker backend gibi
     # baska bir dinleyiciye dusebilir. IPv4 adresi ile dogru surece baglanir.
     local_addr = os.getenv("NGROK_LOCAL_PORT", "").strip() or "127.0.0.1:8090"
-    cmd = ["ngrok", "http", local_addr, "--log=stdout",
-           "--response-header-add=ngrok-skip-browser-warning:1"]
+    cmd = [
+        "ngrok",
+        "http",
+        local_addr,
+        "--log=stdout",
+        "--response-header-add=ngrok-skip-browser-warning:1",
+    ]
     if domain:
         cmd.append(f"--domain={domain}")
-    print(f"  ngrok baslatiliyor{' (sabit domain: ' + domain + ')' if domain else ''}...")
+    print(
+        f"  ngrok baslatiliyor{' (sabit domain: ' + domain + ')' if domain else ''}..."
+    )
     subprocess.Popen(
         cmd,
         stdout=subprocess.DEVNULL,
@@ -94,6 +101,7 @@ def write_link_files(url: str) -> None:
     qr_ok, qr_admin_ok = False, False
     try:
         import qrcode  # pip install "qrcode[pil]"
+
         img = qrcode.make(url)
         img.save(QR_PNG)
         qr_ok = True
@@ -148,10 +156,12 @@ def send_telegram(url: str) -> None:
     if not token or not chat_id:
         return
     try:
-        text = (f"🌱 TOPRAK canli link hazır!\n\n{url}\n\n"
-                f"📱 Mobil: {url}/mobile\n"
-                f"🛡️ Admin: {url}/admin/login\n"
-                f"(PC acik kaldikca gecerli)")
+        text = (
+            f"🌱 TOPRAK canli link hazır!\n\n{url}\n\n"
+            f"📱 Mobil: {url}/mobile\n"
+            f"🛡️ Admin: {url}/admin/login\n"
+            f"(PC acik kaldikca gecerli)"
+        )
         requests.get(
             f"https://api.telegram.org/bot{token}/sendMessage",
             params={"chat_id": chat_id, "text": text},

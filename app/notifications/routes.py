@@ -13,8 +13,7 @@ def subscribe():
     data = request.get_json()
 
     result = PushService.register_subscription(
-        user_id=str(user["_id"]),
-        subscription=data.get("subscription", {})
+        user_id=str(user["_id"]), subscription=data.get("subscription", {})
     )
 
     return jsonify(result)
@@ -37,8 +36,7 @@ def get_notifications():
     limit = request.args.get("limit", 50, type=int)
 
     notifications = PushService.get_user_notifications(
-        user_id=str(user["_id"]),
-        limit=limit
+        user_id=str(user["_id"]), limit=limit
     )
 
     return jsonify(notifications)
@@ -71,7 +69,7 @@ def send_notification():
     result = PushService.send_notification(
         user_id=str(user["_id"]),
         template_name=data.get("template"),
-        data=data.get("data", {})
+        data=data.get("data", {}),
     )
 
     return jsonify(result)

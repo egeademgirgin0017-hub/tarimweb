@@ -1,5 +1,12 @@
 import os
-from flask import Flask, render_template, send_from_directory, redirect, request, jsonify
+from flask import (
+    Flask,
+    render_template,
+    send_from_directory,
+    redirect,
+    request,
+    jsonify,
+)
 from flask_cors import CORS
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -35,6 +42,7 @@ def create_app():
 
     # Merkezi logging + günlük rotasyon
     from app.core.logging import init_logging
+
     init_logging(
         log_dir=app.config.get("LOG_DIR", "logs"),
         level=app.config.get("LOG_LEVEL", "INFO"),
@@ -65,39 +73,45 @@ def create_app():
 
     # Initialize cache service
     from app.services.cache import cache
+
     cache.init_app(app)
 
     # Initialize monitoring service
 
     from app.services.monitoring import metrics
+
     metrics.init_app(app)
-
-
 
     # Swagger / API Docs UI (flasgger). init_app sırasında hatırlatma:
     # testlerde flasgger import zorunluluğu olmamalı; hata loglanır.
     try:
         from app.api.spec import init_swagger
+
         init_swagger(app)
     except Exception as _exc:  # pragma: no cover - non-critical
         app.logger.warning("Swagger init atlandı: %s", _exc)
 
     # Initialize MongoDB connection
     from app.database import db_instance
+
     db_instance.init_app(app)
 
     # Initialize WebSocket (SocketIO) - gerçek zamanlı veri akışı
     from app.services.websocket import init_socketio
+
     init_socketio(app)
 
     # App start time for uptime tracking
     import time as _time
+
     app_start_time = _time.time()
 
     @app.before_request
     def force_https():
-        if (app.config.get("FORCE_HTTPS")
-                and request.headers.get("X-Forwarded-Proto", request.scheme) == "http"):
+        if (
+            app.config.get("FORCE_HTTPS")
+            and request.headers.get("X-Forwarded-Proto", request.scheme) == "http"
+        ):
             url = request.url.replace("http://", "https://", 1)
             return redirect(url, code=301)
         return None
@@ -185,6 +199,7 @@ def create_app():
 
     # Zorunlu üretim env değişkenleri doğrulamasi.
     from app.core.config import validate_config
+
     warnings = validate_config()
     for warning in warnings:
         app.logger.warning("Yapilandirma uyarisi: %s", warning)
@@ -196,6 +211,7 @@ def create_app():
     try:
         from app.models import init_db_indexes
         from app.database import db_instance as _db_inst
+
         _db_name = getattr(_db_inst, "db", None)
         _db_name = getattr(_db_name, "name", None) or Config.MONGO_DB_NAME
         if _db_name not in _initialized_index_dbs:
@@ -206,12 +222,14 @@ def create_app():
         app.logger.warning("MongoDB indeksleri olusturulamadi: %s", exc)
 
     from app.core.errors import register_error_handlers
+
     register_error_handlers(app)
 
     # Zamanlanmis gorevler
     if Config.SCHEDULER_ENABLED and not app.config.get("TESTING"):
         try:
             from app.services.scheduler import start_scheduler
+
             start_scheduler(app)
         except Exception as exc:
             app.logger.warning("Zamanlayici baslatilamadi: %s", exc)
@@ -223,16 +241,16 @@ def create_app():
         import time
         from app.services.monitoring import HealthChecker
         from app.services.cache import cache
-        
+
         detailed = HealthChecker.full_check()
-        
+
         # Cache durumu
         cache_status = "healthy" if cache._enabled else "disabled"
         detailed["cache"] = {"status": cache_status}
-        
+
         # Uptime
         detailed["uptime_seconds"] = round(time.time() - app_start_time, 2)
-        
+
         return jsonify(detailed)
 
     @app.route("/health")
@@ -259,12 +277,14 @@ def create_app():
 
         ws_ready = _socketio.server is not None
 
-        return jsonify({
-            "status": overall,
-            "mongo": mongo_status,
-            "redis": redis_status,
-            "websocket": ws_ready,
-        })
+        return jsonify(
+            {
+                "status": overall,
+                "mongo": mongo_status,
+                "redis": redis_status,
+                "websocket": ws_ready,
+            }
+        )
 
     @app.route("/")
     def index():
@@ -328,10 +348,14 @@ def create_app():
 
     @app.route("/manifest.json")
     def pwa_manifest():
-        return send_from_directory(MOBILE_DIR, "manifest.json", mimetype="application/manifest+json")
+        return send_from_directory(
+            MOBILE_DIR, "manifest.json", mimetype="application/manifest+json"
+        )
 
     @app.route("/sw.js")
     def service_worker():
-        return send_from_directory(MOBILE_DIR, "sw.js", mimetype="application/javascript")
+        return send_from_directory(
+            MOBILE_DIR, "sw.js", mimetype="application/javascript"
+        )
 
     return app

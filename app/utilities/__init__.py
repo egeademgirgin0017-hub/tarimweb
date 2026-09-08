@@ -3,6 +3,7 @@
 MongoDB dokümanlarını JSON serileştirilebilir hale getirir, ObjectId
 dönüşümlerini merkezileştirir ve tekrar eden küçük işlemleri toplar.
 """
+
 from datetime import datetime
 
 from bson import ObjectId

@@ -56,12 +56,18 @@ def send_sensor_data():
 
     db.devices.update_one(
         {"_id": device["_id"]},
-        {"$set": {"status": "online", "last_seen": datetime.now(UTC).replace(tzinfo=None)}}
+        {
+            "$set": {
+                "status": "online",
+                "last_seen": datetime.now(UTC).replace(tzinfo=None),
+            }
+        },
     )
 
     # WebSocket ile canlı veri gönder
     try:
         from app.services.websocket import broadcast_sensor_data
+
         broadcast_sensor_data(device["user_id"], str(device["_id"]), reading)
     except Exception as exc:
         # WebSocket yayını başarısız olsa da veri kaydedilmiş olur;
@@ -70,6 +76,7 @@ def send_sensor_data():
 
     # Kullanıcı ayarlarındaki eşikleri değerlendir, bildirim üret
     from app.services.notifications import evaluate_reading
+
     evaluate_reading(device["user_id"], str(device["_id"]), device.get("farm_id"), data)
 
     return jsonify({"message": "Veri kaydedildi"}), 201
@@ -113,26 +120,39 @@ def simulate_sensor_data():
     now = datetime.now(UTC).replace(tzinfo=None)
     docs = []
     for i in range(count):
-        soil = max(0, min(100, round(DEMO_BASE["soil_moisture"] + random.uniform(-8, 8), 1)))
-        humidity = max(0, min(100, round(DEMO_BASE["humidity"] + random.uniform(-5, 5), 1)))
-        temperature = max(-40, min(60, round(DEMO_BASE["temperature"] + random.uniform(-2, 2), 1)))
+        soil = max(
+            0, min(100, round(DEMO_BASE["soil_moisture"] + random.uniform(-8, 8), 1))
+        )
+        humidity = max(
+            0, min(100, round(DEMO_BASE["humidity"] + random.uniform(-5, 5), 1))
+        )
+        temperature = max(
+            -40, min(60, round(DEMO_BASE["temperature"] + random.uniform(-2, 2), 1))
+        )
         light = max(0, min(100000, round(DEMO_BASE["light"] + random.uniform(-80, 80))))
-        docs.append({
-            "timestamp": now - timedelta(minutes=(count - 1 - i) * 10),
-            "metadata": {
-                "device_id": str(device["_id"]),
-                "user_id": device["user_id"],
-            },
-            "temperature": temperature,
-            "humidity": humidity,
-            "soil_moisture": soil,
-            "light": light,
-        })
+        docs.append(
+            {
+                "timestamp": now - timedelta(minutes=(count - 1 - i) * 10),
+                "metadata": {
+                    "device_id": str(device["_id"]),
+                    "user_id": device["user_id"],
+                },
+                "temperature": temperature,
+                "humidity": humidity,
+                "soil_moisture": soil,
+                "light": light,
+            }
+        )
 
     db.sensor_readings.insert_many(docs)
     db.devices.update_one(
         {"_id": device["_id"]},
-        {"$set": {"status": "online", "last_seen": datetime.now(UTC).replace(tzinfo=None)}}
+        {
+            "$set": {
+                "status": "online",
+                "last_seen": datetime.now(UTC).replace(tzinfo=None),
+            }
+        },
     )
 
     return jsonify({"message": "Sahte ölçümler kaydedildi", "count": count}), 201
@@ -152,8 +172,7 @@ def get_sensor_data(device_id):
     limit = max(1, min(limit, 200))
 
     readings = list(
-        db.sensor_readings
-        .find({"metadata.device_id": device_id})
+        db.sensor_readings.find({"metadata.device_id": device_id})
         .sort("timestamp", -1)
         .limit(limit)
     )

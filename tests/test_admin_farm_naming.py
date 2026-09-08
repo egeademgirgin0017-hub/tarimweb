@@ -7,6 +7,7 @@ Akış:
 3. Kullanıcı isim vererek tarlayı sahiplenir → PATCH /api/farms/<id> {name}
 4. Başka kullanıcı sahiplenilmiş tarlaya erişemez
 """
+
 from tests.conftest import register_user, login_and_token, auth_headers
 
 ADMIN_EMAIL = "admin@test.com"
@@ -16,6 +17,7 @@ ADMIN_PASSWORD = "admin1234"
 def _admin_token(client):
     register_user(client, email=ADMIN_EMAIL)
     from app.database import db
+
     db.users.update_one({"email": ADMIN_EMAIL}, {"$set": {"role": "admin"}})
     return login_and_token(client, email=ADMIN_EMAIL, password="12345678")
 
@@ -30,7 +32,11 @@ def test_admin_create_farm_with_name(client):
     admin = _admin_token(client)
     h = auth_headers(admin)
 
-    resp = client.post("/api/admin/farms", json={"name": "Kuzey Tarla", "city": "Konya", "district": "Selçuklu"}, headers=h)
+    resp = client.post(
+        "/api/admin/farms",
+        json={"name": "Kuzey Tarla", "city": "Konya", "district": "Selçuklu"},
+        headers=h,
+    )
     assert resp.status_code == 201
     body = resp.get_json()
     assert body["farm_id"]
@@ -46,14 +52,20 @@ def test_admin_create_farm_with_name(client):
 def test_admin_create_farm_requires_city(client):
     """İl verilmeden tarla eklenemez."""
     admin = _admin_token(client)
-    resp = client.post("/api/admin/farms", json={"name": "X"}, headers=auth_headers(admin))
+    resp = client.post(
+        "/api/admin/farms", json={"name": "X"}, headers=auth_headers(admin)
+    )
     assert resp.status_code == 400
 
 
 def test_admin_create_farm_requires_admin(client):
     """Normal kullanıcı admin farm endpoint'lerine erişemez."""
     user = _user_token(client, email="normal@test.com")
-    resp = client.post("/api/admin/farms", json={"name": "H", "city": "Konya"}, headers=auth_headers(user))
+    resp = client.post(
+        "/api/admin/farms",
+        json={"name": "H", "city": "Konya"},
+        headers=auth_headers(user),
+    )
     assert resp.status_code == 403
     resp2 = client.get("/api/admin/farms", headers=auth_headers(user))
     assert resp2.status_code == 403
@@ -65,7 +77,11 @@ def test_admin_create_farm_in_pool_and_user_claims_by_naming(client):
     user = _user_token(client, email="ciftci2@test.com")
 
     # Admin havuza tarla ekler (isim yok)
-    resp = client.post("/api/admin/farms", json={"city": "Konya", "district": "Karatay"}, headers=auth_headers(admin))
+    resp = client.post(
+        "/api/admin/farms",
+        json={"city": "Konya", "district": "Karatay"},
+        headers=auth_headers(admin),
+    )
     assert resp.status_code == 201
     farm_id = resp.get_json()["farm_id"]
 
@@ -78,7 +94,11 @@ def test_admin_create_farm_in_pool_and_user_claims_by_naming(client):
     assert mine[0]["owned"] is False
 
     # Kullanıcı isim vererek sahiplenir
-    patch = client.patch(f"/api/farms/{farm_id}", json={"name": "Benim Tarlam"}, headers=auth_headers(user))
+    patch = client.patch(
+        f"/api/farms/{farm_id}",
+        json={"name": "Benim Tarlam"},
+        headers=auth_headers(user),
+    )
     assert patch.status_code == 200
     patched = patch.get_json()
     assert patched["name"] == "Benim Tarlam"
@@ -86,7 +106,9 @@ def test_admin_create_farm_in_pool_and_user_claims_by_naming(client):
 
     # Artık sahipli — başka kullanıcı güncelleyemez
     other = _user_token(client, email="diger@test.com")
-    patch2 = client.patch(f"/api/farms/{farm_id}", json={"name": "Çalma"}, headers=auth_headers(other))
+    patch2 = client.patch(
+        f"/api/farms/{farm_id}", json={"name": "Çalma"}, headers=auth_headers(other)
+    )
     assert patch2.status_code == 404
 
     # Admin listesinde sahibi görünsün
@@ -102,13 +124,17 @@ def test_pool_farm_naming_requires_name(client):
     admin = _admin_token(client)
     user = _user_token(client, email="ciftci3@test.com")
 
-    resp = client.post("/api/admin/farms", json={"city": "Konya"}, headers=auth_headers(admin))
+    resp = client.post(
+        "/api/admin/farms", json={"city": "Konya"}, headers=auth_headers(admin)
+    )
     farm_id = resp.get_json()["farm_id"]
 
     patch = client.patch(f"/api/farms/{farm_id}", json={}, headers=auth_headers(user))
     assert patch.status_code == 400
 
-    patch2 = client.patch(f"/api/farms/{farm_id}", json={"name": "   "}, headers=auth_headers(user))
+    patch2 = client.patch(
+        f"/api/farms/{farm_id}", json={"name": "   "}, headers=auth_headers(user)
+    )
     assert patch2.status_code == 400
 
 
@@ -118,16 +144,29 @@ def test_admin_farm_with_device_binds_device(client):
     h = auth_headers(admin)
 
     # Cihaz kaydet
-    dev = client.post("/api/admin/devices/register", json={
-        "device_id": "ESP-FARM-TEST-1", "device_name": "Test Sensör", "city": "Konya", "district": "Meram",
-    }, headers=h)
+    dev = client.post(
+        "/api/admin/devices/register",
+        json={
+            "device_id": "ESP-FARM-TEST-1",
+            "device_name": "Test Sensör",
+            "city": "Konya",
+            "district": "Meram",
+        },
+        headers=h,
+    )
     assert dev.status_code == 201
     device_db_id = dev.get_json()["device_id"]
 
     # Cihazlı tarla ekle
-    resp = client.post("/api/admin/farms", json={
-        "name": "Cihazlı Tarla", "city": "Konya", "device_id": device_db_id,
-    }, headers=h)
+    resp = client.post(
+        "/api/admin/farms",
+        json={
+            "name": "Cihazlı Tarla",
+            "city": "Konya",
+            "device_id": device_db_id,
+        },
+        headers=h,
+    )
     assert resp.status_code == 201
     farm_id = resp.get_json()["farm_id"]
 
@@ -137,9 +176,15 @@ def test_admin_farm_with_device_binds_device(client):
     assert target["device_name"] == "Test Sensör"
 
     # Cihaz tekrar başka tarlaya bağlanamaz
-    resp2 = client.post("/api/admin/farms", json={
-        "name": "İkinci Tarla", "city": "Konya", "device_id": device_db_id,
-    }, headers=h)
+    resp2 = client.post(
+        "/api/admin/farms",
+        json={
+            "name": "İkinci Tarla",
+            "city": "Konya",
+            "device_id": device_db_id,
+        },
+        headers=h,
+    )
     assert resp2.status_code == 409
 
 
@@ -148,28 +193,48 @@ def test_admin_delete_farm_unbinds_device(client):
     admin = _admin_token(client)
     h = auth_headers(admin)
 
-    dev = client.post("/api/admin/devices/register", json={
-        "device_id": "ESP-DEL-1", "device_name": "Del Sensör", "city": "Konya",
-    }, headers=h)
+    dev = client.post(
+        "/api/admin/devices/register",
+        json={
+            "device_id": "ESP-DEL-1",
+            "device_name": "Del Sensör",
+            "city": "Konya",
+        },
+        headers=h,
+    )
     device_db_id = dev.get_json()["device_id"]
 
-    resp = client.post("/api/admin/farms", json={
-        "name": "Silinecek", "city": "Konya", "device_id": device_db_id,
-    }, headers=h)
+    resp = client.post(
+        "/api/admin/farms",
+        json={
+            "name": "Silinecek",
+            "city": "Konya",
+            "device_id": device_db_id,
+        },
+        headers=h,
+    )
     farm_id = resp.get_json()["farm_id"]
 
     d = client.delete(f"/api/admin/farms/{farm_id}", headers=h)
     assert d.status_code == 200
 
     # Cihaz tekrar bağlanabilir olmalı (farm_id boşaldı)
-    resp2 = client.post("/api/admin/farms", json={
-        "name": "Yeni Tarla", "city": "Konya", "device_id": device_db_id,
-    }, headers=h)
+    resp2 = client.post(
+        "/api/admin/farms",
+        json={
+            "name": "Yeni Tarla",
+            "city": "Konya",
+            "device_id": device_db_id,
+        },
+        headers=h,
+    )
     assert resp2.status_code == 201
 
 
 def test_admin_delete_farm_requires_admin(client):
     """Normal kullanıcı tarla silemez (admin endpoint)."""
     user = _user_token(client, email="ciftci4@test.com")
-    resp = client.delete("/api/admin/farms/600000000000000000000000", headers=auth_headers(user))
+    resp = client.delete(
+        "/api/admin/farms/600000000000000000000000", headers=auth_headers(user)
+    )
     assert resp.status_code == 403

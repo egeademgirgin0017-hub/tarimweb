@@ -2,6 +2,7 @@
 TOPRAK - Push Notification Routes (Optimized)
 Push notification abonelik ve gönderme endpoint'leri.
 """
+
 from flask import Blueprint, request, jsonify, g, current_app
 from bson import ObjectId
 from datetime import datetime, UTC
@@ -25,24 +26,22 @@ def subscribe():
     data = request.get_json(silent=True) or {}
     if isinstance(data.get("subscription"), dict):
         data = data["subscription"]
-    
+
     if not data or not data.get("endpoint"):
         return jsonify({"error": "endpoint gerekli"}), 400
-    
+
     subscription = {
         "user_id": ObjectId(user["_id"]),
         "endpoint": data["endpoint"],
         "keys": data.get("keys", {}),
         "created_at": datetime.now(UTC).replace(tzinfo=None),
     }
-    
+
     # Varsa güncelle, yoksa ekle
     db.push_subscriptions.update_one(
-        {"endpoint": data["endpoint"]},
-        {"$set": subscription},
-        upsert=True
+        {"endpoint": data["endpoint"]}, {"$set": subscription}, upsert=True
     )
-    
+
     return jsonify({"message": "Abonelik oluşturuldu"}), 201
 
 
@@ -53,15 +52,14 @@ def unsubscribe():
     """Push notification aboneliğini iptal et."""
     user = g.current_user
     data = request.get_json()
-    
+
     if not data or not data.get("endpoint"):
         return jsonify({"error": "endpoint gerekli"}), 400
-    
-    db.push_subscriptions.delete_one({
-        "user_id": ObjectId(user["_id"]),
-        "endpoint": data["endpoint"]
-    })
-    
+
+    db.push_subscriptions.delete_one(
+        {"user_id": ObjectId(user["_id"]), "endpoint": data["endpoint"]}
+    )
+
     return jsonify({"message": "Abonelik iptal edildi"})
 
 
@@ -93,11 +91,14 @@ def send_test_push():
     }
     try:
         from app.services.websocket import broadcast_notification
+
         broadcast_notification(str(user["_id"]), notification)
     except Exception:
         current_app.logger.exception("Test bildirimi gonderilemedi")
 
-    return jsonify({"message": "Test bildirimi gonderildi", "notification": notification})
+    return jsonify(
+        {"message": "Test bildirimi gonderildi", "notification": notification}
+    )
 
 
 @push_bp.route("/send", methods=["POST"])
@@ -107,37 +108,37 @@ def send_push():
     """Push notification gönder (admin/test için)."""
     user = g.current_user
     data = request.get_json()
-    
+
     if not data or not data.get("title") or not data.get("body"):
         return jsonify({"error": "title ve body gerekli"}), 400
-    
+
     # Kullanıcının aboneliklerini bul
-    subscriptions = list(db.push_subscriptions.find({
-        "user_id": ObjectId(user["_id"])
-    }))
-    
+    subscriptions = list(db.push_subscriptions.find({"user_id": ObjectId(user["_id"])}))
+
     if not subscriptions:
         return jsonify({"error": "Abonelik bulunamadı"}), 404
-    
+
     # Push gönder
     sent_count = 0
     for sub in subscriptions:
         try:
             from pywebpush import webpush, WebPushException
-            
+
             webpush(
                 subscription_info={
                     "endpoint": sub["endpoint"],
-                    "keys": sub.get("keys", {})
+                    "keys": sub.get("keys", {}),
                 },
                 data=data.get("body"),
                 vapid_private_key=current_app.config.get("VAPID_PRIVATE_KEY", ""),
                 vapid_claims={
-                    "sub": current_app.config.get("VAPID_SUBJECT", "mailto:info@toprak.example")
-                }
+                    "sub": current_app.config.get(
+                        "VAPID_SUBJECT", "mailto:info@toprak.example"
+                    )
+                },
             )
             sent_count += 1
         except Exception as e:
             current_app.logger.error("Push gönderme hatası: %s", str(e))
-    
+
     return jsonify({"message": f"{sent_count} bildirim gönderildi"})

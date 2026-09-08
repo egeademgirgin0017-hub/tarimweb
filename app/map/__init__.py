@@ -3,6 +3,7 @@
 Tarla ve cihaz konumlarini harita uzerinde gostermek icin
 koordinat verilerini dondurur.
 """
+
 import re
 import unicodedata
 
@@ -33,44 +34,54 @@ def map_data():
     sehirler = list(db.sehirler.find())
     sehir_markers = []
     for s in sehirler:
-        sehir_markers.append({
-            "type": "city",
-            "id": str(s["_id"]),
-            "name": s.get("name", ""),
-            "latitude": s.get("latitude"),
-            "longitude": s.get("longitude"),
-            "district": s.get("district", "Merkez"),
-        })
+        sehir_markers.append(
+            {
+                "type": "city",
+                "id": str(s["_id"]),
+                "name": s.get("name", ""),
+                "latitude": s.get("latitude"),
+                "longitude": s.get("longitude"),
+                "district": s.get("district", "Merkez"),
+            }
+        )
         # İlçeler (koordinatlı olanlar)
         for ilce in s.get("ilceler", []):
             if ilce.get("latitude") is None or ilce.get("longitude") is None:
                 continue
-            sehir_markers.append({
-                "type": "district",
-                "id": str(s["_id"]),
-                "name": s.get("name", ""),
-                "latitude": ilce.get("latitude"),
-                "longitude": ilce.get("longitude"),
-                "district": ilce.get("name", ""),
-            })
+            sehir_markers.append(
+                {
+                    "type": "district",
+                    "id": str(s["_id"]),
+                    "name": s.get("name", ""),
+                    "latitude": ilce.get("latitude"),
+                    "longitude": ilce.get("longitude"),
+                    "district": ilce.get("name", ""),
+                }
+            )
 
     # Tarlalar (koordinatli olanlar)
-    farms = list(db.farms.find({
-        "user_id": user_id,
-        "latitude": {"$ne": None},
-        "longitude": {"$ne": None},
-    }))
+    farms = list(
+        db.farms.find(
+            {
+                "user_id": user_id,
+                "latitude": {"$ne": None},
+                "longitude": {"$ne": None},
+            }
+        )
+    )
     farm_markers = []
     for f in farms:
-        farm_markers.append({
-            "type": "farm",
-            "id": str(f["_id"]),
-            "name": f.get("name", ""),
-            "latitude": f.get("latitude"),
-            "longitude": f.get("longitude"),
-            "city": f.get("city"),
-            "district": f.get("district"),
-        })
+        farm_markers.append(
+            {
+                "type": "farm",
+                "id": str(f["_id"]),
+                "name": f.get("name", ""),
+                "latitude": f.get("latitude"),
+                "longitude": f.get("longitude"),
+                "city": f.get("city"),
+                "district": f.get("district"),
+            }
+        )
 
     # Cihazlar (tarlaya bagli olanlar)
     devices = list(db.devices.find({"user_id": user_id}))
@@ -93,42 +104,58 @@ def map_data():
                         lat, lon = s.get("latitude"), s.get("longitude")
                         break
                     for ilce in s.get("ilceler", []):
-                        if _norm_name(ilce.get("name")) == _norm(loc) and ilce.get("latitude") is not None:
+                        if (
+                            _norm_name(ilce.get("name")) == _norm(loc)
+                            and ilce.get("latitude") is not None
+                        ):
                             lat, lon = ilce.get("latitude"), ilce.get("longitude")
                             break
                     if lat is not None:
                         break
         if lat is None or lon is None:
             continue
-        device_markers.append({
-            "type": "device",
-            "id": str(d["_id"]),
-            "name": d.get("device_name", ""),
-            "latitude": lat,
-            "longitude": lon,
-            "status": d.get("status"),
-            "farm_id": d.get("farm_id"),
-        })
+        device_markers.append(
+            {
+                "type": "device",
+                "id": str(d["_id"]),
+                "name": d.get("device_name", ""),
+                "latitude": lat,
+                "longitude": lon,
+                "status": d.get("status"),
+                "farm_id": d.get("farm_id"),
+            }
+        )
 
-    return jsonify({
-        "cities": sehir_markers,
-        "farms": farm_markers,
-        "devices": device_markers,
-        "count": len(sehir_markers) + len(farm_markers) + len(device_markers),
-    }), 200
+    return (
+        jsonify(
+            {
+                "cities": sehir_markers,
+                "farms": farm_markers,
+                "devices": device_markers,
+                "count": len(sehir_markers) + len(farm_markers) + len(device_markers),
+            }
+        ),
+        200,
+    )
 
 
 @map_bp.route("/regions", methods=["GET"])
 @user_auth_required
 def regions():
     """Il/ilce secme listeleri (hafif)."""
-    sehirler = list(db.sehirler.find({}, {"name": 1, "ilceler.name": 1}).sort("name", 1))
+    sehirler = list(
+        db.sehirler.find({}, {"name": 1, "ilceler.name": 1}).sort("name", 1)
+    )
     data = []
     for s in sehirler:
-        data.append({
-            "il": s.get("name", ""),
-            "ilceler": sorted([i.get("name", "") for i in s.get("ilceler", []) if i.get("name")]),
-        })
+        data.append(
+            {
+                "il": s.get("name", ""),
+                "ilceler": sorted(
+                    [i.get("name", "") for i in s.get("ilceler", []) if i.get("name")]
+                ),
+            }
+        )
     return jsonify({"regions": data}), 200
 
 
@@ -138,6 +165,7 @@ def farm_detail(farm_id):
     """Tek bir tarlanin harita detayini dondur."""
     from bson import ObjectId
     from bson.errors import InvalidId
+
     try:
         oid = ObjectId(farm_id)
     except (TypeError, ValueError, InvalidId):
@@ -150,21 +178,28 @@ def farm_detail(farm_id):
     devices = list(db.devices.find({"farm_id": farm_id, "user_id": request.user_id}))
     device_list = []
     for d in devices:
-        device_list.append({
-            "id": str(d["_id"]),
-            "name": d.get("device_name", ""),
-            "status": d.get("status"),
-            "last_seen": d.get("last_seen"),
-        })
+        device_list.append(
+            {
+                "id": str(d["_id"]),
+                "name": d.get("device_name", ""),
+                "status": d.get("status"),
+                "last_seen": d.get("last_seen"),
+            }
+        )
 
-    return jsonify({
-        "farm": {
-            "id": str(farm["_id"]),
-            "name": farm.get("name"),
-            "latitude": farm.get("latitude"),
-            "longitude": farm.get("longitude"),
-            "city": farm.get("city"),
-            "district": farm.get("district"),
-        },
-        "devices": device_list,
-    }), 200
+    return (
+        jsonify(
+            {
+                "farm": {
+                    "id": str(farm["_id"]),
+                    "name": farm.get("name"),
+                    "latitude": farm.get("latitude"),
+                    "longitude": farm.get("longitude"),
+                    "city": farm.get("city"),
+                    "district": farm.get("district"),
+                },
+                "devices": device_list,
+            }
+        ),
+        200,
+    )

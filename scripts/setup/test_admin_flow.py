@@ -1,4 +1,5 @@
 import os
+
 os.chdir(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 import requests
@@ -8,7 +9,14 @@ creds = {"email": "egeademgirgin0017@gmail.com", "password": "admin123"}
 
 r = requests.post(LOGIN, json=creds)
 print("login_status:", r.status_code)
-print("login_body keys:", list(r.json().keys()) if r.headers.get("content-type", "").startswith("application/json") else r.text[:100])
+print(
+    "login_body keys:",
+    (
+        list(r.json().keys())
+        if r.headers.get("content-type", "").startswith("application/json")
+        else r.text[:100]
+    ),
+)
 
 tok = r.json().get("token", "")
 print("token_len:", len(tok))

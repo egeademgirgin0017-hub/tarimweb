@@ -3,6 +3,7 @@
 Bir tarlanın altındaki parselleri yönetir: parsellerin adı, büyüklüğü,
 ilişkili ürün ve konum bilgisi tutulur.
 """
+
 from datetime import UTC, datetime
 
 from flask import Blueprint, jsonify, request
@@ -62,7 +63,10 @@ def create_field():
         "created_at": datetime.now(UTC).replace(tzinfo=None),
     }
     result = db.fields.insert_one(doc)
-    return jsonify({"message": "Parsel oluşturuldu", "field_id": str(result.inserted_id)}), 201
+    return (
+        jsonify({"message": "Parsel oluşturuldu", "field_id": str(result.inserted_id)}),
+        201,
+    )
 
 
 @fields_bp.route("", methods=["GET"])
@@ -82,7 +86,9 @@ def list_fields():
 @user_auth_required
 def get_field(field_id):
     oid = parse_object_id(field_id)
-    field = db.fields.find_one({"_id": oid, "user_id": request.user_id}) if oid else None
+    field = (
+        db.fields.find_one({"_id": oid, "user_id": request.user_id}) if oid else None
+    )
     if not field:
         return jsonify({"error": "Parsel bulunamadı"}), 404
     return jsonify(_as_json(field)), 200
@@ -92,7 +98,9 @@ def get_field(field_id):
 @user_auth_required
 def update_field(field_id):
     oid = parse_object_id(field_id)
-    field = db.fields.find_one({"_id": oid, "user_id": request.user_id}) if oid else None
+    field = (
+        db.fields.find_one({"_id": oid, "user_id": request.user_id}) if oid else None
+    )
     if not field:
         return jsonify({"error": "Parsel bulunamadı"}), 404
 
@@ -125,7 +133,9 @@ def update_field(field_id):
 @user_auth_required
 def delete_field(field_id):
     oid = parse_object_id(field_id)
-    result = db.fields.delete_one({"_id": oid, "user_id": request.user_id}) if oid else None
+    result = (
+        db.fields.delete_one({"_id": oid, "user_id": request.user_id}) if oid else None
+    )
     if not result or result.deleted_count == 0:
         return jsonify({"error": "Parsel bulunamadı"}), 404
     return jsonify({"message": "Parsel silindi"}), 200

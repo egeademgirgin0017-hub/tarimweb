@@ -25,10 +25,12 @@ def detailed_health():
 @admin_required
 def get_metrics():
     """Get application metrics (admin only)."""
-    return jsonify({
-        "application": metrics.get_metrics(),
-        "system": metrics.get_system_metrics(),
-    })
+    return jsonify(
+        {
+            "application": metrics.get_metrics(),
+            "system": metrics.get_system_metrics(),
+        }
+    )
 
 
 @monitoring_bp.route("/cache/stats", methods=["GET"])
@@ -38,14 +40,16 @@ def cache_stats():
     if cache.redis_client:
         try:
             info = cache.redis_client.info()
-            return jsonify({
-                "status": "connected",
-                "used_memory": info.get("used_memory_human", "unknown"),
-                "connected_clients": info.get("connected_clients", 0),
-                "total_commands_processed": info.get("total_commands_processed", 0),
-                "keyspace_hits": info.get("keyspace_hits", 0),
-                "keyspace_misses": info.get("keyspace_misses", 0),
-            })
+            return jsonify(
+                {
+                    "status": "connected",
+                    "used_memory": info.get("used_memory_human", "unknown"),
+                    "connected_clients": info.get("connected_clients", 0),
+                    "total_commands_processed": info.get("total_commands_processed", 0),
+                    "keyspace_hits": info.get("keyspace_hits", 0),
+                    "keyspace_misses": info.get("keyspace_misses", 0),
+                }
+            )
         except Exception as e:
             return jsonify({"status": "error", "error": str(e)}), 500
     return jsonify({"status": "disconnected"}), 503

@@ -3,6 +3,7 @@
 Tüm endpoint'lerin detaylı tanımlamalarını içerir.
 Swagger UI ile otomatik dokümantasyon oluşturulur.
 """
+
 from flasgger import Swagger
 
 
@@ -32,18 +33,15 @@ Bearer token kullanılmaktadır. Login endpoint'inden alınan token
         "contact": {
             "name": "TOPRAK Destek",
             "email": "destek@toprak.example",
-            "url": "https://toprak.example"
+            "url": "https://toprak.example",
         },
-        "license": {
-            "name": "MIT",
-            "url": "https://opensource.org/licenses/MIT"
-        },
+        "license": {"name": "MIT", "url": "https://opensource.org/licenses/MIT"},
         "securityDefinitions": {
             "bearerAuth": {
                 "type": "apiKey",
                 "name": "Authorization",
                 "in": "header",
-                "description": "JWT token. Örnek: Bearer eyJhbGciOiJIUzI1NiIs..."
+                "description": "JWT token. Örnek: Bearer eyJhbGciOiJIUzI1NiIs...",
             }
         },
         "security": [{"bearerAuth": []}],
@@ -57,9 +55,9 @@ Bearer token kullanılmaktadır. Login endpoint'inden alınan token
         ],
         "static_url_path": "/flasgger_static",
         "swagger_ui": True,
-        "specs_route": "/api/docs/"
+        "specs_route": "/api/docs/",
     }
-    
+
     Swagger(app)
 
 
@@ -68,25 +66,17 @@ API_SPEC = {
     "info": {
         "title": "Tarım Platformu API",
         "version": "2.0.0",
-        "description": "Akıllı tarım platformu REST API dokümantasyonu"
+        "description": "Akıllı tarım platformu REST API dokümantasyonu",
     },
     "servers": [
         {"url": "/", "description": "Mevcut sunucu"},
         {"url": "http://localhost:8000", "description": "Development"},
-        {"url": "https://api.toprak.example", "description": "Production"}
+        {"url": "https://api.toprak.example", "description": "Production"},
     ],
     "components": {
         "securitySchemes": {
-            "bearerAuth": {
-                "type": "http",
-                "scheme": "bearer",
-                "bearerFormat": "JWT"
-            },
-            "deviceToken": {
-                "type": "apiKey",
-                "in": "header",
-                "name": "device-token"
-            }
+            "bearerAuth": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+            "deviceToken": {"type": "apiKey", "in": "header", "name": "device-token"},
         }
     },
     "paths": {
@@ -102,20 +92,31 @@ API_SPEC = {
                                 "type": "object",
                                 "required": ["name", "email", "password"],
                                 "properties": {
-                                    "name": {"type": "string", "example": "Ahmet Yılmaz"},
-                                    "email": {"type": "string", "format": "email", "example": "ahmet@example.com"},
-                                    "password": {"type": "string", "minLength": 8, "example": "gucluSifre123"},
-                                    "city": {"type": "string", "example": "Konya"}
-                                }
+                                    "name": {
+                                        "type": "string",
+                                        "example": "Ahmet Yılmaz",
+                                    },
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email",
+                                        "example": "ahmet@example.com",
+                                    },
+                                    "password": {
+                                        "type": "string",
+                                        "minLength": 8,
+                                        "example": "gucluSifre123",
+                                    },
+                                    "city": {"type": "string", "example": "Konya"},
+                                },
                             }
                         }
-                    }
+                    },
                 },
                 "responses": {
                     "201": {"description": "Kullanıcı oluşturuldu"},
                     "400": {"description": "Geçersiz girdi"},
-                    "409": {"description": "Email zaten kayıtlı"}
-                }
+                    "409": {"description": "Email zaten kayıtlı"},
+                },
             }
         },
         "/api/users/me": {
@@ -125,8 +126,8 @@ API_SPEC = {
                 "security": [{"bearerAuth": []}],
                 "responses": {
                     "200": {"description": "Kullanıcı bilgileri"},
-                    "401": {"description": "Yetkisiz erişim"}
-                }
+                    "401": {"description": "Yetkisiz erişim"},
+                },
             },
             "patch": {
                 "summary": "Kullanıcı bilgilerini güncelle",
@@ -145,20 +146,22 @@ API_SPEC = {
                                         "properties": {
                                             "alert_soil_low": {"type": "boolean"},
                                             "alert_device_offline": {"type": "boolean"},
-                                            "alert_irrigation_done": {"type": "boolean"},
-                                            "weekly_email": {"type": "boolean"}
-                                        }
-                                    }
-                                }
+                                            "alert_irrigation_done": {
+                                                "type": "boolean"
+                                            },
+                                            "weekly_email": {"type": "boolean"},
+                                        },
+                                    },
+                                },
                             }
                         }
                     }
                 },
                 "responses": {
                     "200": {"description": "Güncellendi"},
-                    "401": {"description": "Yetkisiz erişim"}
-                }
-            }
+                    "401": {"description": "Yetkisiz erişim"},
+                },
+            },
         },
         "/api/devices": {
             "get": {
@@ -166,14 +169,22 @@ API_SPEC = {
                 "tags": ["Cihazlar"],
                 "security": [{"bearerAuth": []}],
                 "parameters": [
-                    {"name": "page", "in": "query", "schema": {"type": "integer", "default": 1}},
-                    {"name": "per_page", "in": "query", "schema": {"type": "integer", "default": 20}},
-                    {"name": "type", "in": "query", "schema": {"type": "string"}}
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {"type": "integer", "default": 1},
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {"type": "integer", "default": 20},
+                    },
+                    {"name": "type", "in": "query", "schema": {"type": "string"}},
                 ],
                 "responses": {
                     "200": {"description": "Cihaz listesi"},
-                    "401": {"description": "Yetkisiz erişim"}
-                }
+                    "401": {"description": "Yetkisiz erişim"},
+                },
             },
             "post": {
                 "summary": "Yeni cihaz kaydet",
@@ -186,26 +197,38 @@ API_SPEC = {
                                 "type": "object",
                                 "required": ["name", "device_type"],
                                 "properties": {
-                                    "name": {"type": "string", "example": "Bahçe Sensörü 1"},
-                                    "device_type": {"type": "string", "example": "esp32-s3"},
+                                    "name": {
+                                        "type": "string",
+                                        "example": "Bahçe Sensörü 1",
+                                    },
+                                    "device_type": {
+                                        "type": "string",
+                                        "example": "esp32-s3",
+                                    },
                                     "field_id": {"type": "string"},
                                     "location": {
                                         "type": "object",
                                         "properties": {
-                                            "lat": {"type": "number", "format": "float"},
-                                            "lng": {"type": "number", "format": "float"}
-                                        }
-                                    }
-                                }
+                                            "lat": {
+                                                "type": "number",
+                                                "format": "float",
+                                            },
+                                            "lng": {
+                                                "type": "number",
+                                                "format": "float",
+                                            },
+                                        },
+                                    },
+                                },
                             }
                         }
                     }
                 },
                 "responses": {
                     "201": {"description": "Cihaz oluşturuldu"},
-                    "400": {"description": "Geçersiz girdi"}
-                }
-            }
+                    "400": {"description": "Geçersiz girdi"},
+                },
+            },
         },
         "/api/sensors/data": {
             "get": {
@@ -213,16 +236,40 @@ API_SPEC = {
                 "tags": ["Sensörler"],
                 "security": [{"bearerAuth": []}],
                 "parameters": [
-                    {"name": "device_id", "in": "query", "schema": {"type": "string"}, "required": True},
-                    {"name": "sensor_type", "in": "query", "schema": {"type": "string"}},
-                    {"name": "start_date", "in": "query", "schema": {"type": "string", "format": "date-time"}},
-                    {"name": "end_date", "in": "query", "schema": {"type": "string", "format": "date-time"}},
-                    {"name": "aggregate", "in": "query", "schema": {"type": "string", "enum": ["avg", "min", "max", "sum"]}}
+                    {
+                        "name": "device_id",
+                        "in": "query",
+                        "schema": {"type": "string"},
+                        "required": True,
+                    },
+                    {
+                        "name": "sensor_type",
+                        "in": "query",
+                        "schema": {"type": "string"},
+                    },
+                    {
+                        "name": "start_date",
+                        "in": "query",
+                        "schema": {"type": "string", "format": "date-time"},
+                    },
+                    {
+                        "name": "end_date",
+                        "in": "query",
+                        "schema": {"type": "string", "format": "date-time"},
+                    },
+                    {
+                        "name": "aggregate",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": ["avg", "min", "max", "sum"],
+                        },
+                    },
                 ],
                 "responses": {
                     "200": {"description": "Sensör verileri"},
-                    "401": {"description": "Yetkisiz erişim"}
-                }
+                    "401": {"description": "Yetkisiz erişim"},
+                },
             },
             "post": {
                 "summary": "Yeni sensör verisi gönder (IoT)",
@@ -241,29 +288,38 @@ API_SPEC = {
                                         "items": {
                                             "type": "object",
                                             "properties": {
-                                                "type": {"type": "string", "example": "soil_moisture"},
-                                                "value": {"type": "number", "example": 45.2},
-                                                "unit": {"type": "string", "example": "%"}
-                                            }
-                                        }
-                                    }
-                                }
+                                                "type": {
+                                                    "type": "string",
+                                                    "example": "soil_moisture",
+                                                },
+                                                "value": {
+                                                    "type": "number",
+                                                    "example": 45.2,
+                                                },
+                                                "unit": {
+                                                    "type": "string",
+                                                    "example": "%",
+                                                },
+                                            },
+                                        },
+                                    },
+                                },
                             }
                         }
                     }
                 },
                 "responses": {
                     "201": {"description": "Veri kaydedildi"},
-                    "400": {"description": "Geçersiz girdi"}
-                }
-            }
+                    "400": {"description": "Geçersiz girdi"},
+                },
+            },
         },
         "/api/irrigation/schedule": {
             "get": {
                 "summary": "Sulama programlarını listele",
                 "tags": ["Sulama"],
                 "security": [{"bearerAuth": []}],
-                "responses": {"200": {"description": "Program listesi"}}
+                "responses": {"200": {"description": "Program listesi"}},
             },
             "post": {
                 "summary": "Yeni sulama programı oluştur",
@@ -277,18 +333,25 @@ API_SPEC = {
                                 "required": ["field_id", "start_time", "duration"],
                                 "properties": {
                                     "field_id": {"type": "string"},
-                                    "start_time": {"type": "string", "format": "date-time"},
-                                    "duration": {"type": "integer", "description": "Dakika cinsinden süre"},
-                                    "repeat": {"type": "string", "enum": ["once", "daily", "weekly"]}
-                                }
+                                    "start_time": {
+                                        "type": "string",
+                                        "format": "date-time",
+                                    },
+                                    "duration": {
+                                        "type": "integer",
+                                        "description": "Dakika cinsinden süre",
+                                    },
+                                    "repeat": {
+                                        "type": "string",
+                                        "enum": ["once", "daily", "weekly"],
+                                    },
+                                },
                             }
                         }
                     }
                 },
-                "responses": {
-                    "201": {"description": "Program oluşturuldu"}
-                }
-            }
+                "responses": {"201": {"description": "Program oluşturuldu"}},
+            },
         },
         "/api/weather/current": {
             "get": {
@@ -296,10 +359,20 @@ API_SPEC = {
                 "tags": ["Hava Durumu"],
                 "security": [{"bearerAuth": []}],
                 "parameters": [
-                    {"name": "lat", "in": "query", "schema": {"type": "number"}, "required": True},
-                    {"name": "lon", "in": "query", "schema": {"type": "number"}, "required": True}
+                    {
+                        "name": "lat",
+                        "in": "query",
+                        "schema": {"type": "number"},
+                        "required": True,
+                    },
+                    {
+                        "name": "lon",
+                        "in": "query",
+                        "schema": {"type": "number"},
+                        "required": True,
+                    },
                 ],
-                "responses": {"200": {"description": "Hava durumu verisi"}}
+                "responses": {"200": {"description": "Hava durumu verisi"}},
             }
         },
         "/api/weather/forecast": {
@@ -308,10 +381,20 @@ API_SPEC = {
                 "tags": ["Hava Durumu"],
                 "security": [{"bearerAuth": []}],
                 "parameters": [
-                    {"name": "lat", "in": "query", "schema": {"type": "number"}, "required": True},
-                    {"name": "lon", "in": "query", "schema": {"type": "number"}, "required": True}
+                    {
+                        "name": "lat",
+                        "in": "query",
+                        "schema": {"type": "number"},
+                        "required": True,
+                    },
+                    {
+                        "name": "lon",
+                        "in": "query",
+                        "schema": {"type": "number"},
+                        "required": True,
+                    },
                 ],
-                "responses": {"200": {"description": "Tahmin verileri"}}
+                "responses": {"200": {"description": "Tahmin verileri"}},
             }
         },
         "/api/analytics/dashboard": {
@@ -321,8 +404,8 @@ API_SPEC = {
                 "security": [{"bearerAuth": []}],
                 "responses": {
                     "200": {"description": "Dashboard verileri"},
-                    "401": {"description": "Yetkisiz erişim"}
-                }
+                    "401": {"description": "Yetkisiz erişim"},
+                },
             }
         },
         "/api/search": {
@@ -331,10 +414,22 @@ API_SPEC = {
                 "tags": ["Arama"],
                 "security": [{"bearerAuth": []}],
                 "parameters": [
-                    {"name": "q", "in": "query", "schema": {"type": "string"}, "required": True},
-                    {"name": "type", "in": "query", "schema": {"type": "string", "enum": ["farm", "field", "device", "sensor"]}}
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "schema": {"type": "string"},
+                        "required": True,
+                    },
+                    {
+                        "name": "type",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": ["farm", "field", "device", "sensor"],
+                        },
+                    },
                 ],
-                "responses": {"200": {"description": "Arama sonuçları"}}
+                "responses": {"200": {"description": "Arama sonuçları"}},
             }
         },
         "/api/reports/monthly": {
@@ -342,7 +437,7 @@ API_SPEC = {
                 "summary": "Aylık PDF rapor indir",
                 "tags": ["Raporlar"],
                 "security": [{"bearerAuth": []}],
-                "responses": {"200": {"description": "PDF dosyası"}}
+                "responses": {"200": {"description": "PDF dosyası"}},
             }
         },
         "/api/excel/sensors": {
@@ -350,8 +445,14 @@ API_SPEC = {
                 "summary": "Sensör verilerini Excel'e aktar",
                 "tags": ["Excel"],
                 "security": [{"bearerAuth": []}],
-                "parameters": [{"name": "days", "in": "query", "schema": {"type": "integer", "default": 30}}],
-                "responses": {"200": {"description": "XLSX dosyası"}}
+                "parameters": [
+                    {
+                        "name": "days",
+                        "in": "query",
+                        "schema": {"type": "integer", "default": 30},
+                    }
+                ],
+                "responses": {"200": {"description": "XLSX dosyası"}},
             }
         },
         "/api/excel/all": {
@@ -359,8 +460,14 @@ API_SPEC = {
                 "summary": "Tüm verileri çoklu sayfalı Excel'e aktar",
                 "tags": ["Excel"],
                 "security": [{"bearerAuth": []}],
-                "parameters": [{"name": "days", "in": "query", "schema": {"type": "integer", "default": 30}}],
-                "responses": {"200": {"description": "XLSX dosyası"}}
+                "parameters": [
+                    {
+                        "name": "days",
+                        "in": "query",
+                        "schema": {"type": "integer", "default": 30},
+                    }
+                ],
+                "responses": {"200": {"description": "XLSX dosyası"}},
             }
         },
         "/api/push/subscribe": {
@@ -368,7 +475,7 @@ API_SPEC = {
                 "summary": "Push bildirim aboneliği başlat",
                 "tags": ["Push Bildirim"],
                 "security": [{"bearerAuth": []}],
-                "responses": {"200": {"description": "Abonelik kaydedildi"}}
+                "responses": {"200": {"description": "Abonelik kaydedildi"}},
             }
         },
         "/api/push/vapid-public-key": {
@@ -376,7 +483,7 @@ API_SPEC = {
                 "summary": "VAPID genel anahtarını getir",
                 "tags": ["Push Bildirim"],
                 "security": [{"bearerAuth": []}],
-                "responses": {"200": {"description": "VAPID anahtarı"}}
+                "responses": {"200": {"description": "VAPID anahtarı"}},
             }
         },
         "/health": {
@@ -385,13 +492,16 @@ API_SPEC = {
                 "tags": ["Sistem"],
                 "responses": {
                     "200": {"description": "Sistem sağlıklı"},
-                    "503": {"description": "Sistem sorunlu"}
-                }
+                    "503": {"description": "Sistem sorunlu"},
+                },
             }
-        }
+        },
     },
     "tags": [
-        {"name": "Kullanıcılar", "description": "Kullanıcı kaydı, giriş ve profil yönetimi"},
+        {
+            "name": "Kullanıcılar",
+            "description": "Kullanıcı kaydı, giriş ve profil yönetimi",
+        },
         {"name": "Arama", "description": "Global arama ve öneriler"},
         {"name": "Harita", "description": "Tarla ve cihaz konumları"},
         {"name": "Raporlar", "description": "PDF rapor oluşturma"},
@@ -403,6 +513,6 @@ API_SPEC = {
         {"name": "Sulama", "description": "Sulama vanası kontrolü ve zamanlama"},
         {"name": "Hava Durumu", "description": "Hava durumu ve tahmin verileri"},
         {"name": "Analitik", "description": "İstatistikler ve zaman serileri"},
-        {"name": "Sistem", "description": "Sistem durumu ve sağlık kontrolü"}
-    ]
+        {"name": "Sistem", "description": "Sistem durumu ve sağlık kontrolü"},
+    ],
 }

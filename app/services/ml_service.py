@@ -8,6 +8,7 @@ Bu modül:
 - Anomali tespiti
 - Toprak kalitesi analizi
 """
+
 import logging
 from datetime import datetime, timedelta, UTC
 from typing import Optional
@@ -48,21 +49,21 @@ class YieldPredictor:
         # Basit regresyon modeli (gerçek ML modeli ile değiştirilebilir)
         # Bu bir placeholder - production'da scikit-learn veya tensorflow kullanılmalı
         base_yield = YieldPredictor._get_base_yield(crop_type)
-        
+
         # Toprak nem etkisi
         soil_moisture = sensor_data.get("soil_moisture", 50)
         moisture_factor = YieldPredictor._moisture_impact(soil_moisture, crop_type)
-        
+
         # Sıcaklık etkisi
         temperature = sensor_data.get("temperature", 22)
         temp_factor = YieldPredictor._temperature_impact(temperature, crop_type)
-        
+
         # pH etkisi
         ph = sensor_data.get("ph", 6.5)
         ph_factor = YieldPredictor._ph_impact(ph, crop_type)
 
         predicted_yield = base_yield * moisture_factor * temp_factor * ph_factor
-        
+
         # Güven aralığı
         confidence = 0.75  # %75 güven
         margin = predicted_yield * 0.15  # ±15% hata payı
@@ -94,7 +95,7 @@ class YieldPredictor:
             return cached
 
         week_ago = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=7)
-        
+
         # Tarlaya bağlı cihazları bul
         devices = list(db.devices.find({"field_id": field_id}))
         device_ids = [d["device_id"] for d in devices]
@@ -151,7 +152,7 @@ class YieldPredictor:
             "patates": (55, 75),
         }
         opt_min, opt_max = optimal.get(crop_type.lower(), (45, 65))
-        
+
         if opt_min <= moisture <= opt_max:
             return 1.0  # Optimal
         elif moisture < opt_min:
@@ -169,7 +170,7 @@ class YieldPredictor:
             "patates": (15, 22),
         }
         opt_min, opt_max = optimal.get(crop_type.lower(), (18, 28))
-        
+
         if opt_min <= temp <= opt_max:
             return 1.0
         elif temp < opt_min:
@@ -187,7 +188,7 @@ class YieldPredictor:
             "patates": (5.0, 6.5),
         }
         opt_min, opt_max = optimal.get(crop_type.lower(), (6.0, 7.0))
-        
+
         if opt_min <= ph <= opt_max:
             return 1.0
         elif ph < opt_min:
@@ -209,7 +210,7 @@ class DiseaseRiskAnalyzer:
         """
         # Son 48 saatlik veriler
         two_days_ago = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=48)
-        
+
         devices = list(db.devices.find({"field_id": field_id}))
         device_ids = [d["device_id"] for d in devices]
 
@@ -241,53 +242,68 @@ class DiseaseRiskAnalyzer:
         # Yüksek nem + sıcaklık = Mantar hastalığı riski
         humidity = conditions.get("humidity", {}).get("avg", 50)
         temperature = conditions.get("temperature", {}).get("avg", 20)
-        
+
         if humidity > 80 and temperature > 20:
-            risks.append({
-                "disease": "mantar",
-                "risk_level": "yüksek",
-                "factors": ["yüksek nem", "ılıman sıcaklık"],
-                "recommendation": "Fungisit uygulaması düşünün, havalandırma sağlayın",
-            })
+            risks.append(
+                {
+                    "disease": "mantar",
+                    "risk_level": "yüksek",
+                    "factors": ["yüksek nem", "ılıman sıcaklık"],
+                    "recommendation": "Fungisit uygulaması düşünün, havalandırma sağlayın",
+                }
+            )
         elif humidity > 70 and temperature > 15:
-            risks.append({
-                "disease": "mantar",
-                "risk_level": "orta",
-                "factors": ["yüksek nem"],
-                "recommendation": "Nem seviyelerini takip edin",
-            })
+            risks.append(
+                {
+                    "disease": "mantar",
+                    "risk_level": "orta",
+                    "factors": ["yüksek nem"],
+                    "recommendation": "Nem seviyelerini takip edin",
+                }
+            )
 
         # Toprak pH anomalisi
         ph = conditions.get("ph", {}).get("avg", 6.5)
         if ph < 5.0 or ph > 8.5:
-            risks.append({
-                "disease": "besin eksikliği",
-                "risk_level": "yüksek",
-                "factors": [f"pH anomalisi: {ph}"],
-                "recommendation": "Toprak analizi yaptırın, k düzeltmesi yapın",
-            })
+            risks.append(
+                {
+                    "disease": "besin eksikliği",
+                    "risk_level": "yüksek",
+                    "factors": [f"pH anomalisi: {ph}"],
+                    "recommendation": "Toprak analizi yaptırın, k düzeltmesi yapın",
+                }
+            )
 
         # Aşırı sulama riski
         soil_moisture = conditions.get("soil_moisture", {}).get("avg", 50)
         if soil_moisture > 90:
-            risks.append({
-                "disease": "kök çürüklüğü",
-                "risk_level": "yüksek",
-                "factors": ["aşırı sulama", "yüksek toprak nem"],
-                "recommendation": "Sulama sıklığını azaltın, drenajı kontrol edin",
-            })
+            risks.append(
+                {
+                    "disease": "kök çürüklüğü",
+                    "risk_level": "yüksek",
+                    "factors": ["aşırı sulama", "yüksek toprak nem"],
+                    "recommendation": "Sulama sıklığını azaltın, drenajı kontrol edin",
+                }
+            )
 
         # Genel risk skoru
-        risk_score = sum(
-            {"düşük": 1, "orta": 2, "yüksek": 3}[r["risk_level"]]
-            for r in risks
-        ) / max(len(risks) * 3, 1) * 100 if risks else 0
+        risk_score = (
+            sum({"düşük": 1, "orta": 2, "yüksek": 3}[r["risk_level"]] for r in risks)
+            / max(len(risks) * 3, 1)
+            * 100
+            if risks
+            else 0
+        )
 
         return {
             "field_id": field_id,
             "crop_type": crop_type,
             "risk_score": round(risk_score, 1),
-            "risk_level": "yüksek" if risk_score > 60 else ("orta" if risk_score > 30 else "düşük"),
+            "risk_level": (
+                "yüksek"
+                if risk_score > 60
+                else ("orta" if risk_score > 30 else "düşük")
+            ),
             "risks": risks,
             "conditions": {k: v.get("avg") for k, v in conditions.items()},
             "analyzed_at": datetime.now(UTC).replace(tzinfo=None).isoformat(),
@@ -307,7 +323,7 @@ class IrrigationOptimizer:
         """
         # Son 24 saatlik veriler
         day_ago = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=24)
-        
+
         devices = list(db.devices.find({"field_id": field_id}))
         device_ids = [d["device_id"] for d in devices]
 

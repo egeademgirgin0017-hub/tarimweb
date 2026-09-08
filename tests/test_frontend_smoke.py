@@ -1,9 +1,9 @@
-
 """Frontend tutarlılık testi.
 
 Ortak session.js kullanımını ve kritik element/duplikasyon şartlarını
 statik olarak doğrular (tarayıcı gerektirmez).
 """
+
 from pathlib import Path
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "frontend" / "templates"
@@ -13,10 +13,18 @@ MOBILE_DIR = Path(__file__).resolve().parents[1] / "mobile"
 # Oturum sayfaları: bu sayfalar session.js içermeli ve ortak fonksiyonları kendileri
 # tanımlamaktansa session.js'ten almalı.
 AUTH_PAGES_WITH_SESSION_JS = [
-    "cihazlar.html", "ekim-plani.html", "sulama.html", "ayarlar.html",
-    "harita.html", "karsilastirma.html",
+    "cihazlar.html",
+    "ekim-plani.html",
+    "sulama.html",
+    "ayarlar.html",
+    "harita.html",
+    "karsilastirma.html",
 ]
-DUPLICATE_FUNCTIONS = ["function logout()", "function authHeaders()", "function handleAuthError("]
+DUPLICATE_FUNCTIONS = [
+    "function logout()",
+    "function authHeaders()",
+    "function handleAuthError(",
+]
 
 
 def _read(name):
@@ -26,15 +34,22 @@ def _read(name):
 def test_session_js_exists():
     assert SESSION_JS.exists()
     content = SESSION_JS.read_text(encoding="utf-8")
-    for fn in ("function authHeaders", "function requireAuth", "function logout",
-               "function handleAuthError", "function applyUserChip", "function api",
-               "function escapeHtml", "/api/authentication/logout"):
+    for fn in (
+        "function authHeaders",
+        "function requireAuth",
+        "function logout",
+        "function handleAuthError",
+        "function applyUserChip",
+        "function api",
+        "function escapeHtml",
+        "/api/authentication/logout",
+    ):
         assert fn in content
 
 
 def test_all_pages_load_session_js():
     for name in AUTH_PAGES_WITH_SESSION_JS:
-        assert '/static/session.js' in _read(name), f"{name} session.js içermiyor"
+        assert "/static/session.js" in _read(name), f"{name} session.js içermiyor"
 
 
 def test_no_duplicate_auth_functions_in_session_pages():
@@ -47,24 +62,47 @@ def test_no_duplicate_auth_functions_in_session_pages():
 
 def test_dashboard_uses_session_js_and_no_duplicates():
     content = _read("dashboard.html")
-    assert '/static/session.js' in content
+    assert "/static/session.js" in content
     for fn in DUPLICATE_FUNCTIONS:
         assert fn not in content, f"dashboard.html duplike {fn} tanımlıyor"
 
 
 def test_critical_element_ids_exist():
     checks = {
-        "dashboard.html": ["greetingText", "soilChart", "chartEmptyNote", "farmList",
-                           "deviceList", "logoutBtn",
-                           "bellBtn", "bellPanel", "bellList", "bellReadAll"],
+        "dashboard.html": [
+            "greetingText",
+            "soilChart",
+            "chartEmptyNote",
+            "farmList",
+            "deviceList",
+            "logoutBtn",
+            "bellBtn",
+            "bellPanel",
+            "bellList",
+            "bellReadAll",
+        ],
         "cihazlar.html": ["deviceList", "logoutBtn"],
         "sulama.html": ["valveForm", "valveFarm", "valveList", "logoutBtn"],
         "ekim-plani.html": ["cropForm", "cropFarm", "cropList", "logoutBtn"],
-        "ayarlar.html": ["saveProfileBtn", "setName", "setCity", "logoutBtn",
-                         "savePrefsBtn", "setPush", "setWeekly"],
+        "ayarlar.html": [
+            "saveProfileBtn",
+            "setName",
+            "setCity",
+            "logoutBtn",
+            "savePrefsBtn",
+            "setPush",
+            "setWeekly",
+        ],
         "harita.html": ["map", "logoutBtn"],
-        "karsilastirma.html": ["devA", "devB", "days", "compareBtn",
-                               "statsGrid", "chart", "logoutBtn"],
+        "karsilastirma.html": [
+            "devA",
+            "devB",
+            "days",
+            "compareBtn",
+            "statsGrid",
+            "chart",
+            "logoutBtn",
+        ],
         "login.html": ["loginForm", "identifier", "pw"],
         "register.html": ["regForm"],
         "sifremi-unuttum.html": ["resetForm", "confirmForm"],
@@ -89,7 +127,9 @@ def test_esp_data_tool_admin_only():
 
     admin = _read("admin.html")
     assert "/api/admin/esp/generate" in admin or "esp/generate" in admin
-    assert "/api/admin/devices/register" in admin, "admin'de cihaz kayıt endpoint'i olmalı"
+    assert (
+        "/api/admin/devices/register" in admin
+    ), "admin'de cihaz kayıt endpoint'i olmalı"
 
 
 def test_new_pages_served(client):
@@ -117,8 +157,13 @@ def test_new_pages_use_map_and_chart_libraries():
 def test_ayarlar_page_has_download_buttons():
     """Ayarlar sayfası rapor/Excel indirme butonlarını içermeli."""
     content = _read("ayarlar.html")
-    for url in ("/api/reports/weekly", "/api/reports/monthly",
-                "/api/excel/all", "/api/excel/sensors", "/api/excel/devices"):
+    for url in (
+        "/api/reports/weekly",
+        "/api/reports/monthly",
+        "/api/excel/all",
+        "/api/excel/sensors",
+        "/api/excel/devices",
+    ):
         assert url in content, f"Indirme butonu eksik: {url}"
     assert "dl-btn" in content
 
@@ -128,8 +173,12 @@ def test_api_calls_match_backend_routes():
     # Kaba bir kontrol: en kritik yol adları HTML içinde geçmeli
     page = _read("dashboard.html")
     admin = _read("admin.html")
-    for path in ("/api/devices", "/api/farms", "/api/notifications",
-                 "/api/authentication/login"):
+    for path in (
+        "/api/devices",
+        "/api/farms",
+        "/api/notifications",
+        "/api/authentication/login",
+    ):
         assert path in page or path in _read("login.html"), f"API yolu eksik: {path}"
     # Sahte veri aracı dashboard'dan kaldırıldı; admin panelinde ESP Data sekmesinde
     assert "/api/admin/esp/generate" in admin or "/api/sensors/simulate" in admin
@@ -157,8 +206,16 @@ def test_mobile_page_has_pwa_meta():
     assert "beforeinstallprompt" in page
     assert "serviceWorker" in page
     # Tüm bölümlere menü linkleri
-    for href in ("/login", "/register", "/dashboard", "/cihazlar",
-                 "/ekim-plani", "/sulama", "/ayarlar", "/sifremi-unuttum"):
+    for href in (
+        "/login",
+        "/register",
+        "/dashboard",
+        "/cihazlar",
+        "/ekim-plani",
+        "/sulama",
+        "/ayarlar",
+        "/sifremi-unuttum",
+    ):
         assert href in page, f"Mobil menü eksik: {href}"
 
 

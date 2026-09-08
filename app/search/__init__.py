@@ -3,6 +3,7 @@
 Cihaz, tarla, parsel, ekim plani ve sulama vanalari uzerinde
 arama yapar.
 """
+
 from flask import Blueprint, request, jsonify
 from datetime import UTC, datetime
 from app.core.security import user_auth_required
@@ -24,84 +25,114 @@ def global_search():
     limit = min(max(int(request.args.get("limit", 10)), 1), 20)
 
     # Cihazlarda ara
-    devices = list(db.devices.find({
-        "user_id": user_id,
-        "$or": [{"device_name": regex}, {"location": regex}],
-    }).limit(limit))
+    devices = list(
+        db.devices.find(
+            {
+                "user_id": user_id,
+                "$or": [{"device_name": regex}, {"location": regex}],
+            }
+        ).limit(limit)
+    )
     device_results = []
     for d in devices:
-        device_results.append({
-            "type": "device",
-            "id": str(d["_id"]),
-            "name": d.get("device_name", ""),
-            "subtitle": d.get("location") or "-",
-            "status": d.get("status"),
-            "url": "/cihazlar",
-        })
+        device_results.append(
+            {
+                "type": "device",
+                "id": str(d["_id"]),
+                "name": d.get("device_name", ""),
+                "subtitle": d.get("location") or "-",
+                "status": d.get("status"),
+                "url": "/cihazlar",
+            }
+        )
 
     # Tarlalarda ara
-    farms = list(db.farms.find({
-        "user_id": user_id,
-        "$or": [{"name": regex}, {"city": regex}, {"district": regex}],
-    }).limit(limit))
+    farms = list(
+        db.farms.find(
+            {
+                "user_id": user_id,
+                "$or": [{"name": regex}, {"city": regex}, {"district": regex}],
+            }
+        ).limit(limit)
+    )
     farm_results = []
     for f in farms:
-        farm_results.append({
-            "type": "farm",
-            "id": str(f["_id"]),
-            "name": f.get("name", ""),
-            "subtitle": f", {f.get('city', '')} {f.get('district', '')}",
-            "status": None,
-            "url": "/dashboard",
-        })
+        farm_results.append(
+            {
+                "type": "farm",
+                "id": str(f["_id"]),
+                "name": f.get("name", ""),
+                "subtitle": f", {f.get('city', '')} {f.get('district', '')}",
+                "status": None,
+                "url": "/dashboard",
+            }
+        )
 
     # Parsellerde ara
-    fields = list(db.fields.find({
-        "user_id": user_id,
-        "$or": [{"name": regex}, {"crop_name": regex}],
-    }).limit(limit))
+    fields = list(
+        db.fields.find(
+            {
+                "user_id": user_id,
+                "$or": [{"name": regex}, {"crop_name": regex}],
+            }
+        ).limit(limit)
+    )
     field_results = []
     for f in fields:
-        field_results.append({
-            "type": "field",
-            "id": str(f["_id"]),
-            "name": f.get("name", ""),
-            "subtitle": f.get("crop_name") or "-",
-            "status": None,
-            "url": "/dashboard",
-        })
+        field_results.append(
+            {
+                "type": "field",
+                "id": str(f["_id"]),
+                "name": f.get("name", ""),
+                "subtitle": f.get("crop_name") or "-",
+                "status": None,
+                "url": "/dashboard",
+            }
+        )
 
     # Ekim planlarinda ara
-    crops = list(db.crops.find({
-        "user_id": user_id,
-        "$or": [{"crop_name": regex}, {"status": regex}],
-    }).limit(limit))
+    crops = list(
+        db.crops.find(
+            {
+                "user_id": user_id,
+                "$or": [{"crop_name": regex}, {"status": regex}],
+            }
+        ).limit(limit)
+    )
     crop_results = []
     for c in crops:
-        crop_results.append({
-            "type": "crop",
-            "id": str(c["_id"]),
-            "name": c.get("crop_name", ""),
-            "subtitle": c.get("status") or "-",
-            "status": None,
-            "url": "/ekim-plani",
-        })
+        crop_results.append(
+            {
+                "type": "crop",
+                "id": str(c["_id"]),
+                "name": c.get("crop_name", ""),
+                "subtitle": c.get("status") or "-",
+                "status": None,
+                "url": "/ekim-plani",
+            }
+        )
 
     # Sulama vanalarinda ara
-    valves = list(db.irrigation.find({
-        "user_id": user_id,
-        "$or": [{"name": regex}, {"schedule": regex}],
-    }).limit(limit))
+    valves = list(
+        db.irrigation.find(
+            {
+                "user_id": user_id,
+                "$or": [{"name": regex}, {"schedule": regex}],
+            }
+        ).limit(limit)
+    )
     valve_results = []
     for v in valves:
-        valve_results.append({
-            "type": "valve",
-            "id": str(v["_id"]),
-            "name": v.get("name", ""),
-            "subtitle": v.get("status") or "-",
-            "status": v.get("status"),
-            "url": "/sulama",
-        })
+        valve_results.append(
+            {
+                "type": "valve",
+                "id": str(v["_id"]),
+                "name": v.get("name", ""),
+                "subtitle": v.get("status") or "-",
+                "status": v.get("status"),
+                "url": "/sulama",
+            }
+        )
 
     results = {
         "devices": device_results,

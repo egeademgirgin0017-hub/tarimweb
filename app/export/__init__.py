@@ -1,4 +1,5 @@
 """Veri dışa aktarma modülü."""
+
 import csv
 import io
 import json
@@ -26,20 +27,37 @@ def export_data():
     output = io.StringIO()
 
     if data_type == "sensors":
-        readings = list(db.sensor_readings.find({"metadata.user_id": user_id}).sort("timestamp", -1))
+        readings = list(
+            db.sensor_readings.find({"metadata.user_id": user_id}).sort("timestamp", -1)
+        )
         if fmt == "csv":
             writer = csv.writer(output)
-            writer.writerow(["timestamp", "device_id", "soil_moisture", "temperature", "humidity", "light"])
+            writer.writerow(
+                [
+                    "timestamp",
+                    "device_id",
+                    "soil_moisture",
+                    "temperature",
+                    "humidity",
+                    "light",
+                ]
+            )
             for r in readings:
                 md = r.get("metadata", {})
-                writer.writerow([
-                    r.get("timestamp", "").isoformat() if isinstance(r.get("timestamp"), datetime) else "",
-                    md.get("device_id", ""),
-                    r.get("soil_moisture", ""),
-                    r.get("temperature", ""),
-                    r.get("humidity", ""),
-                    r.get("light", ""),
-                ])
+                writer.writerow(
+                    [
+                        (
+                            r.get("timestamp", "").isoformat()
+                            if isinstance(r.get("timestamp"), datetime)
+                            else ""
+                        ),
+                        md.get("device_id", ""),
+                        r.get("soil_moisture", ""),
+                        r.get("temperature", ""),
+                        r.get("humidity", ""),
+                        r.get("light", ""),
+                    ]
+                )
         else:
             for r in readings:
                 r["_id"] = str(r["_id"])
@@ -57,7 +75,15 @@ def export_data():
             writer = csv.writer(output)
             writer.writerow(["id", "name", "city", "district", "created_at"])
             for f in farms:
-                writer.writerow([f["_id"], f.get("name", ""), f.get("city", ""), f.get("district", ""), f.get("created_at", "")])
+                writer.writerow(
+                    [
+                        f["_id"],
+                        f.get("name", ""),
+                        f.get("city", ""),
+                        f.get("district", ""),
+                        f.get("created_at", ""),
+                    ]
+                )
         else:
             output.write(json.dumps(farms, ensure_ascii=False, default=str))
 
@@ -70,9 +96,27 @@ def export_data():
                     c[key] = c[key].isoformat() + "Z"
         if fmt == "csv":
             writer = csv.writer(output)
-            writer.writerow(["id", "crop_name", "farm_id", "status", "planting_date", "harvest_date"])
+            writer.writerow(
+                [
+                    "id",
+                    "crop_name",
+                    "farm_id",
+                    "status",
+                    "planting_date",
+                    "harvest_date",
+                ]
+            )
             for c in crops:
-                writer.writerow([c["_id"], c.get("crop_name", ""), c.get("farm_id", ""), c.get("status", ""), c.get("planting_date", ""), c.get("harvest_date", "")])
+                writer.writerow(
+                    [
+                        c["_id"],
+                        c.get("crop_name", ""),
+                        c.get("farm_id", ""),
+                        c.get("status", ""),
+                        c.get("planting_date", ""),
+                        c.get("harvest_date", ""),
+                    ]
+                )
         else:
             output.write(json.dumps(crops, ensure_ascii=False, default=str))
 
@@ -87,12 +131,28 @@ def export_data():
             writer = csv.writer(output)
             writer.writerow(["id", "name", "farm_id", "status", "schedule", "last_run"])
             for v in valves:
-                writer.writerow([v["_id"], v.get("name", ""), v.get("farm_id", ""), v.get("status", ""), v.get("schedule", ""), v.get("last_run", "")])
+                writer.writerow(
+                    [
+                        v["_id"],
+                        v.get("name", ""),
+                        v.get("farm_id", ""),
+                        v.get("status", ""),
+                        v.get("schedule", ""),
+                        v.get("last_run", ""),
+                    ]
+                )
         else:
             output.write(json.dumps(valves, ensure_ascii=False, default=str))
 
     else:
-        return jsonify({"error": "Gecersiz type. sensors, farms, crops veya irrigation kullanin"}), 400
+        return (
+            jsonify(
+                {
+                    "error": "Gecersiz type. sensors, farms, crops veya irrigation kullanin"
+                }
+            ),
+            400,
+        )
 
     output.seek(0)
     timestamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
@@ -102,5 +162,5 @@ def export_data():
     return Response(
         output.getvalue(),
         mimetype=mimetype,
-        headers={"Content-Disposition": f"attachment; filename={filename}"}
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
     )

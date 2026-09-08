@@ -1,4 +1,5 @@
 """E-posta bildirim endpoint'leri."""
+
 from flask import Blueprint, request, jsonify
 from app.core.security import user_auth_required
 from app.email_templates import (
@@ -17,12 +18,25 @@ email_bp = Blueprint("email", __name__, url_prefix="/api/email")
 def welcome():
     """Hosgeldin e-postasi gonder."""
     from app.database import db
+
     user = db.users.find_one({"_id": __import__("bson").ObjectId(request.user_id)})
     if not user:
         return jsonify({"error": "Kullanici bulunamadi"}), 404
-    
+
     sent = send_weekly_summary_email(user["email"], user.get("name", ""))
-    return jsonify({"sent": sent, "message": "Hosgeldin e-postasi gonderildi" if sent else "E-posta gonderilemedi"}), 200
+    return (
+        jsonify(
+            {
+                "sent": sent,
+                "message": (
+                    "Hosgeldin e-postasi gonderildi"
+                    if sent
+                    else "E-posta gonderilemedi"
+                ),
+            }
+        ),
+        200,
+    )
 
 
 @email_bp.route("/weekly-summary", methods=["POST"])
@@ -30,12 +44,23 @@ def welcome():
 def weekly_summary():
     """Haftalik ozet e-postasi gonder."""
     from app.database import db
+
     user = db.users.find_one({"_id": __import__("bson").ObjectId(request.user_id)})
     if not user:
         return jsonify({"error": "Kullanici bulunamadi"}), 404
-    
+
     sent = send_weekly_summary_email(user["email"], user.get("name", ""))
-    return jsonify({"sent": sent, "message": "Haftalik ozet gonderildi" if sent else "E-posta gonderilemedi"}), 200
+    return (
+        jsonify(
+            {
+                "sent": sent,
+                "message": (
+                    "Haftalik ozet gonderildi" if sent else "E-posta gonderilemedi"
+                ),
+            }
+        ),
+        200,
+    )
 
 
 @email_bp.route("/test", methods=["POST"])
@@ -43,9 +68,20 @@ def weekly_summary():
 def test_email():
     """Test e-postasi gonder."""
     from app.database import db
+
     user = db.users.find_one({"_id": __import__("bson").ObjectId(request.user_id)})
     if not user:
         return jsonify({"error": "Kullanici bulunamadi"}), 404
-    
+
     sent = send_weekly_summary_email(user["email"], user.get("name", ""))
-    return jsonify({"sent": sent, "message": "Test e-postasi gonderildi" if sent else "E-posta gonderilemedi"}), 200
+    return (
+        jsonify(
+            {
+                "sent": sent,
+                "message": (
+                    "Test e-postasi gonderildi" if sent else "E-posta gonderilemedi"
+                ),
+            }
+        ),
+        200,
+    )

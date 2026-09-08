@@ -1,4 +1,5 @@
 """Redis-backed cache service for API response caching."""
+
 import json
 import hashlib
 import logging
@@ -9,21 +10,21 @@ logger = logging.getLogger(__name__)
 
 # Cache TTL'leri (saniye cinsinden)
 CACHE_TTL = {
-    "user_profile": 300,       # 5 dakika
-    "farm_detail": 600,        # 10 dakika
-    "farm_list": 60,           # 1 dakika
-    "field_detail": 300,       # 5 dakika
-    "crop_detail": 300,        # 5 dakika
-    "device_detail": 60,       # 1 dakika
-    "sensor_latest": 30,       # 30 saniye
-    "sensor_data": 60,         # 1 dakika
-    "weather_current": 600,    # 10 dakika
+    "user_profile": 300,  # 5 dakika
+    "farm_detail": 600,  # 10 dakika
+    "farm_list": 60,  # 1 dakika
+    "field_detail": 300,  # 5 dakika
+    "crop_detail": 300,  # 5 dakika
+    "device_detail": 60,  # 1 dakika
+    "sensor_latest": 30,  # 30 saniye
+    "sensor_data": 60,  # 1 dakika
+    "weather_current": 600,  # 10 dakika
     "weather_forecast": 3600,  # 1 saat
-    "irrigation_schedule": 300, # 5 dakika
-    "notifications": 60,       # 1 dakika
-    "search_results": 120,     # 2 dakika
-    "analytics": 300,          # 5 dakika
-    "map_data": 300,           # 5 dakika
+    "irrigation_schedule": 300,  # 5 dakika
+    "notifications": 60,  # 1 dakika
+    "search_results": 120,  # 2 dakika
+    "analytics": 300,  # 5 dakika
+    "map_data": 300,  # 5 dakika
 }
 
 # Cache key prefix'leri
@@ -48,17 +49,18 @@ CACHE_KEYS = {
 
 class CacheService:
     """Redis cache wrapper with automatic serialization."""
-    
+
     def __init__(self, app=None):
         self._redis = None
         self._enabled = True
         if app:
             self.init_app(app)
-    
+
     def init_app(self, app):
         """Initialize cache with Flask app."""
         try:
             import redis
+
             redis_url = app.config.get("REDIS_URL", "redis://localhost:6379/0")
             self._redis = redis.from_url(redis_url, decode_responses=True)
             self._redis.ping()
@@ -67,12 +69,12 @@ class CacheService:
         except Exception as exc:
             self._enabled = False
             logger.warning("Redis cache disabled: %s", exc)
-    
+
     def _make_key(self, prefix: str, *args, **kwargs) -> str:
         """Generate cache key from arguments."""
         raw = f"{prefix}:{json.dumps(args, sort_keys=True, default=str)}:{json.dumps(kwargs, sort_keys=True, default=str)}"
         return f"tarimplatform:{hashlib.md5(raw.encode()).hexdigest()}"
-    
+
     def get(self, key: str) -> Optional[Any]:
         """Get value from cache."""
         if not self._enabled or not self._redis:
@@ -84,7 +86,7 @@ class CacheService:
         except Exception as exc:
             logger.debug("Cache get error: %s", exc)
         return None
-    
+
     def set(self, key: str, value: Any, ttl: int = 300) -> bool:
         """Set value with TTL (seconds)."""
         if not self._enabled or not self._redis:
@@ -95,7 +97,7 @@ class CacheService:
         except Exception as exc:
             logger.debug("Cache set error: %s", exc)
             return False
-    
+
     def delete(self, key: str) -> bool:
         """Delete key from cache."""
         if not self._enabled or not self._redis:
@@ -106,7 +108,7 @@ class CacheService:
         except Exception as exc:
             logger.debug("Cache delete error: %s", exc)
             return False
-    
+
     def invalidate_pattern(self, pattern: str) -> int:
         """Invalidate all keys matching pattern."""
         if not self._enabled or not self._redis:
@@ -125,25 +127,28 @@ class CacheService:
 
     def cached(self, prefix: str, ttl: int = 300):
         """Decorator for caching function results."""
+
         def decorator(f: Callable):
             @wraps(f)
             def wrapper(*args, **kwargs):
                 # Skip cache for fresh data requests
                 if kwargs.get("fresh"):
                     return f(*args, **kwargs)
-                
+
                 key = self._make_key(prefix, *args, **kwargs)
                 cached = self.get(key)
                 if cached is not None:
                     return cached
-                
+
                 result = f(*args, **kwargs)
                 if result is not None:
                     self.set(key, result, ttl)
                 return result
+
             return wrapper
+
         return decorator
-    
+
     def clear(self) -> bool:
         """Clear all tarimplatform cache keys."""
         return self.invalidate_pattern("tarimplatform:*") > 0
@@ -151,7 +156,7 @@ class CacheService:
 
 def cache_key(key_type: str, **kwargs) -> str:
     """Cache key olustur.
-    
+
     Ornek:
         cache_key("farm_detail", farm_id="123")
         -> "farm:123"

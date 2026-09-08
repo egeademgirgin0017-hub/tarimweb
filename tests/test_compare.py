@@ -1,8 +1,14 @@
 """Cihaz karşılaştırma (/api/compare) uçlarının testleri."""
+
 from datetime import UTC, datetime, timedelta
 
 from app.database import db
-from tests.conftest import register_user, login_and_token, auth_headers, register_device_and_token
+from tests.conftest import (
+    register_user,
+    login_and_token,
+    auth_headers,
+    register_device_and_token,
+)
 
 
 def setup_two_devices(client):
@@ -16,14 +22,16 @@ def setup_two_devices(client):
 def insert_reading(device_id, temperature, hours_ago):
     """Okumayı doğrudan test DB'sine yazar (UTC naive timestamp)."""
     ts = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=hours_ago)
-    db.sensor_readings.insert_one({
-        "metadata": {"device_id": device_id},
-        "timestamp": ts,
-        "temperature": temperature,
-        "humidity": 50,
-        "soil_moisture": 40,
-        "light": 500,
-    })
+    db.sensor_readings.insert_one(
+        {
+            "metadata": {"device_id": device_id},
+            "timestamp": ts,
+            "temperature": temperature,
+            "humidity": 50,
+            "soil_moisture": 40,
+            "light": 500,
+        }
+    )
 
 
 def test_compare_requires_params(client):
@@ -34,14 +42,20 @@ def test_compare_requires_params(client):
     assert resp.status_code == 400
 
     # Aynı cihaz
-    resp = client.get(f"/api/compare/devices?device_a={dev_a}&device_b={dev_a}", headers=auth_headers(token))
+    resp = client.get(
+        f"/api/compare/devices?device_a={dev_a}&device_b={dev_a}",
+        headers=auth_headers(token),
+    )
     assert resp.status_code == 400
 
 
 def test_compare_device_not_found(client):
     token, dev_a, _ = setup_two_devices(client)
     fake = "600000000000000000000000"
-    resp = client.get(f"/api/compare/devices?device_a={dev_a}&device_b={fake}", headers=auth_headers(token))
+    resp = client.get(
+        f"/api/compare/devices?device_a={dev_a}&device_b={fake}",
+        headers=auth_headers(token),
+    )
     assert resp.status_code == 404
 
 
@@ -53,7 +67,10 @@ def test_compare_devices_stats(client):
     insert_reading(dev_a, 22.0, 10)
     insert_reading(dev_b, 30.0, 5)
 
-    resp = client.get(f"/api/compare/devices?device_a={dev_a}&device_b={dev_b}", headers=auth_headers(token))
+    resp = client.get(
+        f"/api/compare/devices?device_a={dev_a}&device_b={dev_b}",
+        headers=auth_headers(token),
+    )
     assert resp.status_code == 200
     body = resp.get_json()
 
@@ -74,7 +91,9 @@ def test_compare_other_users_device_rejected(client):
 
     register_user(client, email="baska@ciftci.com")
     token_b = login_and_token(client, email="baska@ciftci.com")
-    dev_other = register_device_and_token(client, token_b, device_name="Başkasının Cihazı")["device_id"]
+    dev_other = register_device_and_token(
+        client, token_b, device_name="Başkasının Cihazı"
+    )["device_id"]
 
     resp = client.get(
         f"/api/compare/devices?device_a={dev_a}&device_b={dev_other}",
@@ -89,7 +108,10 @@ def test_compare_chart_series(client):
     insert_reading(dev_a, 25.0, 3)
     insert_reading(dev_b, 28.0, 3)
 
-    resp = client.get(f"/api/compare/devices/chart?device_a={dev_a}&device_b={dev_b}", headers=auth_headers(token))
+    resp = client.get(
+        f"/api/compare/devices/chart?device_a={dev_a}&device_b={dev_b}",
+        headers=auth_headers(token),
+    )
     assert resp.status_code == 200
     body = resp.get_json()
 

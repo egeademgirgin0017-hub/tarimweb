@@ -7,6 +7,7 @@ Akış:
 3. Kullanıcı cihazı seçip tarla adı verir            → POST /api/farms {name, device_id}
 4. Tarla, cihazın il/ilçe/konum bilgilerini alır, cihaz tarlaya ve kullanıcıya bağlanır
 """
+
 from tests.conftest import register_user, login_and_token, auth_headers
 from bson import ObjectId
 
@@ -19,6 +20,7 @@ def _admin_token(client):
     register_user(client, email=ADMIN_EMAIL)
     # Admin rolünü doğrudan DB'den ata (kayıt normalde user rolü verir)
     from app.database import db
+
     db.users.update_one({"email": ADMIN_EMAIL}, {"$set": {"role": "admin"}})
     return login_and_token(client, email=ADMIN_EMAIL, password="12345678")
 
@@ -37,7 +39,9 @@ def _register_device(client, token, **kwargs):
         "district": "Selçuklu",
         **kwargs,
     }
-    resp = client.post("/api/admin/devices/register", json=payload, headers=auth_headers(token))
+    resp = client.post(
+        "/api/admin/devices/register", json=payload, headers=auth_headers(token)
+    )
     return resp
 
 
@@ -84,8 +88,11 @@ def test_user_creates_farm_with_device(client):
     resp = client.get("/api/devices", headers=auth_headers(user_token))
     device_id = resp.get_json()["devices"][0]["_id"]
 
-    resp = client.post("/api/farms", json={"name": "Benim Tarlam", "device_id": device_id},
-                       headers=auth_headers(user_token))
+    resp = client.post(
+        "/api/farms",
+        json={"name": "Benim Tarlam", "device_id": device_id},
+        headers=auth_headers(user_token),
+    )
     assert resp.status_code == 201
     farm_id = resp.get_json()["farm_id"]
 
@@ -114,12 +121,18 @@ def test_device_already_bound_to_farm_conflict(client):
     resp = client.get("/api/devices", headers=auth_headers(user_token))
     device_id = resp.get_json()["devices"][0]["_id"]
 
-    resp = client.post("/api/farms", json={"name": "Tarla 1", "device_id": device_id},
-                       headers=auth_headers(user_token))
+    resp = client.post(
+        "/api/farms",
+        json={"name": "Tarla 1", "device_id": device_id},
+        headers=auth_headers(user_token),
+    )
     assert resp.status_code == 201
 
-    resp = client.post("/api/farms", json={"name": "Tarla 2", "device_id": device_id},
-                       headers=auth_headers(user_token))
+    resp = client.post(
+        "/api/farms",
+        json={"name": "Tarla 2", "device_id": device_id},
+        headers=auth_headers(user_token),
+    )
     assert resp.status_code == 409
 
 
@@ -133,14 +146,20 @@ def test_device_belongs_to_other_user_rejected(client):
 
     # Cihazı kullanıcı 1'e bağla
     from app.database import db
+
     user1 = db.users.find_one({"email": "sahip@test.com"})
-    db.devices.update_one({"_id": ObjectId(device_doc_id)}, {"$set": {"user_id": str(user1["_id"])}})
+    db.devices.update_one(
+        {"_id": ObjectId(device_doc_id)}, {"$set": {"user_id": str(user1["_id"])}}
+    )
 
     # İkinci kullanıcı cihazı göremez ve tarla kuramaz
     user2_token = _user_token(client, email="diger@test.com")
     resp = client.get("/api/devices", headers=auth_headers(user2_token))
     assert len(resp.get_json()["devices"]) == 0
 
-    resp = client.post("/api/farms", json={"name": "Yabancı Tarla", "device_id": device_doc_id},
-                       headers=auth_headers(user2_token))
+    resp = client.post(
+        "/api/farms",
+        json={"name": "Yabancı Tarla", "device_id": device_doc_id},
+        headers=auth_headers(user2_token),
+    )
     assert resp.status_code == 403

@@ -1,4 +1,5 @@
 """Admin paneli modülü."""
+
 import secrets
 from datetime import UTC, datetime, timedelta
 from flask import Blueprint, request, jsonify
@@ -40,8 +41,12 @@ def _serialize_device(d):
         "status": d.get("status", "offline"),
         "authorized": d.get("authorized", True),
         "registered_by": d.get("registered_by"),
-        "authorized_at": auth_at.isoformat() + "Z" if isinstance(auth_at, datetime) else None,
-        "last_seen": last_seen.isoformat() + "Z" if isinstance(last_seen, datetime) else None,
+        "authorized_at": (
+            auth_at.isoformat() + "Z" if isinstance(auth_at, datetime) else None
+        ),
+        "last_seen": (
+            last_seen.isoformat() + "Z" if isinstance(last_seen, datetime) else None
+        ),
         "created_at": dt.isoformat() + "Z" if isinstance(dt, datetime) else None,
     }
 
@@ -62,23 +67,38 @@ def list_users():
 
     results = []
     for u in users:
-        results.append({
-            "user_id": str(u["_id"]),
-            "name": u.get("name"),
-            "email": u.get("email"),
-            "city": u.get("city"),
-            "role": u.get("role", "user"),
-            "created_at": u.get("created_at").isoformat() + "Z" if isinstance(u.get("created_at"), datetime) else None,
-            "last_login": u.get("last_login").isoformat() + "Z" if isinstance(u.get("last_login"), datetime) else None,
-        })
+        results.append(
+            {
+                "user_id": str(u["_id"]),
+                "name": u.get("name"),
+                "email": u.get("email"),
+                "city": u.get("city"),
+                "role": u.get("role", "user"),
+                "created_at": (
+                    u.get("created_at").isoformat() + "Z"
+                    if isinstance(u.get("created_at"), datetime)
+                    else None
+                ),
+                "last_login": (
+                    u.get("last_login").isoformat() + "Z"
+                    if isinstance(u.get("last_login"), datetime)
+                    else None
+                ),
+            }
+        )
 
-    return jsonify({
-        "count": len(results),
-        "total": total,
-        "page": page,
-        "per_page": per_page,
-        "users": results
-    }), 200
+    return (
+        jsonify(
+            {
+                "count": len(results),
+                "total": total,
+                "page": page,
+                "per_page": per_page,
+                "users": results,
+            }
+        ),
+        200,
+    )
 
 
 @admin_bp.route("/users/<user_id>/role", methods=["PATCH"])
@@ -103,7 +123,10 @@ def update_user_role(user_id):
     if result.matched_count == 0:
         return jsonify({"error": "Kullanıcı bulunamadı"}), 404
 
-    return jsonify({"message": "Rol güncellendi", "user_id": user_id, "role": role}), 200
+    return (
+        jsonify({"message": "Rol güncellendi", "user_id": user_id, "role": role}),
+        200,
+    )
 
 
 @admin_bp.route("/users/<user_id>", methods=["DELETE"])
@@ -130,7 +153,7 @@ def delete_user(user_id):
     db.irrigation.delete_many({"user_id": user_id})
     db.notifications.delete_many({"user_id": user_id})
     db.sensor_readings.delete_many({"metadata.user_id": user_id})
-    
+
     # Kullanıcıyı sil
     result = db.users.delete_one({"_id": oid})
     if result.deleted_count == 0:
@@ -172,44 +195,63 @@ def admin_overview():
         for f in farms:
             fid = str(f["_id"])
             farm_name_by_id[fid] = f.get("name")
-            farm_list.append({
-                "name": f.get("name"),
-                "city": f.get("city"),
-                "district": f.get("district"),
-                "latitude": f.get("latitude"),
-                "longitude": f.get("longitude"),
-            })
+            farm_list.append(
+                {
+                    "name": f.get("name"),
+                    "city": f.get("city"),
+                    "district": f.get("district"),
+                    "latitude": f.get("latitude"),
+                    "longitude": f.get("longitude"),
+                }
+            )
 
         device_list = []
         online = 0
         for d in devices:
             if d.get("status") == "online":
                 online += 1
-            device_list.append({
-                "name": d.get("device_name"),
-                "status": d.get("status"),
-                "location": d.get("location"),
-                "farm": farm_name_by_id.get(str(d.get("farm_id"))) if d.get("farm_id") else None,
-                "last_seen": d.get("last_seen").isoformat() + "Z" if isinstance(d.get("last_seen"), datetime) else None,
-            })
+            device_list.append(
+                {
+                    "name": d.get("device_name"),
+                    "status": d.get("status"),
+                    "location": d.get("location"),
+                    "farm": (
+                        farm_name_by_id.get(str(d.get("farm_id")))
+                        if d.get("farm_id")
+                        else None
+                    ),
+                    "last_seen": (
+                        d.get("last_seen").isoformat() + "Z"
+                        if isinstance(d.get("last_seen"), datetime)
+                        else None
+                    ),
+                }
+            )
 
-        overview.append({
-            "user_id": uid,
-            "name": u.get("name"),
-            "email": u.get("email"),
-            "city": u.get("city"),
-            "role": u.get("role", "user"),
-            "farm_count": len(farm_list),
-            "device_count": len(device_list),
-            "online_devices": online,
-            "farms": farm_list,
-            "devices": device_list,
-        })
+        overview.append(
+            {
+                "user_id": uid,
+                "name": u.get("name"),
+                "email": u.get("email"),
+                "city": u.get("city"),
+                "role": u.get("role", "user"),
+                "farm_count": len(farm_list),
+                "device_count": len(device_list),
+                "online_devices": online,
+                "farms": farm_list,
+                "devices": device_list,
+            }
+        )
 
-    return jsonify({
-        "count": len(overview),
-        "users": overview,
-    }), 200
+    return (
+        jsonify(
+            {
+                "count": len(overview),
+                "users": overview,
+            }
+        ),
+        200,
+    )
 
 
 @admin_bp.route("/stats", methods=["GET"])
@@ -237,6 +279,7 @@ def admin_stats():
 # Cihaz (Device) yönetimi — sadece admin erişir
 # ---------------------------------------------------------------------------
 
+
 @admin_bp.route("/devices", methods=["GET"])
 @user_auth_required
 def list_devices():
@@ -253,13 +296,18 @@ def list_devices():
 
     results = [_serialize_device(d) for d in devices]
 
-    return jsonify({
-        "count": len(results),
-        "total": total,
-        "page": page,
-        "per_page": per_page,
-        "devices": results,
-    }), 200
+    return (
+        jsonify(
+            {
+                "count": len(results),
+                "total": total,
+                "page": page,
+                "per_page": per_page,
+                "devices": results,
+            }
+        ),
+        200,
+    )
 
 
 @admin_bp.route("/farms", methods=["GET"])
@@ -283,31 +331,45 @@ def list_farms_admin():
         return oids
 
     user_oids = _valid_object_ids({f["user_id"] for f in farms if f.get("user_id")})
-    users_by_id = {
-        str(u["_id"]): u.get("name")
-        for u in db.users.find({"_id": {"$in": user_oids}}, {"name": 1})
-    } if user_oids else {}
+    users_by_id = (
+        {
+            str(u["_id"]): u.get("name")
+            for u in db.users.find({"_id": {"$in": user_oids}}, {"name": 1})
+        }
+        if user_oids
+        else {}
+    )
 
-    device_oids = _valid_object_ids({f["device_id"] for f in farms if f.get("device_id")})
-    devices_by_id = {
-        str(d["_id"]): d.get("device_name")
-        for d in db.devices.find({"_id": {"$in": device_oids}}, {"device_name": 1})
-    } if device_oids else {}
+    device_oids = _valid_object_ids(
+        {f["device_id"] for f in farms if f.get("device_id")}
+    )
+    devices_by_id = (
+        {
+            str(d["_id"]): d.get("device_name")
+            for d in db.devices.find({"_id": {"$in": device_oids}}, {"device_name": 1})
+        }
+        if device_oids
+        else {}
+    )
 
     result = []
     for f in farms:
         created = f.get("created_at")
-        result.append({
-            "_id": str(f["_id"]),
-            "name": f.get("name"),
-            "city": f.get("city"),
-            "district": f.get("district"),
-            "user_id": f.get("user_id"),
-            "owner_name": users_by_id.get(f.get("user_id")),
-            "device_id": f.get("device_id"),
-            "device_name": devices_by_id.get(f.get("device_id")),
-            "created_at": created.isoformat() + "Z" if isinstance(created, datetime) else None,
-        })
+        result.append(
+            {
+                "_id": str(f["_id"]),
+                "name": f.get("name"),
+                "city": f.get("city"),
+                "district": f.get("district"),
+                "user_id": f.get("user_id"),
+                "owner_name": users_by_id.get(f.get("user_id")),
+                "device_id": f.get("device_id"),
+                "device_name": devices_by_id.get(f.get("device_id")),
+                "created_at": (
+                    created.isoformat() + "Z" if isinstance(created, datetime) else None
+                ),
+            }
+        )
 
     return jsonify({"count": len(result), "farms": result}), 200
 
@@ -330,8 +392,8 @@ def create_farm_admin():
     district = data.get("district")
     latitude = data.get("latitude")
     longitude = data.get("longitude")
-    user_id = data.get("user_id")       # opsiyonel: kullanıcı ataması
-    device_id = data.get("device_id")   # opsiyonel: cihaz bağlama
+    user_id = data.get("user_id")  # opsiyonel: kullanıcı ataması
+    device_id = data.get("device_id")  # opsiyonel: cihaz bağlama
 
     if not city:
         return jsonify({"error": "city (il) zorunludur"}), 400
@@ -385,11 +447,16 @@ def create_farm_admin():
             device_updates["user_id"] = user_id
         db.devices.update_one({"_id": selected_device["_id"]}, {"$set": device_updates})
 
-    return jsonify({
-        "message": "Tarla eklendi",
-        "farm_id": farm_id_str,
-        "name": farm_doc["name"],
-    }), 201
+    return (
+        jsonify(
+            {
+                "message": "Tarla eklendi",
+                "farm_id": farm_id_str,
+                "name": farm_doc["name"],
+            }
+        ),
+        201,
+    )
 
 
 @admin_bp.route("/farms/<farm_id>", methods=["DELETE"])
@@ -410,7 +477,9 @@ def delete_farm_admin(farm_id):
 
     farm_id_str = str(oid)
     # Tarlaya bağlı cihazların bağlantısını kaldır
-    db.devices.update_many({"farm_id": farm_id_str}, {"$unset": {"farm_id": "", "user_id": ""}})
+    db.devices.update_many(
+        {"farm_id": farm_id_str}, {"$unset": {"farm_id": "", "user_id": ""}}
+    )
 
     db.farms.delete_one({"_id": oid})
     return jsonify({"message": "Tarla silindi"}), 200
@@ -427,14 +496,19 @@ def register_device_admin():
     device_unique_id = data.get("device_id")
     device_name = data.get("device_name")
     device_type = data.get("device_type")
-    user_id = data.get("user_id")       # opsiyonel: kullanıcı ataması
-    farm_id = data.get("farm_id")       # opsiyonel: tarla ataması
+    user_id = data.get("user_id")  # opsiyonel: kullanıcı ataması
+    farm_id = data.get("farm_id")  # opsiyonel: tarla ataması
     location = data.get("location")
     city = data.get("city")
     district = data.get("district")
 
     if not device_unique_id:
-        return jsonify({"error": "device_id zorunludur (ESP32 tarafından rapor edilen kimlik)"}), 400
+        return (
+            jsonify(
+                {"error": "device_id zorunludur (ESP32 tarafından rapor edilen kimlik)"}
+            ),
+            400,
+        )
     if not device_name:
         return jsonify({"error": "device_name zorunludur"}), 400
 
@@ -445,11 +519,16 @@ def register_device_admin():
     # Aynı device_id'ye sahip cihaz zaten varsa 409 (çakışma) dön
     existing = db.devices.find_one({"device_id": device_unique_id})
     if existing:
-        return jsonify({
-            "error": "Bu cihaz ID zaten kayitli",
-            "device_id": str(existing["_id"]),
-            "device_unique_id": device_unique_id,
-        }), 409
+        return (
+            jsonify(
+                {
+                    "error": "Bu cihaz ID zaten kayitli",
+                    "device_id": str(existing["_id"]),
+                    "device_unique_id": device_unique_id,
+                }
+            ),
+            409,
+        )
 
     device_token = secrets.token_hex(32)
 
@@ -464,7 +543,7 @@ def register_device_admin():
         "city": city,
         "district": district,
         "status": "offline",
-        "authorized": True,            # admin tarafıdan kaydolduğu için otomatik yetkili
+        "authorized": True,  # admin tarafıdan kaydolduğu için otomatik yetkili
         "registered_by": request.user_id,
         "authorized_at": datetime.now(UTC).replace(tzinfo=None),
         "last_seen": None,
@@ -473,13 +552,18 @@ def register_device_admin():
 
     result = db.devices.insert_one(device_doc)
 
-    return jsonify({
-        "message": "Cihaz kaydedildi",
-        "device_id": str(result.inserted_id),
-        "device_token": device_token,
-        "device_unique_id": device_unique_id,
-        "authorized": True,
-    }), 201
+    return (
+        jsonify(
+            {
+                "message": "Cihaz kaydedildi",
+                "device_id": str(result.inserted_id),
+                "device_token": device_token,
+                "device_unique_id": device_unique_id,
+                "authorized": True,
+            }
+        ),
+        201,
+    )
 
 
 @admin_bp.route("/devices/<device_id>", methods=["DELETE"])
@@ -531,12 +615,20 @@ def authorize_device(device_id):
     if action == "authorize":
         db.devices.update_one(
             query,
-            {"$set": {"authorized": True, "authorized_at": datetime.now(UTC).replace(tzinfo=None)}},
+            {
+                "$set": {
+                    "authorized": True,
+                    "authorized_at": datetime.now(UTC).replace(tzinfo=None),
+                }
+            },
         )
         return jsonify({"message": "Cihaz yetklilestirildi", "authorized": True}), 200
     elif action == "unauthorize":
         db.devices.update_one(query, {"$set": {"authorized": False}})
-        return jsonify({"message": "Cihaz yetkisizlestirildi", "authorized": False}), 200
+        return (
+            jsonify({"message": "Cihaz yetkisizlestirildi", "authorized": False}),
+            200,
+        )
     else:
         return jsonify({"error": "action 'authorize' veya 'unauthorize' olmali"}), 400
 
@@ -548,7 +640,9 @@ def list_pending_devices():
     if not _require_admin(request.user_id):
         return jsonify({"error": "Yetkisiz erişim"}), 403
 
-    devices = list(db.devices.find({"authorized": {"$ne": True}}).sort("created_at", -1))
+    devices = list(
+        db.devices.find({"authorized": {"$ne": True}}).sort("created_at", -1)
+    )
     results = [_serialize_device(d) for d in devices]
     return jsonify({"count": len(results), "devices": results}), 200
 
@@ -563,7 +657,9 @@ def device_stats_admin():
     stats = {
         "total_devices": db.devices.count_documents({}),
         "authorized_devices": db.devices.count_documents({"authorized": True}),
-        "unauthorized_devices": db.devices.count_documents({"authorized": {"$ne": True}}),
+        "unauthorized_devices": db.devices.count_documents(
+            {"authorized": {"$ne": True}}
+        ),
         "online_devices": db.devices.count_documents({"status": "online"}),
         "offline_devices": db.devices.count_documents({"status": {"$ne": "online"}}),
     }
@@ -573,16 +669,47 @@ def device_stats_admin():
 def _generate_sensor_value(sensor_type, profile, hour):
     """Sahte sensör değeri oluştur."""
     import random
+
     base_values = {
-        "temperature": {"normal": 22, "hot": 32, "rainy": 18, "dry": 28, "greenhouse": 26},
+        "temperature": {
+            "normal": 22,
+            "hot": 32,
+            "rainy": 18,
+            "dry": 28,
+            "greenhouse": 26,
+        },
         "humidity": {"normal": 55, "hot": 35, "rainy": 80, "dry": 30, "greenhouse": 70},
-        "soil_moisture": {"normal": 45, "hot": 25, "rainy": 75, "dry": 20, "greenhouse": 55},
-        "light": {"normal": 600, "hot": 900, "rainy": 300, "dry": 850, "greenhouse": 700},
+        "soil_moisture": {
+            "normal": 45,
+            "hot": 25,
+            "rainy": 75,
+            "dry": 20,
+            "greenhouse": 55,
+        },
+        "light": {
+            "normal": 600,
+            "hot": 900,
+            "rainy": 300,
+            "dry": 850,
+            "greenhouse": 700,
+        },
         "ph": {"normal": 6.5, "hot": 6.8, "rainy": 6.2, "dry": 7.0, "greenhouse": 6.4},
         "ec": {"normal": 1.2, "hot": 1.5, "rainy": 0.8, "dry": 1.8, "greenhouse": 1.3},
         "nitrogen": {"normal": 40, "hot": 30, "rainy": 50, "dry": 25, "greenhouse": 45},
-        "phosphorus": {"normal": 25, "hot": 20, "rainy": 35, "dry": 18, "greenhouse": 28},
-        "potassium": {"normal": 200, "hot": 180, "rainy": 250, "dry": 160, "greenhouse": 220},
+        "phosphorus": {
+            "normal": 25,
+            "hot": 20,
+            "rainy": 35,
+            "dry": 18,
+            "greenhouse": 28,
+        },
+        "potassium": {
+            "normal": 200,
+            "hot": 180,
+            "rainy": 250,
+            "dry": 160,
+            "greenhouse": 220,
+        },
     }
     base = base_values.get(sensor_type, {}).get(profile, 50)
     # Gün içinde değişim (gece/soğuk, sıcak/gündüz)
@@ -626,7 +753,11 @@ def esp_generate_data():
             "device_id": device_id,
             "timestamp": ts,
             "readings": [
-                {"type": st, "value": _generate_sensor_value(st, profile, hour), "unit": _get_unit(st)}
+                {
+                    "type": st,
+                    "value": _generate_sensor_value(st, profile, hour),
+                    "unit": _get_unit(st),
+                }
                 for st in sensor_types
             ],
             "metadata": {"source": "admin_generated", "profile": profile},
@@ -638,16 +769,21 @@ def esp_generate_data():
     inserted = 0
     CHUNK_SIZE = 5000
     for start in range(0, len(readings), CHUNK_SIZE):
-        db.sensor_data.insert_many(readings[start:start + CHUNK_SIZE])
+        db.sensor_data.insert_many(readings[start : start + CHUNK_SIZE])
         inserted += min(CHUNK_SIZE, len(readings) - start)
 
-    return jsonify({
-        "message": f"{inserted} kayıt oluşturuldu",
-        "count": inserted,
-        "device_id": device_id,
-        "days": days,
-        "profile": profile,
-    }), 201
+    return (
+        jsonify(
+            {
+                "message": f"{inserted} kayıt oluşturuldu",
+                "count": inserted,
+                "device_id": device_id,
+                "days": days,
+                "profile": profile,
+            }
+        ),
+        201,
+    )
 
 
 @admin_bp.route("/esp/clear", methods=["POST"])
@@ -664,11 +800,16 @@ def esp_clear_data():
         return jsonify({"error": "device_id gerekli"}), 400
 
     result = db.sensor_data.delete_many({"device_id": device_id})
-    return jsonify({
-        "message": f"{result.deleted_count} kayıt silindi",
-        "deleted": result.deleted_count,
-        "device_id": device_id,
-    }), 200
+    return (
+        jsonify(
+            {
+                "message": f"{result.deleted_count} kayıt silindi",
+                "deleted": result.deleted_count,
+                "device_id": device_id,
+            }
+        ),
+        200,
+    )
 
 
 @admin_bp.route("/esp/status", methods=["GET"])
@@ -683,21 +824,27 @@ def esp_status():
         return jsonify({"error": "device_id gerekli"}), 400
 
     count = db.sensor_data.count_documents({"device_id": device_id})
-    last = db.sensor_data.find_one(
-        {"device_id": device_id},
-        sort=[("timestamp", -1)]
+    last = db.sensor_data.find_one({"device_id": device_id}, sort=[("timestamp", -1)])
+    last_24h = db.sensor_data.count_documents(
+        {
+            "device_id": device_id,
+            "timestamp": {
+                "$gte": datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=24)
+            },
+        }
     )
-    last_24h = db.sensor_data.count_documents({
-        "device_id": device_id,
-        "timestamp": {"$gte": datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=24)}
-    })
 
-    return jsonify({
-        "count": count,
-        "last_24h": last_24h,
-        "last_reading": last["timestamp"] if last else None,
-        "device_id": device_id,
-    }), 200
+    return (
+        jsonify(
+            {
+                "count": count,
+                "last_24h": last_24h,
+                "last_reading": last["timestamp"] if last else None,
+                "device_id": device_id,
+            }
+        ),
+        200,
+    )
 
 
 def _get_unit(sensor_type):

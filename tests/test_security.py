@@ -1,4 +1,5 @@
 """Güvenlik (security) modül testleri."""
+
 import pytest
 import jwt
 from datetime import UTC, datetime, timedelta
@@ -12,9 +13,12 @@ class TestDecodeToken:
         """Geçerli token çözülmeli."""
         with app.app_context():
             token = jwt.encode(
-                {"user_id": "user123", "exp": datetime.now(UTC).replace(tzinfo=None) + timedelta(hours=24)},
+                {
+                    "user_id": "user123",
+                    "exp": datetime.now(UTC).replace(tzinfo=None) + timedelta(hours=24),
+                },
                 app.config["SECRET_KEY"],
-                algorithm="HS256"
+                algorithm="HS256",
             )
             payload = decode_token(token)
             assert payload is not None
@@ -24,9 +28,12 @@ class TestDecodeToken:
         """Süresi dolmuş token None dönmeli."""
         with app.app_context():
             token = jwt.encode(
-                {"user_id": "user123", "exp": datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=1)},
+                {
+                    "user_id": "user123",
+                    "exp": datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=1),
+                },
                 app.config["SECRET_KEY"],
-                algorithm="HS256"
+                algorithm="HS256",
             )
             assert decode_token(token) is None
 
@@ -41,8 +48,11 @@ class TestDecodeToken:
         """Yanlış secret key ile imzalanmış token None dönmeli."""
         with app.app_context():
             token = jwt.encode(
-                {"user_id": "user123", "exp": datetime.now(UTC).replace(tzinfo=None) + timedelta(hours=24)},
+                {
+                    "user_id": "user123",
+                    "exp": datetime.now(UTC).replace(tzinfo=None) + timedelta(hours=24),
+                },
                 "wrong-secret-key",
-                algorithm="HS256"
+                algorithm="HS256",
             )
             assert decode_token(token) is None

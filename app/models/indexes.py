@@ -8,7 +8,12 @@ Run init_db_indexes() on application startup to ensure all indexes exist.
 INDEX_DEFINITIONS = {
     "users": [
         {"keys": [("email", 1)], "unique": True, "name": "idx_users_email_unique"},
-        {"keys": [("phone", 1)], "unique": True, "sparse": True, "name": "idx_users_phone_unique"},
+        {
+            "keys": [("phone", 1)],
+            "unique": True,
+            "sparse": True,
+            "name": "idx_users_phone_unique",
+        },
         {"keys": [("created_at", -1)], "name": "idx_users_created_at"},
         {"keys": [("last_login", -1)], "name": "idx_users_last_login"},
         {"keys": [("city", 1)], "name": "idx_users_city"},
@@ -17,14 +22,20 @@ INDEX_DEFINITIONS = {
     "farms": [
         # Kod user_id ile sorguluyor (owner_id değil) — bkz. app/farms/routes.py
         {"keys": [("user_id", 1)], "name": "idx_farms_user_id"},
-        {"keys": [("user_id", 1), ("created_at", -1)], "name": "idx_farms_user_created"},
+        {
+            "keys": [("user_id", 1), ("created_at", -1)],
+            "name": "idx_farms_user_created",
+        },
         {"keys": [("city", 1)], "name": "idx_farms_city"},
         {"keys": [("name", "text")], "name": "idx_farms_name_text"},
     ],
     "fields": [
         {"keys": [("farm_id", 1)], "name": "idx_fields_farm_id"},
         {"keys": [("user_id", 1)], "name": "idx_fields_user_id"},
-        {"keys": [("farm_id", 1), ("created_at", -1)], "name": "idx_fields_farm_created"},
+        {
+            "keys": [("farm_id", 1), ("created_at", -1)],
+            "name": "idx_fields_farm_created",
+        },
         {"keys": [("crop_type", 1)], "name": "idx_fields_crop_type"},
     ],
     "crops": [
@@ -38,7 +49,11 @@ INDEX_DEFINITIONS = {
         {"keys": [("user_id", 1)], "name": "idx_devices_user_id"},
         {"keys": [("farm_id", 1)], "name": "idx_devices_farm_id"},
         # ESP32 heartbeat / admin kayıt çakışma kontrolü device_id ile yapılır
-        {"keys": [("device_id", 1)], "unique": True, "name": "idx_devices_device_id_unique"},
+        {
+            "keys": [("device_id", 1)],
+            "unique": True,
+            "name": "idx_devices_device_id_unique",
+        },
         {"keys": [("status", 1)], "name": "idx_devices_status"},
         {"keys": [("last_seen", -1)], "name": "idx_devices_last_seen"},
         {"keys": [("user_id", 1), ("status", 1)], "name": "idx_devices_user_status"},
@@ -46,26 +61,46 @@ INDEX_DEFINITIONS = {
     ],
     # Platformun en çok sorgulanan koleksiyonu — tüm okumalar metadata uzerinden
     "sensor_readings": [
-        {"keys": [("metadata.device_id", 1), ("timestamp", -1)], "name": "idx_readings_device_ts"},
-        {"keys": [("metadata.user_id", 1), ("timestamp", -1)], "name": "idx_readings_user_ts"},
+        {
+            "keys": [("metadata.device_id", 1), ("timestamp", -1)],
+            "name": "idx_readings_device_ts",
+        },
+        {
+            "keys": [("metadata.user_id", 1), ("timestamp", -1)],
+            "name": "idx_readings_user_ts",
+        },
         {"keys": [("timestamp", -1)], "name": "idx_readings_timestamp"},
         # TTL index: 1 yildan eski okumalari otomatik sil
-        {"keys": [("timestamp", 1)], "expireAfterSeconds": 31536000, "name": "idx_readings_ttl"},
+        {
+            "keys": [("timestamp", 1)],
+            "expireAfterSeconds": 31536000,
+            "name": "idx_readings_ttl",
+        },
     ],
     "sensors": [
         {"keys": [("device_id", 1)], "name": "idx_sensors_device_id"},
         {"keys": [("user_id", 1)], "name": "idx_sensors_user_id"},
         {"keys": [("sensor_type", 1)], "name": "idx_sensors_type"},
         {"keys": [("timestamp", -1)], "name": "idx_sensors_timestamp"},
-        {"keys": [("device_id", 1), ("timestamp", -1)], "name": "idx_sensors_device_timestamp"},
+        {
+            "keys": [("device_id", 1), ("timestamp", -1)],
+            "name": "idx_sensors_device_timestamp",
+        },
     ],
     "sensor_data": [
         {"keys": [("sensor_id", 1)], "name": "idx_sensor_data_sensor_id"},
         {"keys": [("device_id", 1)], "name": "idx_sensor_data_device_id"},
         {"keys": [("timestamp", -1)], "name": "idx_sensor_data_timestamp"},
-        {"keys": [("sensor_id", 1), ("timestamp", -1)], "name": "idx_sensor_data_sensor_timestamp"},
+        {
+            "keys": [("sensor_id", 1), ("timestamp", -1)],
+            "name": "idx_sensor_data_sensor_timestamp",
+        },
         # TTL index: auto-delete data older than 1 year
-        {"keys": [("timestamp", 1)], "expireAfterSeconds": 31536000, "name": "idx_sensor_data_ttl"},
+        {
+            "keys": [("timestamp", 1)],
+            "expireAfterSeconds": 31536000,
+            "name": "idx_sensor_data_ttl",
+        },
     ],
     "irrigation": [
         {"keys": [("field_id", 1)], "name": "idx_irrigation_field_id"},
@@ -81,15 +116,27 @@ INDEX_DEFINITIONS = {
     ],
     "weather_cache": [
         {"keys": [("location", 1)], "name": "idx_weather_location"},
-        {"keys": [("cached_at", 1)], "expireAfterSeconds": 3600, "name": "idx_weather_ttl"},
+        {
+            "keys": [("cached_at", 1)],
+            "expireAfterSeconds": 3600,
+            "name": "idx_weather_ttl",
+        },
     ],
     "revoked_tokens": [
         {"keys": [("jti", 1)], "unique": True, "name": "idx_revoked_tokens_jti"},
-        {"keys": [("expires_at", 1)], "expireAfterSeconds": 0, "name": "idx_revoked_tokens_ttl"},
+        {
+            "keys": [("expires_at", 1)],
+            "expireAfterSeconds": 0,
+            "name": "idx_revoked_tokens_ttl",
+        },
     ],
     "email_tokens": [
         {"keys": [("token", 1)], "unique": True, "name": "idx_email_tokens_token"},
-        {"keys": [("expires_at", 1)], "expireAfterSeconds": 0, "name": "idx_email_tokens_ttl"},
+        {
+            "keys": [("expires_at", 1)],
+            "expireAfterSeconds": 0,
+            "name": "idx_email_tokens_ttl",
+        },
     ],
     "images": [
         {"keys": [("user_id", 1)], "name": "idx_images_user_id"},
@@ -107,7 +154,7 @@ INDEX_DEFINITIONS = {
 def init_db_indexes():
     """
     Initialize all MongoDB indexes.
-    
+
     This function should be called during application startup.
     It creates all defined indexes if they don't already exist.
     Idempotent: safe to call multiple times.
@@ -161,7 +208,10 @@ def init_db_indexes():
                     skipped_count += 1
                     logger.debug(
                         "Index on %s with keys %s already exists as '%s', skipping '%s'",
-                        collection_name, keys, existing_key_map[key_tuple], index_name
+                        collection_name,
+                        keys,
+                        existing_key_map[key_tuple],
+                        index_name,
                     )
                     continue
 
@@ -177,7 +227,8 @@ def init_db_indexes():
                     skipped_count += 1
                     logger.debug(
                         "Index on %s already exists with different options: %s",
-                        collection_name, e
+                        collection_name,
+                        e,
                     )
                 else:
                     error_count += 1
@@ -185,16 +236,16 @@ def init_db_indexes():
                         "Failed to create index %s on %s: %s",
                         index_def.get("name", "unknown"),
                         collection_name,
-                        e
+                        e,
                     )
-    
+
     logger.info(
         "MongoDB indexes: %d created, %d skipped (already exist), %d errors",
         created_count,
         skipped_count,
-        error_count
+        error_count,
     )
-    
+
     return {
         "created": created_count,
         "skipped": skipped_count,
@@ -205,7 +256,7 @@ def init_db_indexes():
 def get_index_stats():
     """Get statistics about all indexes."""
     from app.database import db
-    
+
     stats = {}
     for collection_name in INDEX_DEFINITIONS.keys():
         try:
@@ -217,5 +268,5 @@ def get_index_stats():
             }
         except Exception:
             stats[collection_name] = {"index_count": 0, "indexes": []}
-    
+
     return stats

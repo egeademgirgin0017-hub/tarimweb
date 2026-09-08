@@ -1,4 +1,5 @@
 """Refresh token ve oturum akışı testleri."""
+
 from tests.conftest import register_user, auth_headers
 
 
@@ -93,10 +94,11 @@ def test_refreshed_token_works_after_rotation(client):
         "/api/authentication/refresh", json={"refresh_token": refresh}
     ).get_json()["refresh_token"]
 
-    second = client.post("/api/authentication/refresh", json={"refresh_token": new_refresh})
+    second = client.post(
+        "/api/authentication/refresh", json={"refresh_token": new_refresh}
+    )
     assert second.status_code == 200
     assert second.get_json()["token"]
-
 
 
 def test_forgot_password_returns_code_in_testing(client):
@@ -117,14 +119,24 @@ def test_forgot_password_unknown_email_404(client):
 def test_reset_password_full_flow(client):
     """Kod ile şifre sıfırlama çalışır ve yeni şifreyle giriş yapılabilir."""
     register_user(client, email="reset2@test.com")
-    code = client.post("/api/authentication/forgot", json={"email": "reset2@test.com"}).get_json()["reset_code"]
+    code = client.post(
+        "/api/authentication/forgot", json={"email": "reset2@test.com"}
+    ).get_json()["reset_code"]
 
-    resp = client.post("/api/authentication/reset", json={
-        "email": "reset2@test.com", "code": code, "password": "yenisifre123",
-    })
+    resp = client.post(
+        "/api/authentication/reset",
+        json={
+            "email": "reset2@test.com",
+            "code": code,
+            "password": "yenisifre123",
+        },
+    )
     assert resp.status_code == 200
 
-    login = client.post("/api/authentication/login", json={"email": "reset2@test.com", "password": "yenisifre123"})
+    login = client.post(
+        "/api/authentication/login",
+        json={"email": "reset2@test.com", "password": "yenisifre123"},
+    )
     assert login.status_code == 200
 
 
@@ -132,35 +144,58 @@ def test_reset_password_wrong_code_rejected(client):
     register_user(client, email="reset3@test.com")
     client.post("/api/authentication/forgot", json={"email": "reset3@test.com"})
 
-    resp = client.post("/api/authentication/reset", json={
-        "email": "reset3@test.com", "code": "000000", "password": "yenisifre123",
-    })
+    resp = client.post(
+        "/api/authentication/reset",
+        json={
+            "email": "reset3@test.com",
+            "code": "000000",
+            "password": "yenisifre123",
+        },
+    )
     assert resp.status_code == 400
 
 
 def test_reset_password_code_single_use(client):
     """Kod tek kullanımlıktır; ikinci kullanım reddedilir."""
     register_user(client, email="reset4@test.com")
-    code = client.post("/api/authentication/forgot", json={"email": "reset4@test.com"}).get_json()["reset_code"]
+    code = client.post(
+        "/api/authentication/forgot", json={"email": "reset4@test.com"}
+    ).get_json()["reset_code"]
 
-    first = client.post("/api/authentication/reset", json={
-        "email": "reset4@test.com", "code": code, "password": "sifre12345",
-    })
+    first = client.post(
+        "/api/authentication/reset",
+        json={
+            "email": "reset4@test.com",
+            "code": code,
+            "password": "sifre12345",
+        },
+    )
     assert first.status_code == 200
 
-    second = client.post("/api/authentication/reset", json={
-        "email": "reset4@test.com", "code": code, "password": "sifre67890",
-    })
+    second = client.post(
+        "/api/authentication/reset",
+        json={
+            "email": "reset4@test.com",
+            "code": code,
+            "password": "sifre67890",
+        },
+    )
     assert second.status_code == 400
 
 
 def test_reset_password_short_password_rejected(client):
     register_user(client, email="reset5@test.com")
-    code = client.post("/api/authentication/forgot", json={"email": "reset5@test.com"}).get_json()["reset_code"]
+    code = client.post(
+        "/api/authentication/forgot", json={"email": "reset5@test.com"}
+    ).get_json()["reset_code"]
 
-    resp = client.post("/api/authentication/reset", json={
-        "email": "reset5@test.com", "code": code, "password": "123",
-    })
+    resp = client.post(
+        "/api/authentication/reset",
+        json={
+            "email": "reset5@test.com",
+            "code": code,
+            "password": "123",
+        },
+    )
     assert resp.status_code == 400
     assert "8 karakter" in resp.get_json()["error"]
-

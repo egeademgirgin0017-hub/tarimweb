@@ -9,36 +9,58 @@ from marshmallow import Schema, fields, validate, validates, ValidationError
 
 class DeviceCreateSchema(Schema):
     """Schema for creating a new device"""
+
     device_id = fields.String(required=True, validate=validate.Length(min=3, max=50))
     name = fields.String(required=True, validate=validate.Length(min=2, max=100))
-    device_type = fields.String(required=True, validate=validate.OneOf([
-        'sensor', 'actuator', 'gateway', 'weather_station', 'irrigation_controller'
-    ]))
+    device_type = fields.String(
+        required=True,
+        validate=validate.OneOf(
+            [
+                "sensor",
+                "actuator",
+                "gateway",
+                "weather_station",
+                "irrigation_controller",
+            ]
+        ),
+    )
     location = fields.Dict(required=False)
     farm_id = fields.String(required=False)
     field_id = fields.String(required=False)
-    
-    @validates('location')
+
+    @validates("location")
     def validate_location(self, value):
         if value:
-            if 'lat' not in value or 'lng' not in value:
-                raise ValidationError('Location must have lat and lng fields')
+            if "lat" not in value or "lng" not in value:
+                raise ValidationError("Location must have lat and lng fields")
 
 
 class DeviceUpdateSchema(Schema):
     """Schema for updating a device"""
+
     name = fields.String(validate=validate.Length(min=2, max=100))
-    device_type = fields.String(validate=validate.OneOf([
-        'sensor', 'actuator', 'gateway', 'weather_station', 'irrigation_controller'
-    ]))
+    device_type = fields.String(
+        validate=validate.OneOf(
+            [
+                "sensor",
+                "actuator",
+                "gateway",
+                "weather_station",
+                "irrigation_controller",
+            ]
+        )
+    )
     location = fields.Dict()
     farm_id = fields.String()
     field_id = fields.String()
-    status = fields.String(validate=validate.OneOf(['active', 'inactive', 'maintenance']))
+    status = fields.String(
+        validate=validate.OneOf(["active", "inactive", "maintenance"])
+    )
 
 
 class DeviceResponseSchema(Schema):
     """Schema for device response"""
+
     id = fields.String(dump_only=True)
     user_id = fields.String(dump_only=True)
     device_id = fields.String()

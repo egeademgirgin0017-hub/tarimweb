@@ -8,7 +8,7 @@ class Config:
     # MongoDB
     MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017/")
     MONGO_DB_NAME = os.getenv("MONGO_DB_NAME", "tarim_web")
-    
+
     # Security
     SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret-change-me")
 
@@ -21,7 +21,7 @@ class Config:
     # gorunum uzerinde @csrf.protect() ile opt-in olarak acilir.
     WTF_CSRF_CHECK_DEFAULT = False
     WTF_CSRF_ENABLED = True
-    
+
     # Redis cache servisi
     REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 
@@ -29,55 +29,59 @@ class Config:
     # Çoklu worker'da rate limit sayılarının paylaşılması için gereklidir.
     # Örnek: redis://localhost:6379/0 veya redis://redis:6379/0 (Docker)
     RATELIMIT_STORAGE_URI = os.getenv("RATELIMIT_STORAGE_URI", "memory://")
-    
+
     # Flask-Limiter varsayılan limitleri (tüm endpoint'ler için)
     RATELIMIT_DEFAULT = os.getenv("RATELIMIT_DEFAULT", "100 per minute, 20 per second")
 
     # Rate limit yanıt başlıkları (X-RateLimit-*) istemcilere gönderilsin
-    RATELIMIT_HEADERS_ENABLED = os.getenv("RATELIMIT_HEADERS_ENABLED", "true").lower() == "true"
-    
+    RATELIMIT_HEADERS_ENABLED = (
+        os.getenv("RATELIMIT_HEADERS_ENABLED", "true").lower() == "true"
+    )
+
     # CORS: üretimde virgülle ayrılmış origin listesi verin
     CORS_ORIGINS = os.getenv("CORS_ORIGINS", "")
-    
+
     # Nginx gibi reverse proxy arkasında gerçek client IP'sine güven
     # ÜRETİMDE MUTLAKA true YAPIN! Aksi halde tüm kullanıcılar aynı IP'den görünür.
     TRUST_PROXY = os.getenv("TRUST_PROXY", "false").lower() == "true"
-    
+
     # JWT httpOnly cookie ayarları
-    SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true"
-    
+    SESSION_COOKIE_SECURE = (
+        os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true"
+    )
+
     # Genel adres (e-posta dogrulama linkleri icin)
     PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "http://127.0.0.1:5000")
     FORCE_HTTPS = os.getenv("FORCE_HTTPS", "false").lower() == "true"
     JWT_COOKIE_NAME = os.getenv("JWT_COOKIE_NAME", "token")
-    
+
     # JWT süreleri
     JWT_ACCESS_HOURS = int(os.getenv("JWT_ACCESS_HOURS", "2"))
     JWT_REFRESH_DAYS = int(os.getenv("JWT_REFRESH_DAYS", "30"))
-    
+
     # İstek boyutu üst sınırı
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16 MB
-    
+
     # OpenWeatherMap API
     WEATHER_API_KEY = os.getenv("WEATHER_API_KEY", "")
     WEATHER_API_URL = "https://api.openweathermap.org/data/2.5"
-    
+
     # Bildirim ayarları
     SMTP_SERVER = os.getenv("SMTP_SERVER", "smtp.gmail.com")
     SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
     SMTP_USERNAME = os.getenv("SMTP_USERNAME", "")
     SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
     ALERT_EMAIL = os.getenv("ALERT_EMAIL", "")
-    
+
     # WebSocket
     SOCKETIO_ASYNC_MODE = os.getenv("SOCKETIO_ASYNC_MODE", "threading")
     SOCKETIO_MESSAGE_QUEUE = os.getenv("SOCKETIO_MESSAGE_QUEUE", "")
-    
+
     # Web Push (VAPID)
     VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY", "")
     VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "")
     VAPID_SUBJECT = os.getenv("VAPID_SUBJECT", "mailto:info@toprak.example")
-    
+
     # Zamanlanmis ozet e-postalar
     SCHEDULER_ENABLED = os.getenv("SCHEDULER_ENABLED", "true").lower() == "true"
 
@@ -96,7 +100,7 @@ REQUIRED_IN_PRODUCTION = [
 
 def validate_config():
     """Üretim için kritik env degiskenlerini dogrula.
-    
+
     Returns:
         list[str]: Eksik/uyari mesajlari (bos liste = sorun yok).
     """
@@ -125,7 +129,7 @@ def validate_config():
     if Config.SECRET_KEY in (None, "", "dev-secret-change-me"):
         warnings.append(
             "SECRET_KEY varsayilan degerde: Guvenlik icin rastgele bir "
-            "deger girin (python -c \"import secrets; print(secrets.token_hex(32))\")."
+            'deger girin (python -c "import secrets; print(secrets.token_hex(32))").'
         )
     if not Config.VAPID_PUBLIC_KEY or not Config.VAPID_PRIVATE_KEY:
         warnings.append(
@@ -133,16 +137,12 @@ def validate_config():
             "VAPID_PUBLIC_KEY ve VAPID_PRIVATE_KEY ayarlayin."
         )
     if not Config.SMTP_USERNAME or not Config.SMTP_PASSWORD:
-        warnings.append(
-            "SMTP bilgileri eksik: E-posta bildirimleri gonderilemeyecek."
-        )
+        warnings.append("SMTP bilgileri eksik: E-posta bildirimleri gonderilemeyecek.")
     if not Config.WEATHER_API_KEY:
-        warnings.append(
-            "WEATHER_API_KEY eksik: Hava durumu ozellikleri calismayacak."
-        )
+        warnings.append("WEATHER_API_KEY eksik: Hava durumu ozellikleri calismayacak.")
 
     return warnings
 
 
 # Genel adres (e-posta dogrulama linkleri icin)
-PUBLIC_BASE_URL = os.getenv('PUBLIC_BASE_URL', 'http://127.0.0.1:5000')
+PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "http://127.0.0.1:5000")

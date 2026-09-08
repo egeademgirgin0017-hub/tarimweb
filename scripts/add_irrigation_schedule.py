@@ -40,7 +40,7 @@ def schedule_irrigation(valve_id):
     return jsonify(valve), 200
 '''
 
-routes_path = r'C:\Users\egead\PycharmProjects\tarimplatform\app\irrigation\routes.py'
-with open(routes_path, 'a', encoding='utf-8') as f:
+routes_path = r"C:\Users\egead\PycharmProjects\tarimplatform\app\irrigation\routes.py"
+with open(routes_path, "a", encoding="utf-8") as f:
     f.write(content)
-print('Done')
+print("Done")

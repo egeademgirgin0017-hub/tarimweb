@@ -7,6 +7,7 @@ ESP32-S3 cihazları için:
 - Komut alma
 - Durum sorgulama
 """
+
 from datetime import UTC, datetime
 from flask import Blueprint, request, jsonify
 import logging
@@ -35,12 +36,12 @@ def _ensure_device_registered(device_id, device_type="esp32", **extra):
     doc = {
         "device_id": device_id,
         "device_name": f"ESP32-{device_id[:8]}",
-        "device_token": None,          # admin panelden yetkilendirince atanır
-        "user_id": None,               # admin atayana kadar boş
+        "device_token": None,  # admin panelden yetkilendirince atanır
+        "user_id": None,  # admin atayana kadar boş
         "farm_id": None,
         "location": extra.get("location"),
         "status": "online",
-        "authorized": False,            # admin onayı bekliyor
+        "authorized": False,  # admin onayı bekliyor
         "registered_by": None,
         "authorized_at": None,
         "last_seen": now,
@@ -60,15 +61,17 @@ def heartbeat():
     """Cihaz heartbeat — otomatik kayıt + yetkilendirme kontrolü."""
     data = request.get_json()
     if not data:
-        return jsonify(ApiResponse(
-            success=False, error="JSON body gerekli"
-        ).__dict__), 400
+        return (
+            jsonify(ApiResponse(success=False, error="JSON body gerekli").__dict__),
+            400,
+        )
 
     device_id = data.get("device_id")
     if not device_id:
-        return jsonify(ApiResponse(
-            success=False, error="device_id gerekli"
-        ).__dict__), 400
+        return (
+            jsonify(ApiResponse(success=False, error="device_id gerekli").__dict__),
+            400,
+        )
 
     # 1) Cihazı db.devices'da bul veya otomatik kaydet
     device, was_new = _ensure_device_registered(
@@ -82,17 +85,27 @@ def heartbeat():
     # 2) Yetki kontrolü — admin onayı gelene kadar veri kabul etme
     if not device.get("authorized", False):
         if was_new:
-            return jsonify(ApiResponse(
-                success=False,
-                error="Cihaz kaydoldu ancak admin onayı gerekiyor. "
-                      "Lütfen admin panelinden yetkilendirin.",
-                data={"device_id": device_id, "authorized": False},
-            ).__dict__), 403
+            return (
+                jsonify(
+                    ApiResponse(
+                        success=False,
+                        error="Cihaz kaydoldu ancak admin onayı gerekiyor. "
+                        "Lütfen admin panelinden yetkilendirin.",
+                        data={"device_id": device_id, "authorized": False},
+                    ).__dict__
+                ),
+                403,
+            )
         else:
-            return jsonify(ApiResponse(
-                success=False,
-                error="Cihaz yetkisi yok. Admin panelinden yetkilendirin.",
-            ).__dict__), 403
+            return (
+                jsonify(
+                    ApiResponse(
+                        success=False,
+                        error="Cihaz yetkisi yok. Admin panelinden yetkilendirin.",
+                    ).__dict__
+                ),
+                403,
+            )
 
     # 3) Yetkili — heartbeat güncelle
     iot_manager.heartbeat(
@@ -107,14 +120,16 @@ def heartbeat():
     # 4) Bekleyen komutları kontrol et
     commands = iot_manager.get_pending_commands(device_id)
 
-    return jsonify(ApiResponse(
-        success=True,
-        data={
-            "commands": commands,
-            "device_name": device.get("device_name"),
-            "user_id": device.get("user_id"),
-        }
-    ).__dict__)
+    return jsonify(
+        ApiResponse(
+            success=True,
+            data={
+                "commands": commands,
+                "device_name": device.get("device_name"),
+                "user_id": device.get("user_id"),
+            },
+        ).__dict__
+    )
 
 
 @iot_bp.route("/data", methods=["POST"])
@@ -123,17 +138,23 @@ def sensor_data():
     """Sensör verisi al ve kaydet (yalnızca yetkili cihazlar)."""
     data = request.get_json()
     if not data:
-        return jsonify(ApiResponse(
-            success=False, error="JSON body gerekli"
-        ).__dict__), 400
+        return (
+            jsonify(ApiResponse(success=False, error="JSON body gerekli").__dict__),
+            400,
+        )
 
     device_id = data.get("device_id")
     readings = data.get("readings", [])
 
     if not device_id or not readings:
-        return jsonify(ApiResponse(
-            success=False, error="device_id ve readings gerekli"
-        ).__dict__), 400
+        return (
+            jsonify(
+                ApiResponse(
+                    success=False, error="device_id ve readings gerekli"
+                ).__dict__
+            ),
+            400,
+        )
 
     # Yetki kontrolü
     device = db.devices.find_one({"device_id": device_id})
@@ -143,14 +164,26 @@ def sensor_data():
             device_id,
             ip_address=request.remote_addr,
         )
-        return jsonify(ApiResponse(
-            success=False, error="Cihaz kaydoldu, önce heartbeat gönderin ve admin onayı bekleyin"
-        ).__dict__), 403
+        return (
+            jsonify(
+                ApiResponse(
+                    success=False,
+                    error="Cihaz kaydoldu, önce heartbeat gönderin ve admin onayı bekleyin",
+                ).__dict__
+            ),
+            403,
+        )
 
     if not device.get("authorized", False):
-        return jsonify(ApiResponse(
-            success=False, error="Cihaz yetkisi yok. Admin panelinden yetkilendirin."
-        ).__dict__), 403
+        return (
+            jsonify(
+                ApiResponse(
+                    success=False,
+                    error="Cihaz yetkisi yok. Admin panelinden yetkilendirin.",
+                ).__dict__
+            ),
+            403,
+        )
 
     # Heartbeat güncelle
     iot_manager.heartbeat(device_id=device_id)
@@ -158,6 +191,7 @@ def sensor_data():
     # Verileri kaydet
     saved = []
     from datetime import datetime as _dt
+
     for reading in readings:
         record = {
             "device_id": device_id,
@@ -170,23 +204,23 @@ def sensor_data():
         result = db.sensor_data.insert_one(record)
         saved.append(str(result.inserted_id))
 
-    return jsonify(ApiResponse(
-        success=True,
-        data={"saved_count": len(saved), "ids": saved}
-    ).__dict__)
+    return jsonify(
+        ApiResponse(
+            success=True, data={"saved_count": len(saved), "ids": saved}
+        ).__dict__
+    )
 
 
 @iot_bp.route("/devices", methods=["GET"])
 def list_devices():
     """Cihaz listesi"""
     devices = iot_manager.get_all_devices()
-    return jsonify(ApiResponse(
-        success=True,
-        data={
-            "devices": [d.to_dict() for d in devices],
-            "count": len(devices)
-        }
-    ).__dict__)
+    return jsonify(
+        ApiResponse(
+            success=True,
+            data={"devices": [d.to_dict() for d in devices], "count": len(devices)},
+        ).__dict__
+    )
 
 
 @iot_bp.route("/devices/<device_id>", methods=["GET"])
@@ -194,13 +228,12 @@ def get_device(device_id):
     """Cihaz detayı"""
     device = iot_manager.get_device(device_id)
     if not device:
-        return jsonify(ApiResponse(
-            success=False, error="Cihaz bulunamadı"
-        ).__dict__), 404
-    
-    return jsonify(ApiResponse(
-        success=True, data=device.to_dict()
-    ).__dict__)
+        return (
+            jsonify(ApiResponse(success=False, error="Cihaz bulunamadı").__dict__),
+            404,
+        )
+
+    return jsonify(ApiResponse(success=True, data=device.to_dict()).__dict__)
 
 
 @iot_bp.route("/devices/<device_id>/command", methods=["POST"])
@@ -209,30 +242,30 @@ def send_command(device_id):
     data = request.get_json()
     command = data.get("command")
     payload = data.get("payload", {})
-    
+
     if not command:
-        return jsonify(ApiResponse(
-            success=False, error="command gerekli"
-        ).__dict__), 400
-    
+        return (
+            jsonify(ApiResponse(success=False, error="command gerekli").__dict__),
+            400,
+        )
+
     success = iot_manager.send_command(device_id, command, payload)
-    
+
     if not success:
-        return jsonify(ApiResponse(
-            success=False, error="Cihaz bulunamadı"
-        ).__dict__), 404
-    
-    return jsonify(ApiResponse(
-        success=True, message=f"Komut kuyruğa eklendi: {command}"
-    ).__dict__)
+        return (
+            jsonify(ApiResponse(success=False, error="Cihaz bulunamadı").__dict__),
+            404,
+        )
+
+    return jsonify(
+        ApiResponse(success=True, message=f"Komut kuyruğa eklendi: {command}").__dict__
+    )
 
 
 @iot_bp.route("/stats", methods=["GET"])
 def iot_stats():
     """IoT istatistikleri"""
-    return jsonify(ApiResponse(
-        success=True, data=iot_manager.get_stats()
-    ).__dict__)
+    return jsonify(ApiResponse(success=True, data=iot_manager.get_stats()).__dict__)
 
 
 @iot_bp.route("/health", methods=["GET"])
@@ -240,12 +273,14 @@ def iot_health():
     """IoT modülü sağlık durumu"""
     stats = iot_manager.get_stats()
     stale_devices = iot_manager.check_stale_devices()
-    
-    return jsonify(ApiResponse(
-        success=True,
-        data={
-            "stats": stats,
-            "stale_devices": stale_devices,
-            "status": "healthy" if stats["online"] > 0 else "degraded"
-        }
-    ).__dict__)
+
+    return jsonify(
+        ApiResponse(
+            success=True,
+            data={
+                "stats": stats,
+                "stale_devices": stale_devices,
+                "status": "healthy" if stats["online"] > 0 else "degraded",
+            },
+        ).__dict__
+    )

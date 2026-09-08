@@ -1,6 +1,6 @@
 import os
 
-content = '''@devices_bp.route("/<device_id>/stats", methods=["GET"])
+content = """@devices_bp.route("/<device_id>/stats", methods=["GET"])
 @user_auth_required
 def device_stats(device_id):
     try:
@@ -24,9 +24,9 @@ def device_stats(device_id):
         stats["humidity"] = {"avg": round(sum(humidity_values) / len(humidity_values), 1) if humidity_values else None, "min": min(humidity_values) if humidity_values else None, "max": max(humidity_values) if humidity_values else None, "latest": humidity_values[0] if humidity_values else None}
         stats["last_reading_at"] = readings[0]["timestamp"].isoformat() + "Z" if readings[0].get("timestamp") else None
     return jsonify(stats), 200
-'''
+"""
 
-routes_path = r'C:\Users\egead\PycharmProjects\tarimplatform\app\devices\routes.py'
-with open(routes_path, 'a', encoding='utf-8') as f:
+routes_path = r"C:\Users\egead\PycharmProjects\tarimplatform\app\devices\routes.py"
+with open(routes_path, "a", encoding="utf-8") as f:
     f.write(content)
-print('Done')
+print("Done")

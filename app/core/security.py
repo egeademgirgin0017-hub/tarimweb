@@ -29,6 +29,7 @@ def device_auth_required(f):
             return jsonify({"error": "Geçersiz veya eksik device-token"}), 401
         request.device = device
         return f(*args, **kwargs)
+
     return decorated
 
 
@@ -38,14 +39,18 @@ def user_auth_required(f):
         auth_header = request.headers.get("Authorization", "")
 
         if not auth_header.startswith("Bearer "):
-            token = request.cookies.get(current_app.config.get("JWT_COOKIE_NAME", "token"))
+            token = request.cookies.get(
+                current_app.config.get("JWT_COOKIE_NAME", "token")
+            )
             if not token:
                 return jsonify({"error": "Yetkilendirme token'ı eksik"}), 401
         else:
             token = auth_header.split(" ", 1)[1]
 
         try:
-            payload = jwt.decode(token, current_app.config["SECRET_KEY"], algorithms=["HS256"])
+            payload = jwt.decode(
+                token, current_app.config["SECRET_KEY"], algorithms=["HS256"]
+            )
         except jwt.ExpiredSignatureError:
             return jsonify({"error": "Token süresi doldu"}), 401
         except jwt.InvalidTokenError:
@@ -58,6 +63,7 @@ def user_auth_required(f):
 
         request.user_id = payload["user_id"]
         return f(*args, **kwargs)
+
     return decorated
 
 
@@ -66,6 +72,7 @@ def role_required(*roles):
 
     Kullanım: @role_required("admin") veya @role_required("admin", "viewer")
     """
+
     def decorator(f):
         @wraps(f)
         def decorated(*args, **kwargs):
@@ -76,5 +83,7 @@ def role_required(*roles):
                 return jsonify({"error": "Bu işlem için yetkiniz yok"}), 403
             request.user = user
             return f(*args, **kwargs)
+
         return decorated
+
     return decorator

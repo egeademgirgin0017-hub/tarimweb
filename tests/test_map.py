@@ -1,5 +1,11 @@
 """Harita (/api/map) uçlarının testleri."""
-from tests.conftest import register_user, login_and_token, auth_headers, register_device_and_token
+
+from tests.conftest import (
+    register_user,
+    login_and_token,
+    auth_headers,
+    register_device_and_token,
+)
 
 
 def setup_user_with_farm(client):
@@ -7,13 +13,17 @@ def setup_user_with_farm(client):
     token = login_and_token(client)
     headers = auth_headers(token)
 
-    resp = client.post("/api/farms", json={
-        "name": "Harita Tarlası",
-        "city": "Konya",
-        "district": "Selçuklu",
-        "latitude": 37.8746,
-        "longitude": 32.4932,
-    }, headers=headers)
+    resp = client.post(
+        "/api/farms",
+        json={
+            "name": "Harita Tarlası",
+            "city": "Konya",
+            "district": "Selçuklu",
+            "latitude": 37.8746,
+            "longitude": 32.4932,
+        },
+        headers=headers,
+    )
     assert resp.status_code == 201
     farm_id = resp.get_json()["farm_id"]
     return token, headers, farm_id

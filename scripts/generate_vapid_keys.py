@@ -7,6 +7,7 @@ Ciktiyi .env dosyasina ekleyin:
     VAPID_PUBLIC_KEY=...
     VAPID_PRIVATE_KEY=...
 """
+
 import base64
 
 from cryptography.hazmat.primitives import serialization
@@ -32,4 +33,3 @@ if __name__ == "__main__":
     print(f"VAPID_PUBLIC_KEY={pub}")
     print(f"VAPID_PRIVATE_KEY={priv}")
     print("\nBu degerleri .env dosyaniza ekleyin.")
-

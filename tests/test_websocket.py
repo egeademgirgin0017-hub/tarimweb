@@ -1,7 +1,12 @@
 """WebSocket bağlılık ve yayın testleri."""
+
 import pytest
 from unittest.mock import patch, MagicMock
-from app.services.websocket import socketio, broadcast_sensor_data, broadcast_notification
+from app.services.websocket import (
+    socketio,
+    broadcast_sensor_data,
+    broadcast_notification,
+)
 
 
 class TestBroadcastFunctions:
@@ -28,19 +33,22 @@ class TestBroadcastFunctions:
             "type": "soil_low",
             "title": "Toprak nemi düşük",
             "message": "Toprak nemi eşik altında",
-            "severity": "warning"
+            "severity": "warning",
         }
         with patch.object(socketio, "emit") as mock_emit:
             broadcast_notification("user123", notification)
             mock_emit.assert_called_once_with(
-                "notification",
-                notification,
-                room="user_user123"
+                "notification", notification, room="user_user123"
             )
 
     def test_broadcast_sensor_data_structure(self):
         """Gönderilen sensör verisi yapısı doğru olmalı."""
-        reading = {"temperature": 22.0, "humidity": 55, "soil_moisture": 42, "light": 600}
+        reading = {
+            "temperature": 22.0,
+            "humidity": 55,
+            "soil_moisture": 42,
+            "light": 600,
+        }
         with patch.object(socketio, "emit") as mock_emit:
             broadcast_sensor_data("user99", "dev10", reading)
             # Veri yapısı kontrolü

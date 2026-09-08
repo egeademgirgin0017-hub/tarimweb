@@ -2,6 +2,7 @@
 TOPRAK - Users Routes (Optimized)
 Kullanıcı yönetimi endpoint'leri.
 """
+
 from flask import Blueprint, request, jsonify, g
 from bson import ObjectId
 from datetime import datetime, UTC
@@ -71,10 +72,12 @@ def preferences():
 
     db.users.update_one(
         {"_id": ObjectId(user["_id"])},
-        {"$set": {
-            "settings": updated_settings,
-            "updated_at": datetime.now(UTC).replace(tzinfo=None),
-        }},
+        {
+            "$set": {
+                "settings": updated_settings,
+                "updated_at": datetime.now(UTC).replace(tzinfo=None),
+            }
+        },
     )
 
     merged = _merged_settings(db.users.find_one({"_id": ObjectId(user["_id"])}))
@@ -90,17 +93,19 @@ def me():
     user = g.current_user
 
     if request.method == "GET":
-        return jsonify({
-            "id": str(user["_id"]),
-            "name": user.get("name"),
-            "email": user.get("email"),
-            "phone": user.get("phone"),
-            "city": user.get("city"),
-            "email_verified": user.get("email_verified", False),
-            "created_at": user.get("created_at"),
-            "last_login": user.get("last_login"),
-            "settings": user.get("settings", {}),
-        })
+        return jsonify(
+            {
+                "id": str(user["_id"]),
+                "name": user.get("name"),
+                "email": user.get("email"),
+                "phone": user.get("phone"),
+                "city": user.get("city"),
+                "email_verified": user.get("email_verified", False),
+                "created_at": user.get("created_at"),
+                "last_login": user.get("last_login"),
+                "settings": user.get("settings", {}),
+            }
+        )
 
     # PATCH: kullanıcı bilgilerini güncelle
     data = request.get_json(silent=True) or {}
@@ -129,17 +134,19 @@ def me():
     )
 
     updated = db.users.find_one({"_id": ObjectId(user["_id"])})
-    return jsonify({
-        "id": str(updated["_id"]),
-        "name": updated.get("name"),
-        "email": updated.get("email"),
-        "phone": updated.get("phone"),
-        "city": updated.get("city"),
-        "email_verified": updated.get("email_verified", False),
-        "created_at": updated.get("created_at"),
-        "last_login": updated.get("last_login"),
-        "settings": updated.get("settings", {}),
-    })
+    return jsonify(
+        {
+            "id": str(updated["_id"]),
+            "name": updated.get("name"),
+            "email": updated.get("email"),
+            "phone": updated.get("phone"),
+            "city": updated.get("city"),
+            "email_verified": updated.get("email_verified", False),
+            "created_at": updated.get("created_at"),
+            "last_login": updated.get("last_login"),
+            "settings": updated.get("settings", {}),
+        }
+    )
 
 
 @users_bp.route("/profile", methods=["GET"])
@@ -148,17 +155,19 @@ def me():
 def get_profile():
     """Kullanıcı profilini getir."""
     user = g.current_user
-    
-    return jsonify({
-        "id": str(user["_id"]),
-        "name": user.get("name"),
-        "email": user.get("email"),
-        "phone": user.get("phone"),
-        "city": user.get("city"),
-        "email_verified": user.get("email_verified", False),
-        "created_at": user.get("created_at"),
-        "last_login": user.get("last_login"),
-    })
+
+    return jsonify(
+        {
+            "id": str(user["_id"]),
+            "name": user.get("name"),
+            "email": user.get("email"),
+            "phone": user.get("phone"),
+            "city": user.get("city"),
+            "email_verified": user.get("email_verified", False),
+            "created_at": user.get("created_at"),
+            "last_login": user.get("last_login"),
+        }
+    )
 
 
 @users_bp.route("/profile", methods=["PUT"])
@@ -168,27 +177,24 @@ def update_profile():
     """Kullanıcı profilini güncelle."""
     user = g.current_user
     data = request.get_json()
-    
+
     if not data:
         return jsonify({"error": "Güncellenecek veri gerekli"}), 400
-    
+
     update_fields = {}
     allowed_fields = ["name", "phone", "city"]
-    
+
     for field in allowed_fields:
         if field in data:
             update_fields[field] = data[field]
-    
+
     if not update_fields:
         return jsonify({"error": "Geçersiz alanlar"}), 400
-    
+
     update_fields["updated_at"] = datetime.now(UTC).replace(tzinfo=None)
-    
-    db.users.update_one(
-        {"_id": ObjectId(user["_id"])},
-        {"$set": update_fields}
-    )
-    
+
+    db.users.update_one({"_id": ObjectId(user["_id"])}, {"$set": update_fields})
+
     return jsonify({"message": "Profil güncellendi"})
 
 
@@ -199,25 +205,28 @@ def change_password():
     """Şifre değiştir."""
     user = g.current_user
     data = request.get_json()
-    
+
     if not data or not data.get("current_password") or not data.get("new_password"):
         return jsonify({"error": "current_password ve new_password gerekli"}), 400
-    
+
     if len(data["new_password"]) < 8:
         return jsonify({"error": "Yeni şifre en az 8 karakter olmalı"}), 400
-    
+
     from werkzeug.security import check_password_hash
+
     if not check_password_hash(user["password_hash"], data["current_password"]):
         return jsonify({"error": "Mevcut şifre yanlış"}), 401
-    
+
     db.users.update_one(
         {"_id": ObjectId(user["_id"])},
-        {"$set": {
-            "password_hash": generate_password_hash(data["new_password"]),
-            "updated_at": datetime.now(UTC).replace(tzinfo=None)
-        }}
+        {
+            "$set": {
+                "password_hash": generate_password_hash(data["new_password"]),
+                "updated_at": datetime.now(UTC).replace(tzinfo=None),
+            }
+        },
     )
-    
+
     return jsonify({"message": "Şifre güncellendi"})
 
 
@@ -226,19 +235,24 @@ def change_password():
 def register():
     """Yeni kullanıcı kaydı."""
     data = request.get_json(silent=True) or {}
-    
+
     # Input validation
     errors = register_schema.validate(data)
     if errors:
-        return jsonify({"success": False, "error": "Dogrulama hatasi", "messages": errors}), 400
-    
+        return (
+            jsonify(
+                {"success": False, "error": "Dogrulama hatasi", "messages": errors}
+            ),
+            400,
+        )
+
     validated = register_schema.load(data)
     email = validated["email"].lower().strip()
     password = validated["password"]
     name = validated["name"].strip()
     phone = validated.get("phone", "")
     city = validated.get("city", "")
-    
+
     existing = db.users.find_one({"email": email})
     if existing:
         return jsonify({"error": "Bu e-posta zaten kayıtlı"}), 409
@@ -261,6 +275,7 @@ def register():
     # Dogrulama e-postasi gonder
     try:
         from app.authentication.routes import _issue_email_verification
+
         _issue_email_verification(user)
     except Exception:
         pass
@@ -268,6 +283,7 @@ def register():
     # Hos geldin e-postasi gonder
     try:
         from app.email_templates import send_welcome_email
+
         send_welcome_email(user["email"], user["name"])
     except Exception:
         pass

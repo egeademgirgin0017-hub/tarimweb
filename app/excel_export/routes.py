@@ -10,6 +10,7 @@ Endpoint'ler:
   GET /api/excel/all?days=7        - Tum veriler (cok sayfali)
   GET /api/excel/sensor-data       - (geriye donuk uyumluluk)
 """
+
 import io
 from datetime import datetime, UTC, timedelta
 
@@ -54,7 +55,9 @@ def _add_sheet(wb, title, headers, rows):
 def _sensor_rows(user, days):
     query = {"owner_id": _owner_query(user)}
     if days:
-        query["timestamp"] = {"$gte": datetime.now(UTC).replace(tzinfo=None) - timedelta(days=int(days))}
+        query["timestamp"] = {
+            "$gte": datetime.now(UTC).replace(tzinfo=None) - timedelta(days=int(days))
+        }
     rows = db.sensor_data.find(query).sort("timestamp", -1).limit(10000)
     return [
         [
@@ -97,7 +100,9 @@ def _device_rows(user):
 
 
 def _irrigation_rows(user):
-    rows = db.irrigation_records.find({"owner_id": _owner_query(user)}).sort("start_time", -1)
+    rows = db.irrigation_records.find({"owner_id": _owner_query(user)}).sort(
+        "start_time", -1
+    )
     return [
         [
             str(r.get("start_time", "")),
@@ -134,10 +139,18 @@ def export_sensors_excel():
 
     try:
         from openpyxl import Workbook
+
         wb = Workbook()
         wb.remove(wb.active)
-        _add_sheet(wb, "Sensor", ["Timestamp", "Device ID", "Sensor Type", "Value", "Unit"], _sensor_rows(user, days))
-        return _workbook_response(wb, f"sensor_data_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.xlsx")
+        _add_sheet(
+            wb,
+            "Sensor",
+            ["Timestamp", "Device ID", "Sensor Type", "Value", "Unit"],
+            _sensor_rows(user, days),
+        )
+        return _workbook_response(
+            wb, f"sensor_data_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.xlsx"
+        )
     except ImportError:
         return jsonify({"error": "openpyxl yüklü değil"}), 500
 
@@ -151,10 +164,18 @@ def export_farms_excel():
 
     try:
         from openpyxl import Workbook
+
         wb = Workbook()
         wb.remove(wb.active)
-        _add_sheet(wb, "Farms", ["Name", "Location", "Area (ha)", "Created At"], _farm_rows(user))
-        return _workbook_response(wb, f"farms_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.xlsx")
+        _add_sheet(
+            wb,
+            "Farms",
+            ["Name", "Location", "Area (ha)", "Created At"],
+            _farm_rows(user),
+        )
+        return _workbook_response(
+            wb, f"farms_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.xlsx"
+        )
     except ImportError:
         return jsonify({"error": "openpyxl yüklü değil"}), 500
 
@@ -168,10 +189,18 @@ def export_devices_excel():
 
     try:
         from openpyxl import Workbook
+
         wb = Workbook()
         wb.remove(wb.active)
-        _add_sheet(wb, "Devices", ["Device ID", "Name", "Location", "Status", "Battery", "Firmware"], _device_rows(user))
-        return _workbook_response(wb, f"devices_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.xlsx")
+        _add_sheet(
+            wb,
+            "Devices",
+            ["Device ID", "Name", "Location", "Status", "Battery", "Firmware"],
+            _device_rows(user),
+        )
+        return _workbook_response(
+            wb, f"devices_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.xlsx"
+        )
     except ImportError:
         return jsonify({"error": "openpyxl yüklü değil"}), 500
 
@@ -185,10 +214,25 @@ def export_irrigation_excel():
 
     try:
         from openpyxl import Workbook
+
         wb = Workbook()
         wb.remove(wb.active)
-        _add_sheet(wb, "Irrigation", ["Start Time", "End Time", "Duration (min)", "Water (L)", "Method", "Status"], _irrigation_rows(user))
-        return _workbook_response(wb, f"irrigation_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.xlsx")
+        _add_sheet(
+            wb,
+            "Irrigation",
+            [
+                "Start Time",
+                "End Time",
+                "Duration (min)",
+                "Water (L)",
+                "Method",
+                "Status",
+            ],
+            _irrigation_rows(user),
+        )
+        return _workbook_response(
+            wb, f"irrigation_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.xlsx"
+        )
     except ImportError:
         return jsonify({"error": "openpyxl yüklü değil"}), 500
 
@@ -203,13 +247,48 @@ def export_all_excel():
 
     try:
         from openpyxl import Workbook
+
         wb = Workbook()
         wb.remove(wb.active)
-        _add_sheet(wb, "Sensor", ["Timestamp", "Device ID", "Sensor Type", "Value", "Unit"], _sensor_rows(user, days))
-        _add_sheet(wb, "Farms", ["Name", "Location", "Area (ha)", "Created At"], _farm_rows(user))
-        _add_sheet(wb, "Devices", ["Device ID", "Name", "Location", "Status", "Battery", "Firmware"], _device_rows(user))
-        _add_sheet(wb, "Crops", ["Name", "Field ID", "Planting Date", "Status"], _crop_rows(user))
-        _add_sheet(wb, "Irrigation", ["Start Time", "End Time", "Duration (min)", "Water (L)", "Method", "Status"], _irrigation_rows(user))
-        return _workbook_response(wb, f"toprak_all_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.xlsx")
+        _add_sheet(
+            wb,
+            "Sensor",
+            ["Timestamp", "Device ID", "Sensor Type", "Value", "Unit"],
+            _sensor_rows(user, days),
+        )
+        _add_sheet(
+            wb,
+            "Farms",
+            ["Name", "Location", "Area (ha)", "Created At"],
+            _farm_rows(user),
+        )
+        _add_sheet(
+            wb,
+            "Devices",
+            ["Device ID", "Name", "Location", "Status", "Battery", "Firmware"],
+            _device_rows(user),
+        )
+        _add_sheet(
+            wb,
+            "Crops",
+            ["Name", "Field ID", "Planting Date", "Status"],
+            _crop_rows(user),
+        )
+        _add_sheet(
+            wb,
+            "Irrigation",
+            [
+                "Start Time",
+                "End Time",
+                "Duration (min)",
+                "Water (L)",
+                "Method",
+                "Status",
+            ],
+            _irrigation_rows(user),
+        )
+        return _workbook_response(
+            wb, f"toprak_all_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.xlsx"
+        )
     except ImportError:
         return jsonify({"error": "openpyxl yüklü değil"}), 500

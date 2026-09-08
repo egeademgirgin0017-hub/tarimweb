@@ -61,13 +61,18 @@ def create_valve():
         "created_at": datetime.now(UTC).replace(tzinfo=None),
     }
     result = db.irrigation.insert_one(doc)
-    return jsonify({"message": "Vana kaydedildi", "valve_id": str(result.inserted_id)}), 201
+    return (
+        jsonify({"message": "Vana kaydedildi", "valve_id": str(result.inserted_id)}),
+        201,
+    )
 
 
 @irrigation_bp.route("", methods=["GET"])
 @user_auth_required
 def list_valves():
-    valves = list(db.irrigation.find({"user_id": request.user_id}).sort("created_at", -1))
+    valves = list(
+        db.irrigation.find({"user_id": request.user_id}).sort("created_at", -1)
+    )
     return jsonify({"count": len(valves), "valves": [_as_json(v) for v in valves]}), 200
 
 
@@ -112,7 +117,7 @@ def update_valve(valve_id):
             return jsonify({"error": "Geçersiz status"}), 400
         updates["status"] = status
     if "schedule" in data:
-        updates["schedule"] = (str(data["schedule"]).strip() or None)
+        updates["schedule"] = str(data["schedule"]).strip() or None
     if "name" in data:
         updates["name"] = str(data["name"]).strip()
 
@@ -123,6 +128,7 @@ def update_valve(valve_id):
     # Vana durumu değişimini bildirim servisine bildir
     if "status" in updates and updates["status"] in ("açık", "kapalı"):
         from app.services.notifications import record_irrigation_event
+
         record_irrigation_event(request.user_id, valve, updates["status"])
 
     valve["_id"] = str(valve["_id"])
@@ -171,7 +177,10 @@ def schedule_irrigation(valve_id):
         try:
             updates["duration_minutes"] = int(duration_minutes)
         except (TypeError, ValueError):
-            return jsonify({"error": "duration_minutes gecerli bir sayi olmalidir"}), 400
+            return (
+                jsonify({"error": "duration_minutes gecerli bir sayi olmalidir"}),
+                400,
+            )
 
     db.irrigation.update_one({"_id": oid}, {"$set": updates})
     valve.update(updates)
@@ -186,10 +195,13 @@ def schedule_irrigation(valve_id):
 
 # ---------------- Otomatik sulama kurallari ----------------
 
+
 @irrigation_bp.route("/rules", methods=["GET"])
 @user_auth_required
 def list_rules():
-    rules = list(db.irrigation_rules.find({"user_id": request.user_id}).sort("created_at", -1))
+    rules = list(
+        db.irrigation_rules.find({"user_id": request.user_id}).sort("created_at", -1)
+    )
     for r in rules:
         r["_id"] = str(r["_id"])
         for key, value in list(r.items()):
@@ -211,7 +223,11 @@ def create_rule():
 
     if not valve_id:
         return jsonify({"error": "valve_id zorunludur"}), 400
-    if not isinstance(threshold, (int, float)) or isinstance(threshold, bool) or not 0 <= threshold <= 100:
+    if (
+        not isinstance(threshold, (int, float))
+        or isinstance(threshold, bool)
+        or not 0 <= threshold <= 100
+    ):
         return jsonify({"error": "soil_below 0-100 arasi sayisal olmalidir"}), 400
 
     try:
