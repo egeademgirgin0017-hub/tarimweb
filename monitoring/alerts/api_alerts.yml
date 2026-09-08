@@ -1,0 +1,110 @@
+groups:
+  - name: api_alerts
+    rules:
+      # High error rate alert
+      - alert: HighErrorRate
+        expr: tarim_error_rate > 5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Yüksek hata oranı: {{ $value }}%"
+          description: "API hata oranı 5 dakikadan fazla %5'in üzerinde"
+
+      # Very high error rate - critical
+      - alert: CriticalErrorRate
+        expr: tarim_error_rate > 20
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Kritik hata oranı: {{ $value }}%"
+          description: "API hata oranı 2 dakikadan fazla %20'nin üzerinde"
+
+      # High response time
+      - alert: HighResponseTime
+        expr: tarim_avg_response_time > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Yüksek yanıt süresi: {{ $value }}s"
+          description: "Ortalama yanıt süresi 5 dakikadan fazla 1 saniyenin üzerinde"
+
+      # Low cache hit rate
+      - alert: LowCacheHitRate
+        expr: tarim_cache_hit_rate < 50
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Düşük cache hit rate: {{ $value }}%"
+          description: "Cache hit rate 10 dakikadan fazla %50'nin altında"
+
+      # High request volume (possible DDoS)
+      - alert: HighRequestVolume
+        expr: rate(tarim_requests_total[5m]) > 1000
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Yüksek istek hacmi"
+          description: "Saniyede 1000'den fazka istek alınıyor - olası DDoS saldırısı"
+
+  - name: system_alerts
+    rules:
+      # High CPU usage
+      - alert: HighCPUUsage
+        expr: 100 - (avg by(instance) (irate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Yüksek CPU kullanımı: {{ $value }}%"
+
+      # High memory usage
+      - alert: HighMemoryUsage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Yüksek bellek kullanımı: {{ $value }}%"
+
+      # Disk space low
+      - alert: LowDiskSpace
+        expr: (1 - (node_filesystem_avail_bytes / node_filesystem_size_bytes)) * 100 > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Düşük disk alanı: {{ $value }}% kullanımda"
+
+  - name: application_alerts
+    rules:
+      # MongoDB down
+      - alert: MongoDBDown
+        expr: mongodb_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "MongoDB kapalı"
+
+      # Redis down
+      - alert: RedisDown
+        expr: redis_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Redis kapalı"
+
+      # API health check failing
+      - alert: APIHealthCheckFailing
+        expr: tarim_requests_total == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "API hiç istek almıyor"

@@ -264,7 +264,7 @@ class _FakeSMTP:
 
     sent = []
 
-    def __init__(self, host, port):
+    def __init__(self, host, port, *args, **kwargs):
         _FakeSMTP.sent.append({"host": host, "port": port})
 
     def starttls(self):
@@ -283,6 +283,8 @@ class _FakeSMTP:
 def test_email_welcome_send(client, monkeypatch):
     from app import email_templates as et
     monkeypatch.setattr(et.smtplib, "SMTP", _FakeSMTP)
+    monkeypatch.setattr(et, "SMTP_USERNAME", "test_user")
+    monkeypatch.setattr(et, "SMTP_PASSWORD", "test_pass")
     _FakeSMTP.sent.clear()
 
     token, _ = _make_user(client)
@@ -297,6 +299,8 @@ def test_email_welcome_send(client, monkeypatch):
 def test_email_weekly_summary_send(client, monkeypatch):
     from app import email_templates as et
     monkeypatch.setattr(et.smtplib, "SMTP", _FakeSMTP)
+    monkeypatch.setattr(et, "SMTP_USERNAME", "test_user")
+    monkeypatch.setattr(et, "SMTP_PASSWORD", "test_pass")
     _FakeSMTP.sent.clear()
 
     token, _ = _make_user(client)
@@ -308,6 +312,8 @@ def test_email_weekly_summary_send(client, monkeypatch):
 def test_email_test_endpoint(client, monkeypatch):
     from app import email_templates as et
     monkeypatch.setattr(et.smtplib, "SMTP", _FakeSMTP)
+    monkeypatch.setattr(et, "SMTP_USERNAME", "test_user")
+    monkeypatch.setattr(et, "SMTP_PASSWORD", "test_pass")
     _FakeSMTP.sent.clear()
 
     token, _ = _make_user(client)
@@ -337,6 +343,8 @@ def test_email_fails_gracefully_without_smtp_config(monkeypatch):
 def test_email_alert_and_irrigation_templates(monkeypatch):
     from app import email_templates as et
     monkeypatch.setattr(et.smtplib, "SMTP", _FakeSMTP)
+    monkeypatch.setattr(et, "SMTP_USERNAME", "test_user")
+    monkeypatch.setattr(et, "SMTP_PASSWORD", "test_pass")
     _FakeSMTP.sent.clear()
 
     ok1 = et.send_alert_email("a@b.com", "soil_moisture_low", "Cihaz 1", 18, 25)
@@ -348,6 +356,8 @@ def test_email_alert_and_irrigation_templates(monkeypatch):
 def test_email_password_reset_template(monkeypatch):
     from app import email_templates as et
     monkeypatch.setattr(et.smtplib, "SMTP", _FakeSMTP)
+    monkeypatch.setattr(et, "SMTP_USERNAME", "test_user")
+    monkeypatch.setattr(et, "SMTP_PASSWORD", "test_pass")
     _FakeSMTP.sent.clear()
 
     assert et.send_password_reset_email("a@b.com", "123456") is True

@@ -382,15 +382,6 @@
         </div>
 
         <div class="field">
-          <label for="deviceId">Cihaz ID <span class="hint">cihaz üzerinde yazılıdır</span></label>
-          <div class="input-shell">
-            <input id="deviceId" name="deviceId" class="mono" type="text" placeholder="TR-TRM-2024-0138" required>
-            <span class="signal" id="idSignal"></span>
-          </div>
-          <div class="msg" id="idMsg"></div>
-        </div>
-
-        <div class="field">
           <label for="city">Şehir</label>
           <div class="input-shell">
             <select id="city" name="city" required>
@@ -528,34 +519,6 @@
     }
   });
 
-  const idInput = document.getElementById('deviceId');
-  const idSignal = document.getElementById('idSignal');
-  const idMsg = document.getElementById('idMsg');
-  // En az 6 karakter, harf/rakam/tire içerebilir (ör. TR-TRM-2024-0138)
-  const idPattern = /^[A-Za-z0-9-]{6,}$/;
-
-  idInput.addEventListener('input', () => {
-    const val = idInput.value.trim();
-    if (val === '') {
-      idInput.classList.remove('valid', 'invalid');
-      idSignal.classList.remove('live');
-      idMsg.textContent = '';
-      idMsg.className = 'msg';
-      return;
-    }
-    if (idPattern.test(val)) {
-      idInput.classList.add('valid'); idInput.classList.remove('invalid');
-      idSignal.classList.add('live');
-      idMsg.textContent = 'Cihaz kimliği geçerli görünüyor';
-      idMsg.className = 'msg ok';
-    } else {
-      idInput.classList.add('invalid'); idInput.classList.remove('valid');
-      idSignal.classList.remove('live');
-      idMsg.textContent = 'En az 6 karakter, harf/rakam/tire kullanın';
-      idMsg.className = 'msg err';
-    }
-  });
-
   // Parola gücü
   const pw = document.getElementById('pw');
   const pw2 = document.getElementById('pw2');
@@ -608,12 +571,6 @@
       contactMsg.textContent = '05XX XXX XX XX formatında girin veya bir e-posta yazın';
       contactMsg.className = 'msg err';
       contactInput.focus();
-      return;
-    }
-    if (!idPattern.test(idInput.value.trim())) {
-      idMsg.textContent = 'En az 6 karakter, harf/rakam/tire kullanın';
-      idMsg.className = 'msg err';
-      idInput.focus();
       return;
     }
     if (pw.value !== pw2.value) {

@@ -1,5 +1,5 @@
 import os
-from flask import Flask, render_template, send_from_directory, redirect, request
+from flask import Flask, render_template, send_from_directory, redirect, request, jsonify
 from flask_cors import CORS
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -10,6 +10,8 @@ from app.core.config import Config
 limiter = Limiter(
     key_func=get_remote_address,
     storage_uri=os.getenv("RATELIMIT_STORAGE_URI", "memory://"),
+    default_limits=["100 per minute", "20 per second"],
+    headers_enabled=True,
 )
 
 csrf = CSRFProtect()
@@ -18,6 +20,9 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEMPLATE_DIR = os.path.join(BASE_DIR, "frontend", "templates")
 STATIC_DIR = os.path.join(BASE_DIR, "frontend", "static")
 MOBILE_DIR = os.path.join(BASE_DIR, "mobile")
+
+# Hangı veritabanlarının index'leri bu süreçte oluşturuldu (perf koruması)
+_initialized_index_dbs: set = set()
 
 
 def create_app():
@@ -28,7 +33,15 @@ def create_app():
     )
     app.config.from_object(Config)
 
+    # Merkezi logging + günlük rotasyon
+    from app.core.logging import init_logging
+    init_logging(
+        log_dir=app.config.get("LOG_DIR", "logs"),
+        level=app.config.get("LOG_LEVEL", "INFO"),
+    )
+
     # Reverse proxy (Nginx) arkasında gerçek client IP'yi kullan
+    # TRUST_PROXY=true olmalı - aksi halde tüm kullanıcılar aynı IP'den görünür
     if Config.TRUST_PROXY:
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 
@@ -39,21 +52,55 @@ def create_app():
         else "*"
     )
     CORS(app, supports_credentials=True, origins=cors_origins)
+    # init_app'ten ONCE etkinlestir: flask-limiter 3.x, init aninda devre disiysa
+    # after_request header hook'larini hic kaydetmiyor (test suite'te sirali
+    # create_app cagrilarinda header'larin kaybolmasinin nedeni buydu)
+    limiter.enabled = True
     limiter.init_app(app)
+    # Test ortaminda rate limiting devre disi (hook'lar kayitli kalir,
+    # testler istediginde limiter.enabled = True ile tekrar acabilir)
+    if app.config.get("TESTING"):
+        limiter.enabled = False
     csrf.init_app(app)
 
-    app.config["JSON_AS_ASCII"] = False
+    # Initialize cache service
+    from app.services.cache import cache
+    cache.init_app(app)
+
+    # Initialize monitoring service
+    from app.services.monitoring import metrics
+    metrics.init_app(app)
+
+
+
+    # Swagger / API Docs UI (flasgger). init_app sırasında hatırlatma:
+    # testlerde flasgger import zorunluluğu olmamalı; hata loglanır.
+    try:
+        from app.api.spec import init_swagger
+        init_swagger(app)
+    except Exception as _exc:  # pragma: no cover - non-critical
+        app.logger.warning("Swagger init atlandı: %s", _exc)
+
+    # Initialize MongoDB connection
+    from app.database import db_instance
+    db_instance.init_app(app)
+
+    # Initialize WebSocket (SocketIO) - gerçek zamanlı veri akışı
+    from app.services.websocket import init_socketio
+    init_socketio(app)
+
+    # App start time for uptime tracking
+    import time as _time
+    app_start_time = _time.time()
 
     @app.before_request
     def force_https():
-        """Üretimde http isteklerini https'e yönlendir (FORCE_HTTPS=true)."""
         if (app.config.get("FORCE_HTTPS")
                 and request.headers.get("X-Forwarded-Proto", request.scheme) == "http"):
             url = request.url.replace("http://", "https://", 1)
             return redirect(url, code=301)
         return None
 
-    # Güvenlik başlıkları
     @app.after_request
     def apply_security_headers(response):
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
@@ -92,77 +139,130 @@ def create_app():
     from app.admin import admin_bp
     from app.reports.routes import reports_bp
     from app.push import push_bp
-    from app.excel_export.routes import excel_bp
+    from app.excel_export.routes import excel_export_bp
     from app.email_templates.routes import email_bp
     from app.search import search_bp
     from app.compare import compare_bp
     from app.map import map_bp
-    from app.api import register_error_handlers, register_docs_routes
-    from app.models import init_db_indexes
+    from app.iot.routes import iot_bp
+    from app.api.routes import api_bp
+    from app.automation.routes import automation_bp
+    from app.monitoring.routes import monitoring_bp
 
-    # API blueprints - CSRF korumasından muaf (JWT kullanılar)
-    api_blueprints = [
-        sensors_bp, devices_bp, users_bp, auth_bp, farms_bp,
-        crops_bp, irrigation_bp, fields_bp, analytics_bp,
-        notifications_bp, images_bp, weather_bp, export_bp, admin_bp, reports_bp, push_bp, excel_bp, email_bp, search_bp, compare_bp, map_bp
-    ]
-    for bp in api_blueprints:
-        csrf.exempt(bp)
-        app.register_blueprint(bp)
+    app.register_blueprint(monitoring_bp)
+    app.register_blueprint(users_bp)
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(farms_bp)
+    app.register_blueprint(fields_bp)
+    app.register_blueprint(crops_bp)
+    app.register_blueprint(devices_bp)
+    app.register_blueprint(sensors_bp)
+    app.register_blueprint(irrigation_bp)
+    app.register_blueprint(notifications_bp)
+    app.register_blueprint(weather_bp)
+    app.register_blueprint(images_bp)
+    app.register_blueprint(iot_bp)
+    app.register_blueprint(api_bp)
+    app.register_blueprint(search_bp)
+    app.register_blueprint(compare_bp)
+    app.register_blueprint(admin_bp)
+    app.register_blueprint(analytics_bp)
+    app.register_blueprint(reports_bp)
+    app.register_blueprint(export_bp)
+    app.register_blueprint(excel_export_bp)
+    app.register_blueprint(map_bp)
+    app.register_blueprint(push_bp)
+    app.register_blueprint(automation_bp)
 
-    register_error_handlers(app)
-    register_docs_routes(app)
-
-    # WebSocket başlat
-    from app.services.websocket import init_socketio
-    socketio = init_socketio(app)
-
+    # Email şablonu endpoint'leri (/api/email/welcome, /test, /weekly-summary)
     try:
-        init_db_indexes()
-    except Exception as exc:
-        app.logger.warning("İndeks oluşturulamadı: %s", exc)
+        from app.email_templates.routes import email_bp
+        app.register_blueprint(email_bp)
+    except Exception as _exc:  # pragma: no cover - non-critical
+        app.logger.warning("email_bp kayitli olamadi: %s", _exc)
 
-    # Kritik yapılandırma uyarıları
-    if not Config.WEATHER_API_KEY:
-        app.logger.warning(
-            "WEATHER_API_KEY ayarlanmamis: hava durumu ve sulama onerisi "
-            "calismaz (openweathermap.org ucretsiz key alinabilir)"
-        )
-    if not Config.SMTP_USERNAME or not Config.SMTP_PASSWORD:
-        app.logger.warning(
-            "SMTP ayarlanmamis: e-posta bildirimleri ve sifre sifirlama "
-            "e-postasi gonderilemeyecek"
-        )
-    if not Config.VAPID_PUBLIC_KEY or not Config.VAPID_PRIVATE_KEY:
-        app.logger.warning(
-            "VAPID anahtarlari ayarlanmamis: push bildirimleri calismayacak "
-            "(scripts/generate_vapid_keys.py ile uretebilirsiniz)"
-        )
-
-    # Genel uretim dogrulamasi (ek uyarilar)
-    from app.core.config import validate_production_env
-
-    for warning in validate_production_env():
+    # Zorunlu üretim env değişkenleri doğrulamasi.
+    from app.core.config import validate_config
+    warnings = validate_config()
+    for warning in warnings:
         app.logger.warning("Yapilandirma uyarisi: %s", warning)
 
-    # Zamanlanmis gorevler (haftalik/aylik e-posta, eski veri temizligi)
+    # Initialize MongoDB indexes
+    # Not: Index'ler veritabani başina yalnızca BIR KEZ oluşturulur.
+    # create_app() testlerde her test icin çağrıldığından, 50+ create_index
+    # cagrisini her seferinde yeniden yapmak test suite'ini cok yavaslatir.
+    try:
+        from app.models import init_db_indexes
+        from app.database import db_instance as _db_inst
+        _db_name = getattr(_db_inst, "db", None)
+        _db_name = getattr(_db_name, "name", None) or Config.MONGO_DB_NAME
+        if _db_name not in _initialized_index_dbs:
+            init_db_indexes()
+            _initialized_index_dbs.add(_db_name)
+        app.logger.info("MongoDB indeksleri kontrol edildi")
+    except Exception as exc:
+        app.logger.warning("MongoDB indeksleri olusturulamadi: %s", exc)
+
+    from app.core.errors import register_error_handlers
+    register_error_handlers(app)
+
+    # Zamanlanmis gorevler
     if Config.SCHEDULER_ENABLED and not app.config.get("TESTING"):
         try:
             from app.services.scheduler import start_scheduler
-
             start_scheduler(app)
         except Exception as exc:
             app.logger.warning("Zamanlayici baslatilamadi: %s", exc)
 
+    @app.route("/health/detailed")
+    @limiter.exempt
+    def health_detailed():
+        """Detaylı sağlık durumu."""
+        import time
+        from app.services.monitoring import HealthChecker
+        from app.services.cache import cache
+        
+        detailed = HealthChecker.full_check()
+        
+        # Cache durumu
+        cache_status = "healthy" if cache._enabled else "disabled"
+        detailed["cache"] = {"status": cache_status}
+        
+        # Uptime
+        detailed["uptime_seconds"] = round(time.time() - app_start_time, 2)
+        
+        return jsonify(detailed)
 
     @app.route("/health")
+    @limiter.exempt
     def health():
-        from app.database import db
+        """Basit sağlık durumu."""
+        from app.services.monitoring import HealthChecker
+        from app.database import db_instance
+        from app.services.websocket import socketio as _socketio
+
         try:
-            db.command("ping")
+            db_instance.command("ping")
+            mongo_status = {"status": "healthy"}
         except Exception as e:
-            return {"status": "degraded", "mongo": f"error: {str(e)}", "websocket": True}, 503
-        return {"status": "ok", "mongo": "connected", "websocket": True}
+            mongo_status = {"status": "unhealthy", "error": str(e)}
+
+        redis_status = HealthChecker.check_redis()
+
+        overall = "healthy"
+        if mongo_status["status"] != "healthy":
+            overall = "critical"
+        elif redis_status["status"] != "healthy":
+            overall = "degraded"
+
+        ws_ready = _socketio.server is not None
+
+        return jsonify({
+            "status": overall,
+            "mongo": mongo_status,
+            "redis": redis_status,
+            "websocket": ws_ready,
+        })
 
     @app.route("/")
     def index():
@@ -202,10 +302,8 @@ def create_app():
 
     @app.route("/admin-takip")
     def admin_takip_page():
-        """Admin takip sayfasi (kullanici/tarla/cihaz)."""
         return render_template("admin-takip.html")
 
-    @app.route("/sifremi-unuttum")
     @app.route("/sifremi-unuttum")
     def forgot_page():
         return render_template("sifremi-unuttum.html")
@@ -220,17 +318,14 @@ def create_app():
 
     @app.route("/mobile")
     def mobile_page():
-        """Mobil ana sayfa (PWA)."""
         return send_from_directory(MOBILE_DIR, "index.html")
 
     @app.route("/manifest.json")
     def pwa_manifest():
-        """PWA manifest."""
         return send_from_directory(MOBILE_DIR, "manifest.json", mimetype="application/manifest+json")
 
     @app.route("/sw.js")
     def service_worker():
-        """Service worker."""
         return send_from_directory(MOBILE_DIR, "sw.js", mimetype="application/javascript")
 
     return app

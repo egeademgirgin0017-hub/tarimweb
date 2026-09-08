@@ -1,0 +1,22 @@
+# TOPRAK - Prometheus Configuration
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: "tarim-api"
+    static_configs:
+      - targets: ["api:8000"]
+    metrics_path: /metrics
+
+  - job_name: "tarim-nginx"
+    static_configs:
+      - targets: ["nginx:80"]
+
+  - job_name: "tarim-redis"
+    static_configs:
+      - targets: ["redis:6379"]
+
+  - job_name: "tarim-mongo"
+    static_configs:
+      - targets: ["mongo:27017"]

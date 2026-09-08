@@ -34,6 +34,12 @@
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "41a1d5bd-5cb0-46fa-920b-d1b13f8744e0"
+      }
+    },
+    "owner": "egeademgirgin"
   }
 }

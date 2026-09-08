@@ -462,11 +462,7 @@
         <h3>Tüm cihazlar</h3>
         <span class="range" id="deviceCountText">0 cihaz</span>
       </div>
-      <form class="page-form" id="deviceForm" style="margin-bottom:16px;">
-        <input id="deviceName" type="text" placeholder="Cihaz adı" required>
-        <select id="deviceFarm"></select>
-        <button type="submit" class="action-btn" id="deviceSubmit">Cihaz kaydet</button>
-      </form>
+      <div class="empty-note" style="margin-bottom:16px;">Cihazlar yalnızca admin tarafından eklenir. Yeni cihaz için yöneticinizle iletişime geçin.</div>
       <div class="device-list" id="deviceList">
         <div class="empty-note">Cihazlar yükleniyor...</div>
       </div>
@@ -554,29 +550,6 @@
       });
     });
   }
-
-  document.getElementById('deviceForm').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const name = document.getElementById('deviceName').value.trim();
-    const farmId = document.getElementById('deviceFarm').value || null;
-    const btn = document.getElementById('deviceSubmit');
-    btn.disabled = true;
-    api('/api/devices/register', {
-      method: 'POST',
-      body: JSON.stringify({ device_name: name, farm_id: farmId, location: null })
-    }).then(({ status, body }) => {
-      if (handleAuthError(status)) return;
-      if (status !== 201) {
-        alert(body.error || 'Cihaz kaydedilemedi');
-        return;
-      }
-      if (body.device_token) {
-        alert('Cihaz kaydedildi. Device token (bir kez gösterilir):\n' + body.device_token);
-      }
-      document.getElementById('deviceForm').reset();
-      loadDevices();
-    }).finally(() => { btn.disabled = false; });
-  });
 
   loadDevices();
 </script>

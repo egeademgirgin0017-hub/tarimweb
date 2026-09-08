@@ -8,8 +8,10 @@ def test_health_check(client):
     resp = client.get("/health")
     assert resp.status_code == 200
     body = resp.get_json()
-    assert body["status"] == "ok"
-    assert body["mongo"] == "connected"
+    assert body["status"] in ("healthy", "degraded", "critical")
+    assert body["mongo"]["status"] == "healthy"
+    assert "redis" in body
+    assert body["websocket"] is True
 
 
 def test_index_redirects_to_login_page(client):

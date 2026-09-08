@@ -1,51 +1,43 @@
-# Git
+# VCS & IDE
 .git
 .gitignore
+.idea
+.vscode
 
 # Python
 __pycache__
-*.py[cod]
-*$py.class
-*.so
-.Python
-.venv
-venv/
-ENV/
-env/
-
-# Testing
+*.pyc
+*.pyo
 .pytest_cache
 .coverage
-htmlcov/
-.tox
+htmlcov
+venv
+.venv
 
-# IDE
-.idea
-.vscode
-*.swp
-*.swo
+# Test & build çıktıları
+tests
+full_out.txt
+*.txt
+!requirements.txt
 
-# Docker
+# Docs
+docs
+README.md
+
+# Docker (kendisi)
+Dockerfile
 docker-compose.yml
-docker-compose.prod.yml
-.docker/
+.dockerignore
 
-# Documentation
-*.md
-LICENSE
+# CI
+.github
 
-# Local development
+# Ortam dosyaları (compose env_from ile verilir)
 .env
-.env.*
+
+# ESP32 firmware (ayrı projedir)
+esp32-s3
+
+# Geçici
 *.log
-logs/
-
-# Database
-data/
-backups/
-
-# Mobile (not needed in container)
-mobile/
-
-# GitHub
-.github/
+*.tmp

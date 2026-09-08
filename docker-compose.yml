@@ -1,65 +1,93 @@
-version: "3.8"
+# TOPRAK Tarım Platformu — Full Stack
+# ====================================
+# Başlat: docker compose up -d --build
+# Durum:  docker compose ps
+# Log:    docker compose logs -f api
+# Durdur: docker compose down
 
 services:
   api:
-    build:
-      context: .
-      dockerfile: docker/Dockerfile
+    build: .
+    image: toprak-api:latest
     container_name: toprak-api
+    restart: unless-stopped
     ports:
-      - "8000:5000"
+      - "8090:8090"
     environment:
-      - MONGO_URI=mongodb://mongo:27017/
-      - MONGO_DB_NAME=tarim_web
-      - SECRET_KEY=${SECRET_KEY:-change-me-in-production}
-      - REDIS_URL=redis://redis:6379/0
-      - RATELIMIT_STORAGE_URI=redis://redis:6379/0
-      - SOCKETIO_MESSAGE_QUEUE=redis://redis:6379/0
+      FLASK_PORT: "8090"
+      FLASK_DEBUG: "false"
+      MONGO_URI: mongodb://mongo:27017/
+      MONGO_DB_NAME: tarim_web
+      REDIS_URL: redis://redis:6379/0
+      RATELIMIT_STORAGE_URI: redis://redis:6379/1
+      # Production'da .env dosyasindan cekin (env_file: .env)
+      SECRET_KEY: ${SECRET_KEY:-change-me-in-production}
+      TRUST_PROXY: "true"
     depends_on:
       mongo:
         condition: service_healthy
       redis:
         condition: service_healthy
-    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8090/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     networks:
-      - toprak-network
+      - toprak-net
 
   mongo:
-    image: mongo:8.0
+    image: mongo:8
     container_name: toprak-mongo
+    restart: unless-stopped
     volumes:
       - mongo-data:/data/db
-    ports:
-      - "27017:27017"
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ping:1})"]
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 10s
       timeout: 5s
       retries: 5
-    restart: unless-stopped
+      start_period: 15s
     networks:
-      - toprak-network
+      - toprak-net
 
   redis:
     image: redis:7-alpine
-    container_name: toprak-redis
-    ports:
-      - "6379:6379"
+    container_name: toprak-redis-cache
+    restart: unless-stopped
+    command: redis-server --appendonly yes
     volumes:
       - redis-data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
-      timeout: 5s
+      timeout: 3s
       retries: 5
-    restart: unless-stopped
     networks:
-      - toprak-network
+      - toprak-net
+
+  # Opsiyonel: Mongo web arayuzu (profille baslatilir: docker compose --profile admin up -d)
+  mongo-express:
+    image: mongo-express:1.0.2
+    container_name: toprak-mongo-admin
+    restart: unless-stopped
+    profiles: ["admin"]
+    ports:
+      - "8081:8081"
+    environment:
+      ME_CONFIG_MONGODB_URL: mongodb://mongo:27017/
+      ME_CONFIG_BASICAUTH: "false"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - toprak-net
 
 volumes:
   mongo-data:
   redis-data:
 
 networks:
-  toprak-network:
+  toprak-net:
     driver: bridge

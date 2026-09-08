@@ -55,9 +55,9 @@ def test_dashboard_uses_session_js_and_no_duplicates():
 def test_critical_element_ids_exist():
     checks = {
         "dashboard.html": ["greetingText", "soilChart", "chartEmptyNote", "farmList",
-                           "deviceList", "simulateBtn", "createFarmForm", "logoutBtn",
+                           "deviceList", "logoutBtn",
                            "bellBtn", "bellPanel", "bellList", "bellReadAll"],
-        "cihazlar.html": ["deviceForm", "deviceFarm", "deviceList", "logoutBtn"],
+        "cihazlar.html": ["deviceList", "logoutBtn"],
         "sulama.html": ["valveForm", "valveFarm", "valveList", "logoutBtn"],
         "ekim-plani.html": ["cropForm", "cropFarm", "cropList", "logoutBtn"],
         "ayarlar.html": ["saveProfileBtn", "setName", "setCity", "logoutBtn",
@@ -73,6 +73,23 @@ def test_critical_element_ids_exist():
         content = _read(page)
         for elem_id in ids:
             assert f'id="{elem_id}"' in content, f"{page} eksik: {elem_id}"
+
+
+def test_esp_data_tool_admin_only():
+    """Sahte veri aracı (simulate) ve tarla/cihaz ekleme yalnızca admin.html'de olmalı.
+
+    Dashboard'da tarla ekleme, cihaz ekleme ve il/ilçe seçimi bulunmamalı;
+    tarlalar admin tarafından cihazla birlikte eklenir.
+    """
+    dashboard = _read("dashboard.html")
+    assert "farmCity" not in dashboard, "dashboard'da il seçimi olmamalı"
+    assert "farmDistrict" not in dashboard, "dashboard'da ilçe seçimi olmamalı"
+    assert "farmDevice" not in dashboard, "dashboard'da cihaz seçimi olmamalı"
+    assert "createFarmForm" not in dashboard, "dashboard'da tarla ekleme formu olmamalı"
+
+    admin = _read("admin.html")
+    assert "/api/admin/esp/generate" in admin or "esp/generate" in admin
+    assert "/api/admin/devices/register" in admin, "admin'de cihaz kayıt endpoint'i olmalı"
 
 
 def test_new_pages_served(client):
@@ -110,9 +127,12 @@ def test_api_calls_match_backend_routes():
     """Frontend'te kullanılan API yollarının backend'de kayıtlı olduğunu kontrol eder."""
     # Kaba bir kontrol: en kritik yol adları HTML içinde geçmeli
     page = _read("dashboard.html")
-    for path in ("/api/devices", "/api/farms", "/api/sensors/simulate", "/api/notifications",
+    admin = _read("admin.html")
+    for path in ("/api/devices", "/api/farms", "/api/notifications",
                  "/api/authentication/login"):
         assert path in page or path in _read("login.html"), f"API yolu eksik: {path}"
+    # Sahte veri aracı dashboard'dan kaldırıldı; admin panelinde ESP Data sekmesinde
+    assert "/api/admin/esp/generate" in admin or "/api/sensors/simulate" in admin
 
 
 def test_mobile_pwa_files_exist():

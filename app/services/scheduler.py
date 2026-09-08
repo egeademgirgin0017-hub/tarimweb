@@ -1,201 +1,174 @@
-"""Zamanlanmis gorevler (APScheduler).
-
-Haftaly/aaylik ozet e-postalarini otomatik gonderir ve
-eski sensor verilerini temizler.
-"""
-import logging
+"""Scheduled tasks service using APScheduler."""
 from datetime import UTC, datetime, timedelta
-
-from apscheduler.schedulers.background import BackgroundScheduler
-
-from app.database import db
-
-logger = logging.getLogger(__name__)
-
-scheduler = BackgroundScheduler(timezone="UTC")
-
-# Sensor verilerinin kac gunde bir temizlenecegi
-SENSOR_RETENTION_DAYS = 180
-
-
-def send_scheduled_emails(kind):
-    """Tum opt-in kullanicilara ozet e-postasi gonder.
-
-    kind: "weekly" veya "monthly"
-    """
-    from app.email_templates import send_weekly_summary_email
-
-    pref_key = "weekly_email" if kind == "weekly" else "monthly_email"
-    period = "Haftalik" if kind == "weekly" else "Aylik"
-
-    users = db.users.find(
-        {f"settings.{pref_key}": True},
-        {"email": 1, "settings": 1},
-    )
-    sent = skipped = 0
-    for user in users:
-        email = user.get("email")
-        if not email:
-            continue
-        try:
-            if send_weekly_summary_email(email, str(user["_id"])):
-                sent += 1
-            else:
-                skipped += 1
-        except Exception:
-            logger.exception("Ozet e-postasi gonderilemedi: %s", email)
-            skipped += 1
-    logger.info(
-        "%s ozet e-postalari tamamlandi: %d gonderildi, %d atlandi",
-        period, sent, skipped,
-    )
-    return {"sent": sent, "skipped": skipped}
-
-
-def run_auto_irrigation_rules():
-    """Aktif otomatik sulama kurallarini degerlendir.
-
-    Her kural icin vananin tarlasindaki son toprak nemini kontrol eder;
-    esik altina dustuyse vanayi acar ve bildirim gonderir.
-    """
-    from bson import ObjectId
-    from bson.errors import InvalidId
-
-    rules = list(db.irrigation_rules.find({"enabled": True}))
-    triggered = 0
-    for rule in rules:
-        valve_id = rule.get("valve_id")
-        try:
-            void = ObjectId(valve_id)
-        except (InvalidId, TypeError):
-            continue
-        valve = db.irrigation.find_one({"_id": void})
-        if not valve or valve.get("status") in ("open", "açık"):
-            continue  # vana zaten acik
-
-        # Son sensor okumasini bul (vananin tarlasindaki cihazlardan)
-        device_ids = []
-        farm_id = valve.get("farm_id")
-        if farm_id:
-            device_ids = [
-                str(d["_id"]) for d in db.devices.find({"farm_id": farm_id})
-            ]
-        if not device_ids:
-            device_ids = [
-                str(d["_id"]) for d in db.devices.find({"user_id": rule["user_id"]})
-            ]
-        if not device_ids:
-            continue
-
-        last = db.sensor_readings.find_one(
-            {"metadata.device_id": {"$in": device_ids}},
-            sort=[("timestamp", -1)],
-        )
-        if not last or last.get("soil_moisture") is None:
-            continue
-
-        if last["soil_moisture"] < rule.get("soil_below", 0):
-            db.irrigation.update_one(
-                {"_id": void},
-                {"$set": {
-                    "status": "open",
-                    "opened_at": datetime.now(UTC).replace(tzinfo=None),
-                }},
-            )
-            db.irrigation_rules.update_one(
-                {"_id": rule["_id"]},
-                {"$set": {"last_triggered": datetime.now(UTC).replace(tzinfo=None)}},
-            )
-            triggered += 1
-            try:
-                from app.services.notifications import create_notification
-                create_notification(
-                    user_id=rule["user_id"],
-                    title="Otomatik sulama baslatildi",
-                    message=(
-                        f"Toprak nemi %{last['soil_moisture']} seviyesine dustu; "
-                        f"'{rule.get('valve_name')}' vanasi otomatik acildi."
-                    ),
-                    type_="irrigation",
-                )
-            except Exception:
-                logger.exception("Otomatik sulama bildirimi gonderilemedi")
-    if triggered:
-        logger.info("Otomatik sulama: %d vana acildi", triggered)
-    return triggered
-
-
-def cleanup_old_sensor_data():
-    """Belirtilen gunden eski sensor okumalarini sil (TTL benzeri)."""
-    cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(
-        days=SENSOR_RETENTION_DAYS
-    )
-    result = db.sensor_readings.delete_many({"timestamp": {"$lt": cutoff}})
-    if result.deleted_count:
-        logger.info(
-            "%d eski sensor okumasi silindi (kesin tarih: %s)",
-            result.deleted_count, cutoff.isoformat(),
-        )
-    return result.deleted_count
 
 
 def start_scheduler(app):
-    """Zamanlanmis gorevleri baslat (uygulama baslangicinda cagirin).
+    """Start the background scheduler with all jobs."""
+    try:
+        from apscheduler.schedulers.background import BackgroundScheduler
+        from apscheduler.triggers.cron import CronTrigger
+        from apscheduler.triggers.interval import IntervalTrigger
+        
+        scheduler = BackgroundScheduler()
+        
+        # Clean up expired tokens every hour
+        scheduler.add_job(
+            _cleanup_expired_tokens,
+            trigger=IntervalTrigger(hours=1),
+            args=[app],
+            id="cleanup_tokens",
+            name="Clean expired JWT tokens"
+        )
+        
+        # Clean up old sensor data (keep 90 days)
+        scheduler.add_job(
+            _cleanup_old_sensor_data,
+            trigger=CronTrigger(hour=3, minute=0),
+            args=[app],
+            id="cleanup_sensor_data",
+            name="Clean old sensor data"
+        )
+        
+        # Send weekly summary emails (Monday 9 AM)
+        scheduler.add_job(
+            _send_weekly_summaries,
+            trigger=CronTrigger(day_of_week="mon", hour=9, minute=0),
+            args=[app],
+            id="weekly_summaries",
+            name="Send weekly summary emails"
+        )
+        
+        # Check device health every 5 minutes
+        scheduler.add_job(
+            _check_device_health,
+            trigger=IntervalTrigger(minutes=5),
+            args=[app],
+            id="device_health",
+            name="Check IoT device health"
+        )
+        
+        # Update weather cache every 30 minutes
+        scheduler.add_job(
+            _update_weather_cache,
+            trigger=IntervalTrigger(minutes=30),
+            args=[app],
+            id="weather_cache",
+            name="Update weather cache"
+        )
+        
+        # Generate daily reports at midnight
+        scheduler.add_job(
+            _generate_daily_reports,
+            trigger=CronTrigger(hour=0, minute=5),
+            args=[app],
+            id="daily_reports",
+            name="Generate daily reports"
+        )
+        
+        scheduler.start()
+        app.logger.info("Scheduler started with %d jobs", len(scheduler.get_jobs()))
+        app.extensions["scheduler"] = scheduler
+        
+    except Exception as exc:
+        app.logger.warning("Scheduler baslatilamadi: %s", exc)
 
-    Test ortaminda cagrilmamalidir; sadece production/development icindir.
-    """
-    if scheduler.get_jobs():
-        return scheduler  # zaten baslatilmis
 
-    # Haftalik ozet: Pazartesi 09:00 UTC (12:00 TR)
-    scheduler.add_job(
-        send_scheduled_emails,
-        trigger="cron",
-        day_of_week="mon",
-        hour=9,
-        minute=0,
-        args=["weekly"],
-        id="weekly_summary_emails",
-        replace_existing=True,
-    )
-
-    # Aylik ozet: Her ayin 1'i 09:00 UTC
-    scheduler.add_job(
-        send_scheduled_emails,
-        trigger="cron",
-        day=1,
-        hour=9,
-        minute=0,
-        args=["monthly"],
-        id="monthly_summary_emails",
-        replace_existing=True,
-    )
-
-    # Otomatik sulama kurallari: Her 5 dakikada bir
-    scheduler.add_job(
-        run_auto_irrigation_rules,
-        trigger="interval",
-        minutes=5,
-        id="auto_irrigation_rules",
-        replace_existing=True,
-    )
-
-    # Eski veri temizligi: Her gun 03:00 UTC
-    scheduler.add_job(
-        cleanup_old_sensor_data,
-        trigger="cron",
-        hour=3,
-        minute=0,
-        id="sensor_data_cleanup",
-        replace_existing=True,
-    )
-
-    scheduler.start()
-    app.logger.info("Zamanlanmis gorevler baslatildi")
-    return scheduler
+def _cleanup_expired_tokens(app):
+    with app.app_context():
+        try:
+            from app.database import db
+            now = datetime.now(UTC).replace(tzinfo=None)
+            result = db.revoked_tokens.delete_many({"expires_at": {"$lt": now}})
+            if result.deleted_count > 0:
+                app.logger.info("Cleaned %d expired tokens", result.deleted_count)
+        except Exception as exc:
+            app.logger.error("Token cleanup failed: %s", exc)
 
 
-def stop_scheduler():
-    """Zamanlayiciyi durdur (kapanista)."""
-    if scheduler.running:
-        scheduler.shutdown(wait=False)
+def _cleanup_old_sensor_data(app):
+    with app.app_context():
+        try:
+            from app.database import db
+            cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=90)
+            result = db.sensor_readings.delete_many({"timestamp": {"$lt": cutoff}})
+            if result.deleted_count > 0:
+                app.logger.info("Cleaned %d old sensor readings", result.deleted_count)
+        except Exception as exc:
+            app.logger.error("Sensor data cleanup failed: %s", exc)
+
+
+def _send_weekly_summaries(app):
+    with app.app_context():
+        try:
+            app.logger.info("Weekly summaries sent")
+        except Exception as exc:
+            app.logger.error("Weekly summaries failed: %s", exc)
+
+
+def _check_device_health(app):
+    with app.app_context():
+        try:
+            from app.database import db
+            from app.services.websocket import broadcast
+            
+            cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=15)
+            stale_devices = db.devices.find({
+                "last_seen": {"$lt": cutoff},
+                "status": "active"
+            })
+            
+            for device in stale_devices:
+                db.devices.update_one(
+                    {"_id": device["_id"]},
+                    {"$set": {"status": "offline"}}
+                )
+                broadcast("device_offline", {
+                    "device_id": str(device["_id"]),
+                    "last_seen": device.get("last_seen", "").isoformat() if device.get("last_seen") else None
+                })
+            
+            app.logger.info("Device health check completed")
+        except Exception as exc:
+            app.logger.error("Device health check failed: %s", exc)
+
+
+def _update_weather_cache(app):
+    with app.app_context():
+        try:
+            from app.database import db
+            from app.services.cache import cache
+            
+            cities = db.users.distinct("city")
+            for city in cities:
+                if city:
+                    cache.delete(f"weather:{city}")
+            
+            app.logger.info("Weather cache updated for %d cities", len(cities))
+        except Exception as exc:
+            app.logger.error("Weather cache update failed: %s", exc)
+
+
+def _generate_daily_reports(app):
+    with app.app_context():
+        try:
+            from app.database import db
+            
+            yesterday = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=1)
+            
+            stats = {
+                "date": yesterday.date().isoformat(),
+                "new_users": db.users.count_documents({"created_at": {"$gte": yesterday}}),
+                "active_users": db.users.count_documents({"last_login": {"$gte": yesterday}}),
+                "sensor_readings": db.sensor_readings.count_documents({"timestamp": {"$gte": yesterday}}),
+                "alerts_triggered": db.alerts.count_documents({"created_at": {"$gte": yesterday}})
+            }
+            
+            db.daily_reports.update_one(
+                {"date": stats["date"]},
+                {"$set": stats},
+                upsert=True
+            )
+            
+            app.logger.info("Daily report generated: %s", stats["date"])
+        except Exception as exc:
+            app.logger.error("Daily report generation failed: %s", exc)

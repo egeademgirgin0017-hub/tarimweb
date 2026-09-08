@@ -361,15 +361,6 @@
         </div>
 
         <div class="field">
-          <label for="deviceId">Cihaz ID <span class="hint">isteğe bağlı</span></label>
-          <div class="input-shell">
-            <input id="deviceId" name="deviceId" class="mono" type="text" placeholder="TR-TRM-2024-0138">
-            <span class="signal" id="deviceSignal"></span>
-          </div>
-          <div class="msg" id="deviceMsg"></div>
-        </div>
-
-        <div class="field">
           <label for="pw">Parola</label>
           <div class="input-shell">
             <input id="pw" name="pw" type="password" placeholder="••••••••" autocomplete="current-password" required>
@@ -408,34 +399,6 @@
       input.type = input.type === 'password' ? 'text' : 'password';
       btn.style.color = input.type === 'text' ? 'var(--field-500)' : '';
     });
-  });
-
-  // Cihaz ID — isteğe bağlı, sadece dashboard'da hangi cihazın gösterileceğini belirler
-  const deviceInput = document.getElementById('deviceId');
-  const deviceSignal = document.getElementById('deviceSignal');
-  const deviceMsg = document.getElementById('deviceMsg');
-  const devicePattern = /^[A-Za-z0-9-]{6,}$/;
-
-  deviceInput.addEventListener('input', () => {
-    const val = deviceInput.value.trim();
-    if (val === '') {
-      deviceInput.classList.remove('valid', 'invalid');
-      deviceSignal.classList.remove('live');
-      deviceMsg.textContent = '';
-      deviceMsg.className = 'msg';
-      return;
-    }
-    if (devicePattern.test(val)) {
-      deviceInput.classList.add('valid'); deviceInput.classList.remove('invalid');
-      deviceSignal.classList.add('live');
-      deviceMsg.textContent = 'Cihaz kimliği geçerli görünüyor';
-      deviceMsg.className = 'msg ok';
-    } else {
-      deviceInput.classList.add('invalid'); deviceInput.classList.remove('valid');
-      deviceSignal.classList.remove('live');
-      deviceMsg.textContent = 'En az 6 karakter, harf/rakam/tire kullanın';
-      deviceMsg.className = 'msg err';
-    }
   });
 
   // Kimlik alanı — telefon veya e-posta otomatik algılama
@@ -493,14 +456,6 @@
     formMsg.textContent = '';
     formMsg.className = 'msg';
 
-    const deviceVal = deviceInput.value.trim();
-    if (deviceVal !== '' && !devicePattern.test(deviceVal)) {
-      deviceMsg.textContent = 'En az 6 karakter, harf/rakam/tire kullanın';
-      deviceMsg.className = 'msg err';
-      deviceInput.focus();
-      return;
-    }
-
     const val = idInput.value.trim();
     const looksLikeEmail = val.includes('@');
     const valid = looksLikeEmail ? emailPattern.test(val) : phonePattern.test(val);
@@ -534,9 +489,6 @@
           localStorage.setItem('token', body.token);
           if (body.name) localStorage.setItem('userName', body.name);
           if (body.email) localStorage.setItem('userEmail', body.email);
-          if (deviceVal !== '') {
-            localStorage.setItem('pendingDeviceLabel', deviceVal);
-          }
           window.location.href = '/dashboard';
         } else {
           formMsg.textContent = body.error || 'Giriş başarısız';

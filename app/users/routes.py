@@ -1,24 +1,28 @@
-import re
-
-from flask import Blueprint, request, jsonify, current_app
-from werkzeug.security import generate_password_hash
-from datetime import UTC, datetime
+"""
+TOPRAK - Users Routes (Optimized)
+Kullanıcı yönetimi endpoint'leri.
+"""
+from flask import Blueprint, request, jsonify, g
 from bson import ObjectId
-from bson.errors import InvalidId
+from datetime import datetime, UTC
+from werkzeug.security import generate_password_hash
 from app.database import db
-from app.core.security import user_auth_required
+from app.core.auth import token_required
+from app.schemas.validation import register_schema
+from app import limiter
 
 users_bp = Blueprint("users", __name__, url_prefix="/api/users")
 
-EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-MIN_PASSWORD_LENGTH = 8
-
-DEFAULT_SETTINGS = {
+# Yeni kullanıcılar için varsayılan bildirim/tercih ayarları.
+# Frontend (ayarlar.html) ve mobil uygulama bu anahtarları kullanır.
+DEFAULT_USER_SETTINGS = {
     "alert_soil_low": True,
-    "alert_device_offline": True,
-    "alert_irrigation_done": False,
+    "alert_soil_high": True,
     "alert_high_temp": True,
-    "alert_low_light": True,
+    "alert_low_temp": True,
+    "alert_humidity": True,
+    "alert_device_offline": True,
+    "alert_irrigation_done": True,
     "weekly_email": True,
     "monthly_email": False,
     "email_on_alert": True,
@@ -26,262 +30,246 @@ DEFAULT_SETTINGS = {
     "irrigation_alerts": True,
 }
 
-# Kullanici bazli uyar esikleri: bildirim servisi bu degerleri kullanir.
-DEFAULT_THRESHOLDS = {
-    "soil_low": 25,    # toprak nemi bu degerin altina duserse uyari (%)
-    "high_temp": 40,   # sicaklik bu degerin ustune cikarsa uyari (°C)
-    "low_light": 50,   # isik bu degerin altina duserse uyari (lux x)
-}
-THRESHOLD_LIMITS = {
-    "soil_low": (5, 80),
-    "high_temp": (25, 60),
-    "low_light": (0, 500),
+# /api/users/preferences üzerinden yönetilebilen anahtarlar.
+PREFERENCES_KEYS = {
+    "weekly_email",
+    "monthly_email",
+    "email_on_alert",
+    "push_notifications",
+    "irrigation_alerts",
 }
 
 
-def _normalize_thresholds(stored):
-    """Kayitli esikleri varsayilanlarla birlestirip sinirlara ceker."""
-    out = dict(DEFAULT_THRESHOLDS)
-    stored = stored or {}
-    for key in DEFAULT_THRESHOLDS:
-        value = stored.get(key)
-        if isinstance(value, (int, float)) and not isinstance(value, bool):
-            lo, hi = THRESHOLD_LIMITS[key]
-            out[key] = min(hi, max(lo, value))
-    return out
+def _merged_settings(user) -> dict:
+    """Varsayılan ayarlar + kullanıcı üzerindeki mevcut ayarları birleştirir."""
+    merged = DEFAULT_USER_SETTINGS.copy()
+    if isinstance(user.get("settings"), dict):
+        merged.update(user["settings"])
+    return merged
 
 
-def _public_user(user):
-    settings = dict(DEFAULT_SETTINGS)
-    settings.update(user.get("settings") or {})
-    return {
-        "user_id": str(user["_id"]),
+@users_bp.route("/preferences", methods=["GET", "PUT"])
+@token_required
+@limiter.limit("60 per minute")
+def preferences():
+    """E-posta/push bildirim tercihlerini getirir ya da günceller."""
+    user = g.current_user
+
+    if request.method == "GET":
+        merged = _merged_settings(user)
+        prefs = {k: merged.get(k) for k in PREFERENCES_KEYS}
+        return jsonify({"preferences": prefs})
+
+    # PUT
+    data = request.get_json(silent=True) or {}
+    valid = {k: v for k, v in data.items() if k in PREFERENCES_KEYS}
+    if not valid:
+        return jsonify({"error": "Geçersiz tercih anahtarları"}), 400
+
+    updated_settings = _merged_settings(user)
+    updated_settings.update(valid)
+
+    db.users.update_one(
+        {"_id": ObjectId(user["_id"])},
+        {"$set": {
+            "settings": updated_settings,
+            "updated_at": datetime.now(UTC).replace(tzinfo=None),
+        }},
+    )
+
+    merged = _merged_settings(db.users.find_one({"_id": ObjectId(user["_id"])}))
+    prefs = {k: merged.get(k) for k in PREFERENCES_KEYS}
+    return jsonify({"preferences": prefs, "updated": list(valid.keys())})
+
+
+@users_bp.route("/me", methods=["GET", "PATCH"])
+@token_required
+@limiter.limit("60 per minute")
+def me():
+    """Giriş yapan kullanıcının bilgilerini getirir / günceller (/api/users/me)."""
+    user = g.current_user
+
+    if request.method == "GET":
+        return jsonify({
+            "id": str(user["_id"]),
+            "name": user.get("name"),
+            "email": user.get("email"),
+            "phone": user.get("phone"),
+            "city": user.get("city"),
+            "email_verified": user.get("email_verified", False),
+            "created_at": user.get("created_at"),
+            "last_login": user.get("last_login"),
+            "settings": user.get("settings", {}),
+        })
+
+    # PATCH: kullanıcı bilgilerini güncelle
+    data = request.get_json(silent=True) or {}
+    if not data:
+        return jsonify({"error": "Güncellenecek veri gerekli"}), 400
+
+    allowed_fields = ["name", "phone", "city"]
+    update_fields = {}
+    for field in allowed_fields:
+        if field in data:
+            update_fields[field] = data[field]
+
+    if isinstance(data.get("settings"), dict):
+        current_settings = user.get("settings", {}) or {}
+        current_settings.update(data["settings"])
+        update_fields["settings"] = current_settings
+
+    if not update_fields:
+        return jsonify({"error": "Geçersiz alanlar"}), 400
+
+    update_fields["updated_at"] = datetime.now(UTC).replace(tzinfo=None)
+
+    db.users.update_one(
+        {"_id": ObjectId(user["_id"])},
+        {"$set": update_fields},
+    )
+
+    updated = db.users.find_one({"_id": ObjectId(user["_id"])})
+    return jsonify({
+        "id": str(updated["_id"]),
+        "name": updated.get("name"),
+        "email": updated.get("email"),
+        "phone": updated.get("phone"),
+        "city": updated.get("city"),
+        "email_verified": updated.get("email_verified", False),
+        "created_at": updated.get("created_at"),
+        "last_login": updated.get("last_login"),
+        "settings": updated.get("settings", {}),
+    })
+
+
+@users_bp.route("/profile", methods=["GET"])
+@token_required
+@limiter.limit("60 per minute")
+def get_profile():
+    """Kullanıcı profilini getir."""
+    user = g.current_user
+    
+    return jsonify({
+        "id": str(user["_id"]),
         "name": user.get("name"),
         "email": user.get("email"),
+        "phone": user.get("phone"),
         "city": user.get("city"),
-        "settings": settings,
-    }
+        "email_verified": user.get("email_verified", False),
+        "created_at": user.get("created_at"),
+        "last_login": user.get("last_login"),
+    })
+
+
+@users_bp.route("/profile", methods=["PUT"])
+@token_required
+@limiter.limit("10 per minute")
+def update_profile():
+    """Kullanıcı profilini güncelle."""
+    user = g.current_user
+    data = request.get_json()
+    
+    if not data:
+        return jsonify({"error": "Güncellenecek veri gerekli"}), 400
+    
+    update_fields = {}
+    allowed_fields = ["name", "phone", "city"]
+    
+    for field in allowed_fields:
+        if field in data:
+            update_fields[field] = data[field]
+    
+    if not update_fields:
+        return jsonify({"error": "Geçersiz alanlar"}), 400
+    
+    update_fields["updated_at"] = datetime.now(UTC).replace(tzinfo=None)
+    
+    db.users.update_one(
+        {"_id": ObjectId(user["_id"])},
+        {"$set": update_fields}
+    )
+    
+    return jsonify({"message": "Profil güncellendi"})
+
+
+@users_bp.route("/change-password", methods=["PUT"])
+@token_required
+@limiter.limit("5 per minute")
+def change_password():
+    """Şifre değiştir."""
+    user = g.current_user
+    data = request.get_json()
+    
+    if not data or not data.get("current_password") or not data.get("new_password"):
+        return jsonify({"error": "current_password ve new_password gerekli"}), 400
+    
+    if len(data["new_password"]) < 8:
+        return jsonify({"error": "Yeni şifre en az 8 karakter olmalı"}), 400
+    
+    from werkzeug.security import check_password_hash
+    if not check_password_hash(user["password_hash"], data["current_password"]):
+        return jsonify({"error": "Mevcut şifre yanlış"}), 401
+    
+    db.users.update_one(
+        {"_id": ObjectId(user["_id"])},
+        {"$set": {
+            "password_hash": generate_password_hash(data["new_password"]),
+            "updated_at": datetime.now(UTC).replace(tzinfo=None)
+        }}
+    )
+    
+    return jsonify({"message": "Şifre güncellendi"})
 
 
 @users_bp.route("/register", methods=["POST"])
+@limiter.limit("3 per minute")
 def register():
+    """Yeni kullanıcı kaydı."""
     data = request.get_json(silent=True) or {}
+    
+    # Input validation
+    errors = register_schema.validate(data)
+    if errors:
+        return jsonify({"success": False, "error": "Dogrulama hatasi", "messages": errors}), 400
+    
+    validated = register_schema.load(data)
+    email = validated["email"].lower().strip()
+    password = validated["password"]
+    name = validated["name"].strip()
+    phone = validated.get("phone", "")
+    city = validated.get("city", "")
+    
+    existing = db.users.find_one({"email": email})
+    if existing:
+        return jsonify({"error": "Bu e-posta zaten kayıtlı"}), 409
 
-    name = data.get("name")
-    email = data.get("email")
-    password = data.get("password")
-    city = data.get("city")
-
-
-    name = str(name).strip()
-    email = str(email).strip().lower()
-
-    if not (1 <= len(name) <= 80):
-        return jsonify({"error": "name 1-80 karakter olmalı"}), 400
-    if not EMAIL_RE.match(email) or len(email) > 254:
-        return jsonify({"error": "Geçerli bir email adresi girin"}), 400
-    if len(password) < MIN_PASSWORD_LENGTH:
-        return jsonify({
-            "error": f"Şifre en az {MIN_PASSWORD_LENGTH} karakter olmalı",
-        }), 400
-
-    if not name or not email or not password:
-        return jsonify({"error": "name, email ve password zorunludur"}), 400
-
-    if db.users.find_one({"email": email}):
-        return jsonify({"error": "Bu email ile kayıtlı kullanıcı zaten var"}), 409
-
-    user_doc = {
+    user = {
         "name": name,
         "email": email,
-        "city": city,
         "password_hash": generate_password_hash(password),
-        "role": "user",
+        "phone": phone,
+        "city": city,
         "email_verified": False,
-        "settings": dict(DEFAULT_SETTINGS),
+        "settings": DEFAULT_USER_SETTINGS.copy(),
         "created_at": datetime.now(UTC).replace(tzinfo=None),
-        "last_login": None,
+        "updated_at": datetime.now(UTC).replace(tzinfo=None),
     }
 
-    result = db.users.insert_one(user_doc)
+    result = db.users.insert_one(user)
+    user["_id"] = str(result.inserted_id)
 
-    # Dogrulama e-postasi gonder (hata kaydi olsa da kayit basarili kalsin)
+    # Dogrulama e-postasi gonder
     try:
         from app.authentication.routes import _issue_email_verification
-        _issue_email_verification({
-            "_id": result.inserted_id,
-            "email": email,
-            "name": name,
-        })
+        _issue_email_verification(user)
     except Exception:
-        current_app.logger.exception("Kayit dogrulama e-postasi gonderilemedi")
+        pass
 
-    return jsonify({"message": "Kullanıcı oluşturuldu", "user_id": str(result.inserted_id)}), 201
-
-
-@users_bp.route("/me", methods=["GET"])
-@user_auth_required
-def get_me():
+    # Hos geldin e-postasi gonder
     try:
-        user = db.users.find_one({"_id": ObjectId(request.user_id)})
-    except (InvalidId, TypeError):
-        user = None
-    if not user:
-        return jsonify({"error": "Kullanıcı bulunamadı"}), 404
-    return jsonify(_public_user(user)), 200
+        from app.email_templates import send_welcome_email
+        send_welcome_email(user["email"], user["name"])
+    except Exception:
+        pass
 
-
-@users_bp.route("/me", methods=["PATCH"])
-@user_auth_required
-def update_me():
-    data = request.get_json(silent=True) or {}
-    try:
-        oid = ObjectId(request.user_id)
-    except (InvalidId, TypeError):
-        return jsonify({"error": "Kullanıcı bulunamadı"}), 404
-
-    updates = {}
-    if "name" in data and data["name"]:
-        updates["name"] = str(data["name"]).strip()
-    if "city" in data:
-        updates["city"] = (str(data["city"]).strip() or None)
-    if "settings" in data and isinstance(data["settings"], dict):
-        merged = dict(DEFAULT_SETTINGS)
-        current = db.users.find_one({"_id": oid}, {"settings": 1}) or {}
-        merged.update(current.get("settings") or {})
-        for key in DEFAULT_SETTINGS:
-            if key in data["settings"]:
-                merged[key] = bool(data["settings"][key])
-        updates["settings"] = merged
-
-    if updates:
-        db.users.update_one({"_id": oid}, {"$set": updates})
-
-    user = db.users.find_one({"_id": oid})
-    if not user:
-        return jsonify({"error": "Kullanıcı bulunamadı"}), 404
-    return jsonify(_public_user(user)), 200
-
-
-@users_bp.route("/preferences", methods=["GET"])
-@user_auth_required
-def get_preferences():
-    """Kullanicinin e-posta ve bildirim tercihlerini dondur."""
-    user = db.users.find_one({"_id": ObjectId(request.user_id)}, {"settings": 1})
-    if not user:
-        return jsonify({"error": "Kullanıcı bulunamadı"}), 404
-    settings = dict(DEFAULT_SETTINGS)
-    settings.update(user.get("settings") or {})
-    return jsonify({"preferences": settings}), 200
-
-
-@users_bp.route("/preferences", methods=["PUT"])
-@user_auth_required
-def update_preferences():
-    """E-posta ve bildirim tercihlerini guncelle.
-
-    Gonderilen anahtarlar DEFAULT_SETTINGS icinde olanlarla sinirlidir.
-    orn: {"weekly_email": true, "email_on_alert": false}
-    """
-    data = request.get_json(silent=True) or {}
-    try:
-        oid = ObjectId(request.user_id)
-    except (InvalidId, TypeError):
-        return jsonify({"error": "Kullanıcı bulunamadı"}), 404
-
-    updates = {key: bool(data[key]) for key in DEFAULT_SETTINGS if key in data}
-    if not updates:
-        return jsonify({"error": "Gecerli tercih anahtari bulunamadi"}), 400
-
-    # Mevcut ayarlarla birlestir
-    current = db.users.find_one({"_id": oid}, {"settings": 1}) or {}
-    merged = dict(DEFAULT_SETTINGS)
-    merged.update(current.get("settings") or {})
-    merged.update(updates)
-
-    db.users.update_one({"_id": oid}, {"$set": {"settings": merged}})
-    return jsonify({"preferences": merged, "updated": sorted(updates)}), 200
-
-
-@users_bp.route("/thresholds", methods=["GET"])
-@user_auth_required
-def get_thresholds():
-    """Kullanicinin uyar esiklerini dondur."""
-    user = db.users.find_one({"_id": ObjectId(request.user_id)}, {"thresholds": 1})
-    if not user:
-        return jsonify({"error": "Kullanıcı bulunamadı"}), 404
-    return jsonify({"thresholds": _normalize_thresholds(user.get("thresholds"))}), 200
-
-
-@users_bp.route("/thresholds", methods=["PUT"])
-@user_auth_required
-def update_thresholds():
-    """Uyar esiklerini guncelle.
-
-    orn: {"soil_low": 30, "high_temp": 38, "low_light": 40}
-    Degerler THRESHOLD_LIMITS araligina cekilir, gecersiz anahtarlar reddedilir.
-    """
-    data = request.get_json(silent=True) or {}
-    try:
-        oid = ObjectId(request.user_id)
-    except (InvalidId, TypeError):
-        return jsonify({"error": "Kullanıcı bulunamadı"}), 404
-
-    updates = {}
-    for key in DEFAULT_THRESHOLDS:
-        if key not in data:
-            continue
-        value = data[key]
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
-            return jsonify({"error": f"{key} sayısal bir değer olmalı"}), 400
-        lo, hi = THRESHOLD_LIMITS[key]
-        if not (lo <= value <= hi):
-            return jsonify({
-                "error": f"{key} {lo}-{hi} aralığında olmalı (alınan: {value})"
-            }), 400
-        updates[key] = value
-
-    if not updates:
-        return jsonify({"error": "Geçerli eşik anahtarı bulunamadı"}), 400
-
-    db.users.update_one({"_id": oid}, {"$set": {"thresholds": updates}})
-    user = db.users.find_one({"_id": oid}, {"thresholds": 1}) or {}
-    return jsonify({
-        "thresholds": _normalize_thresholds(user.get("thresholds")),
-        "updated": sorted(updates),
-    }), 200
-
-
-@users_bp.route("/search", methods=["GET"])
-@user_auth_required
-def search_users():
-    """Kullanici arama (admin yetkisi gerekli)."""
-    # Admin yetkisi kontrolu
-    current_user = db.users.find_one({"_id": ObjectId(request.user_id)})
-    if not current_user or current_user.get("role") != "admin":
-        return jsonify({"error": "Yetkisiz erisim"}), 403
-
-    query = request.args.get("q", "").strip()
-    if not query:
-        return jsonify({"count": 0, "users": []}), 200
-
-    # Email veya isme gore ara
-    users = list(db.users.find({
-        "$or": [
-            {"email": {"$regex": query, "$options": "i"}},
-            {"name": {"$regex": query, "$options": "i"}}
-        ]
-    }).limit(50))
-
-    results = []
-    for u in users:
-        results.append({
-            "user_id": str(u["_id"]),
-            "name": u.get("name"),
-            "email": u.get("email"),
-            "city": u.get("city"),
-            "role": u.get("role", "user"),
-            "created_at": u.get("created_at").isoformat() + "Z" if isinstance(u.get("created_at"), datetime) else None,
-        })
-
-    return jsonify({"count": len(results), "users": results}), 200
+    return jsonify({"message": "Kayıt başarılı", "user_id": user["_id"]}), 201

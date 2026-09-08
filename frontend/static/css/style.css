@@ -19,7 +19,6 @@
     --card-border: rgba(0, 0, 0, 0.04);
     --shadow: rgba(0, 0, 0, 0.06);
 }
-
 /* Dark Mode */
 [data-theme="dark"] {
     --primary: #9ed15a;

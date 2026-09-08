@@ -5,30 +5,59 @@ load_dotenv()
 
 
 class Config:
+    # MongoDB
     MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017/")
     MONGO_DB_NAME = os.getenv("MONGO_DB_NAME", "tarim_web")
+    
+    # Security
     SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret-change-me")
-    # Rate-limit depolaması: üretimde "redis://localhost:6379" kullanın
-    RATELIMIT_STORAGE_URI = os.getenv("RATELIMIT_STORAGE_URI", "memory://")
-    # CORS: üretimde virgülle ayrılmış origin listesi verin
-    # (örn. "https://toprak.com,https://m.toprak.com"); boşsa tüm originler
-    CORS_ORIGINS = os.getenv("CORS_ORIGINS", "")
-    # Nginx gibi reverse proxy arkasında gerçek client IP'sine güven
-    TRUST_PROXY = os.getenv("TRUST_PROXY", "false").lower() == "true"
-    # JWT httpOnly cookie ayarları (üretimde SESSION_COOKIE_SECURE=true)
-    SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true"
 
+    # Test modu: create_app cagrilmadan once TESTING env ile aktif edilir
+    # (rate limiter kisilmalari ve e-posta akislari icin).
+    TESTING = os.getenv("TESTING", "false").lower() == "true"
+
+    # CSRF: API JWT (Authorization header) tabanli oldugu icin varsayilan global
+    # CSRF kontrolu KAPALI. Cookie/session tabanli form endpoint'lerinde
+    # gorunum uzerinde @csrf.protect() ile opt-in olarak acilir.
+    WTF_CSRF_CHECK_DEFAULT = False
+    WTF_CSRF_ENABLED = True
+    
+    # Redis cache servisi
+    REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+
+    # Rate-limit depolaması: ÜRETİMDE MUTLAKA REDİS KULLANIN!
+    # Çoklu worker'da rate limit sayılarının paylaşılması için gereklidir.
+    # Örnek: redis://localhost:6379/0 veya redis://redis:6379/0 (Docker)
+    RATELIMIT_STORAGE_URI = os.getenv("RATELIMIT_STORAGE_URI", "memory://")
+    
+    # Flask-Limiter varsayılan limitleri (tüm endpoint'ler için)
+    RATELIMIT_DEFAULT = os.getenv("RATELIMIT_DEFAULT", "100 per minute, 20 per second")
+
+    # Rate limit yanıt başlıkları (X-RateLimit-*) istemcilere gönderilsin
+    RATELIMIT_HEADERS_ENABLED = os.getenv("RATELIMIT_HEADERS_ENABLED", "true").lower() == "true"
+    
+    # CORS: üretimde virgülle ayrılmış origin listesi verin
+    CORS_ORIGINS = os.getenv("CORS_ORIGINS", "")
+    
+    # Nginx gibi reverse proxy arkasında gerçek client IP'sine güven
+    # ÜRETİMDE MUTLAKA true YAPIN! Aksi halde tüm kullanıcılar aynı IP'den görünür.
+    TRUST_PROXY = os.getenv("TRUST_PROXY", "false").lower() == "true"
+    
+    # JWT httpOnly cookie ayarları
+    SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true"
+    
     # Genel adres (e-posta dogrulama linkleri icin)
     PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "http://127.0.0.1:5000")
     FORCE_HTTPS = os.getenv("FORCE_HTTPS", "false").lower() == "true"
     JWT_COOKIE_NAME = os.getenv("JWT_COOKIE_NAME", "token")
-    # JWT süreleri: access kısa ömürlü, refresh uzun (kullanıcı tekrar
-    # şifre girmeden oturumu tazeler → /api/authentication/refresh)
+    
+    # JWT süreleri
     JWT_ACCESS_HOURS = int(os.getenv("JWT_ACCESS_HOURS", "2"))
     JWT_REFRESH_DAYS = int(os.getenv("JWT_REFRESH_DAYS", "30"))
-    # İstek boyutu üst sınırı: aşırı büyük yüklemeleri GridFS'ten önce keser
+    
+    # İstek boyutu üst sınırı
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16 MB
-
+    
     # OpenWeatherMap API
     WEATHER_API_KEY = os.getenv("WEATHER_API_KEY", "")
     WEATHER_API_URL = "https://api.openweathermap.org/data/2.5"
@@ -42,23 +71,22 @@ class Config:
     
     # WebSocket
     SOCKETIO_ASYNC_MODE = os.getenv("SOCKETIO_ASYNC_MODE", "threading")
-    # Çoklu worker ölçekleme için Redis mesaj kuyruğu (üretimde
-    # "redis://redis:6379/0"); boşsa tek süreç modu
     SOCKETIO_MESSAGE_QUEUE = os.getenv("SOCKETIO_MESSAGE_QUEUE", "")
-
-    # Web Push (VAPID): push bildirimleri icin key pair gereklidir.
-    # Uretim anahtari: python -c "from pywebpush import webpush; ..." yerine
-    # `npx web-push generate-vapid-keys` veya app/core/vapid_keys.py scripti
+    
+    # Web Push (VAPID)
     VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY", "")
     VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "")
     VAPID_SUBJECT = os.getenv("VAPID_SUBJECT", "mailto:info@toprak.example")
-
-    # Zamanlanmis ozet e-postalar (pazartesi 09:00 UTC)
+    
+    # Zamanlanmis ozet e-postalar
     SCHEDULER_ENABLED = os.getenv("SCHEDULER_ENABLED", "true").lower() == "true"
 
+    # Logging & log rotation
+    LOG_DIR = os.getenv("LOG_DIR", "logs")
+    LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
 
-# Zorunlu uretim env degiskenleri dogrulamasi.
-# DEBUG/uygulama baslangicinda eksik kritik degerleri net sekilde bildirir.
+
+# Zorunlu üretim env degiskenleri dogrulamasi.
 REQUIRED_IN_PRODUCTION = [
     "SECRET_KEY",
     "MONGO_URI",
@@ -66,9 +94,9 @@ REQUIRED_IN_PRODUCTION = [
 ]
 
 
-def validate_production_env():
-    """Uretim icin kritik env degiskenlerini dogrula.
-
+def validate_config():
+    """Üretim için kritik env degiskenlerini dogrula.
+    
     Returns:
         list[str]: Eksik/uyari mesajlari (bos liste = sorun yok).
     """
@@ -88,6 +116,11 @@ def validate_production_env():
         warnings.append(
             "RATELIMIT_STORAGE_URI=memory://: Coklu worker'da rate limit "
             "paylasilmaz, uretimde redis:// kullanin."
+        )
+    if not Config.TRUST_PROXY:
+        warnings.append(
+            "TRUST_PROXY=false: Reverse proxy arkasindayken true yapin, "
+            "aksi halde tum kullanici ayni IP'den gorunur."
         )
     if Config.SECRET_KEY in (None, "", "dev-secret-change-me"):
         warnings.append(
@@ -111,7 +144,5 @@ def validate_production_env():
     return warnings
 
 
-
 # Genel adres (e-posta dogrulama linkleri icin)
 PUBLIC_BASE_URL = os.getenv('PUBLIC_BASE_URL', 'http://127.0.0.1:5000')
-

@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TOPRAK — Yönetici Paneli</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --p376: #8dc63f;
+    --p376-2: #9ed15a;
+    --p376-5: #6fa82a;
+    --field-800: #1c3526;
+    --field-700: #234030;
+    --field-500: #3a6b47;
+    --sprout-400: #7fb069;
+    --sprout-300: #9ecb85;
+    --wheat-300: #e8c468;
+    --wheat-400: #d9ad45;
+    --clay-400: #c98a4b;
+    --sky-400: #5b9bd5;
+    --paper-0: #fbfaf5;
+    --paper-100: #f3f1e8;
+    --paper-200: #ece8da;
+    --ink-900: #182a1f;
+    --ink-600: #4b5c50;
+    --ink-400: #7c8c80;
+    --err: #c1523c;
+    --err-bg: #fdf2ef;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+
+  body {
+    min-height: 100vh;
+    font-family: 'Manrope', sans-serif;
+    color: var(--ink-900);
+    background:
+      radial-gradient(ellipse 70% 50% at 85% -10%, rgba(255,255,255,0.25), transparent 60%),
+      linear-gradient(160deg, var(--paper-200) 0%, #dcead0 45%, var(--paper-200) 100%);
+    position: relative;
+  }
+
+  .furrows {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    opacity: 0.25;
+    pointer-events: none;
+    background-image: repeating-linear-gradient(
+      100deg,
+      transparent 0px,
+      transparent 46px,
+      rgba(58,107,71,0.06) 46px,
+      rgba(58,107,71,0.06) 48px
+    );
+    mask-image: radial-gradient(ellipse 90% 60% at 50% 0%, black 20%, transparent 80%);
+  }
+
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 4px rgba(127,176,105,0.18); }
+    50% { box-shadow: 0 0 0 8px rgba(127,176,105,0.05); }
+  }
+
+  @keyframes fadeSlideIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes toastIn {
+    from { opacity: 0; transform: translateY(-10px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  /* ===== Top bar ===== */
+  .topbar {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 32px;
+    background: rgba(251,250,245,0.75);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid rgba(35,64,48,0.08);
+  }
+
+  .logo { display: flex; align-items: center; gap: 9px; }
+  .logo-mark {
+    width: 30px; height: 30px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, var(--p376-2), var(--p376-5));
+    display: flex; align-items: center; justify-content: center;
+    color: var(--paper-0);
+    flex: none;
+  }
+  .logo span.name {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 18px;
+    letter-spacing: -0.01em;
+  }
+  .admin-tag {
+    margin-left: 8px;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: var(--clay-400);
+    background: rgba(201,138,75,0.14);
+    padding: 3px 8px;
+    border-radius: 6px;
+  }
+
+  .topbar-actions { display: flex; align-items: center; gap: 10px; }
+
+  .user-chip { display: flex; align-items: center; gap: 10px; }
+  .avatar {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--wheat-300), var(--clay-400));
+    display: flex; align-items: center; justify-content: center;
+    color: var(--paper-0);
+    font-weight: 700;
+    font-size: 12.5px;
+    flex: none;
+  }
+  .user-meta { display: flex; flex-direction: column; line-height: 1.2; }
+  .user-meta strong { font-size: 12.5px; }
+  .user-meta span { font-size: 11px; color: var(--ink-400); }
+
+  .icon-btn {
+    background: none;
+    border: 1.5px solid rgba(35,64,48,0.14);
+    color: var(--ink-600);
+    border-radius: 9px;
+    padding: 8px 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    transition: border-color .15s ease, color .15s ease, background .15s ease;
+  }
+  .icon-btn:hover { border-color: var(--err); color: var(--err); background: var(--err-bg); }
+
+  /* ===== Layout ===== */
+  .content {
+    position: relative;
+    z-index: 1;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 30px 28px 70px;
+  }
+
+  .page-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 26px;
+  }
+  .page-head h1 {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: clamp(24px, 3vw, 30px);
+    margin: 0 0 6px;
+  }
+  .page-head p { margin: 0; font-size: 14px; color: var(--ink-600); }
+
+  .refresh-btn {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    background: var(--paper-0);
+    border: 1px solid rgba(35,64,48,0.12);
+    border-radius: 10px;
+    padding: 9px 15px;
+    font-family: 'Manrope';
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--field-700);
+    cursor: pointer;
+    box-shadow: 0 4px 14px -8px rgba(20,40,25,0.25);
+    transition: background .15s ease, transform .1s ease;
+  }
+  .refresh-btn:hover { background: var(--paper-100); }
+  .refresh-btn:active { transform: translateY(1px); }
+  .refresh-btn svg { transition: transform .4s ease; }
+  .refresh-btn.spinning svg { transform: rotate(360deg); }
+
+  /* ===== Stat cards ===== */
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 28px;
+  }
+  @media (max-width: 900px) { .stat-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 480px) { .stat-grid { grid-template-columns: 1fr; } }
+
+  .stat-card {
+    background: var(--paper-0);
+    border-radius: 14px;
+    padding: 18px;
+    box-shadow: 0 12px 26px -18px rgba(20,40,25,0.35);
+    border: 1px solid rgba(35,64,48,0.06);
+    display: flex;
+    align-items: center;
+    gap: 13px;
+  }
+  .stat-icon {
+    width: 38px; height: 38px;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    flex: none;
+  }
+  .stat-icon.pending { background: rgba(217,173,69,0.16); color: var(--wheat-400); }
+  .stat-icon.approved { background: rgba(141,198,63,0.16); color: var(--field-500); }
+  .stat-icon.total { background: rgba(91,155,213,0.16); color: var(--sky-400); }
+  .stat-icon.rejected { background: rgba(193,82,60,0.12); color: var(--err); }
+
+  .stat-value {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 24px;
+    line-height: 1;
+  }
+  .stat-label { font-size: 12px; color: var(--ink-400); font-weight: 600; margin-top: 3px; }
+
+  /* ===== Section blocks ===== */
+  .section-block { margin-bottom: 30px; }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .section-head h2 {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 18px;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .count-badge {
+    font-family: 'JetBrains Mono';
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--paper-0);
+    border: 1px solid rgba(35,64,48,0.1);
+    color: var(--ink-600);
+    padding: 2px 9px;
+    border-radius: 999px;
+  }
+
+  .search-box {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .search-box input {
+    font-family: 'Manrope';
+    font-size: 13px;
+    background: var(--paper-0);
+    border: 1px solid rgba(35,64,48,0.12);
+    border-radius: 9px;
+    padding: 8px 12px 8px 32px;
+    width: 220px;
+    outline: none;
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  .search-box input:focus {
+    border-color: var(--sprout-400);
+    box-shadow: 0 0 0 3px rgba(127,176,105,0.14);
+  }
+  .search-box svg {
+    position: absolute;
+    left: 10px;
+    color: var(--ink-400);
+    pointer-events: none;
+  }
+
+  /* ===== Pending queue cards ===== */
+  .pending-list { display: flex; flex-direction: column; gap: 12px; }
+
+  .pending-card {
+    background: var(--paper-0);
+    border: 1px solid rgba(35,64,48,0.08);
+    border-left: 3px solid var(--wheat-400);
+    border-radius: 14px;
+    padding: 18px 20px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 16px;
+    align-items: center;
+    box-shadow: 0 10px 24px -18px rgba(20,40,25,0.3);
+    animation: fadeSlideIn .3s ease both;
+  }
+  @media (max-width: 720px) {
+    .pending-card { grid-template-columns: 1fr; }
+  }
+
+  .pending-info { min-width: 0; }
+  .pending-info .name-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+  }
+  .pending-info .name-row strong {
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .mac-chip {
+    font-family: 'JetBrains Mono';
+    font-size: 11.5px;
+    color: var(--field-700);
+    background: var(--paper-100);
+    padding: 3px 8px;
+    border-radius: 6px;
+    letter-spacing: 0.01em;
+  }
+  .pending-info .meta-row {
+    font-size: 12.5px;
+    color: var(--ink-400);
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .pending-info .meta-row span { display: flex; align-items: center; gap: 5px; }
+
+  .pending-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  .btn {
+    font-family: 'Manrope';
+    font-size: 13px;
+    font-weight: 700;
+    border-radius: 9px;
+    padding: 9px 15px;
+    cursor: pointer;
+    border: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background .15s ease, transform .1s ease, opacity .15s ease;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  .btn-approve { background: var(--field-700); color: var(--paper-0); }
+  .btn-approve:hover:not(:disabled) { background: var(--field-500); }
+
+  .btn-reject {
+    background: var(--paper-0);
+    color: var(--err);
+    border: 1.5px solid rgba(193,82,60,0.3);
+  }
+  .btn-reject:hover:not(:disabled) { background: var(--err-bg); }
+
+  .btn-ghost {
+    background: none;
+    color: var(--ink-600);
+    border: 1.5px solid rgba(35,64,48,0.14);
+  }
+  .btn-ghost:hover:not(:disabled) { background: var(--paper-100); }
+
+  .btn-danger-ghost {
+    background: none;
+    color: var(--err);
+    border: 1.5px solid rgba(193,82,60,0.22);
+    padding: 7px 11px;
+  }
+  .btn-danger-ghost:hover:not(:disabled) { background: var(--err-bg); }
+
+  /* ===== Empty state ===== */
+  .empty-state {
+    background: var(--paper-0);
+    border: 1.5px dashed rgba(35,64,48,0.16);
+    border-radius: 14px;
+    padding: 34px 20px;
+    text-align: center;
+    color: var(--ink-400);
+  }
+  .empty-state .icon { font-size: 26px; margin-bottom: 8px; opacity: 0.6; }
+  .empty-state strong { display: block; color: var(--ink-600); font-size: 14px; margin-bottom: 4px; }
+  .empty-state span { font-size: 12.5px; }
+
+  .skeleton-row {
+    background: linear-gradient(90deg, var(--paper-100) 25%, var(--paper-200) 37%, var(--paper-100) 63%);
+    background-size: 400% 100%;
+    animation: skeletonShine 1.4s ease infinite;
+    border-radius: 12px;
+    height: 68px;
+    margin-bottom: 12px;
+  }
+  @keyframes skeletonShine {
+    0% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+
+  /* ===== Approved devices table ===== */
+  .table-wrap {
+    background: var(--paper-0);
+    border: 1px solid rgba(35,64,48,0.08);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 12px 26px -18px rgba(20,40,25,0.3);
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th {
+    text-align: left;
+    padding: 12px 16px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink-400);
+    background: var(--paper-100);
+    border-bottom: 1px solid rgba(35,64,48,0.08);
+  }
+  tbody td {
+    padding: 13px 16px;
+    border-bottom: 1px solid rgba(35,64,48,0.06);
+    vertical-align: middle;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr { transition: background .12s ease; }
+  tbody tr:hover { background: rgba(58,107,71,0.03); }
+
+  .device-name-cell { display: flex; align-items: center; gap: 10px; }
+  .status-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--sprout-400);
+    box-shadow: 0 0 0 3px rgba(127,176,105,0.16);
+    flex: none;
+  }
+  .status-dot.offline { background: var(--ink-400); box-shadow: none; }
+
+  .status-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    display: inline-block;
+  }
+  .status-pill.online { background: rgba(58,107,71,0.1); color: var(--field-500); }
+  .status-pill.offline { background: rgba(124,140,128,0.12); color: var(--ink-400); }
+
+  .row-actions { display: flex; gap: 6px; justify-content: flex-end; }
+  .icon-mini-btn {
+    background: none;
+    border: 1px solid rgba(35,64,48,0.12);
+    border-radius: 7px;
+    padding: 6px 8px;
+    cursor: pointer;
+    color: var(--ink-600);
+    display: flex;
+    transition: border-color .15s ease, color .15s ease, background .15s ease;
+  }
+  .icon-mini-btn:hover { border-color: var(--err); color: var(--err); background: var(--err-bg); }
+
+  .mac-mono {
+    font-family: 'JetBrains Mono';
+    font-size: 11.5px;
+    color: var(--ink-600);
+  }
+
+  /* ===== Modal ===== */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(24,42,31,0.45);
+    backdrop-filter: blur(2px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    padding: 20px;
+  }
+  .modal-overlay.open { display: flex; }
+
+  .modal {
+    background: var(--paper-0);
+    border-radius: 18px;
+    width: 100%;
+    max-width: 440px;
+    padding: 26px 26px 22px;
+    box-shadow: 0 40px 80px -20px rgba(6,15,10,0.5);
+    animation: fadeSlideIn .22s ease both;
+  }
+  .modal h3 {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 19px;
+    margin: 0 0 6px;
+  }
+  .modal p.sub { font-size: 13px; color: var(--ink-400); margin: 0 0 18px; }
+
+  .modal .field { margin-bottom: 14px; display: flex; flex-direction: column; gap: 6px; }
+  .modal .field label { font-size: 12.5px; font-weight: 700; color: var(--ink-600); }
+  .modal .field input, .modal .field select {
+    font-family: 'Manrope';
+    font-size: 14px;
+    padding: 10px 12px;
+    border-radius: 9px;
+    border: 1.5px solid transparent;
+    background: var(--paper-100);
+    outline: none;
+    transition: border-color .15s ease, background .15s ease;
+  }
+  .modal .field input:focus, .modal .field select:focus {
+    border-color: var(--sprout-400);
+    background: var(--paper-0);
+  }
+
+  .modal-actions { display: flex; gap: 10px; margin-top: 18px; }
+  .modal-actions .btn { flex: 1; justify-content: center; }
+
+  .modal.danger h3 { color: var(--err); }
+
+  /* ===== Toast ===== */
+  .toast-stack {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .toast {
+    background: var(--field-700);
+    color: var(--paper-0);
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: 0 12px 30px -10px rgba(0,0,0,0.35);
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    max-width: 320px;
+    animation: toastIn .25s ease both;
+  }
+  .toast.error { background: var(--err); }
+
+  /* ===== Access denied ===== */
+  .denied-wrap {
+    min-height: 70vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    text-align: center;
+    padding: 40px 20px;
+  }
+  .denied-wrap .icon { font-size: 44px; margin-bottom: 14px; }
+  .denied-wrap h2 { font-family: 'Fraunces', serif; margin: 0 0 8px; }
+  .denied-wrap p { color: var(--ink-400); margin: 0 0 20px; max-width: 360px; }
+
+  #appRoot { display: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .status-dot, .refresh-btn.spinning svg { animation: none; }
+    .pending-card, .modal, .toast { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="furrows"></div>
+
+<div id="deniedRoot" class="denied-wrap" style="display:none;">
+  <div class="icon">🔒</div>
+  <h2>Bu sayfaya erişimin yok</h2>
+  <p>Yönetici paneli yalnızca admin yetkisine sahip hesaplarla görüntülenebilir.</p>
+  <a href="/dashboard" class="btn btn-approve" style="text-decoration:none;">Panele dön</a>
+</div>
+
+<div id="appRoot">
+  <header class="topbar">
+    <div class="logo">
+      <div class="logo-mark">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2C8 6 5 10.5 5 14a7 7 0 0014 0c0-3.5-3-8-7-12z"/></svg>
+      </div>
+      <span class="name">TOPRAK</span>
+      <span class="admin-tag">YÖNETİCİ</span>
+    </div>
+
+    <div class="topbar-actions">
+      <div class="user-chip">
+        <div class="avatar" id="avatarInit">Y</div>
+        <div class="user-meta">
+          <strong id="userName">Yönetici</strong>
+          <span>Admin yetkisi</span>
+        </div>
+      </div>
+      <button class="icon-btn" id="logoutBtn" title="Çıkış yap" aria-label="Çıkış yap">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="content">
+
+    <div class="page-head">
+      <div>
+        <h1>Cihaz Yönetimi</h1>
+        <p>Sisteme kendini tanıtan cihazları onayla, mevcut filoyu izle.</p>
+      </div>
+      <button class="refresh-btn" id="refreshBtn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+        Yenile
+      </button>
+    </div>
+
+    <section class="stat-grid">
+      <div class="stat-card">
+        <div class="stat-icon pending">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+        </div>
+        <div>
+          <div class="stat-value" id="statPending">—</div>
+          <div class="stat-label">Onay bekliyor</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon approved">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
+        </div>
+        <div>
+          <div class="stat-value" id="statApproved">—</div>
+          <div class="stat-label">Onaylı cihaz</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon total">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/></svg>
+        </div>
+        <div>
+          <div class="stat-value" id="statTotal">—</div>
+          <div class="stat-label">Toplam cihaz</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon rejected">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/></svg>
+        </div>
+        <div>
+          <div class="stat-value" id="statOnline">—</div>
+          <div class="stat-label">Şu an çevrimiçi</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-block">
+      <div class="section-head">
+        <h2>Onay bekleyen cihazlar <span class="count-badge" id="pendingCountBadge">0</span></h2>
+      </div>
+      <div id="pendingContainer">
+        <div class="skeleton-row"></div>
+        <div class="skeleton-row"></div>
+      </div>
+    </section>
+
+    <section class="section-block">
+      <div class="section-head">
+        <h2>Kayıtlı cihazlar <span class="count-badge" id="allCountBadge">0</span></h2>
+        <div class="search-box">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+          <input type="text" id="searchInput" placeholder="Cihaz adı veya MAC ara...">
+        </div>
+      </div>
+      <div id="tableContainer">
+        <div class="skeleton-row"></div>
+        <div class="skeleton-row"></div>
+        <div class="skeleton-row"></div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- Onaylama modali -->
+<div class="modal-overlay" id="approveModal">
+  <div class="modal">
+    <h3>Cihazı onayla</h3>
+    <p class="sub">Onaylanan cihaz veri göndermeye başlayabilir. İstersen bir konum ve sahibini şimdi ata.</p>
+
+    <div class="field">
+      <label for="approveLocation">Konum <span style="font-weight:500;color:var(--ink-400);">(isteğe bağlı)</span></label>
+      <input type="text" id="approveLocation" placeholder="örn. Kuzey Parsel, Konya">
+    </div>
+
+    <div class="field">
+      <label for="approveUserId">Kullanıcı ID <span style="font-weight:500;color:var(--ink-400);">(isteğe bağlı)</span></label>
+      <input type="text" id="approveUserId" placeholder="Cihazı bir kullanıcıya bağla">
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="approveCancelBtn">Vazgeç</button>
+      <button class="btn btn-approve" id="approveConfirmBtn">Onayla</button>
+    </div>
+  </div>
+</div>
+
+<!-- Silme onay modali -->
+<div class="modal-overlay" id="deleteModal">
+  <div class="modal danger">
+    <h3>Cihazı sil</h3>
+    <p class="sub" id="deleteModalText">Bu işlem geri alınamaz. Cihaza ait kimlik bilgisi sistemden tamamen kaldırılır.</p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="deleteCancelBtn">Vazgeç</button>
+      <button class="btn" style="background:var(--err); color:var(--paper-0);" id="deleteConfirmBtn">Evet, sil</button>
+    </div>
+  </div>
+</div>
+
+<!-- Reddetme onay modali -->
+<div class="modal-overlay" id="rejectModal">
+  <div class="modal danger">
+    <h3>Kaydı reddet</h3>
+    <p class="sub">Bu cihazın kaydı silinecek. Cihaz tekrar bağlanmaya çalışırsa yeni bir bekleyen kayıt oluşturur.</p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="rejectCancelBtn">Vazgeç</button>
+      <button class="btn" style="background:var(--err); color:var(--paper-0);" id="rejectConfirmBtn">Reddet ve sil</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-stack" id="toastStack"></div>
+
+<script>
+  const API_BASE = '';
+  const token = localStorage.getItem('token');
+
+  function decodeToken(t) {
+    try {
+      return JSON.parse(atob(t.split('.')[1]));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function showToast(message, isError) {
+    const stack = document.getElementById('toastStack');
+    const toast = document.createElement('div');
+    toast.className = 'toast' + (isError ? ' error' : '');
+    toast.innerHTML = (isError
+      ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="12" r="10"/><path d="M12 8v5M12 16h.01"/></svg>'
+      : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M20 6L9 17l-5-5"/></svg>'
+    ) + '<span>' + message + '</span>';
+    stack.appendChild(toast);
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      toast.style.transition = 'opacity .3s ease';
+      setTimeout(() => toast.remove(), 300);
+    }, 3200);
+  }
+
+  function authHeaders(extra) {
+    const h = { 'Authorization': 'Bearer ' + token };
+    return Object.assign(h, extra || {});
+  }
+
+  function logout() {
+    localStorage.removeItem('token');
+    window.location.href = '/login';
+  }
+
+  document.getElementById('logoutBtn').addEventListener('click', logout);
+
+  // ---- Erişim kontrolü ----
+  if (!token) {
+    window.location.href = '/login';
+  }
+
+  const payload = decodeToken(token);
+
+  if (!payload || payload.role !== 'admin') {
+    document.getElementById('deniedRoot').style.display = 'flex';
+  } else {
+    document.getElementById('appRoot').style.display = 'block';
+    init();
+  }
+
+  let pendingDevices = [];
+  let allDevices = [];
+  let pendingApproveId = null;
+  let pendingDeleteId = null;
+  let pendingRejectId = null;
+
+  function init() {
+    loadPending();
+    loadAllDevices();
+
+    document.getElementById('refreshBtn').addEventListener('click', () => {
+      const btn = document.getElementById('refreshBtn');
+      btn.classList.add('spinning');
+      Promise.all([loadPending(), loadAllDevices()]).finally(() => {
+        setTimeout(() => btn.classList.remove('spinning'), 400);
+      });
+    });
+
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      renderTable(filterDevices(e.target.value));
+    });
+
+    // Modal kapatma
+    document.getElementById('approveCancelBtn').addEventListener('click', () => closeModal('approveModal'));
+    document.getElementById('deleteCancelBtn').addEventListener('click', () => closeModal('deleteModal'));
+    document.getElementById('rejectCancelBtn').addEventListener('click', () => closeModal('rejectModal'));
+
+    document.getElementById('approveConfirmBtn').addEventListener('click', confirmApprove);
+    document.getElementById('deleteConfirmBtn').addEventListener('click', confirmDelete);
+    document.getElementById('rejectConfirmBtn').addEventListener('click', confirmReject);
+
+    [ 'approveModal', 'deleteModal', 'rejectModal' ].forEach(id => {
+      document.getElementById(id).addEventListener('click', (e) => {
+        if (e.target.id === id) closeModal(id);
+      });
+    });
+  }
+
+  function openModal(id) { document.getElementById(id).classList.add('open'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+  function handleAuthError(status) {
+    if (status === 401) { logout(); return true; }
+    if (status === 403) {
+      showToast('Bu işlem için yetkin yok', true);
+      return true;
+    }
+    return false;
+  }
+
+  // ---- Bekleyen cihazlar ----
+  function loadPending() {
+    return fetch(API_BASE + '/api/devices/pending', { headers: authHeaders() })
+      .then(res => res.json().then(body => ({ status: res.status, body })))
+      .then(({ status, body }) => {
+        if (handleAuthError(status)) return;
+        pendingDevices = body.devices || [];
+        renderPending();
+        updateStats();
+      })
+      .catch(() => {
+        document.getElementById('pendingContainer').innerHTML =
+          '<div class="empty-state"><div class="icon">⚠️</div><strong>Bekleyen cihazlar yüklenemedi</strong><span>Sunucuya ulaşılamıyor, yeniden dene.</span></div>';
+      });
+  }
+
+  function renderPending() {
+    const wrap = document.getElementById('pendingContainer');
+    document.getElementById('pendingCountBadge').textContent = pendingDevices.length;
+
+    if (pendingDevices.length === 0) {
+      wrap.innerHTML = '<div class="empty-state"><div class="icon">🌱</div><strong>Bekleyen cihaz yok</strong><span>Yeni bir ESP32 sisteme bağlandığında burada görünecek.</span></div>';
+      return;
+    }
+
+    wrap.innerHTML = '';
+    wrap.className = 'pending-list';
+
+    pendingDevices.forEach(d => {
+      const card = document.createElement('div');
+      card.className = 'pending-card';
+
+      const created = d.created_at ? new Date(d.created_at).toLocaleString('tr-TR') : 'bilinmiyor';
+
+      card.innerHTML = `
+        <div class="pending-info">
+          <div class="name-row">
+            <strong>${escapeHtml(d.device_name || 'İsimsiz cihaz')}</strong>
+            <span class="mac-chip">${escapeHtml(d.mac_address || '—')}</span>
+          </div>
+          <div class="meta-row">
+            <span>📅 ${created}</span>
+            <span>🆔 ${d._id}</span>
+          </div>
+        </div>
+        <div class="pending-actions">
+          <button class="btn btn-approve" data-action="approve" data-id="${d._id}">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg>
+            Onayla
+          </button>
+          <button class="btn btn-reject" data-action="reject" data-id="${d._id}">
+            Reddet
+          </button>
+        </div>
+      `;
+      wrap.appendChild(card);
+    });
+
+    wrap.querySelectorAll('[data-action="approve"]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        pendingApproveId = btn.dataset.id;
+        document.getElementById('approveLocation').value = '';
+        document.getElementById('approveUserId').value = '';
+        openModal('approveModal');
+      });
+    });
+
+    wrap.querySelectorAll('[data-action="reject"]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        pendingRejectId = btn.dataset.id;
+        openModal('rejectModal');
+      });
+    });
+  }
+
+  function confirmApprove() {
+    if (!pendingApproveId) return;
+    const btn = document.getElementById('approveConfirmBtn');
+    btn.disabled = true;
+    btn.textContent = 'Onaylanıyor...';
+
+    const body = {};
+    const location = document.getElementById('approveLocation').value.trim();
+    const userId = document.getElementById('approveUserId').value.trim();
+    if (location) body.location = location;
+    if (userId) body.user_id = userId;
+
+    fetch(API_BASE + '/api/devices/' + pendingApproveId + '/approve', {
+      method: 'PATCH',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(body)
+    })
+      .then(res => res.json().then(b => ({ status: res.status, body: b })))
+      .then(({ status, body }) => {
+        if (handleAuthError(status)) return;
+        if (status === 200) {
+          showToast('Cihaz onaylandı');
+          closeModal('approveModal');
+          loadPending();
+          loadAllDevices();
+        } else {
+          showToast(body.error || 'Onaylama başarısız', true);
+        }
+      })
+      .catch(() => showToast('Sunucuya bağlanılamadı', true))
+      .finally(() => {
+        btn.disabled = false;
+        btn.textContent = 'Onayla';
+        pendingApproveId = null;
+      });
+  }
+
+  function confirmReject() {
+    if (!pendingRejectId) return;
+    const btn = document.getElementById('rejectConfirmBtn');
+    btn.disabled = true;
+
+    fetch(API_BASE + '/api/devices/' + pendingRejectId, {
+      method: 'DELETE',
+      headers: authHeaders()
+    })
+      .then(res => res.json().then(b => ({ status: res.status, body: b })))
+      .then(({ status, body }) => {
+        if (handleAuthError(status)) return;
+        if (status === 200) {
+          showToast('Kayıt reddedildi');
+          closeModal('rejectModal');
+          loadPending();
+        } else {
+          showToast(body.error || 'İşlem başarısız', true);
+        }
+      })
+      .catch(() => showToast('Sunucuya bağlanılamadı', true))
+      .finally(() => {
+        btn.disabled = false;
+        pendingRejectId = null;
+      });
+  }
+
+  // ---- Onaylı / tüm cihazlar tablosu ----
+  function loadAllDevices() {
+    return fetch(API_BASE + '/api/devices/all', { headers: authHeaders() })
+      .then(res => res.json().then(body => ({ status: res.status, body })))
+      .then(({ status, body }) => {
+        if (handleAuthError(status)) return;
+        allDevices = (body.devices || []).filter(d => d.status !== 'pending');
+        renderTable(allDevices);
+        updateStats();
+      })
+      .catch(() => {
+        document.getElementById('tableContainer').innerHTML =
+          '<div class="empty-state"><div class="icon">⚠️</div><strong>Cihaz listesi yüklenemedi</strong><span>/api/devices/all uç noktasının backend\'de tanımlı olduğundan emin ol.</span></div>';esp_kontrol_panel.html
+  }
+
+  function filterDevices(query) {
+    const q = query.trim().toLowerCase();
+    if (!q) return allDevices;
+    return allDevices.filter(d =>
+      (d.device_name || '').toLowerCase().includes(q) ||
+      (d.mac_address || '').toLowerCase().includes(q) ||
+      (d.location || '').toLowerCase().includes(q)
+    );
+  }
+
+  function renderTable(devices) {
+    const wrap = document.getElementById('tableContainer');
+    document.getElementById('allCountBadge').textContent = devices.length;
+
+    if (devices.length === 0) {
+      wrap.innerHTML = '<div class="empty-state"><div class="icon">📭</div><strong>Kayıtlı cihaz bulunamadı</strong><span>Arama kriterine uyan cihaz yok, ya da henüz hiç cihaz onaylanmadı.</span></div>';
+      return;
+    }
+
+    let html = '<div class="table-wrap"><table><thead><tr>' +
+      '<th>Cihaz</th><th>MAC Adresi</th><th>Konum</th><th>Durum</th><th>Son görülme</th><th></th>' +
+      '</tr></thead><tbody>';
+
+    devices.forEach(d => {
+      const isOnline = d.status === 'online' || d.online === true;
+      const lastSeen = d.last_seen ? new Date(d.last_seen).toLocaleString('tr-TR') : 'Hiç bağlanmadı';
+
+      html += `<tr>
+        <td>
+          <div class="device-name-cell">
+            <span class="status-dot ${isOnline ? '' : 'offline'}"></span>
+            <span>${escapeHtml(d.device_name || 'İsimsiz cihaz')}</span>
+          </div>
+        </td>
+        <td><span class="mac-mono">${escapeHtml(d.mac_address || '—')}</span></td>
+        <td>${escapeHtml(d.location || '—')}</td>
+        <td><span class="status-pill ${isOnline ? 'online' : 'offline'}">${isOnline ? 'Çevrimiçi' : 'Çevrimdışı'}</span></td>
+        <td>${lastSeen}</td>
+        <td>
+          <div class="row-actions">
+            <button class="icon-mini-btn" data-action="delete" data-id="${d._id}" data-name="${escapeHtml(d.device_name || 'bu cihaz')}" title="Cihazı sil">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0l-1 14a2 2 0 01-2 2H7a2 2 0 01-2-2L4 6h16z"/></svg>
+            </button>
+          </div>
+        </td>
+      </tr>`;
+    });
+
+    html += '</tbody></table></div>';
+    wrap.innerHTML = html;
+
+    wrap.querySelectorAll('[data-action="delete"]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        pendingDeleteId = btn.dataset.id;
+        document.getElementById('deleteModalText').textContent =
+          `"${btn.dataset.name}" cihazı ve ona ait kimlik bilgisi kalıcı olarak silinecek. Cihaz tekrar bağlanmak isterse yeni bir onay süreci başlatması gerekir.`;
+        openModal('deleteModal');
+      });
+    });
+  }
+
+  function confirmDelete() {
+    if (!pendingDeleteId) return;
+    const btn = document.getElementById('deleteConfirmBtn');
+    btn.disabled = true;
+
+    fetch(API_BASE + '/api/devices/' + pendingDeleteId, {
+      method: 'DELETE',
+      headers: authHeaders()
+    })
+      .then(res => res.json().then(b => ({ status: res.status, body: b })))
+      .then(({ status, body }) => {
+        if (handleAuthError(status)) return;
+        if (status === 200) {
+          showToast('Cihaz silindi');
+          closeModal('deleteModal');
+          loadAllDevices();
+        } else {
+          showToast(body.error || 'Silme başarısız', true);
+        }
+      })
+      .catch(() => showToast('Sunucuya bağlanılamadı', true))
+      .finally(() => {
+        btn.disabled = false;
+        pendingDeleteId = null;
+      });
+  }
+
+  // ---- İstatistikler ----
+  function updateStats() {
+    document.getElementById('statPending').textContent = pendingDevices.length;
+    document.getElementById('statApproved').textContent = allDevices.filter(d => d.status === 'approved' || d.status === 'online' || d.status === 'offline').length;
+    document.getElementById('statTotal').textContent = allDevices.length + pendingDevices.length;
+    document.getElementById('statOnline').textContent = allDevices.filter(d => d.status === 'online').length;
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str == null ? '' : String(str);
+    return div.innerHTML;
+  }
+</script>
+
+</body>
+</html>

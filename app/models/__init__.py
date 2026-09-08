@@ -1,26 +1,31 @@
-"""Koleksiyon adları ve veritabanı indeksleri.
-
-Uygulama doğrudan PyMongo üzerinden çalışır; bu modül koleksiyon adlarını
-tek noktada toplar ve uygulama başlarken oluşturulması gereken indeksleri
-tanımlar. Yeni kullanıcı/cihaz/okuma sayıları artınca sorguların hızlı
-kalması için kritik alanlarda indeks kurulması önemlidir.
-"""
+"""MongoDB indexes and collection schemas."""
+import logging
 from app.database import db
+
+logger = logging.getLogger(__name__)
 
 
 def init_db_indexes():
-    """Kritik sorgu alanları için MongoDB indekslerini oluşturur (idempotent)."""
-    db.users.create_index("email", unique=True)
-    db.devices.create_index("device_token", unique=True)
-    db.devices.create_index([("user_id", 1)])
-    db.farms.create_index([("user_id", 1)])
-    db.fields.create_index([("user_id", 1), ("farm_id", 1)])
-    db.crops.create_index([("user_id", 1), ("created_at", -1)])
-    db.irrigation.create_index([("user_id", 1)])
-    db.sensor_readings.create_index([("metadata.device_id", 1), ("timestamp", -1)])
-    db.sensor_readings.create_index([("metadata.user_id", 1), ("timestamp", -1)])
-    db.notifications.create_index([("user_id", 1), ("created_at", -1)])
-    db.irrigation_rules.create_index([("user_id", 1)])
-    db.irrigation_rules.create_index([("enabled", 1)])
-    db.email_tokens.create_index("token", unique=True)
-    db.email_tokens.create_index([("expires_at", 1)], expireAfterSeconds=0)
+    """Create all required MongoDB indexes.
+
+    Tek kaynak: app.models.indexes.INDEX_DEFINITIONS (owner_id semasina gore).
+    Bu fonksiyon idempotent'tir; modul seviyesindeki sozlugu bozmaz.
+    """
+    from app.models.indexes import init_db_indexes as _init_canonical
+    return _init_canonical()
+
+
+def get_index_stats():
+    """Get statistics about all indexes."""
+    stats = {}
+    for collection_name in db.list_collection_names():
+        try:
+            collection = db[collection_name]
+            index_info = collection.index_information()
+            stats[collection_name] = {
+                "index_count": len(index_info),
+                "indexes": list(index_info.keys())
+            }
+        except Exception as e:
+            stats[collection_name] = {"error": str(e)}
+    return stats

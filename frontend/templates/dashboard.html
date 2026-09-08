@@ -436,6 +436,49 @@
     font-size:12.5px;
     font-weight:700;
     color:var(--field-700);
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+  }
+.farm-chip{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+  }
+  .farm-create-card{
+    background:var(--paper-50);
+    border:1px dashed rgba(35,64,48,0.18);
+    border-radius:10px;
+    padding:12px 14px;
+  }
+  .farm-create-card .row{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px;
+  }
+  .farm-create-card label{
+    font-size:11px;
+    color:var(--ink-500);
+    font-weight:700;
+    display:block;
+    margin-bottom:2px;
+  }
+  .farm-rename-btn{
+    background:transparent;
+    border:1px solid rgba(35,64,48,0.18);
+    border-radius:999px;
+    padding:2px 8px;
+    font-family:'Manrope', sans-serif;
+    font-size:11px;
+    font-weight:700;
+    color:var(--field-700);
+    cursor:pointer;
+    transition:background .15s, border-color .15s;
+  }
+  .farm-rename-btn:hover{
+    background:var(--field-700);
+    border-color:var(--field-700);
+    color:var(--paper-0);
   }
 
   .action-btn{
@@ -456,28 +499,6 @@
   }
   .action-btn:disabled{opacity:0.55; cursor:default;}
   .panel-actions{display:flex; gap:8px; align-items:center;}
-
-  .farm-form{
-    display:flex;
-    flex-wrap:wrap;
-    gap:8px;
-    align-items:center;
-    justify-content:flex-end;
-  }
-  .farm-form input{
-    width:140px;
-    background:var(--paper-0);
-    border:1.5px solid rgba(35,64,48,0.14);
-    border-radius:10px;
-    padding:8px 10px;
-    font-family:'Manrope', sans-serif;
-    font-size:12.5px;
-    color:var(--ink-700);
-  }
-  .farm-form input:focus{
-    outline:none;
-    border-color:var(--field-500);
-  }
 
   .bell-wrap{
     position:relative;
@@ -695,12 +716,6 @@
         <div class="empty-note" style="padding:0;">Tarlalar yükleniyor...</div>
       </div>
     </div>
-    <form class="farm-form" id="createFarmForm">
-      <input id="farmName" type="text" placeholder="Tarla adı" required>
-      <select id="farmCity"><option value="">İl seçin</option></select>
-      <select id="farmDistrict" disabled><option value="">Önce il seçin</option></select>
-      <button type="submit" class="action-btn secondary" id="createFarmBtn">Tarla ekle</button>
-    </form>
   </section>
 
   <section class="stat-grid">
@@ -751,7 +766,6 @@
         <h3>Toprak nemi — son okumalar</h3>
         <div class="panel-actions">
           <span class="range">%</span>
-          <button type="button" class="action-btn" id="simulateBtn">Sahte ölçüm bas</button>
         </div>
       </div>
       <div class="chart-wrap">
@@ -872,8 +886,8 @@
   }
 
   let activeDeviceId = localStorage.getItem('deviceId') || null;
-  let devicesCache = [];
-  let farmsCache = [];
+  var devicesCache = [];
+  var farmsCache = [];
 
   function renderDeviceBadges(device) {
     const statusDot = document.getElementById('statusDot');
@@ -931,48 +945,29 @@
     loadReadings(deviceId);
   }
 
-    function autoRegisterPendingDevice() {
-    const pendingLabel = localStorage.getItem('pendingDeviceLabel');
-    if (!pendingLabel) return Promise.resolve();
+    function loadDevices() {
+    return fetch('/api/devices', { headers: authHeaders() })
+      .then(res => res.json().then(body => ({ status: res.status, body })))
+      .then(({ status, body }) => {
+        if (handleAuthError(status)) return;
+        devicesCache = body.devices || [];
+        renderDeviceList(devicesCache);
 
-    const farmId = farmsCache[0] ? farmsCache[0]._id : null;
-    return fetch('/api/devices/register', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ device_name: pendingLabel, location: null, farm_id: farmId })
-    })
-      .then(res => res.json())
-      .then(() => {
-        localStorage.removeItem('pendingDeviceLabel');
+        if (!activeDeviceId && devicesCache.length > 0) {
+          activeDeviceId = devicesCache[0]._id;
+        }
+
+        if (activeDeviceId) {
+          const device = devicesCache.find(d => d._id === activeDeviceId);
+          renderDeviceBadges(device);
+          loadReadings(activeDeviceId);
+        } else {
+          document.getElementById('chartEmptyNote').style.display = 'block';
+        }
       })
-      .catch(() => {});
-  }
-
-  function loadDevices() {
-    return autoRegisterPendingDevice().then(() => {
-      return fetch('/api/devices', { headers: authHeaders() })
-        .then(res => res.json().then(body => ({ status: res.status, body })))
-        .then(({ status, body }) => {
-          if (handleAuthError(status)) return;
-          devicesCache = body.devices || [];
-          renderDeviceList(devicesCache);
-
-          if (!activeDeviceId && devicesCache.length > 0) {
-            activeDeviceId = devicesCache[0]._id;
-          }
-
-          if (activeDeviceId) {
-            const device = devicesCache.find(d => d._id === activeDeviceId);
-            renderDeviceBadges(device);
-            loadReadings(activeDeviceId);
-          } else {
-            document.getElementById('chartEmptyNote').style.display = 'block';
-          }
-        })
-        .catch(() => {
-          document.getElementById('deviceList').innerHTML = '<div class="empty-note">Cihazlar yüklenemedi.</div>';
-        });
-    });
+      .catch(() => {
+        document.getElementById('deviceList').innerHTML = '<div class="empty-note">Cihazlar yüklenemedi.</div>';
+      });
   }
 
   function renderStats(latest) {
@@ -1063,13 +1058,84 @@
     const wrap = document.getElementById('farmList');
     document.getElementById('farmCountText').textContent = farms.length + ' tarla';
     if (!farms.length) {
-      wrap.innerHTML = '<div class="empty-note" style="padding:0;">Henüz tarla yok. Adını yazıp ekleyebilirsin.</div>';
+      // Kullanicinin farm atamamis ESP cihazi varsa: cihazi sec + isim ver -> yeni tarla.
+      const avail = (window.devicesCache || []).filter(d => !d.farm_id);
+      if (avail.length) {
+        const opts = avail.map(d => '<option value="' + d._id + '">' +
+          escapeHtml(d.device_name || d._id) + ' (' + escapeHtml(d.location || '-') + ')</option>').join('');
+        wrap.innerHTML =
+          '<div class="farm-create-card">' +
+          '<div class="row"><div><label for="farmPickDevice">Cihaz seç</label>' +
+          '<select id="farmPickDevice">' + opts + '</select></div>' +
+          '<div><label for="farmPickName">Tarla adı</label>' +
+          '<input id="farmPickName" placeholder="Tarla adını yaz, örn. Ev Tarlası"></div></div>' +
+          '<button class="btn btn-sm btn-primary" onclick="openFarmFromDevice()" style="margin-top:0.5rem;">Tarla Aç</button>' +
+          '</div>';
+        return;
+      }
+      wrap.innerHTML = '<div class="empty-note" style="padding:0;">Henüz tarla yok. Tarlar admin tarafından eklenir.</div>';
       return;
     }
     wrap.innerHTML = farms.map(f => {
       const place = [f.district, f.city].filter(Boolean).join(', ');
-      return '<span class="farm-chip">' + (f.name || 'Tarla') + (place ? ' · ' + place : '') + '</span>';
+      const label = (f.name || 'Tarla') + (place ? ' · ' + place : '');
+      const isMine = f.owned !== false;
+      const btnLabel = isMine ? '✏️ İsim değiştir' : '🏷️ İsim ver';
+      return '<span class="farm-chip">' + label +
+        ' <button type="button" class="farm-rename-btn" data-farm="' + f._id +
+        '" data-name="' + String(f.name || '').replace(/"/g, '&quot;') +
+        '" data-owned="' + isMine + '" title="' + btnLabel + '">' + btnLabel + '</button></span>';
     }).join('');
+    wrap.querySelectorAll('.farm-rename-btn').forEach(btn => {
+      btn.addEventListener('click', () => renameFarm(btn));
+    });
+  }
+
+  function renameFarm(btn) {
+    const farmId = btn.dataset.farm;
+    const currentName = btn.dataset.name === 'Tarla' ? '' : btn.dataset.name;
+    const owned = btn.dataset.owned === 'true';
+    const promptText = owned
+      ? 'Yeni tarla adı:'
+      : 'Bu tarlaya bir isim verin — isim verdiğinizde tarla size atanır:';
+    const newName = prompt(promptText, currentName);
+    if (newName === null) return;
+    const trimmed = newName.trim();
+    if (!trimmed) { alert('Tarla adı boş olamaz.'); return; }
+
+    fetch('/api/farms/' + farmId, {
+      method: 'PATCH',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders()),
+      body: JSON.stringify({ name: trimmed })
+    })
+      .then(res => res.json().then(body => ({ status: res.status, body })))
+      .then(({ status, body }) => {
+        if (handleAuthError(status)) return;
+        if (status !== 200) { alert(body.error || 'İsim güncellenemedi'); return; }
+        loadFarms();
+      })
+      .catch(() => alert('Sunucuya bağlanılamadı.'));
+  }
+
+  function openFarmFromDevice() {
+    const deviceSelect = document.getElementById('farmPickDevice');
+    const nameInput = document.getElementById('farmPickName');
+    const deviceId = deviceSelect ? deviceSelect.value : null;
+    const name = nameInput ? nameInput.value.trim() : '';
+    if (!deviceId) { alert('Önce bir ESP cihazı seçin.'); return; }
+    if (!name) { alert('Tarla adı boş olamaz.'); return; }
+    fetch('/api/farms', {
+      method: 'POST',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders()),
+      body: JSON.stringify({ name: name, device_id: deviceId })
+    })
+      .then(res => res.json().then(body => ({ status: res.status, body })))
+      .then(({ status, body }) => {
+        if (handleAuthError(status)) return;
+        if (status !== 201) { alert(body.error || 'Tarla açılamadı'); return; }
+        loadFarms().then(() => loadDevices());
+      })
+      .catch(() => alert('Sunucuya bağlanılamadı.'));
   }
 
   function loadFarms() {
@@ -1085,93 +1151,9 @@
       });
   }
 
-  // --- Il/Ilce secmeli liste ---
-  let regionsData = [];
-  function loadRegions() {
-    api('/api/map/regions').then(({ status, body }) => {
-      if (status !== 200 || !body.regions) return;
-      regionsData = body.regions;
-      const ilSel = document.getElementById('farmCity');
-      if (!ilSel) return;
-      regionsData.forEach(r => {
-        const opt = document.createElement('option');
-        opt.value = r.il;
-        opt.textContent = r.il;
-        ilSel.appendChild(opt);
-      });
-    });
-  }
-  document.getElementById('farmCity').addEventListener('change', () => {
-    const ilSel = document.getElementById('farmCity');
-    const ilceSel = document.getElementById('farmDistrict');
-    ilceSel.innerHTML = '<option value="">İlçe seçin (opsiyonel)</option>';
-    const region = regionsData.find(r => r.il === ilSel.value);
-    if (region && region.ilceler.length) {
-      region.ilceler.forEach(ilce => {
-        const opt = document.createElement('option');
-        opt.value = ilce;
-        opt.textContent = ilce;
-        ilceSel.appendChild(opt);
-      });
-      ilceSel.disabled = false;
-    } else {
-      ilceSel.disabled = true;
-    }
-  });
-  loadRegions();
+  // --- Tarla ekleme artık yalnızca admin panelinden yapılır. ---
 
-  document.getElementById('createFarmForm').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const name = document.getElementById('farmName').value.trim();
-    const city = document.getElementById('farmCity').value.trim();
-    const district = document.getElementById('farmDistrict').value.trim();
-    if (!name) {
-      document.getElementById('farmName').focus();
-      return;
-    }
-    const btn = document.getElementById('createFarmBtn');
-    btn.disabled = true;
-    fetch('/api/farms', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ name, city: city || null, district: district || null })
-    })
-      .then(res => res.json().then(body => ({ status: res.status, body })))
-      .then(({ status, body }) => {
-        if (handleAuthError(status)) return;
-        if (status !== 201) {
-          alert(body.error || 'Tarla oluşturulamadı');
-          return;
-        }
-        document.getElementById('createFarmForm').reset();
-        loadFarms();
-      })
-      .finally(() => { btn.disabled = false; });
-  });
-
-  document.getElementById('simulateBtn').addEventListener('click', () => {
-    if (!activeDeviceId) {
-      alert('Önce bir cihaz seç veya girişte cihaz adı yaz.');
-      return;
-    }
-    const btn = document.getElementById('simulateBtn');
-    btn.disabled = true;
-    fetch('/api/sensors/simulate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ device_id: activeDeviceId, count: 12 })
-    })
-      .then(res => res.json().then(body => ({ status: res.status, body })))
-      .then(({ status, body }) => {
-        if (handleAuthError(status)) return;
-        if (status !== 201) {
-          alert(body.error || 'Sahte veri yazılamadı');
-          return;
-        }
-        loadDevices();
-      })
-      .finally(() => { btn.disabled = false; });
-  });
+  // Sahte veri özelliği admin paneline taşındı.
 
   // ---------- Bildirimler ----------
   function fmtBellTime(iso) {

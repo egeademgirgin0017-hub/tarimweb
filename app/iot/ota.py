@@ -1,0 +1,125 @@
+"""
+OTA (Over-The-Air) Manager - Firmware updates for IoT devices.
+"""
+import logging
+import hashlib
+from datetime import datetime
+from typing import Optional
+from bson import ObjectId
+
+from app.database import db
+
+logger = logging.getLogger(__name__)
+
+
+class OTAManager:
+    """Manage over-the-air firmware updates."""
+    
+    @staticmethod
+    def upload_firmware(version: str, binary_path: str, changelog: str = "",
+                       device_types: Optional[list] = None) -> dict:
+        """Register a new firmware version."""
+        # Calculate checksum
+        with open(binary_path, "rb") as f:
+            checksum = hashlib.sha256(f.read()).hexdigest()
+        
+        firmware = {
+            "version": version,
+            "changelog": changelog,
+            "checksum_sha256": checksum,
+            "binary_path": binary_path,
+            "device_types": device_types or ["esp32-s3"],
+            "status": "available",
+            "created_at": datetime.utcnow(),
+        }
+        
+        result = db.firmware.insert_one(firmware)
+        firmware["_id"] = result.inserted_id
+        logger.info(f"Firmware v{version} uploaded (checksum: {checksum[:16]}...)")
+        return firmware
+    
+    @staticmethod
+    def check_update(device_id: str) -> Optional[dict]:
+        """Check if an update is available for a device."""
+        device = db.devices.find_one({"device_id": device_id})
+        if not device:
+            return None
+        
+        current_version = device.get("firmware_version", "1.0.0")
+        device_type = device.get("device_type", "esp32-s3")
+        
+        # Find latest firmware for this device type
+        latest = db.firmware.find_one(
+            {
+                "device_types": device_type,
+                "status": "available",
+                "version": {"$gt": current_version}
+            },
+            sort=[("created_at", -1)]
+        )
+        
+        if latest:
+            return {
+                "available": True,
+                "version": latest["version"],
+                "changelog": latest.get("changelog", ""),
+                "checksum": latest["checksum_sha256"],
+                "download_url": f"/api/iot/firmware/{str(latest['_id'])}/download",
+            }
+        
+        return {"available": False, "current_version": current_version}
+    
+    @staticmethod
+    def start_update(device_id: str, firmware_version: str) -> dict:
+        """Mark an update as in-progress for a device."""
+        result = db.ota_updates.insert_one({
+            "device_id": device_id,
+            "firmware_version": firmware_version,
+            "status": "in_progress",
+            "started_at": datetime.utcnow(),
+        })
+        logger.info(f"OTA update started: {device_id} -> v{firmware_version}")
+        return {"update_id": str(result.inserted_id), "status": "in_progress"}
+    
+    @staticmethod
+    def complete_update(device_id: str, firmware_version: str, success: bool,
+                       error_msg: str = "") -> Optional[dict]:
+        """Mark an OTA update as completed or failed."""
+        status = "completed" if success else "failed"
+        
+        db.ota_updates.update_one(
+            {"device_id": device_id, "firmware_version": firmware_version},
+            {"$set": {
+                "status": status,
+                "completed_at": datetime.utcnow(),
+                "error": error_msg,
+            }}
+        )
+        
+        if success:
+            db.devices.update_one(
+                {"device_id": device_id},
+                {"$set": {"firmware_version": firmware_version}}
+            )
+        
+        logger.info(f"OTA update {status}: {device_id} -> v{firmware_version}")
+        return {"device_id": device_id, "version": firmware_version, "status": status}
+    
+    @staticmethod
+    def get_update_history(device_id: str) -> list:
+        """Get OTA update history for a device."""
+        return list(db.ota_updates.find(
+            {"device_id": device_id}
+        ).sort("started_at", -1))
+    
+    @staticmethod
+    def get_firmware_binary(firmware_id: str) -> Optional[dict]:
+        """Get firmware binary metadata for download."""
+        firmware = db.firmware.find_one({"_id": ObjectId(firmware_id)})
+        if firmware:
+            return {
+                "path": firmware["binary_path"],
+                "checksum": firmware["checksum_sha256"],
+                "version": firmware["version"],
+            }
+        return None

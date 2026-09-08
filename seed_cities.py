@@ -59,8 +59,6 @@ IL_MERKEZLERI = {
     "kayseri": (38.7294, 35.4897), "kilis": (36.7184, 37.1212),
     "mersin": (36.8121, 34.6415), "rize": (41.0456, 38.9328),
 }
-
-
 def parse_txt(text):
     """Txt içerisindeki enlem/boy lam satırını alır."""
     for line in text.splitlines():

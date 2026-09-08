@@ -43,7 +43,10 @@ def test_coerce_float_and_require_fields():
     assert coerce_float(data, "no") == 12.5
     assert coerce_float(data, "txt") is None
     assert coerce_float(data, "yok", 3) == 3
-    assert require_fields(data, "no", "yok") == ["yok"]
+    assert coerce_float(data, "yok") is None
+    # require_fields eksik alan adını döndürür (string)
+    assert require_fields(data, "no", "yok") == "yok"
+    assert require_fields(data, "no", "txt") is None
 
 
 # ---------- services (mongomock) ----------
@@ -58,44 +61,57 @@ def mock_db(monkeypatch):
 
 
 def test_create_notification(mock_db):
-    result = notifications.create_notification(
-        ObjectId("6161c31c66b0c98abcf4c0f0"), "soil_low", device_id="dev1"
+    user_id = ObjectId("6161c31c66b0c98abcf4c0f0")
+    nid = notifications.create_notification(
+        user_id, "Düşük Toprak Nemi Uyarısı", "Toprak nemi %10'a düştü", "warning"
     )
-    doc = mock_db.notifications.find_one({"_id": result.inserted_id})
+    doc = mock_db.notifications.find_one({"user_id": user_id})
     assert doc is not None
-    assert doc["user_id"] == ObjectId("6161c31c66b0c98abcf4c0f0")
+    assert doc["type"] == "warning"
     assert doc["read"] is False
+    assert doc["title"] == "Düşük Toprak Nemi Uyarısı"
 
 
-def test_evaluate_reading_threshold(mock_db):
+def test_check_threshold_alerts_low_soil(mock_db):
+    """Toprak nemi eşik altında → bildirim oluşmalı."""
     user_id = ObjectId("6161c31c66b0c98abcf4c0f0")
-    # toprak nemi eşik altı (25) -> soil_low bildirimi
-    ids = notifications.evaluate_reading(user_id, "dev1", "farm1", {"soil_moisture": 10})
-    assert mock_db.notifications.count_documents({"type": "soil_low"}) == 1
-    assert len(ids) == 1
-    # cooldown: 60 dk içinde aynı tip tekrar üretilmez
-    notifications.evaluate_reading(user_id, "dev1", "farm1", {"soil_moisture": 12})
-    assert mock_db.notifications.count_documents({"type": "soil_low"}) == 1
+    readings = [{"sensor_type": "soil_moisture", "value": 10, "owner_id": user_id}]
+    notifications.check_threshold_alerts(readings)
+
+    assert mock_db.notifications.count_documents({"type": "warning"}) == 1
+    doc = mock_db.notifications.find_one({"type": "warning"})
+    assert "10" in doc["message"]
 
 
-def test_evaluate_reading_disabled_setting(mock_db):
+def test_check_threshold_alerts_high_temp(mock_db):
+    """Sıcaklık eşik üstünde → bildirim oluşmalı."""
     user_id = ObjectId("6161c31c66b0c98abcf4c0f0")
-    mock_db.users.update_one({"_id": user_id}, {"$set": {"settings": {"alert_soil_low": False}}})
-    notifications.evaluate_reading(user_id, "dev1", "farm1", {"soil_moisture": 5})
-    assert mock_db.notifications.count_documents({"type": "soil_low"}) == 0
+    readings = [{"sensor_type": "temperature", "value": 50, "owner_id": user_id}]
+    notifications.check_threshold_alerts(readings)
+
+    assert mock_db.notifications.count_documents({"type": "warning"}) == 1
 
 
-def test_record_irrigation_event(mock_db):
+def test_check_threshold_alerts_normal_no_alert(mock_db):
+    """Normal değerler → bildirim oluşmamalı."""
     user_id = ObjectId("6161c31c66b0c98abcf4c0f0")
-    valve = {"_id": ObjectId(), "name": "Vana 1", "farm_id": "farm1"}
-    # varsayılan ayar kapalıyken bildirim üretilmez
-    mock_db.users.update_one({"_id": user_id}, {"$set": {"settings": {"alert_irrigation_done": False}}})
-    assert notifications.record_irrigation_event(user_id, valve, "kapalı") is None
-    # ayar açıkken üretilir
-    mock_db.users.update_one({"_id": user_id}, {"$set": {"settings": {"alert_irrigation_done": True}}})
-    nid = notifications.record_irrigation_event(user_id, valve, "kapalı")
-    assert nid is not None
-    assert mock_db.notifications.count_documents({"type": "irrigation_done"}) == 1
+    readings = [
+        {"sensor_type": "soil_moisture", "value": 45, "owner_id": user_id},
+        {"sensor_type": "temperature", "value": 25, "owner_id": user_id},
+        {"sensor_type": "humidity", "value": 60, "owner_id": user_id},
+    ]
+    notifications.check_threshold_alerts(readings)
+
+    assert mock_db.notifications.count_documents({}) == 0
+
+
+def test_check_threshold_alerts_unknown_sensor(mock_db):
+    """Bilinmeyen sensör tipi görmezden gelinmeli."""
+    user_id = ObjectId("6161c31c66b0c98abcf4c0f0")
+    readings = [{"sensor_type": "unknown_type", "value": -999, "owner_id": user_id}]
+    notifications.check_threshold_alerts(readings)
+
+    assert mock_db.notifications.count_documents({}) == 0
 
 
 def test_irrigation_advice_rain_expected():
@@ -104,7 +120,7 @@ def test_irrigation_advice_rain_expected():
         "success": True,
         "temperature": 25,
         "humidity": 60,
-        "description":"hafif yağmur",
+        "description": "hafif yağmur",
         "rain_probability": 80
     }
     advice = get_irrigation_advice(weather, 40)
@@ -118,7 +134,7 @@ def test_irrigation_advice_dry_hot():
         "success": True,
         "temperature": 35,
         "humidity": 30,
-        "description":"açık",
+        "description": "açık",
         "rain_probability": 0
     }
     advice = get_irrigation_advice(weather, 20)
@@ -132,7 +148,7 @@ def test_irrigation_advice_soil_wet():
         "success": True,
         "temperature": 22,
         "humidity": 50,
-        "description":"açık",
+        "description": "açık",
         "rain_probability": 0
     }
     advice = get_irrigation_advice(weather, 70)
@@ -152,11 +168,9 @@ def test_irrigation_advice_cool_humid():
         "success": True,
         "temperature": 15,
         "humidity": 80,
-        "description":"bulutlu",
+        "description": "bulutlu",
         "rain_probability": 10
     }
     advice = get_irrigation_advice(weather, 40)
     assert advice["irrigate"] is False
     assert "serin" in advice["reason"].lower()
-
-

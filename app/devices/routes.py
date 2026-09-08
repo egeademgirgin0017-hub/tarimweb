@@ -46,7 +46,15 @@ def register_device():
 @devices_bp.route("", methods=["GET"])
 @user_auth_required
 def list_devices():
-    devices = list(db.devices.find({"user_id": request.user_id}))
+    # Kullanıcının kendi cihazları + henüz kullanıcıya atanmamış yetkili ESP cihazları
+    # (admin panelinden eklenen ama henüz bir kullanıcıya bağlanmamış cihazlar)
+    devices = list(db.devices.find({
+        "$or": [
+            {"user_id": request.user_id},
+            {"user_id": None, "authorized": True},
+            {"user_id": {"$exists": False}, "authorized": True},
+        ],
+    }))
     farms = {
         str(f["_id"]): f.get("name")
         for f in db.farms.find({"user_id": request.user_id})

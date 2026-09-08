@@ -10,11 +10,22 @@ from flask import Blueprint, jsonify, request, send_file
 from gridfs import GridFS, NoFile
 
 from app.core.security import user_auth_required
-from app.database import db
+from app.database import db, db_instance
 from app.utilities import parse_object_id
 
 images_bp = Blueprint("images", __name__, url_prefix="/api/images")
-fs = GridFS(db)
+
+# GridFS lazy olusturulur: modul import aninda DB baglantisi hazir olmayabilir
+# ve `db` (Collections) bir pymongo Database'i degildir.
+_fs = None
+
+
+def _get_fs():
+    """GridFS bagimliligini ilk kullanimda olusturur."""
+    global _fs
+    if _fs is None:
+        _fs = GridFS(db_instance.db)
+    return _fs
 
 # Yükleme güvenliği: en fazla 10 MB, yalnızca görsel dosyalar
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -68,7 +79,7 @@ def upload_image():
         "uploaded_at": datetime.now(UTC).replace(tzinfo=None),
     }
 
-    file_id = fs.put(io.BytesIO(payload), filename=filename, content_type=content_type, metadata=metadata)
+    file_id = _get_fs().put(io.BytesIO(payload), filename=filename, content_type=content_type, metadata=metadata)
     return jsonify({"message": "Görsel yüklendi", "image_id": str(file_id)}), 201
 
 
@@ -82,9 +93,9 @@ def list_images():
         limit = 50
 
     items = []
-    total = db.fs.files.count_documents({"metadata.user_id": request.user_id})
+    total = db_instance.db["fs.files"].count_documents({"metadata.user_id": request.user_id})
     for doc in (
-        fs.find({"metadata.user_id": request.user_id})
+        _get_fs().find({"metadata.user_id": request.user_id})
         .sort("upload_date", -1)
         .limit(limit)
     ):
@@ -100,7 +111,7 @@ def get_image(image_id):
     if oid is None:
         return jsonify({"error": "Görsel bulunamadı"}), 404
     try:
-        doc = fs.get(oid)
+        doc = _get_fs().get(oid)
     except NoFile:
         return jsonify({"error": "Görsel bulunamadı"}), 404
 

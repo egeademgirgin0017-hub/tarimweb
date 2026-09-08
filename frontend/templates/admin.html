@@ -9,49 +9,62 @@
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f5f5f5; }
         .header { background: #2c3e50; color: white; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; }
         .header h1 { font-size: 1.5rem; }
-        .nav { background: #34495e; padding: 0.5rem 2rem; }
-        .nav a { color: #ecf0f1; text-decoration: none; margin-right: 1.5rem; font-size: 0.9rem; padding: 0.5rem 1rem; border-radius: 4px; cursor: pointer; }
+        .nav { background: #34495e; padding: 0.5rem 2rem; display: flex; flex-wrap: wrap; gap: 0.25rem; }
+        .nav a { color: #ecf0f1; text-decoration: none; font-size: 0.85rem; padding: 0.5rem 0.85rem; border-radius: 4px; cursor: pointer; white-space: nowrap; }
         .nav a:hover, .nav a.active { background: #3498db; color: white; }
-        .container { max-width: 1200px; margin: 2rem auto; padding: 0 1rem; }
-        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
-        .stat-card { background: white; border-radius: 8px; padding: 1.5rem; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
-        .stat-card h3 { color: #7f8c8d; font-size: 0.85rem; margin-bottom: 0.5rem; }
-        .stat-card .value { font-size: 2rem; font-weight: bold; color: #2c3e50; }
-        .section { background: white; border-radius: 8px; padding: 1.5rem; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 1rem; display: none; }
+        .container { max-width: 1200px; margin: 1.5rem auto; padding: 0 1rem; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+        .stat-card { background: white; border-radius: 8px; padding: 1.25rem; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .stat-card h3 { color: #7f8c8d; font-size: 0.8rem; margin-bottom: 0.4rem; }
+        .stat-card .value { font-size: 1.75rem; font-weight: bold; color: #2c3e50; }
+        .section { background: white; border-radius: 8px; padding: 1.25rem; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 1rem; display: none; }
         .section.active { display: block; }
-        .section h2 { color: #2c3e50; margin-bottom: 1rem; font-size: 1.2rem; }
-        table { width: 100%; border-collapse: collapse; }
-        th, td { padding: 0.75rem; text-align: left; border-bottom: 1px solid #ecf0f1; }
-        th { background: #f8f9fa; color: #2c3e50; font-weight: 600; }
-        .btn { padding: 0.5rem 1rem; border: none; border-radius: 4px; cursor: pointer; font-size: 0.85rem; }
-        .btn-danger { background: #e74c3c; color: white; }
-        .btn-primary { background: #3498db; color: white; }
-        .badge { padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.75rem; }
-        .badge-admin { background: #e74c3c; color: white; }
-        .badge-user { background: #95a5a6; color: white; }
-        .badge-viewer { background: #f39c12; color: white; }
-        .badge-online { background: #27ae60; color: white; }
-        .badge-offline { background: #c0392b; color: white; }
-        .user-card { background: white; border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 0.75rem; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
-        .user-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.5rem; cursor: pointer; }
-        .user-head h3 { font-size: 1rem; margin: 0; }
-        .user-head .email { font-size: 0.8rem; color: #7f8c8d; }
-        .badges { display: flex; gap: 0.4rem; flex-wrap: wrap; }
-        .detail { display: none; margin-top: 0.9rem; border-top: 1px solid #eee; padding-top: 0.9rem; }
+        .section h2 { margin-bottom: 1rem; color: #2c3e50; }
+        .section h3 { color: #e67e22; margin-bottom: 0.6rem; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        th, td { padding: 0.6rem 0.75rem; text-align: left; border-bottom: 1px solid #eee; }
+        th { background: #f8f9fa; color: #555; font-weight: 600; }
+        tr:hover { background: #f8f9fa; }
+        .btn { display: inline-block; padding: 0.4rem 0.85rem; border: none; border-radius: 4px; cursor: pointer; font-size: 0.8rem; font-weight: 500; text-decoration: none; color: white; }
+        .btn:hover { opacity: 0.9; }
+        .btn-primary { background: #3498db; }
+        .btn-danger { background: #e74c3c; }
+        .btn-warning { background: #f39c12; }
+        .btn-success { background: #27ae60; }
+        .btn-sm { padding: 0.3rem 0.6rem; font-size: 0.75rem; }
+        .badge { display: inline-block; padding: 0.2rem 0.5rem; border-radius: 3px; font-size: 0.7rem; font-weight: 600; }
+        .badge-online { background: #d4edda; color: #155724; }
+        .badge-offline { background: #f8d7da; color: #721c24; }
+        .badge-authorized { background: #d4edda; color: #155724; }
+        .badge-unauthorized { background: #fff3cd; color: #856404; }
+        .badge-admin { background: #d1ecf1; color: #0c5460; }
+        .badge-user { background: #e2e3e5; color: #383d41; }
+        .loading { color: #7f8c8d; padding: 1rem; text-align: center; }
+        .error { background: #fee; color: #c0392b; padding: 0.75rem; border-radius: 4px; margin-bottom: 1rem; }
+        .user-card { border: 1px solid #eee; border-radius: 6px; margin-bottom: 0.75rem; overflow: hidden; }
+        .user-head { padding: 0.75rem; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+        .user-head:hover { background: #f8f9fa; }
+        .user-head h3 { color: #2c3e50; margin: 0; }
+        .user-head .email { color: #7f8c8d; font-size: 0.8rem; }
+        .user-head .badges { display: flex; gap: 0.3rem; flex-wrap: wrap; }
+        .detail { display: none; padding: 0.75rem; border-top: 1px solid #eee; }
         .user-card.open .detail { display: block; }
-        .detail h4 { font-size: 0.8rem; text-transform: uppercase; color: #27ae60; margin: 0.8rem 0 0.4rem; }
-        .detail table { font-size: 0.82rem; }
-        .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+        .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
         .dot.on { background: #27ae60; }
-        .dot.off { background: #bbb; }
-        .loading { text-align: center; padding: 2rem; color: #7f8c8d; }
-        .error { background: #fee; color: #c0392b; padding: 1rem; border-radius: 4px; }
-        .role-select { padding: 4px 8px; border-radius: 6px; border: 1px solid #ddd; font-size: 0.85rem; }
+        .dot.off { background: #e74c3c; }
+        form input, form select, form textarea { width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px; font-size: 0.85rem; }
+        form label { display: block; font-size: 0.8rem; color: #555; margin-bottom: 0.25rem; margin-top: 0.5rem; }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.5rem; }
+        @media (max-width: 768px) {
+            .form-row { grid-template-columns: 1fr; }
+            .nav { flex-direction: column; }
+            .header { flex-direction: column; gap: 0.5rem; }
+        }
     </style>
 </head>
 <body>
     <div class="header">
-        <h1>🌾 Admin Paneli</h1>
+        <h1>Admin Paneli</h1>
         <div>
             <span id="adminEmail"></span>
             <a href="/dashboard" style="color: #3498db; margin-left: 1rem;">Panele Dön</a>
@@ -60,30 +73,178 @@
     <div class="nav">
         <a onclick="showSection('stats')" class="active" id="nav-stats">İstatistikler</a>
         <a onclick="showSection('users')" id="nav-users">Kullanıcılar</a>
+        <a onclick="showSection('devices')" id="nav-devices">Cihazlar</a>
+        <a onclick="showSection('farms')" id="nav-farms">Tarlalar</a>
+        <a onclick="showSection('espdata')" id="nav-espdata">ESP Data</a>
         <a onclick="showSection('takip')" id="nav-takip">Tarla/Cihaz Takibi</a>
     </div>
     <div class="container">
         <div id="errorBox"></div>
+
+        <div id="statsSection" class="section active">
+            <h2>Platform İstatistikleri</h2>
+            <div id="statsGrid" class="stats-grid"><div class="loading">Yükleniyor...</div></div>
+        </div>
+
+        <div id="usersSection" class="section">
+            <h2>Kullanıcılar</h2>
+            <div id="usersTable"><div class="loading">Yükleniyor...</div></div>
+        </div>
+
+        <div id="devicesSection" class="section">
+            <h2>Cihaz Yönetimi</h2>
+            <div id="deviceStats" class="stats-grid"><div class="loading">Yükleniyor...</div></div>
+            <div style="margin: 1.25rem 0;">
+                <h3>Bekleyen Cihazlar</h3>
+                <div id="pendingDevices"><div class="loading">Yükleniyor...</div></div>
+            </div>
+            <div style="margin: 1.25rem 0;">
+                <h3>Tüm Cihazlar</h3>
+                <button class="btn btn-primary" onclick="toggleDeviceForm()" style="margin-bottom: 0.75rem;">+ Yeni Cihaz Ekle</button>
+                <div id="deviceForm" style="display:none; background: #f8f9fa; padding: 1rem; border-radius: 8px; margin-bottom: 0.75rem;">
+                    <div class="form-row">
+                        <div><label>Cihaz Adı</label><input id="devName" placeholder="Tarla A Sensörü"></div>
+                        <div><label>Device Unique ID</label><input id="devUniqueId" placeholder="ESP32-ABCD1234"></div>
+                    </div>
+                    <div class="form-row">
+                        <div><label>Kullanıcı</label>
+                            <select id="devUserSelect" style="width:100%; padding: 0.4rem; border: 1px solid #ddd; border-radius: 4px;">
+                                <option value="">Kullanıcı atanmamış</option>
+                            </select>
+                        </div>
+                        <div><label>Cihaz Tipi</label>
+                            <select id="devType">
+                                <option value="esp32">ESP32</option>
+                                <option value="esp32-s3">ESP32-S3</option>
+                                <option value="esp8266">ESP8266</option>
+                                <option value="arduino">Arduino</option>
+                                <option value="raspberry">Raspberry Pi</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div><label>İl</label><input id="devCity" placeholder="Konya"></div>
+                        <div><label>İlçe</label><input id="devDistrict" placeholder="Selçuklu"></div>
+                    </div>
+                    <button class="btn btn-success" onclick="registerDevice()">Kaydet</button>
+                    <button class="btn btn-warning" onclick="toggleDeviceForm()" style="margin-left: 0.5rem;">İptal</button>
+                </div>
+                <div id="devicesTable"><div class="loading">Yükleniyor...</div></div>
+            </div>
+        </div>
+
+        <div id="farmsSection" class="section">
+            <h2>Tarla Yönetimi</h2>
+            <p style="color: #7f8c8d; margin-bottom: 1rem;">Tarlaları buradan eklersiniz. İsim verilmeyen tarlalar havuza düşer — kullanıcılar dashboard'dan isim vererek sahiplenir.</p>
+            <button class="btn btn-primary" onclick="toggleFarmForm()" style="margin-bottom: 0.75rem;">+ Yeni Tarla Ekle</button>
+            <div id="farmForm" style="display:none; background: #f8f9fa; padding: 1rem; border-radius: 8px; margin-bottom: 0.75rem;">
+                <div class="form-row">
+                    <div><label>Tarla Adı <small style="color:#7f8c8d;">(boş bırakılırsa kullanıcı isim verir)</small></label><input id="farmName" placeholder="Boş bırak → kullanıcı isim verir"></div>
+                    <div><label>Kullanıcı <small style="color:#7f8c8d;">(opsiyonel)</small></label>
+                        <select id="farmUserSelect" style="width:100%; padding: 0.4rem; border: 1px solid #ddd; border-radius: 4px;">
+                            <option value="">Havuz (isim bekleyecek)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div><label>İl</label><input id="farmCity" placeholder="Konya"></div>
+                    <div><label>İlçe</label><input id="farmDistrict" placeholder="Selçuklu"></div>
+                </div>
+                <div class="form-row">
+                    <div><label>Cihaz <small style="color:#7f8c8d;">(opsiyonel)</small></label>
+                        <select id="farmDeviceSelect" style="width:100%; padding: 0.4rem; border: 1px solid #ddd; border-radius: 4px;">
+                            <option value="">Cihaz bağlımayacak</option>
+                        </select>
+                    </div>
+                    <div></div>
+                </div>
+                <button class="btn btn-success" onclick="createFarmAdmin()">Kaydet</button>
+                <button class="btn btn-warning" onclick="toggleFarmForm()" style="margin-left: 0.5rem;">İptal</button>
+            </div>
+            <div id="farmsTable"><div class="loading">Yükleniyor...</div></div>
+        </div>
+
+        <div id="espdataSection" class="section">
+            <h2>ESP Data Yönetimi</h2>
+            <p style="color: #7f8c8d; margin-bottom: 1rem;">Sadece adminler: Sahte sensör verisi oluşturun veya temizleyin.</p>
+
+            <div style="background: #fff3cd; border: 1px solid #ffc107; border-radius: 6px; padding: 0.75rem; margin-bottom: 1rem;">
+                <strong>Uyarı:</strong> Bu araç sadece demo/test amaçlıdır. Oluşturulan veriler gerçek sensör verisi gibi görünür.
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
+                <div>
+                    <label>Cihaz Seç</label>
+                    <select id="espDeviceSelect" onchange="showEspStatus()" style="width:100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px;">
+                        <option value="">Yükleniyor...</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Gün Sayısı</label>
+                    <select id="espDays" style="width:100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px;">
+                        <option value="1">1 Gün</option>
+                        <option value="3">3 Gün</option>
+                        <option value="7" selected>1 Hafta</option>
+                        <option value="14">2 Hafta</option>
+                        <option value="30">1 Ay</option>
+                        <option value="90">3 Ay</option>
+                    </select>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
+                <div>
+                    <label>Örnekleme Aralığı (dakika)</label>
+                    <select id="espInterval" style="width:100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px;">
+                        <option value="5">5 dk</option>
+                        <option value="15">15 dk</option>
+                        <option value="30">30 dk</option>
+                        <option value="60" selected>1 saat</option>
+                        <option value="120">2 saat</option>
+                        <option value="360">6 saat</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Veri Profili</label>
+                    <select id="espProfile" style="width:100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px;">
+                        <option value="normal">Normal Tarım</option>
+                        <option value="hot">Sıcak Hava</option>
+                        <option value="rainy">Yağışlı</option>
+                        <option value="dry">Kurak</option>
+                        <option value="greenhouse">Sera</option>
+                    </select>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem;">
+                <button class="btn btn-success" id="espGenBtn" onclick="generateEspData()">Sahte Veri Oluştur</button>
+                <button class="btn btn-danger" onclick="clearEspData()">Tüm Verileri Temizle</button>
+                <button class="btn btn-primary" onclick="generateAllDevices()">Tüm Cihazlara Oluştur</button>
+            </div>
+
+            <div id="espStatus" style="padding: 0.5rem; background: #f8f9fa; border-radius: 4px; font-size: 0.85rem; color: #555;">
+                Durum bilgisi için cihaz seçin.
+            </div>
+
+            <div id="espLog" style="margin-top: 1rem; padding: 0.75rem; background: #2c3e50; color: #2ecc71; border-radius: 4px; font-family: monospace; font-size: 0.75rem; max-height: 200px; overflow-y: auto;">
+                > ESP Data Panel hazır...
+            </div>
+        </div>
+
         <div id="takipSection" class="section">
             <h2>Tarla / Cihaz Takibi</h2>
             <div id="takipContent" class="stats-grid"><div class="loading">Yükleniyor...</div></div>
         </div>
-        <div id="statsSection" class="section active">
-            <h2>Platform İstatistikleri</h2>
-            <div id="statsGrid" class="stats-grid">
-                <div class="loading">Yükleniyor...</div>
-            </div>
-        </div>
-        <div id="usersSection" class="section">
-            <h2>Kullanıcılar</h2>
-            <div id="usersTable">
-                <div class="loading">Yükleniyor...</div>
-            </div>
-        </div>
     </div>
+
     <script>
         const token = localStorage.getItem('token');
         if (!token) window.location.href = '/login';
+
+        function log(msg) {
+            const el = document.getElementById('espLog');
+            if (el) el.innerHTML += '\n> ' + msg;
+        }
 
         function showError(msg) {
             document.getElementById('errorBox').innerHTML = '<div class="error">' + msg + '</div>';
@@ -93,17 +254,13 @@
             try {
                 const res = await fetch(url, {
                     ...options,
-                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` }
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }
                 });
-                if (res.status === 401) { 
-                    window.location.href = '/login';
-                    return null;
-                }
-                if (res.status === 403) {
-                    showError('Yetkisiz erişim! Admin değilsiniz.');
-                    return null;
-                }
-                return await res.json();
+                if (res.status === 401) { window.location.href = '/login'; return null; }
+                if (res.status === 403) { showError('Yetkisiz erişim! Admin değilsiniz.'); return null; }
+                const text = await res.text();
+                try { return { ok: res.ok, status: res.status, body: JSON.parse(text) }; }
+                catch { return { ok: res.ok, status: res.status, body: text }; }
             } catch (e) {
                 showError('Bağlantı hatası: ' + e.message);
                 return null;
@@ -115,118 +272,334 @@
             document.querySelectorAll('.nav a').forEach(a => a.classList.remove('active'));
             document.getElementById(section + 'Section').classList.add('active');
             document.getElementById('nav-' + section).classList.add('active');
-            if (section === 'takip' && !document.getElementById('takipContent').dataset.loaded) {
-                loadTakip();
-            }
+            if (section === 'takip') loadTakip();
+            if (section === 'devices') loadDevices();
+            if (section === 'farms') loadFarmsAdmin();
+            if (section === 'espdata') loadEspData();
+        }
+
+        async function loadStats() {
+            const r = await api('/api/admin/stats');
+            if (!r || !r.ok) return;
+            const d = r.body;
+            document.getElementById('statsGrid').innerHTML =
+                '<div class="stat-card"><h3>Toplam Kullanıcı</h3><div class="value">' + (d.total_users || 0) + '</div></div>' +
+                '<div class="stat-card"><h3>Toplam Cihaz</h3><div class="value">' + (d.total_devices || 0) + '</div></div>' +
+                '<div class="stat-card"><h3>Toplam Tarla</h3><div class="value">' + (d.total_farms || 0) + '</div></div>' +
+                '<div class="stat-card"><h3>Toplam Okuma</h3><div class="value">' + (d.total_readings || 0) + '</div></div>';
+        }
+
+        async function loadUsers() {
+            const r = await api('/api/admin/users');
+            if (!r || !r.ok) return;
+            const el = document.getElementById('usersTable');
+            if (!r.body.users || r.body.users.length === 0) { el.innerHTML = '<div class="loading">Kullanıcı yok.</div>'; return; }
+            let h = '<table><thead><tr><th>Ad</th><th>E-posta</th><th>Rol</th><th>Kayıt</th><th></th></tr></thead><tbody>';
+            r.body.users.forEach(u => {
+                h += '<tr><td>' + (u.name || '-') + '</td><td>' + u.email + '</td><td><span class="badge badge-' + (u.role || 'user') + '">' + (u.role || 'user') + '</span></td><td>' + (u.created_at ? new Date(u.created_at).toLocaleDateString('tr-TR') : '-') + '</td><td><button class="btn btn-danger btn-sm" onclick="deleteUser(\'' + (u.user_id || u._id) + '\')">Sil</button></td></tr>';
+            });
+            el.innerHTML = h + '</tbody></table>';
+        }
+
+        async function deleteUser(uid) {
+            if (!confirm('Bu kullanıcıyı silmek istediğinize emin misiniz?')) return;
+            await api('/api/admin/users/' + uid, { method: 'DELETE' });
+            loadUsers();
         }
 
         async function loadTakip() {
             const box = document.getElementById('takipContent');
-            const data = await api('/api/admin/overview');
-            if (!data) { box.innerHTML = '<div class="loading">Veri yüklenemedi.</div>'; return; }
-            box.dataset.loaded = '1';
-            if (!data.users.length) { box.innerHTML = '<div class="loading">Kayıt yok.</div>'; return; }
-            box.innerHTML = data.users.map((u, i) => `
-                <div class="user-card" id="uc${i}">
-                    <div class="user-head" onclick="document.getElementById('uc${i}').classList.toggle('open')">
-                        <div>
-                            <h3>${u.name || 'İsimsiz'} ${u.role === 'admin' ? '👑' : ''}</h3>
-                            <div class="email">${u.email}</div>
-                        </div>
-                        <div class="badges">
-                            <span class="badge badge-${u.role}">${u.role}</span>
-                            <span class="badge">🌱 ${u.farm_count} tarla</span>
-                            <span class="badge">📡 ${u.device_count} cihaz</span>
-                            <span class="badge ${u.online_devices ? 'badge-online' : 'badge-offline'}">● ${u.online_devices} çevrim içi</span>
-                        </div>
-                    </div>
-                    <div class="detail">
-                        <h4>🌾 Tarlalar</h4>
-                        ${u.farms.length ? `<table><thead><tr><th>Ad</th><th>İl</th><th>İlçe</th><th>Konum</th></tr></thead><tbody>
-                            ${u.farms.map(f => `<tr><td>${f.name || '-'}</td><td>${f.city || '-'}</td><td>${f.district || '-'}</td><td>${f.latitude != null ? f.latitude + ', ' + f.longitude : '-'}</td></tr>`).join('')}
-                        </tbody></table>` : '<div class="loading">Tarla yok.</div>'}
-                        <h4>📡 Cihazlar</h4>
-                        ${u.devices.length ? `<table><thead><tr><th>Ad</th><th>Durum</th><th>Tarla</th><th>Konum</th></tr></thead><tbody>
-                            ${u.devices.map(d => `<tr><td>${d.name || '-'}</td><td><span class="dot ${d.status === 'online' ? 'on' : 'off'}"></span>${d.status || '?'}</td><td>${d.farm || '-'}</td><td>${d.location || '-'}</td></tr>`).join('')}
-                        </tbody></table>` : '<div class="loading">Cihaz yok.</div>'}
-                    </div>
-                </div>`).join('');
+            const r = await api('/api/admin/overview');
+            if (!r || !r.ok) { box.innerHTML = '<div class="loading">Veri yüklenemedi.</div>'; return; }
+            const data = r.body;
+            if (!data.users || !data.users.length) { box.innerHTML = '<div class="loading">Kayıt yok.</div>'; return; }
+            let h = '<div style="width:100%">';
+            data.users.forEach((u, i) => {
+                h += '<div class="user-card" id="uc' + i + '">';
+                h += '<div class="user-head" onclick="document.getElementById(\'uc' + i + '\').classList.toggle(\'open\')">';
+                h += '<div><h3>' + (u.name || 'İsimsiz') + (u.role === 'admin' ? ' 👑' : '') + '</h3>';
+                h += '<div class="email">' + u.email + '</div></div>';
+                h += '<div class="badges"><span class="badge badge-' + (u.role || 'user') + '">' + (u.role || 'user') + '</span>';
+                h += '<span class="badge">🌱 ' + (u.farm_count || 0) + ' tarla</span>';
+                h += '<span class="badge">📡 ' + (u.device_count || 0) + ' cihaz</span></div></div>';
+                h += '<div class="detail">';
+                if (u.farms && u.farms.length) {
+                    h += '<h4>🌾 Tarlalar</h4><table><thead><tr><th>Ad</th><th>İl</th><th>İlçe</th></tr></thead><tbody>';
+                    u.farms.forEach(f => { h += '<tr><td>' + (f.name || '-') + '</td><td>' + (f.city || '-') + '</td><td>' + (f.district || '-') + '</td></tr>'; });
+                    h += '</tbody></table>';
+                }
+                if (u.devices && u.devices.length) {
+                    h += '<h4>📡 Cihazlar</h4><table><thead><tr><th>Ad</th><th>Durum</th><th>Konum</th></tr></thead><tbody>';
+                    u.devices.forEach(d => { h += '<tr><td>' + (d.name || '-') + '</td><td>' + (d.status || '?') + '</td><td>' + (d.location || '-') + '</td></tr>'; });
+                    h += '</tbody></table>';
+                }
+                h += '</div></div>';
+            });
+            box.innerHTML = h + '</div>';
         }
 
-        async function loadStats() {
-            const data = await api('/api/admin/stats');
-            if (!data) return;
-            const grid = document.getElementById('statsGrid');
-            grid.innerHTML = `
-                <div class="stat-card"><h3>Toplam Kullanici</h3><div class="value">${data.total_users}</div></div>
-                <div class="stat-card"><h3>Toplam Tarla</h3><div class="value">${data.total_farms}</div></div>
-                <div class="stat-card"><h3>Toplam Cihaz</h3><div class="value">${data.total_devices}</div></div>
-                <div class="stat-card"><h3>Online Cihaz</h3><div class="value">${data.online_devices}</div></div>
-                <div class="stat-card"><h3>Toplam Okuma</h3><div class="value">${data.total_readings}</div></div>
-                <div class="stat-card"><h3>Toplam Ekim</h3><div class="value">${data.total_crops}</div></div>
-                <div class="stat-card"><h3>Toplam Vana</h3><div class="value">${data.total_valves}</div></div>
-                <div class="stat-card"><h3>Toplam Bildirim</h3><div class="value">${data.total_notifications}</div></div>
-            `;
+        async function loadDeviceStats() {
+            const r = await api('/api/admin/devices/stats');
+            if (!r || !r.ok) return;
+            const d = r.body;
+            document.getElementById('deviceStats').innerHTML =
+                '<div class="stat-card"><h3>Toplam</h3><div class="value">' + (d.total_devices || 0) + '</div></div>' +
+                '<div class="stat-card"><h3>Yetkili</h3><div class="value" style="color:#27ae60">' + (d.authorized_devices || 0) + '</div></div>' +
+                '<div class="stat-card"><h3>Bekleyen</h3><div class="value" style="color:#f39c12">' + (d.unauthorized_devices || 0) + '</div></div>' +
+                '<div class="stat-card"><h3>Online</h3><div class="value" style="color:#3498db">' + (d.online_devices || 0) + '</div></div>';
         }
 
-        async function loadUsers() {
-            const data = await api('/api/admin/users');
-            if (!data) return;
-            const table = document.getElementById('usersTable');
-            if (data.users.length === 0) {
-                table.innerHTML = '<div class="loading">Kullanici bulunamadi</div>';
+        async function loadPendingDevices() {
+            const r = await api('/api/admin/devices/pending');
+            if (!r || !r.ok) return;
+            const el = document.getElementById('pendingDevices');
+            if (!r.body.devices || r.body.devices.length === 0) {
+                el.innerHTML = '<div style="padding:1rem;color:#7f8c8d;text-align:center">Bekleyen cihaz yok</div>';
                 return;
             }
-            table.innerHTML = `
-                <table>
-                    <thead><tr><th>Ad</th><th>Email</th><th>Sehir</th><th>Rol</th><th>Kayit Tarihi</th><th>Islemler</th></tr></thead>
-                    <tbody>
-                        ${data.users.map(u => `
-                            <tr>
-                                <td>${u.name}</td>
-                                <td>${u.email}</td>
-                                <td>${u.city || '-'}</td>
-                                <td><span class="badge badge-${u.role}">${u.role}</span></td>
-                                <td>${u.created_at ? new Date(u.created_at).toLocaleDateString('tr-TR') : '-'}</td>
-                                <td>
-                                    <select class="role-select" onchange="changeRole('${u.user_id}', this.value, '${u.role}')">
-                                        <option value="user" ${u.role === 'user' ? 'selected' : ''}>user</option>
-                                        <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>admin</option>
-                                        <option value="viewer" ${u.role === 'viewer' ? 'selected' : ''}>viewer</option>
-                                    </select>
-                                    <button class="btn btn-danger" onclick="deleteUser('${u.user_id}')">Sil</button>
-                                </td>
-                            </tr>
-                        `).join('')}
-                    </tbody>
-                </table>
-            `;
+            let h = '<table><thead><tr><th>ID</th><th>Ad</th><th>Tip</th><th>Tarih</th><th></th></tr></thead><tbody>';
+            r.body.devices.forEach(d => {
+                var did = (d.device_unique_id || d.device_id || '').toString().substring(0, 12);
+                h += '<tr><td><code>' + did + '</code></td><td>' + (d.device_name || '-') + '</td><td>' + (d.device_type || 'esp32') + '</td><td>' + (d.created_at ? new Date(d.created_at).toLocaleDateString('tr-TR') : '-') + '</td>';
+                h += '<td><button class="btn btn-success btn-sm" onclick="authorizeDevice(\'' + d.device_id + '\', \'authorize\')">Onayla</button> <button class="btn btn-danger btn-sm" onclick="deleteDevice(\'' + d.device_id + '\')">Sil</button></td></tr>';
+            });
+            el.innerHTML = h + '</tbody></table>';
         }
 
-        async function changeRole(userId, newRole, oldRole) {
-            if (newRole === oldRole) return;
-            if (!confirm(`Rolu "${oldRole}" -> "${newRole}" olarak degistirmek istediginize emin misiniz?`)) {
-                loadUsers();
+        async function loadDevices() {
+            const r = await api('/api/admin/devices');
+            if (!r || !r.ok) return;
+            loadDeviceStats();
+            loadPendingDevices();
+            const el = document.getElementById('devicesTable');
+            if (!r.body.devices || r.body.devices.length === 0) { el.innerHTML = '<div class="loading">Kayıtlı cihaz yok</div>'; return; }
+            let h = '<table><thead><tr><th>Ad</th><th>ID</th><th>Tip</th><th>Durum</th><th>Yetki</th><th>Son Görülme</th><th></th></tr></thead><tbody>';
+            r.body.devices.forEach(d => {
+                var did = (d.device_unique_id || d.device_id || '').toString().substring(0, 12);
+                var authBtn = d.authorized ? '<button class="btn btn-warning btn-sm" onclick="authorizeDevice(\'' + d.device_id + '\', \'unauthorize\')">Yetkisizleştir</button>' : '<button class="btn btn-success btn-sm" onclick="authorizeDevice(\'' + d.device_id + '\', \'authorize\')">Yetkilendir</button>';
+                var statusBadge = '<span class="badge ' + (d.status === 'online' ? 'badge-online' : 'badge-offline') + '">' + (d.status || 'offline') + '</span>';
+                var authBadge = '<span class="badge ' + (d.authorized ? 'badge-authorized' : 'badge-unauthorized') + '">' + (d.authorized ? 'Yetkili' : 'Yetkisiz') + '</span>';
+                h += '<tr><td>' + (d.device_name || '-') + '</td><td><code>' + did + '</code></td><td>' + (d.device_type || 'esp32') + '</td><td>' + statusBadge + '</td><td>' + authBadge + '</td><td>' + (d.last_seen ? new Date(d.last_seen).toLocaleString('tr-TR') : '-') + '</td>';
+                h += '<td>' + authBtn + ' <button class="btn btn-danger btn-sm" onclick="deleteDevice(\'' + d.device_id + '\')">Sil</button></td></tr>';
+            });
+            el.innerHTML = h + '</tbody></table>';
+        }
+
+        function toggleDeviceForm() {
+            var f = document.getElementById('deviceForm');
+            f.style.display = f.style.display === 'none' ? 'block' : 'none';
+            if (f.style.display === 'block') {
+                // Kullanıcı dropdown'unu doldur
+                api('/api/admin/users').then(r => {
+                    if (!r || !r.ok || !r.body.users) return;
+                    var sel = document.getElementById('devUserSelect');
+                    sel.innerHTML = '<option value="">Kullanıcı atanmamış</option>' +
+                        r.body.users.map(u => '<option value="' + (u._id || u.user_id) + '">' + (u.name || u.email) + '</option>').join('');
+                });
+            }
+        }
+
+        async function registerDevice() {
+            var dn = document.getElementById('devName').value.trim();
+            var duid = document.getElementById('devUniqueId').value.trim();
+            var dt = document.getElementById('devType').value;
+            var uid = document.getElementById('devUserSelect').value || null;
+            var city = document.getElementById('devCity').value.trim();
+            var district = document.getElementById('devDistrict').value.trim();
+            if (!dn || !duid) { alert('Cihaz adı ve Unique ID zorunludur!'); return; }
+            var payload = { device_name: dn, device_id: duid, device_type: dt, user_id: uid, city: city, district: district };
+            if (city || district) payload.location = [city, district].filter(Boolean).join(', ');
+            var r = await api('/api/admin/devices/register', { method: 'POST', body: JSON.stringify(payload) });
+            if (r && r.ok) {
+                alert('Cihaz kaydedildi!');
+                document.getElementById('devName').value = '';
+                document.getElementById('devUniqueId').value = '';
+                document.getElementById('devUserSelect').value = '';
+                document.getElementById('devCity').value = '';
+                document.getElementById('devDistrict').value = '';
+                document.getElementById('deviceForm').style.display = 'none';
+                loadDevices();
+            } else { alert('Kayıt başarısız: ' + (r && r.body && r.body.error ? r.body.error : 'Bilinmeyen hata')); }
+        }
+
+        async function authorizeDevice(did, action) {
+            var lbl = action === 'authorize' ? 'yetkilendirmek' : 'yetkisizleştirmek';
+            if (!confirm('Bu cihazı ' + lbl + ' istediğinize emin misiniz?')) return;
+            var r = await api('/api/admin/devices/' + did + '/authorize', { method: 'PATCH', body: JSON.stringify({ action: action }) });
+            if (r && r.ok) loadDevices(); else alert('İşlem başarısız!');
+        }
+
+        async function deleteDevice(did) {
+            if (!confirm('Bu cihazı silmek istediğinize emin misiniz?')) return;
+            var r = await api('/api/admin/devices/' + did, { method: 'DELETE' });
+            if (r && r.ok) loadDevices(); else alert('Silme başarısız!');
+        }
+
+        // ---------- Tarla Yönetimi ----------
+        function toggleFarmForm() {
+            var f = document.getElementById('farmForm');
+            f.style.display = f.style.display === 'none' ? 'block' : 'none';
+            if (f.style.display === 'block') {
+                api('/api/admin/users').then(r => {
+                    if (!r || !r.ok || !r.body.users) return;
+                    var usel = document.getElementById('farmUserSelect');
+                    usel.innerHTML = '<option value="">Havuz (isim bekleyecek)</option>' +
+                        r.body.users.map(u => '<option value="' + (u._id || u.user_id) + '">' + (u.name || u.email) + '</option>').join('');
+                });
+                api('/api/admin/devices').then(r => {
+                    if (!r || !r.ok || !r.body.devices) return;
+                    var dsel = document.getElementById('farmDeviceSelect');
+                    dsel.innerHTML = '<option value="">Cihaz bağlımayacak</option>' +
+                        r.body.devices.filter(d => !d.farm_id).map(d => '<option value="' + d.device_id + '">' + (d.device_name || d.device_id) + '</option>').join('');
+                });
+            }
+        }
+
+        async function loadFarmsAdmin() {
+            const r = await api('/api/admin/farms');
+            if (!r || !r.ok) {
+                document.getElementById('farmsTable').innerHTML = '<div class="loading">Tarlalar yüklenemedi.</div>';
                 return;
             }
-            const res = await api(`/api/admin/users/${userId}/role`, { method: 'PATCH', body: JSON.stringify({ role: newRole }) });
-            if (res && !res.ok) alert('Rol degistirilemedi: ' + (res.body && res.body.error ? res.body.error : res.status));
-            loadUsers();
+            const farms = r.body.farms || [];
+            if (!farms.length) {
+                document.getElementById('farmsTable').innerHTML = '<div class="loading">Henüz tarla eklenmemiş.</div>';
+                return;
+            }
+            let h = '<table><thead><tr><th>Ad</th><th>Konum</th><th>Sahibi</th><th>Cihaz</th><th>Kayıt</th><th></th></tr></thead><tbody>';
+            farms.forEach(f => {
+                var place = [f.district, f.city].filter(Boolean).join(', ') || '-';
+                var owner = f.owner_name || '<span style="color:#e67e22;">⏳ Havuzda (isim bekliyor)</span>';
+                var nameCell = f.name === 'İsimsiz Tarla'
+                    ? '<span style="color:#e67e22;">' + f.name + '</span>'
+                    : f.name;
+                h += '<tr><td>' + nameCell + '</td><td>' + place + '</td><td>' + owner + '</td><td>' + (f.device_name || '-') + '</td><td>' +
+                    (f.created_at ? new Date(f.created_at).toLocaleDateString('tr-TR') : '-') + '</td>';
+                h += '<td><button class="btn btn-danger btn-sm" onclick="deleteFarmAdmin(\\'' + f._id + '\\')">Sil</button></td></tr>';
+            });
+            document.getElementById('farmsTable').innerHTML = h + '</tbody></table>';
         }
 
-        async function deleteUser(userId) {
-            if (!confirm('Bu kullaniciyi silmek istediginize emin misiniz?')) return;
-            await api(`/api/admin/users/${userId}`, { method: 'DELETE' });
-            loadUsers();
+        async function createFarmAdmin() {
+            var name = document.getElementById('farmName').value.trim();
+            var uid = document.getElementById('farmUserSelect').value || null;
+            var city = document.getElementById('farmCity').value.trim();
+            var district = document.getElementById('farmDistrict').value.trim();
+            var deviceId = document.getElementById('farmDeviceSelect').value || null;
+            if (!city) { alert('İl zorunludur!'); return; }
+            var payload = { name: name, user_id: uid, city: city, district: district, device_id: deviceId };
+            var r = await api('/api/admin/farms', { method: 'POST', body: JSON.stringify(payload) });
+            if (r && r.ok) {
+                alert(r.body.message || 'Tarla eklendi!');
+                document.getElementById('farmName').value = '';
+                document.getElementById('farmUserSelect').value = '';
+                document.getElementById('farmCity').value = '';
+                document.getElementById('farmDistrict').value = '';
+                document.getElementById('farmDeviceSelect').value = '';
+                document.getElementById('farmForm').style.display = 'none';
+                loadFarmsAdmin();
+            } else {
+                alert('Kayıt başarısız: ' + (r && r.body && r.body.error ? r.body.error : 'Bilinmeyen hata'));
+            }
+        }
+
+        async function deleteFarmAdmin(fid) {
+            if (!confirm('Bu tarlayı silmek istediğinize emin misiniz? Bağlı cihazın bağlantısı kaldırılır.')) return;
+            var r = await api('/api/admin/farms/' + fid, { method: 'DELETE' });
+            if (r && r.ok) loadFarmsAdmin(); else alert('Silme başarısız!');
+        }
+
+        async function loadEspData() {
+            const r = await api('/api/admin/devices');
+            if (!r || !r.ok) return;
+            const sel = document.getElementById('espDeviceSelect');
+            if (!r.body.devices || r.body.devices.length === 0) {
+                sel.innerHTML = '<option value="">Önce cihaz ekleyin</option>';
+                return;
+            }
+            sel.innerHTML = '<option value="">Cihaz seçin...</option>' + r.body.devices.map(d => '<option value="' + d.device_id + '">' + (d.device_name || d.device_id) + '</option>').join('');
+        }
+
+        async function generateEspData() {
+            const did = document.getElementById('espDeviceSelect').value;
+            if (!did) { alert('Önce bir cihaz seçin!'); return; }
+            const days = parseInt(document.getElementById('espDays').value) || 7;
+            const interval = parseInt(document.getElementById('espInterval').value) || 60;
+            const profile = document.getElementById('espProfile').value || 'normal';
+            const btn = document.getElementById('espGenBtn');
+            btn.disabled = true;
+            btn.textContent = 'Oluşturuluyor...';
+            log('Veri oluşturuluyor: ' + days + ' gün, ' + interval + 'dk aralık, profil=' + profile);
+            const r = await api('/api/admin/esp/generate', {
+                method: 'POST',
+                body: JSON.stringify({ device_id: did, days: days, interval_minutes: interval, profile: profile })
+            });
+            btn.disabled = false;
+            btn.textContent = 'Sahte Veri Oluştur';
+            if (r && r.ok) {
+                log('Tamamlandı: ' + (r.body ? r.body.count : '?') + ' kayıt eklendi.');
+                alert('Veri oluşturuldu! ' + (r.body ? r.body.count : '?') + ' kayıt eklendi.');
+                showEspStatus();
+            } else {
+                log('HATA: ' + (r && r.body && r.body.error ? r.body.error : 'bilinmeyen'));
+                alert('Hata: ' + (r && r.body && r.body.error ? r.body.error : 'Bilinmeyen hata'));
+            }
+        }
+
+        async function clearEspData() {
+            const did = document.getElementById('espDeviceSelect').value;
+            if (!did) { alert('Önce bir cihaz seçin!'); return; }
+            if (!confirm('Bu cihaza ait TÜM sensör verileri silinecek. Emin misiniz?')) return;
+            log('Veri temizleniyor...');
+            const r = await api('/api/admin/esp/clear', { method: 'POST', body: JSON.stringify({ device_id: did }) });
+            if (r && r.ok) {
+                log('Temizlendi: ' + (r.body ? r.body.deleted : '?') + ' kayıt silindi.');
+                alert('Veri temizlendi! ' + (r.body ? r.body.deleted : '?') + ' kayıt silindi.');
+                showEspStatus();
+            } else { alert('Temizleme başarısız!'); }
+        }
+
+        async function generateAllDevices() {
+            const days = parseInt(document.getElementById('espDays').value) || 7;
+            const interval = parseInt(document.getElementById('espInterval').value) || 60;
+            const profile = document.getElementById('espProfile').value || 'normal';
+            const sel = document.getElementById('espDeviceSelect');
+            const devices = Array.from(sel.options).filter(o => o.value).map(o => o.value);
+            if (devices.length === 0) { alert('Önce cihaz ekleyin!'); return; }
+            if (!confirm(devices.length + ' cihaza ' + days + ' gün veri oluşturulacak. Devam?')) return;
+            for (const did of devices) {
+                log('>>> ' + did + ' için veri oluşturuluyor...');
+                await api('/api/admin/esp/generate', {
+                    method: 'POST',
+                    body: JSON.stringify({ device_id: did, days: days, interval_minutes: interval, profile: profile })
+                });
+            }
+            log('Tüm cihazlar için tamamlandı.');
+            alert('Tüm cihazlara veri oluşturuldu!');
+            showEspStatus();
+        }
+
+        async function showEspStatus() {
+            const did = document.getElementById('espDeviceSelect').value;
+            if (!did) return;
+            const r = await api('/api/admin/esp/status?device_id=' + did);
+            if (r && r.ok) {
+                document.getElementById('espStatus').innerHTML =
+                    '<span style="color:#27ae60"><strong>Toplam Okuma:</strong> ' + (r.body.count || 0) + '</span> | ' +
+                    '<span><strong>Son 24s:</strong> ' + (r.body.last_24h || 0) + '</span> | ' +
+                    '<span><strong>Son Okuma:</strong> ' + (r.body.last_reading ? new Date(r.body.last_reading).toLocaleString('tr-TR') : '-') + '</span>';
+            }
         }
 
         async function showAdminInfo() {
-            const data = await api('/api/users/me');
-            if (data) document.getElementById('adminEmail').textContent = data.email;
+            const r = await api('/api/users/me');
+            if (r && r.ok) document.getElementById('adminEmail').textContent = r.body.email;
         }
 
         loadStats();
         loadUsers();
+        loadDevices();
+        loadEspData();
         showAdminInfo();
     </script>
 </body>

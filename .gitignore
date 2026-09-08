@@ -1,37 +1,139 @@
-.venv/
-esp32-s3/esp/toprak_firmware/build/
-.idea/
+# Byte-compiled / optimized / DLL files
 __pycache__/
-*.log
-token.txt
-*.pyc
-.pytest_cache/
+*.py[cod]
+*$py.class
 
-# Veri klasörleri (büyük veri dosyaları - gerektiğinde ayrıca indirilir)
-data/
+# C extensions
+*.so
 
-# ngrok link yayincisi uretimleri (makineye ozel, commit'lenmez)
-generated/
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
 
-# Ofis programi kilit dosyalari + yedek klasoru
-.~lock.*
-backups/
+# PyInstaller
+*.manifest
+*.spec
 
-# Çevre değişkenleri ve sırlar (sakla: .env.example kopyalanarak kullanılır)
-.env.coverage
-.env
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
 
-# Log dosyaları (makineye özel)
-logs/
-
-# Coverage artifacts
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
 .coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+cover/
 cov_out.txt
 cov_err.txt
+pytest_cov_out.txt
+pytest_cov_err.txt
 pytest_*.txt
 
-# React Native mobil uygulama bagimliliklari ve Expo onbellegi
-tarim-mobile/node_modules/
-tarim-mobile/.expo/
-tarim-mobile/dist/
-tarim-mobile/*.log
+# Translations
+*.mo
+*.pot
+
+# Environments
+.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker / dev artifacts (build logs, local test dumps)
+docker_build.txt
+served.html
+full_out.txt
+full_err.txt
+full_suite_out.txt
+full_suite_err.txt
+full_test_results.txt
+full_suite_*.txt
+pytest_*.txt
+cov_out.txt
+cov_err.txt
+desktop.ini
+
+# Logs
+*.log
+logs/
+
+# Database
+*.mongodb
+mongodump/
+
+# Security reports
+security_reports/
+
+# Backup files
+*.bak
+*.backup
+backups/
+
+# Docker volumes
+docker-volumes/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Local development
+docker-compose.override.yml
+
+# Sensitive configuration
+*.pem
+*.key
+*.cert
+secrets/
+
+# Grafana
+monitoring/grafana/provisioning/dashboards/*.json.bak
+
+# Prometheus
+monitoring/prometheus.yml.local
+
+# Generated runtime artifacts (ngrok linkler vb.)
+generated/
+
+# Kullanici dosya yuklemeleri (runtime)
+frontend/static/uploads/

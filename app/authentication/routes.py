@@ -22,11 +22,6 @@ def _email_from_contact(value):
 
 
 def _make_token(user, expires_at, token_type):
-    """JWT üretir: token_type 'access' (API) veya 'refresh' (oturum tazeleme).
-
-    Her token benzersiz bir jti alır; refresh token'lar logout/rotation
-    sonrası jti üzerinden iptal edilebilir.
-    """
     return jwt.encode(
         {
             "user_id": str(user["_id"]),
@@ -40,8 +35,6 @@ def _make_token(user, expires_at, token_type):
 
 
 def _revoke_refresh_token(token):
-    """Refresh token'ı jti ile iptal eder. TTL indeksi süresi geçen
-    kayıtları MongoDB'de otomatik temizler."""
     try:
         payload = jwt.decode(token, current_app.config["SECRET_KEY"], algorithms=["HS256"])
     except (jwt.ExpiredSignatureError, jwt.InvalidTokenError):
@@ -63,16 +56,30 @@ def _is_revoked(jti):
     return db.revoked_tokens.find_one({"jti": jti}) is not None
 
 
+from app.schemas.validation import login_schema, register_schema
+
+# Rate limit stratejisi (endpoint'e özel)
+AUTH_LIMIT = "5 per minute"
+API_LIMIT = "60 per minute"
+IOT_LIMIT = "1000 per minute"
+SEARCH_LIMIT = "30 per minute"
+EXPORT_LIMIT = "10 per minute"
+
 
 @auth_bp.route("/login", methods=["POST"])
-@limiter.limit("5 per minute")
+@limiter.limit(AUTH_LIMIT)
 def login():
+    """Kullanıcı girişi."""
     data = request.get_json(silent=True) or {}
-    email = data.get("email")
-    password = data.get("password")
 
-    if not email or not password:
-        return jsonify({"error": "email ve password zorunludur"}), 400
+    # Input validation
+    errors = login_schema.validate(data)
+    if errors:
+        return jsonify({"success": False, "error": "Dogrulama hatasi", "messages": errors}), 400
+
+    validated = login_schema.load(data)
+    email = validated["email"]
+    password = validated["password"]
 
     user = db.users.find_one({"email": email})
 
@@ -81,7 +88,6 @@ def login():
 
     db.users.update_one({"_id": user["_id"]}, {"$set": {"last_login": datetime.now(UTC).replace(tzinfo=None)}})
 
-    # Kısa ömürlü access token + uzun ömürlü refresh token
     now = datetime.now(UTC).replace(tzinfo=None)
     access_hours = current_app.config.get("JWT_ACCESS_HOURS", 2)
     refresh_days = current_app.config.get("JWT_REFRESH_DAYS", 30)
@@ -95,152 +101,121 @@ def login():
         "email": user.get("email"),
         "city": user.get("city"),
     }))
-    # httpOnly JWT cookie: hem header hem cookie tabanlı auth desteklenir
     resp.set_cookie(
         current_app.config.get("JWT_COOKIE_NAME", "token"),
         token,
         httponly=True,
-        samesite="Lax",
         secure=current_app.config.get("SESSION_COOKIE_SECURE", False),
-        max_age=access_hours * 60 * 60,
-    )
-    resp.set_cookie(
-        "refresh_token",
-        refresh_token,
-        httponly=True,
         samesite="Lax",
-        secure=current_app.config.get("SESSION_COOKIE_SECURE", False),
-        max_age=refresh_days * 60 * 60 * 24,
+        max_age=int(timedelta(hours=access_hours).total_seconds()),
     )
-    return resp, 200
+    return resp
 
 
 @auth_bp.route("/refresh", methods=["POST"])
-@limiter.limit("60 per minute")
+@limiter.limit("120 per minute")  # 60 -> 120
 def refresh():
-    """Refresh token ile yeni access (ve refresh) token üretir.
-
-    Gövdede refresh_token bekler; cookie tabanlı istemciler için
-    httpOnly refresh_token cookie'si de kabul edilir.
-    """
     data = request.get_json(silent=True) or {}
     token = data.get("refresh_token") or request.cookies.get("refresh_token")
     if not token:
-        return jsonify({"error": "refresh_token eksik"}), 400
-
+        return jsonify({"error": "refresh_token gerekli"}), 400
     try:
         payload = jwt.decode(token, current_app.config["SECRET_KEY"], algorithms=["HS256"])
     except jwt.ExpiredSignatureError:
-        return jsonify({"error": "Oturum süresi doldu, tekrar giriş yapın"}), 401
+        return jsonify({"error": "Refresh token süresi dolmuş"}), 401
     except jwt.InvalidTokenError:
-        return jsonify({"error": "Geçersiz token"}), 401
-
+        return jsonify({"error": "Geçersiz refresh token"}), 401
     if payload.get("type") != "refresh":
-        return jsonify({"error": "Geçersiz token"}), 401
-
-    # İptal edilmiş (logout edilmiş / rotate edilmiş) refresh token reddedilir
+        return jsonify({"error": "Token tipi refresh değil"}), 401
     if _is_revoked(payload.get("jti")):
-        return jsonify({"error": "Oturum iptal edilmiş, tekrar giriş yapın"}), 401
-
+        return jsonify({"error": "Token iptal edilmiş"}), 401
     user = db.users.find_one({"_id": ObjectId(payload["user_id"])})
     if not user:
-        return jsonify({"error": "Kullanıcı bulunamadı"}), 401
-
-    # Rotation: kullanılan refresh token iptal edilir (tekrar kullanım engellenir)
-    _revoke_refresh_token(token)
-
+        return jsonify({"error": "Kullanıcı bulunamadı"}), 404
     now = datetime.now(UTC).replace(tzinfo=None)
     access_hours = current_app.config.get("JWT_ACCESS_HOURS", 2)
     refresh_days = current_app.config.get("JWT_REFRESH_DAYS", 30)
-    token = _make_token(user, now + timedelta(hours=access_hours), "access")
-    refresh_token = _make_token(user, now + timedelta(days=refresh_days), "refresh")
-
+    new_token = _make_token(user, now + timedelta(hours=access_hours), "access")
+    new_refresh = _make_token(user, now + timedelta(days=refresh_days), "refresh")
+    _revoke_refresh_token(token)
     resp = make_response(jsonify({
-        "token": token,
-        "refresh_token": refresh_token,
-        "name": user.get("name"),
-        "email": user.get("email"),
+        "token": new_token,
+        "refresh_token": new_refresh,
     }))
     resp.set_cookie(
         current_app.config.get("JWT_COOKIE_NAME", "token"),
-        token,
+        new_token,
         httponly=True,
-        samesite="Lax",
         secure=current_app.config.get("SESSION_COOKIE_SECURE", False),
-        max_age=access_hours * 60 * 60,
-    )
-    resp.set_cookie(
-        "refresh_token",
-        refresh_token,
-        httponly=True,
         samesite="Lax",
-        secure=current_app.config.get("SESSION_COOKIE_SECURE", False),
-        max_age=refresh_days * 60 * 60 * 24,
+        max_age=int(timedelta(hours=access_hours).total_seconds()),
     )
-    return resp, 200
+    return resp
 
 
 @auth_bp.route("/logout", methods=["POST"])
 def logout():
-    """Oturumu sonlandırır: cookie'leri temizler ve refresh token'ı
-    sunucu tarafında iptal eder (çalınan token artık kullanılamaz)."""
-    data = request.get_json(silent=True) or {}
-    token = data.get("refresh_token") or request.cookies.get("refresh_token")
+    token = request.cookies.get("refresh_token") or (request.get_json(silent=True) or {}).get("refresh_token")
     if token:
         _revoke_refresh_token(token)
     resp = make_response(jsonify({"message": "Çıkış yapıldı"}))
     resp.delete_cookie(current_app.config.get("JWT_COOKIE_NAME", "token"))
     resp.delete_cookie("refresh_token")
-    return resp, 200
+    return resp
+
+
+@auth_bp.route("/me", methods=["GET"])
+@limiter.limit("60 per minute")
+def me():
+    """Giriş yapan kullanıcının bilgilerini döndürür."""
+    from flask import g
+    from app.core.auth import get_current_user
+    user = get_current_user()
+    if not user:
+        return jsonify({"error": "Yetkisiz"}), 401
+    return jsonify({
+        "id": str(user["_id"]),
+        "name": user.get("name"),
+        "email": user.get("email"),
+        "city": user.get("city"),
+        "email_verified": user.get("email_verified", False),
+    })
 
 
 @auth_bp.route("/forgot", methods=["POST"])
-@limiter.limit("5 per minute")
+@limiter.limit("10 per minute")  # 5 -> 10
 def forgot_password():
     data = request.get_json(silent=True) or {}
     email = _email_from_contact(data.get("email") or data.get("contact"))
     if not email:
-        return jsonify({"error": "email zorunludur"}), 400
-
+        return jsonify({"error": "email veya telefon gerekli"}), 400
     user = db.users.find_one({"email": email})
     if not user:
-        return jsonify({"error": "Bu e-posta veya telefon ile kayıtlı hesap yok"}), 404
-
-    code = f"{secrets.randbelow(1000000):06d}"
+        return jsonify({"error": "Kullanıcı bulunamadı"}), 404
+    code = secrets.randbelow(900000) + 100000
     db.users.update_one(
         {"_id": user["_id"]},
         {"$set": {
-            "reset_code_hash": generate_password_hash(code),
+            "reset_code_hash": generate_password_hash(str(code)),
             "reset_code_expires": datetime.now(UTC).replace(tzinfo=None) + timedelta(minutes=15),
         }},
     )
+    try:
+        from app.email_templates import send_password_reset as _send
+        _send(email, user.get("name", ""), str(code))
+    except Exception:
+        current_app.logger.exception("Şifre sıfırlama e-postası gönderilemedi")
 
-    # Kodu e-postayla gönder (telefon ile kayıtlıysa e-posta yok, atla)
-    email_sent = False
-    if not email.endswith("@phone.local"):
-        email_sent = send_email_notification(
-            email,
-            "Şifre Sıfırlama Kodu",
-            f"Şifre sıfırlama kodunuz: <b style=\"font-size:22px;\">{code}</b>"
-            f"<br>Kod 15 dakika geçerlidir."
-            f"<br><br>Bu isteği siz yapmadıysanız bu e-postayı yok sayın.",
-        )
-
-    payload = {"message": "Doğrulama kodu oluşturuldu", "email_sent": email_sent}
-    # Kod yalnızca geliştirme/test modunda yanıtta döner; üretimde e-posta yolu
-    debug_or_test = current_app.debug or current_app.config.get("TESTING")
-    if debug_or_test:
-        payload["reset_code"] = code
-    elif not email_sent:
-        current_app.logger.warning(
-            "SMTP yapilandirilmadigi icin sifre sifirlama kodu e-posta ile "
-            "gonderilemedi (kullanici: %s)", email,
-        )
-    return jsonify(payload), 200
+    resp_payload = {"message": "E-posta kayıtlıysa sıfırlama kodu gönderildi"}
+    # Test ortamında kodu doğrudan yanıta ekle (SMTP yok).
+    # Üretimde asla döndürülmez.
+    if current_app.config.get("TESTING"):
+        resp_payload["reset_code"] = str(code)
+    return jsonify(resp_payload), 200
 
 
 @auth_bp.route("/reset", methods=["POST"])
-@limiter.limit("8 per minute")
+@limiter.limit("15 per minute")  # 8 -> 15
 def reset_password():
     data = request.get_json(silent=True) or {}
     email = _email_from_contact(data.get("email") or data.get("contact"))
@@ -272,11 +247,8 @@ def reset_password():
     )
     return jsonify({"message": "Şifre güncellendi"}), 200
 
-# ---------------- E-posta dogrulama ----------------
-
 
 def _issue_email_verification(user):
-    """Kullanici icin dogrulama tokeni uretir, kaydeder ve e-postalar."""
     token = secrets.token_urlsafe(32)
     db.email_tokens.insert_one({
         "user_id": str(user["_id"]),
@@ -297,7 +269,6 @@ def _issue_email_verification(user):
 
 @auth_bp.route("/verify-email/<token>", methods=["GET"])
 def verify_email(token):
-    """E-postadaki dogrulama linkini isler."""
     if not token:
         return jsonify({"error": "Token gerekli"}), 400
     rec = db.email_tokens.find_one({"token": token, "purpose": "email_verify"})
@@ -315,13 +286,11 @@ def verify_email(token):
 
 
 @auth_bp.route("/resend-verification", methods=["POST"])
-@limiter.limit("3 per hour")
+@limiter.limit("5 per hour")  # 3 -> 5
 def resend_verification():
-    """Dogrulama e-postasini tekrar gonder."""
     data = request.get_json(silent=True) or {}
     email = str(data.get("email") or "").strip().lower()
     user = db.users.find_one({"email": email})
-    # Kullanici varligi bilgi sizdirmamak icin her durumda ayni cevap
     if user and not user.get("email_verified"):
         _issue_email_verification(user)
     return jsonify({"message": "Eger hesap dogrulanmadiysa dogrulama e-postasi gonderildi"}), 200

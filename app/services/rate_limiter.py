@@ -1,0 +1,94 @@
+"""
+User Tier Rate Limiting - Farklı kullanıcı seviyeleri için farklı limitler
+"""
+from functools import wraps
+from flask import request, jsonify, current_app
+from app import limiter
+
+
+class UserTier:
+    """Kullanıcı seviyeleri"""
+    FREE = 'free'
+    PRO = 'pro'
+    ENTERPRISE = 'enterprise'
+    ADMIN = 'admin'
+
+
+# Tier bazlı limitler
+TIER_LIMITS = {
+    UserTier.FREE: {
+        'default': ['100 per hour', '10 per minute'],
+        'login': '5 per minute',
+        'api': '50 per hour',
+        'export': '5 per day',
+        'search': '20 per hour'
+    },
+    UserTier.PRO: {
+        'default': ['1000 per hour', '100 per minute'],
+        'login': '10 per minute',
+        'api': '500 per hour',
+        'export': '50 per day',
+        'search': '200 per hour'
+    },
+    UserTier.ENTERPRISE: {
+        'default': ['10000 per hour', '500 per minute'],
+        'login': '20 per minute',
+        'api': '5000 per hour',
+        'export': '500 per day',
+        'search': '2000 per hour'
+    },
+    UserTier.ADMIN: {
+        'default': ['100000 per hour', '5000 per minute'],
+        'login': '100 per minute',
+        'api': '50000 per hour',
+        'export': '5000 per day',
+        'search': '20000 per hour'
+    }
+}
+
+
+def get_user_tier(user_id=None):
+    """Kullanıcı tier'ını belirle"""
+    if user_id is None:
+        # JWT token'dan al
+        from app.core.auth import get_current_user
+        user = get_current_user()
+        if user:
+            return user.get('tier', UserTier.FREE)
+        return UserTier.FREE
+    
+    # Veritabanından al
+    from app.database import db
+    user = db.users.find_one({"_id": __import__('bson').ObjectId(user_id)})
+    return user.get('tier', UserTier.FREE) if user else UserTier.FREE
+
+
+def tier_limit(endpoint_type='default'):
+    """Tier bazlı rate limit decorator'ı"""
+    def decorator(f):
+        @wraps(f)
+        def wrapped(*args, **kwargs):
+            tier = get_user_tier()
+            limits = TIER_LIMITS.get(tier, TIER_LIMITS[UserTier.FREE])
+            
+            if endpoint_type in limits:
+                limit_str = limits[endpoint_type]
+            else:
+                limit_str = limits['default']
+            
+            # Limiter'ı uygula
+            return limiter.limit(limit_str)(f)(*args, **kwargs)
+        return wrapped
+    return decorator
+
+
+def check_tier_limit(user_id, endpoint_type='api'):
+    """Kullanıcının limitini kontrol et"""
+    tier = get_user_tier(user_id)
+    limits = TIER_LIMITS.get(tier, TIER_LIMITS[UserTier.FREE])
+    
+    return {
+        'tier': tier,
+        'limits': limits,
+        'can_proceed': True  # Redis kontrolü burada yapılabilir
+    }

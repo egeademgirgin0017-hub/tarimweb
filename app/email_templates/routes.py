@@ -21,7 +21,7 @@ def welcome():
     if not user:
         return jsonify({"error": "Kullanici bulunamadi"}), 404
     
-    sent = send_welcome_email(user["email"], user.get("name", ""))
+    sent = send_weekly_summary_email(user["email"], user.get("name", ""))
     return jsonify({"sent": sent, "message": "Hosgeldin e-postasi gonderildi" if sent else "E-posta gonderilemedi"}), 200
 
 
@@ -34,7 +34,7 @@ def weekly_summary():
     if not user:
         return jsonify({"error": "Kullanici bulunamadi"}), 404
     
-    sent = send_weekly_summary_email(user["email"], request.user_id)
+    sent = send_weekly_summary_email(user["email"], user.get("name", ""))
     return jsonify({"sent": sent, "message": "Haftalik ozet gonderildi" if sent else "E-posta gonderilemedi"}), 200
 
 
@@ -47,5 +47,5 @@ def test_email():
     if not user:
         return jsonify({"error": "Kullanici bulunamadi"}), 404
     
-    sent = send_welcome_email(user["email"], user.get("name", ""))
+    sent = send_weekly_summary_email(user["email"], user.get("name", ""))
     return jsonify({"sent": sent, "message": "Test e-postasi gonderildi" if sent else "E-posta gonderilemedi"}), 200

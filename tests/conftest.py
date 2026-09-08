@@ -9,11 +9,33 @@ import sys
 # Test DB'sini app import'undan ÖNCE ayarla (app.database modül import'u okur)
 os.environ["MONGO_DB_NAME"] = "tarim_web_test"
 os.environ["SECRET_KEY"] = "test-secret-key-that-is-32-bytes!"
+# pytest altinda oldugumuzu isaretle (email _send_email gibi yerlerde kontrol icin)
+os.environ["PYTEST_RUNNING"] = "1"
+# Testlerde gercek SMTP'ye baglanma (yavaslik ve ag hatasi onlemi)
+os.environ["SMTP_USERNAME"] = ""
+os.environ["SMTP_PASSWORD"] = ""
+# Testing modunu app import'undan ONCE ayarla (limiter/email kisilmalari icin)
+os.environ["TESTING"] = "true"
+# Testlerde gercek SMTP sunucusuna baglanma: localhost'a yonlendir (aninda baglanti reddi,
+# mock'lanan testler zaten smtplib.SMTP'yi ezer). Kimlik bilgileri bos kalsin ki
+# _send_email akisi test edilebilsin.
+os.environ["SMTP_SERVER"] = "localhost"
+os.environ["SMTP_PORT"] = "1"
+os.environ["SMTP_USERNAME"] = "test@toprak.local"
+os.environ["SMTP_PASSWORD"] = "dummy"
 
 import pytest  # noqa: E402
 
 from app import create_app  # noqa: E402
-from app.database import db  # noqa: E402
+from app.database import db, db_instance  # noqa: E402
+
+# Testlerde gercek SMTP'ye baglanma (yavaslik ve ag hatasi onlemi).
+# .env degerleri load_dotenv ile module sabitlerine yazilmis olabilir;
+# import sonrasi dogrudan sifirlıyoruz.
+import app.email_templates as _email_templates  # noqa: E402
+
+_email_templates.SMTP_USERNAME = ""
+_email_templates.SMTP_PASSWORD = ""
 
 # test_esp_workflow.py canlı sunucu gerektiren uçtan uca script'tir;
 # pytest tarafından test olarak toplanmamalıdır (elle çalıştırılır: python tests/test_esp_workflow.py)
@@ -26,12 +48,17 @@ def app():
     test_app = create_app()
     test_app.config.update(TESTING=True)
 
+    # Rate limit sayaçlarını sıfırla (testler arası paylasilan memory storage
+    # birlikli IP limitini tuketip sonraki testleri 429'a dusurebilir)
+    from app import limiter as _limiter
+    _limiter.reset()
+
     # Test DB'sini temizle (drop_database çok daha hızlı)
-    db.client.drop_database(db.name)
+    db_instance.client.drop_database(db_instance.db.name)
 
     yield test_app
 
-    db.client.drop_database(db.name)
+    db_instance.client.drop_database(db_instance.db.name)
 
 
 @pytest.fixture()

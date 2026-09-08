@@ -56,10 +56,21 @@ def _user_settings(user_id):
     return user.get("settings") or {}
 
 
+# Esik degerleri ve sinirlari (users modulunden bagimsiz tutulur)
+DEFAULT_THRESHOLDS = {
+    "soil_low": 25,    # toprak nemi bu degerin altina duserse uyari (%)
+    "high_temp": 40,   # sicaklik bu degerin ustune cikarsa uyari (°C)
+    "low_light": 50,   # isik bu degerin altina duserse uyari (lux x)
+}
+THRESHOLD_LIMITS = {
+    "soil_low": (5, 80),
+    "high_temp": (25, 60),
+    "low_light": (0, 500),
+}
+
+
 def _user_thresholds(user_id):
     """Kullanicinin ozel esiklerini dondur; yoksa varsayilanlari kullan."""
-    from app.users.routes import DEFAULT_THRESHOLDS, THRESHOLD_LIMITS
-
     oid = user_id if isinstance(user_id, ObjectId) else parse_object_id(user_id)
     stored = {}
     if oid is not None:
@@ -116,6 +127,25 @@ def send_email_notification(to_email, subject, message):
     except Exception as e:
         logger.error(f"E-posta gönderme hatası: {e}")
         return False
+
+
+def send_push_notification(user_id, title, body, data=None):
+    """Push bildirim gönder (Web Push)."""
+    try:
+        from app.services.push_service import PushService
+
+        result = PushService.send_notification(
+            user_id=str(user_id),
+            title=title,
+            body=body,
+            data=data or {}
+        )
+        return result.get("success", False)
+    except Exception as e:
+        logger.error("Push notification error: %s", str(e))
+        return False
+
+
 def _setting_enabled(settings, key):
     return bool(settings.get(key, False))
 
@@ -145,6 +175,23 @@ def _lookup_device_name(device_id):
     return dev.get("device_name") or dev.get("name")
 
 
+def _is_legacy_title_call(ntype, device_id, farm_id, title, message):
+    """Eski API cagrisi tespiti: create_notification(user_id, title, message, severity).
+
+    Eski kullanimda 2. pozisyonel arguman baslik, 3. mesaj, 4. severity idi.
+    Yeni kullanimda ntype ALERT_TYPES icinde olmali ve device_id/farm_id
+    keyword ile gecirilmelidir. Ikisini ayirt etmek icin: ntype bilinen bir
+    alert tipi degilse ve title/message verilmemisse eski cagri kabul edilir.
+    """
+    return (
+        ntype not in ALERT_TYPES
+        and title is None
+        and message is None
+        and isinstance(device_id, str)
+        and isinstance(farm_id, str)
+    )
+
+
 def create_notification(user_id, ntype, device_id=None, farm_id=None,
                         title=None, message=None, severity="info",
                         device_name=None, value=None, threshold=None):
@@ -153,7 +200,14 @@ def create_notification(user_id, ntype, device_id=None, farm_id=None,
     Alert tipleri (soil_low, high_temp, low_light) için kullanıcıya
     özel e-posta gönderilir; cihaz adı / değer / eşik bilgisi varsa
     send_alert_email ile zenginleştirilir.
+
+    Eski API uyumluluğu: create_notification(user_id, title, message,
+    severity) seklindeki cagrilar da desteklenir; bu durumda type=severity
+    olarak kaydedilir.
     """
+    if _is_legacy_title_call(ntype, device_id, farm_id, title, message):
+        title, message, ntype = ntype, device_id, (farm_id or "info")
+        device_id = farm_id = None
     template = ALERT_TYPES.get(ntype, {})
     doc = {
         "user_id": user_id,
@@ -211,6 +265,53 @@ def create_notification(user_id, ntype, device_id=None, farm_id=None,
         )
 
     return result
+
+
+def check_threshold_alerts(readings):
+    """Eski API: okuma listesini varsayılan eşiklerle karşılaştırır.
+
+    Her okuma ``sensor_type`` (soil_moisture, temperature, light),
+    ``value`` ve ``owner_id`` (veya ``user_id``) alanlarını içermelidir.
+    Eşik aşılırsa ``type: "warning"`` bildirimi oluşturulur ve mesaj
+    içinde ölçülen değer geçer. Bilinmeyen sensör tipleri yok sayılır.
+
+    Dönüş: oluşturulan bildirim ID'lerinin listesi.
+    """
+    sensor_map = {
+        "soil_moisture": ("soil_low", DEFAULT_THRESHOLDS["soil_low"], "low"),
+        "temperature": ("high_temp", DEFAULT_THRESHOLDS["high_temp"], "high"),
+        "light": ("low_light", DEFAULT_THRESHOLDS["low_light"], "low"),
+    }
+
+    created = []
+    for reading in readings or []:
+        sensor_type = reading.get("sensor_type")
+        if sensor_type not in sensor_map:
+            continue
+        ntype, threshold, direction = sensor_map[sensor_type]
+        value = reading.get("value")
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            continue
+        triggered = value < threshold if direction == "low" else value > threshold
+        if not triggered:
+            continue
+        user_id = reading.get("owner_id") or reading.get("user_id")
+        if user_id is None:
+            continue
+
+        template = ALERT_TYPES[ntype]
+        doc = {
+            "user_id": user_id,
+            "type": "warning",
+            "title": template["title"],
+            "message": f"{template['message']} Ölçülen değer: {value}",
+            "severity": "warning",
+            "read": False,
+            "created_at": datetime.now(UTC).replace(tzinfo=None),
+        }
+        db.notifications.insert_one(doc)
+        created.append(doc)
+    return created
 
 
 def _cooldown_passed(user_id, ntype, device_id):

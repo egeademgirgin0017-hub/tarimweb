@@ -36,20 +36,6 @@ def create_farm():
     if not name:
         return jsonify({"error": "name zorunludur"}), 400
 
-    # Il/ilce secilmisse koordinatlari sehirler koleksiyonundan otomatik doldur
-    if (latitude is None or longitude is None) and city:
-        sehir = next((d for d in db.sehirler.find({}) if _norm_name(d.get("name")) == _norm_name(city)), None)
-        if sehir:
-            if district:
-                for ilce in sehir.get("ilceler", []):
-                    if _norm_name(ilce.get("name")) == _norm_name(district) and ilce.get("latitude") is not None:
-                        latitude = ilce.get("latitude")
-                        longitude = ilce.get("longitude")
-                        break
-            if latitude is None and sehir.get("latitude") is not None:
-                latitude = sehir.get("latitude")
-                longitude = sehir.get("longitude")
-
     farm_doc = {
         "user_id": request.user_id,
         "name": name,
@@ -60,18 +46,77 @@ def create_farm():
         "created_at": datetime.now(UTC).replace(tzinfo=None),
     }
 
-    result = db.farms.insert_one(farm_doc)
+    # Varsa ESP cihazi secildi: il/ilce ve konum bilgileri cihazdan kopyalanir.
+    device_id = data.get("device_id")
+    selected_device = None
+    if device_id:
+        try:
+            dev_oid = ObjectId(device_id)
+        except (InvalidId, TypeError):
+            return jsonify({"error": "Cihaz bulunamadı"}), 404
 
-    return jsonify({"message": "Tarla oluşturuldu", "farm_id": str(result.inserted_id)}), 201
+        device = db.devices.find_one({"_id": dev_oid})
+        if not device:
+            return jsonify({"error": "Cihaz bulunamadı"}), 404
+
+        # Cihaz baska bir kullaniciya bagliysa kullanilamaz
+        if device.get("user_id") and device.get("user_id") != request.user_id:
+            return jsonify({"error": "Bu cihaz başka bir kullanıcıya atanmış"}), 403
+
+        if device.get("farm_id"):
+            return jsonify({"error": "Bu cihaz zaten bir tarlaya bağlı"}), 409
+
+        selected_device = device
+        farm_doc["device_id"] = str(dev_oid)
+        farm_doc["city"] = device.get("city") or city
+        farm_doc["district"] = device.get("district") or district
+        farm_doc["latitude"] = device.get("latitude") or latitude
+        farm_doc["longitude"] = device.get("longitude") or longitude
+
+    # Il/ilce secilmisse koordinatlari sehirler koleksiyonundan otomatik doldur
+    if (farm_doc.get("latitude") is None or farm_doc.get("longitude") is None) and farm_doc.get("city"):
+        # Hizli yol: exact eslesme (indeks dostu tek sorgu)
+        sehir = db.sehirler.find_one({"name": farm_doc["city"]})
+        if sehir is None:
+            # Yedek: Turkce karakter/aksan duyarsiz karsilastirma
+            city_norm = _norm_name(farm_doc["city"])
+            sehir = next(
+                (d for d in db.sehirler.find({}, {"name": 1, "latitude": 1, "longitude": 1, "ilceler": 1})
+                 if _norm_name(d.get("name")) == city_norm),
+                None,
+            )
+        if sehir:
+            if farm_doc.get("district"):
+                for ilce in sehir.get("ilceler", []):
+                    if _norm_name(ilce.get("name")) == _norm_name(farm_doc["district"]) and ilce.get("latitude") is not None:
+                        farm_doc["latitude"] = ilce.get("latitude")
+                        farm_doc["longitude"] = ilce.get("longitude")
+                        break
+            if farm_doc.get("latitude") is None and sehir.get("latitude") is not None:
+                farm_doc["latitude"] = sehir.get("latitude")
+                farm_doc["longitude"] = sehir.get("longitude")
+
+    result = db.farms.insert_one(farm_doc)
+    farm_id_str = str(result.inserted_id)
+
+    # Cihazi tarlaya ve kullaniciya bagla
+    if selected_device is not None:
+        device_updates = {"farm_id": farm_id_str, "user_id": request.user_id}
+        db.devices.update_one({"_id": selected_device["_id"]}, {"$set": device_updates})
+
+    return jsonify({"message": "Tarla oluşturuldu", "farm_id": farm_id_str}), 201
 
 
 @farms_bp.route("", methods=["GET"])
 @user_auth_required
 def list_farms():
-    farms = list(db.farms.find({"user_id": request.user_id}))
+    """Kendi tarlaları + admin'in henüz kimseye atamadığı tarlalar (havuz)."""
+    query = {"$or": [{"user_id": request.user_id}, {"user_id": None}, {"user_id": {"$exists": False}}]}
+    farms = list(db.farms.find(query))
 
     for f in farms:
         f["_id"] = str(f["_id"])
+        f["owned"] = f.get("user_id") == request.user_id
         if isinstance(f.get("created_at"), datetime):
             f["created_at"] = f["created_at"].isoformat() + "Z"
 
@@ -100,39 +145,57 @@ def get_farm(farm_id):
 @farms_bp.route("/<farm_id>", methods=["PATCH"])
 @user_auth_required
 def update_farm(farm_id):
+    """Tarla güncelle (isim verme).
+
+    Admin'in havuza eklediği (kimseye atanmamış) tarlaya isim veren kullanıcı
+    tarlayı sahiplenir. Atanmış tarlayı yalnızca sahibi güncelleyebilir.
+    """
     try:
         oid = ObjectId(farm_id)
     except (InvalidId, TypeError):
         return jsonify({"error": "Tarla bulunamadı"}), 404
 
-    farm = db.farms.find_one({"_id": oid, "user_id": request.user_id})
+    farm = db.farms.find_one({"_id": oid})
     if not farm:
         return jsonify({"error": "Tarla bulunamadı"}), 404
 
     data = request.get_json(silent=True) or {}
-    updates = {}
-    if "name" in data:
-        updates["name"] = str(data["name"]).strip()
-    if "city" in data:
-        updates["city"] = str(data["city"]).strip() or None
-    if "district" in data:
-        updates["district"] = str(data["district"]).strip() or None
-    if "latitude" in data:
-        try:
-            updates["latitude"] = float(data["latitude"])
-        except (TypeError, ValueError):
-            pass
-    if "longitude" in data:
-        try:
-            updates["longitude"] = float(data["longitude"])
-        except (TypeError, ValueError):
-            pass
+
+    if not farm.get("user_id"):
+        # Havuzdaki tarla: isim vererek sahiplenme
+        new_name = str(data.get("name", "")).strip()
+        if not new_name:
+            return jsonify({"error": "Bu tarlaya isim vererek sahiplenebilirsiniz"}), 400
+        updates = {"name": new_name, "user_id": request.user_id}
+    else:
+        # Sahipli tarla: yalnızca sahibi güncelleyebilir
+        if farm.get("user_id") != request.user_id:
+            return jsonify({"error": "Tarla bulunamadı"}), 404
+
+        updates = {}
+        if "name" in data:
+            updates["name"] = str(data["name"]).strip()
+        if "city" in data:
+            updates["city"] = str(data["city"]).strip() or None
+        if "district" in data:
+            updates["district"] = str(data["district"]).strip() or None
+        if "latitude" in data:
+            try:
+                updates["latitude"] = float(data["latitude"])
+            except (TypeError, ValueError):
+                pass
+        if "longitude" in data:
+            try:
+                updates["longitude"] = float(data["longitude"])
+            except (TypeError, ValueError):
+                pass
 
     if updates:
         db.farms.update_one({"_id": oid}, {"$set": updates})
         farm.update(updates)
 
     farm["_id"] = str(farm["_id"])
+    farm["owned"] = farm.get("user_id") == request.user_id
     if isinstance(farm.get("created_at"), datetime):
         farm["created_at"] = farm["created_at"].isoformat() + "Z"
     return jsonify(farm), 200

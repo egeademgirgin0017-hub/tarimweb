@@ -1,0 +1,51 @@
+# Prometheus Yapılandırması
+# TOPRAK Platform için metrik toplama ayarları
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+# Alertmanager yapılandırması
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+          - alertmanager:9093
+
+# Alert kuralları
+rule_files:
+  - "alerts/*.yml"
+
+# Metrik toplama hedefleri
+scrape_configs:
+  # Prometheus kendisi
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # TOPRAK API
+  - job_name: "tarim-api"
+    static_configs:
+      - targets: ["api:8000"]
+    metrics_path: "/metrics"
+    scrape_interval: 10s
+
+  # MongoDB Exporter
+  - job_name: "mongodb"
+    static_configs:
+      - targets: ["mongodb-exporter:9216"]
+
+  # Redis Exporter
+  - job_name: "redis"
+    static_configs:
+      - targets: ["redis-exporter:9121"]
+
+  # Nginx Exporter
+  - job_name: "nginx"
+    static_configs:
+      - targets: ["nginx-exporter:9113"]
+
+  # Node Exporter (sunucu metrikleri)
+  - job_name: "node"
+    static_configs:
+      - targets: ["node-exporter:9100"]
