@@ -1,0 +1,23 @@
+[flake8]
+max-line-length = 120
+# Sadece gercek hatalari (E999 syntax, F811 redefinition, F8xx) zorunlu kil;
+# stil ihlallerini (bosluk, satir uzunlugu, girinti, kullanilmayan import vb.) es geç.
+extend-ignore =
+    # girinti / bosluk / satir sonu stilleri
+    E1,E2,E3,E4,E5,W1,W2,W3,W5,
+    # birden fazla cumle tek satirda, bare except vb.
+    E7,
+    # kullanilmayan import / degisken (temizlik issi, hata degil)
+    F401,F841
+exclude =
+    .git,
+    __pycache__,
+    .venv,
+    venv,
+    logs,
+    generated,
+    node_modules,
+    tarim-mobile,
+    build,
+    dist,
+    .pytest_cache

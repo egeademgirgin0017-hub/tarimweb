@@ -125,24 +125,6 @@ def send_password_reset(to_email, user_name, reset_code):
     return _send_email(to_email, "TOPRAK - Sifre Sifirlama Kodu", html)
 
 
-def send_welcome_email(to_email, user_name):
-    """Hos geldin e-postasi gonderir."""
-    html = EMAIL_HEADER + """
-    <tr>
-        <td style="padding:30px;">
-            <h1 style="color:#8dc63f; font-size:28px; margin:0 0 20px 0;">Hoş Geldin {user_name}! 🌾</h1>
-            <p style="color:#4b5c50; font-size:16px; line-height:1.6; margin:0 0 20px 0;">
-                TOPRAK Akıllı Tarım Platformu'na katıldığın için teşekkürler.
-            </p>
-            <p style="color:#4b5c50; font-size:15px; margin:0;">
-                Artık çiftliğini, tarplarını ve sulama sistemlerini tek yerden yönetebilirsin.
-            </p>
-        </td>
-    </tr>
-    """.format(user_name=user_name) + EMAIL_FOOTER.format(year=datetime.now().year)
-    return _send_email(to_email, "TOPRAK'a Hoş Geldiniz", html)
-
-
 def send_weekly_summary_email(to_email, user_name, farms=None,
                               total_sensor_readings=0, active_alerts=0,
                                                             irrigation_events=0):

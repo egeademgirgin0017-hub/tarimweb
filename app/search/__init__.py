@@ -50,7 +50,7 @@ def global_search():
             "type": "farm",
             "id": str(f["_id"]),
             "name": f.get("name", ""),
-            "subtitle": f', {f.get('city', '')} {f.get('district', '')}',
+            "subtitle": f", {f.get('city', '')} {f.get('district', '')}",
             "status": None,
             "url": "/dashboard",
         })

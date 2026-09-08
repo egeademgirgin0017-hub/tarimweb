@@ -67,7 +67,8 @@ def create_app():
     from app.services.cache import cache
     cache.init_app(app)
 
-    # Initialize monitoring service
+    # Initialize monitoring service
+
     from app.services.monitoring import metrics
     metrics.init_app(app)
 
@@ -176,8 +177,9 @@ def create_app():
 
     # Email şablonu endpoint'leri (/api/email/welcome, /test, /weekly-summary)
     try:
-        from app.email_templates.routes import email_bp
-        app.register_blueprint(email_bp)
+        from app.email_templates.routes import email_bp as _email_bp
+
+        app.register_blueprint(_email_bp)
     except Exception as _exc:  # pragma: no cover - non-critical
         app.logger.warning("email_bp kayitli olamadi: %s", _exc)
 
