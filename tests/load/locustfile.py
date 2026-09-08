@@ -10,7 +10,6 @@ import random
 from locust import HttpUser, task, between, events
 from locust.runners import MasterRunner
 
-
 # Test data
 TEST_USERS = [
     {"email": "loadtest1@test.com", "password": "Test1234!"},

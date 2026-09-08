@@ -21,7 +21,6 @@ from reportlab.lib.enums import TA_CENTER, TA_LEFT
 
 from app.database import db
 
-
 # Renk paleti
 PRIMARY = colors.HexColor("#8dc63f")
 PRIMARY_DARK = colors.HexColor("#6fa82a")

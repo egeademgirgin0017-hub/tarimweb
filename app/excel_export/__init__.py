@@ -9,7 +9,6 @@ from openpyxl.utils import get_column_letter
 
 from app.database import db
 
-
 # Stil tanımları
 HEADER_FONT = Font(bold=True, color="FFFFFF", size=11)
 HEADER_FILL = PatternFill(start_color="8dc63f", end_color="8dc63f", fill_type="solid")
