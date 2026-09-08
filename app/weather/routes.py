@@ -1,11 +1,12 @@
 """Hava durumu API route'ları."""
 
-from flask import Blueprint, request, jsonify, current_app
+from flask import Blueprint, current_app, jsonify, request
+
 from app.core.security import user_auth_required
 from app.services.weather import (
-    get_weather_by_coords,
     get_forecast_by_coords,
     get_irrigation_advice,
+    get_weather_by_coords,
 )
 
 weather_bp = Blueprint("weather", __name__, url_prefix="/api/weather")

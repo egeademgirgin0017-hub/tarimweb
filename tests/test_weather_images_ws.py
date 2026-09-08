@@ -9,7 +9,7 @@ import io
 
 import pytest
 
-from tests.conftest import register_user, login_and_token, auth_headers
+from tests.conftest import auth_headers, login_and_token, register_user
 
 
 class _FakeResponse:
@@ -65,8 +65,9 @@ def test_weather_current_success(client, user_token, monkeypatch):
 
 def test_weather_current_api_error_maps_to_400(client, user_token, monkeypatch):
     client.application.config["WEATHER_API_KEY"] = "test-key"
-    import app.services.weather as wsvc
     import requests as _r
+
+    import app.services.weather as wsvc
 
     def boom(*a, **k):
         raise _r.RequestException("timeout")
@@ -261,8 +262,8 @@ def test_ws_broadcast_sensor_data_reaches_subscribed_user(app, client, user_toke
     sio = _sio_client(app, user_token)
     sio.get_received()
 
-    from app.services.websocket import broadcast_sensor_data
     from app.core.security import decode_token
+    from app.services.websocket import broadcast_sensor_data
 
     with app.app_context():
         user_id = decode_token(user_token)["user_id"]

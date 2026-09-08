@@ -4,7 +4,7 @@ Provides personalized farming recommendations based on data analysis.
 """
 
 import logging
-from datetime import datetime, timedelta, UTC
+from datetime import UTC, datetime, timedelta
 from typing import Optional
 
 logger = logging.getLogger(__name__)

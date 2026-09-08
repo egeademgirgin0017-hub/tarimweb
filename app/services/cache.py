@@ -1,10 +1,10 @@
 """Redis-backed cache service for API response caching."""
 
-import json
 import hashlib
+import json
 import logging
 from functools import wraps
-from typing import Any, Optional, Callable
+from typing import Any, Callable, Optional
 
 logger = logging.getLogger(__name__)
 

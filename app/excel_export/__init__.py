@@ -1,10 +1,10 @@
 """Excel Export modulu."""
 
-from io import BytesIO
 from datetime import UTC, datetime, timedelta
+from io import BytesIO
 
 from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 from app.database import db

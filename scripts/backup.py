@@ -3,7 +3,10 @@ MongoDB Backup Sistemi
 Kullanim: python scripts/backup.py [--list|--restore|--file FILE]
 """
 
-import os, sys, shutil, subprocess
+import os
+import shutil
+import subprocess
+import sys
 from datetime import datetime
 from pathlib import Path
 

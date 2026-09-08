@@ -4,8 +4,9 @@ TOPRAK - Sensor Schemas
 Request/Response validation for sensor endpoints
 """
 
-from marshmallow import Schema, fields, validate, validates, ValidationError
 from datetime import datetime
+
+from marshmallow import Schema, ValidationError, fields, validate, validates
 
 
 class SensorDataSchema(Schema):

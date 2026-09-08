@@ -5,8 +5,9 @@ Uses simple statistical models (no heavy dependencies like TensorFlow).
 
 import math
 import statistics
-from datetime import datetime, timedelta, UTC
 from collections import defaultdict
+from datetime import UTC, datetime, timedelta
+
 from app.database import db
 
 

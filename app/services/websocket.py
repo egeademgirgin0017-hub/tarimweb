@@ -3,10 +3,11 @@ WebSocket Manager - Real-time sensor data streaming, notifications, and live upd
 """
 
 import json
-import time
 import threading
+import time
 from collections import defaultdict
-from datetime import datetime, UTC
+from datetime import UTC, datetime
+
 from flask_socketio import SocketIO, emit, join_room, leave_room
 
 socketio = SocketIO()
@@ -46,9 +47,10 @@ def handle_connect():
     Gecerli token ile baglanan kullanici otomatik olarak
     user_{user_id} odasina katilir.
     """
+    from flask import request as flask_request
+
     from app.core.auth import verify_token
     from app.services.websocket import ws_stats
-    from flask import request as flask_request
 
     token = flask_request.args.get("token")
     payload = verify_token(token) if token else None

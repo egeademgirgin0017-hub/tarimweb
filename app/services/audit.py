@@ -3,10 +3,12 @@ Audit Logging - Kullanıcı aktivite takibi
 """
 
 from datetime import datetime
-from typing import Optional, Any
 from functools import wraps
-from flask import request, g
+from typing import Any, Optional
+
 from bson import ObjectId
+from flask import g, request
+
 from app.database import db
 
 

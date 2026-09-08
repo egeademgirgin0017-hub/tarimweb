@@ -1,7 +1,8 @@
 """OpenWeatherMap API entegrasyonu - Hava durumu verileri ve sulama önerileri."""
 
-import requests
 from datetime import datetime
+
+import requests
 from flask import current_app
 
 

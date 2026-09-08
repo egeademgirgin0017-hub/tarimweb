@@ -2,11 +2,13 @@
 
 import secrets
 from datetime import UTC, datetime, timedelta
-from flask import Blueprint, request, jsonify
+
 from bson import ObjectId
 from bson.errors import InvalidId
-from app.database import db
+from flask import Blueprint, jsonify, request
+
 from app.core.security import user_auth_required
+from app.database import db
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
 

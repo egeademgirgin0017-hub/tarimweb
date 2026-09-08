@@ -3,9 +3,9 @@
 Database optimization script.
 Creates indexes, analyzes queries, and provides optimization recommendations.
 """
-import sys
-import os
 import logging
+import os
+import sys
 from datetime import datetime, timedelta
 
 # Add project root to path
@@ -68,8 +68,9 @@ def find_slow_queries():
 
 def cleanup_expired_data():
     """Clean up expired data."""
-    from app.database import db
     from datetime import UTC
+
+    from app.database import db
 
     logger.info = "Suresi dolmus veriler temizleniyor..."
 

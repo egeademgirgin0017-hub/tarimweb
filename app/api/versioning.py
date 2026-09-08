@@ -3,7 +3,8 @@ API Versioning - v1 ve v2 desteği
 """
 
 from functools import wraps
-from flask import request, jsonify, current_app
+
+from flask import current_app, jsonify, request
 
 
 class APIVersion:

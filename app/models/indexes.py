@@ -159,8 +159,9 @@ def init_db_indexes():
     It creates all defined indexes if they don't already exist.
     Idempotent: safe to call multiple times.
     """
-    from app.database import db
     import logging
+
+    from app.database import db
 
     logger = logging.getLogger(__name__)
     created_count = 0

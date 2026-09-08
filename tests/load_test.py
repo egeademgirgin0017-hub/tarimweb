@@ -3,9 +3,10 @@ Load testing script using Locust
 Run with: locust -f tests/load_test.py --host=http://localhost:8000
 """
 
-from locust import HttpUser, task, between
 import json
 import random
+
+from locust import HttpUser, between, task
 
 
 class TarimPlatformUser(HttpUser):

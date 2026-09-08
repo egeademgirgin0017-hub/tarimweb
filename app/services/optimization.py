@@ -2,7 +2,8 @@
 
 import logging
 from functools import wraps
-from typing import Optional, List, Any
+from typing import Any, List, Optional
+
 from bson import ObjectId
 
 logger = logging.getLogger(__name__)
@@ -161,6 +162,7 @@ def timed_query(collection_name: str, operation: str):
         @wraps(f)
         def wrapper(*args, **kwargs):
             import time
+
             from app.services.monitoring import metrics
 
             start = time.time()

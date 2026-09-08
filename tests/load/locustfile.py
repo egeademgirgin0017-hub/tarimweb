@@ -7,7 +7,8 @@ Web UI: http://localhost:8089
 
 import json
 import random
-from locust import HttpUser, task, between, events
+
+from locust import HttpUser, between, events, task
 from locust.runners import MasterRunner
 
 # Test data

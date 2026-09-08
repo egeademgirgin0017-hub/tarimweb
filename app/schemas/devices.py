@@ -4,7 +4,7 @@ TOPRAK - Device Schemas
 Request/Response validation for device endpoints
 """
 
-from marshmallow import Schema, fields, validate, validates, ValidationError
+from marshmallow import Schema, ValidationError, fields, validate, validates
 
 
 class DeviceCreateSchema(Schema):

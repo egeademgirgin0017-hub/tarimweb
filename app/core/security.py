@@ -1,7 +1,9 @@
 from functools import wraps
-from flask import request, jsonify, current_app
+
 import jwt
 from bson import ObjectId
+from flask import current_app, jsonify, request
+
 from app.database import db
 
 

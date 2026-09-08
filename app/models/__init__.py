@@ -1,6 +1,7 @@
 """MongoDB indexes and collection schemas."""
 
 import logging
+
 from app.database import db
 
 logger = logging.getLogger(__name__)

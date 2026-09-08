@@ -1,8 +1,8 @@
 """ML-based crop yield prediction and disease detection."""
 
 import logging
-from typing import Optional
 from datetime import datetime, timedelta
+from typing import Optional
 
 logger = logging.getLogger(__name__)
 

@@ -190,6 +190,7 @@ def test_excel_requires_auth(client):
 def test_export_json_sensors(client):
     token, user = _make_user(client)
     from datetime import UTC, datetime
+
     from app.database import db
 
     db.sensor_readings.insert_one(

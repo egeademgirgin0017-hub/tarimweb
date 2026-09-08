@@ -3,12 +3,14 @@ TOPRAK - Reports Routes (Optimized)
 Rapor oluşturma endpoint'leri.
 """
 
-from flask import Blueprint, request, jsonify, g, Response
+from datetime import UTC, datetime, timedelta
+
 from bson import ObjectId
-from datetime import datetime, timedelta, UTC
-from app.database import db
-from app.core.auth import token_required
+from flask import Blueprint, Response, g, jsonify, request
+
 from app import limiter
+from app.core.auth import token_required
+from app.database import db
 
 reports_bp = Blueprint("reports", __name__, url_prefix="/api/reports")
 
@@ -18,18 +20,19 @@ def _user_farms(user_id):
 
 
 def _build_pdf(title, rows, headers):
+    from io import BytesIO
+
+    from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet
     from reportlab.lib.units import mm
     from reportlab.platypus import (
+        Paragraph,
         SimpleDocTemplate,
+        Spacer,
         Table,
         TableStyle,
-        Paragraph,
-        Spacer,
     )
-    from reportlab.lib.styles import getSampleStyleSheet
-    from reportlab.lib import colors
-    from io import BytesIO
 
     buf = BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, rightMargin=15, leftMargin=15, topMargin=15, bottomMargin=15)

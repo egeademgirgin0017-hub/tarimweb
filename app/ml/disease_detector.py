@@ -4,8 +4,8 @@ Detects plant diseases based on sensor data patterns and image analysis.
 """
 
 import logging
+from datetime import UTC, datetime
 from typing import Optional
-from datetime import datetime, UTC
 
 logger = logging.getLogger(__name__)
 

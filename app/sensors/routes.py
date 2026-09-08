@@ -1,10 +1,12 @@
-from flask import Blueprint, request, jsonify, current_app
+import random
 from datetime import UTC, datetime, timedelta
+
 from bson import ObjectId
 from bson.errors import InvalidId
-import random
-from app.database import db
+from flask import Blueprint, current_app, jsonify, request
+
 from app.core.security import device_auth_required, user_auth_required
+from app.database import db
 
 sensors_bp = Blueprint("sensors", __name__, url_prefix="/api/sensors")
 

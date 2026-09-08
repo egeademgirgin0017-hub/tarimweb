@@ -1,8 +1,9 @@
 """Admin paneli cihaz yönetimi testleri."""
 
+from datetime import UTC, datetime
+
 import pytest
 from bson import ObjectId
-from datetime import UTC, datetime
 
 from app import create_app
 from app.database import db

@@ -3,14 +3,16 @@ TOPRAK - Users Routes (Optimized)
 Kullanıcı yönetimi endpoint'leri.
 """
 
-from flask import Blueprint, request, jsonify, g
+from datetime import UTC, datetime
+
 from bson import ObjectId
-from datetime import datetime, UTC
+from flask import Blueprint, g, jsonify, request
 from werkzeug.security import generate_password_hash
-from app.database import db
-from app.core.auth import token_required
-from app.schemas.validation import register_schema
+
 from app import limiter
+from app.core.auth import token_required
+from app.database import db
+from app.schemas.validation import register_schema
 
 users_bp = Blueprint("users", __name__, url_prefix="/api/users")
 

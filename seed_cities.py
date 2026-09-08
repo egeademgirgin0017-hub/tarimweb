@@ -12,7 +12,6 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from app.database import db
 
-
 BASE = Path(__file__).parent / "data" / "sehirler"
 IL_RE = re.compile(r"^([0-9.]+)\s+enlem\s+([0-9.]+)\s+boylam", re.IGNORECASE)
 

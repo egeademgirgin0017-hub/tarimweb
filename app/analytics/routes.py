@@ -1,8 +1,9 @@
-from flask import Blueprint, request, jsonify, g
+from flask import Blueprint, g, jsonify, request
+
+from app import limiter
 from app.core.auth import token_required
 from app.services.analytics import AnalyticsService
 from app.services.audit import AuditLogger
-from app import limiter
 
 analytics_bp = Blueprint("analytics", __name__, url_prefix="/api/analytics")
 

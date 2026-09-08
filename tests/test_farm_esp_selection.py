@@ -8,8 +8,9 @@ Akış:
 4. Tarla, cihazın il/ilçe/konum bilgilerini alır, cihaz tarlaya ve kullanıcıya bağlanır
 """
 
-from tests.conftest import register_user, login_and_token, auth_headers
 from bson import ObjectId
+
+from tests.conftest import auth_headers, login_and_token, register_user
 
 ADMIN_EMAIL = "admin@test.com"
 ADMIN_PASSWORD = "admin1234"

@@ -3,8 +3,8 @@ API Request/Response şemaları - OpenAPI dokümantasyonu için tip tanımları.
 """
 
 from dataclasses import dataclass, field
-from typing import Optional, List, Any
 from datetime import datetime
+from typing import Any, List, Optional
 
 
 def coerce_float(data: dict, key: str, default: Optional[float] = None) -> Optional[float]:

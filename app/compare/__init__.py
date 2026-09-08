@@ -1,8 +1,10 @@
 """Iki cihazin sensor verilerini karsilastiran modul."""
 
-from flask import Blueprint, request, jsonify
 from datetime import UTC, datetime, timedelta
+
 from bson import ObjectId
+from flask import Blueprint, jsonify, request
+
 from app.core.security import user_auth_required
 from app.database import db
 

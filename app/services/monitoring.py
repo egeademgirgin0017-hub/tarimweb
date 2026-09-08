@@ -1,7 +1,7 @@
 """Prometheus metrics and health monitoring."""
 
-import time
 import logging
+import time
 from functools import wraps
 from typing import Callable
 
@@ -29,12 +29,12 @@ class MetricsService:
         """
         try:
             from prometheus_client import (
-                Counter,
-                Histogram,
-                Gauge,
-                generate_latest,
                 CONTENT_TYPE_LATEST,
                 CollectorRegistry,
+                Counter,
+                Gauge,
+                Histogram,
+                generate_latest,
             )
 
             self._registry = CollectorRegistry()

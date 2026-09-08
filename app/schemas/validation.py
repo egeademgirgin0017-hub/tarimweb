@@ -2,7 +2,7 @@
 Request Validation Schemas - Marshmallow ile input validation.
 """
 
-from marshmallow import Schema, fields, validate, ValidationError, validates
+from marshmallow import Schema, ValidationError, fields, validate, validates
 
 
 class LoginSchema(Schema):

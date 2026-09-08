@@ -1,11 +1,13 @@
-from flask import Blueprint, request, jsonify, current_app, make_response
-from werkzeug.security import check_password_hash, generate_password_hash
-from datetime import UTC, datetime, timedelta
-import jwt
 import secrets
+from datetime import UTC, datetime, timedelta
+
+import jwt
 from bson import ObjectId
-from app.database import db
+from flask import Blueprint, current_app, jsonify, make_response, request
+from werkzeug.security import check_password_hash, generate_password_hash
+
 from app import limiter
+from app.database import db
 from app.services.notifications import send_email_notification
 
 auth_bp = Blueprint("authentication", __name__, url_prefix="/api/authentication")
@@ -208,6 +210,7 @@ def logout():
 def me():
     """Giriş yapan kullanıcının bilgilerini döndürür."""
     from flask import g
+
     from app.core.auth import get_current_user
 
     user = get_current_user()

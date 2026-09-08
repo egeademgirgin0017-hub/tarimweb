@@ -1,6 +1,7 @@
-from flask import Blueprint, request, jsonify, g
-from app.services.push_service import PushService
+from flask import Blueprint, g, jsonify, request
+
 from app.core.auth import token_required
+from app.services.push_service import PushService
 
 notifications_bp = Blueprint("notifications", __name__, url_prefix="/api/notifications")
 

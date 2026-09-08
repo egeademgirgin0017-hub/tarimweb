@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
-import requests, json, time, random
+import json
+import random
+import time
 from datetime import datetime
+
+import requests
 
 BASE_URL = "http://localhost:5000"
 TEST_USER = {

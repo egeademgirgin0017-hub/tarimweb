@@ -4,8 +4,8 @@ Notification Intelligence - Smart notification delivery with rate limiting and p
 
 import logging
 from datetime import datetime, timedelta
-from typing import Optional
 from enum import Enum
+from typing import Optional
 
 from app.database import db
 

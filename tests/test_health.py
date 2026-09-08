@@ -3,6 +3,7 @@ Tests for health check and monitoring endpoints.
 """
 
 import pytest
+
 from app import create_app
 
 

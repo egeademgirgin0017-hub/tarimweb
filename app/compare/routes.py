@@ -3,12 +3,14 @@ TOPRAK - Compare Routes (Optimized)
 Karşılaştırma endpoint'leri.
 """
 
-from flask import Blueprint, request, jsonify, g
+from datetime import UTC, datetime, timedelta
+
 from bson import ObjectId
-from datetime import datetime, timedelta, UTC
-from app.database import db
-from app.core.auth import token_required
+from flask import Blueprint, g, jsonify, request
+
 from app import limiter
+from app.core.auth import token_required
+from app.database import db
 
 compare_bp = Blueprint("compare", __name__, url_prefix="/api/compare")
 

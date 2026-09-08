@@ -1,5 +1,6 @@
-import serial
 import time
+
+import serial
 
 ser = serial.Serial("COM5", 115200, timeout=1)
 print("ESP32 serial monitor basladi (60 saniye)...")

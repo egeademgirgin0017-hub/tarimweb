@@ -1,10 +1,10 @@
 """Harita (/api/map) uçlarının testleri."""
 
 from tests.conftest import (
-    register_user,
-    login_and_token,
     auth_headers,
+    login_and_token,
     register_device_and_token,
+    register_user,
 )
 
 

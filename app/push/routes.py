@@ -3,12 +3,14 @@ TOPRAK - Push Notification Routes (Optimized)
 Push notification abonelik ve gönderme endpoint'leri.
 """
 
-from flask import Blueprint, request, jsonify, g, current_app
+from datetime import UTC, datetime
+
 from bson import ObjectId
-from datetime import datetime, UTC
-from app.database import db
-from app.core.auth import token_required
+from flask import Blueprint, current_app, g, jsonify, request
+
 from app import limiter
+from app.core.auth import token_required
+from app.database import db
 
 push_bp = Blueprint("push", __name__, url_prefix="/api/push")
 
@@ -116,7 +118,7 @@ def send_push():
     sent_count = 0
     for sub in subscriptions:
         try:
-            from pywebpush import webpush, WebPushException
+            from pywebpush import WebPushException, webpush
 
             webpush(
                 subscription_info={

@@ -1,6 +1,8 @@
 """TOPRAK PWA ikonlarını üretir (saf Python, PIL gerektirmez)."""
 
-import struct, zlib, os
+import os
+import struct
+import zlib
 
 
 def make_png(path, size):

@@ -2,11 +2,11 @@
 API Analytics - Track API usage patterns, latency, and error rates.
 """
 
-import time
 import logging
+import time
+from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import Optional
-from collections import defaultdict
 
 from app.database import db
 
