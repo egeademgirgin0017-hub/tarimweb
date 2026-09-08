@@ -1,7 +1,7 @@
 """ML-based crop yield prediction and disease detection."""
 
-import logging
 from datetime import datetime, timedelta
+import logging
 from typing import Optional
 
 logger = logging.getLogger(__name__)

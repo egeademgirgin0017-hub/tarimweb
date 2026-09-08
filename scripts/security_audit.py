@@ -5,9 +5,9 @@ Güvenlik açıklarını tarar ve raporlar.
 Kullanım: python scripts/security_audit.py
 """
 import os
+from pathlib import Path
 import re
 import sys
-from pathlib import Path
 
 
 class SecurityAuditor:

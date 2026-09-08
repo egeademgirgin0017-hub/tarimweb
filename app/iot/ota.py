@@ -2,9 +2,9 @@
 OTA (Over-The-Air) Manager - Firmware updates for IoT devices.
 """
 
+from datetime import datetime
 import hashlib
 import logging
-from datetime import datetime
 from typing import Optional
 
 from bson import ObjectId

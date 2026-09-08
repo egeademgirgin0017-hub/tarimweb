@@ -10,14 +10,14 @@ Kullanım:  python scripts/publish_link.py
 """
 
 import os
+from pathlib import Path
 import subprocess
 import sys
 import time
 import webbrowser
-from pathlib import Path
 
-import requests
 from dotenv import load_dotenv
+import requests
 
 # scripts/setup/publish_link.py -> proje kokune ulasmak icin 3 ust dizin
 BASE_DIR = Path(__file__).resolve().parent.parent.parent

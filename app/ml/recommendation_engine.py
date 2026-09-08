@@ -3,8 +3,8 @@ TOPRAK Platform - Smart Recommendation Engine
 Provides personalized farming recommendations based on data analysis.
 """
 
-import logging
 from datetime import UTC, datetime, timedelta
+import logging
 from typing import Optional
 
 logger = logging.getLogger(__name__)

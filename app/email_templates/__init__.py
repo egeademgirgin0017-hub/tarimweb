@@ -1,11 +1,11 @@
 """E-posta bildirim sablonlari ve gonderimi."""
 
-import logging
-import os
-import smtplib
 from datetime import UTC, datetime, timedelta
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+import logging
+import os
+import smtplib
 
 from app.database import db
 

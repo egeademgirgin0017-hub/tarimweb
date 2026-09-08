@@ -1,7 +1,7 @@
 """Database query optimization utilities."""
 
-import logging
 from functools import wraps
+import logging
 from typing import Any, List, Optional
 
 from bson import ObjectId

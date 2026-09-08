@@ -2,8 +2,8 @@
 Heartbeat Monitor - Track device health and detect failures.
 """
 
-import logging
 from datetime import datetime, timedelta
+import logging
 from typing import Optional
 
 from app.database import db

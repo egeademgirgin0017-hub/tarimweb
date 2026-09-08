@@ -3,8 +3,8 @@ TOPRAK Platform - Crop Yield Prediction
 Predicts crop yields based on historical data, weather, and soil conditions.
 """
 
-import logging
 from datetime import UTC, datetime, timedelta
+import logging
 from typing import Optional
 
 logger = logging.getLogger(__name__)

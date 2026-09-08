@@ -5,9 +5,9 @@ Token doğrulama ve kullanıcı yetkilendirme.
 
 from functools import wraps
 
-import jwt
 from bson import ObjectId
 from flask import current_app, g, jsonify, request
+import jwt
 
 from app.database import db
 

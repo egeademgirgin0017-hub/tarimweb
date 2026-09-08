@@ -2,8 +2,8 @@
 
 from datetime import datetime
 
-import requests
 from flask import current_app
+import requests
 
 
 def get_weather_by_coords(lat, lon):

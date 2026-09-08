@@ -1,17 +1,19 @@
 import os
+
 from flask import (
     Flask,
-    render_template,
-    send_from_directory,
-    redirect,
-    request,
     jsonify,
+    redirect,
+    render_template,
+    request,
+    send_from_directory,
 )
 from flask_cors import CORS
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.middleware.proxy_fix import ProxyFix
+
 from app.core.config import Config
 
 limiter = Limiter(
@@ -129,31 +131,31 @@ def create_app():
         return response
 
     # Blueprint importları
-    from app.users.routes import users_bp
-    from app.authentication.routes import auth_bp
-    from app.devices.routes import devices_bp
-    from app.sensors.routes import sensors_bp
-    from app.farms.routes import farms_bp
-    from app.crops.routes import crops_bp
-    from app.irrigation.routes import irrigation_bp
-    from app.fields import fields_bp
-    from app.analytics import analytics_bp
-    from app.notifications import notifications_bp
-    from app.images import images_bp
-    from app.weather import weather_bp
-    from app.export import export_bp
     from app.admin import admin_bp
-    from app.reports.routes import reports_bp
-    from app.push import push_bp
-    from app.excel_export.routes import excel_export_bp
-    from app.email_templates.routes import email_bp
-    from app.search import search_bp
-    from app.compare import compare_bp
-    from app.map import map_bp
-    from app.iot.routes import iot_bp
+    from app.analytics import analytics_bp
     from app.api.routes import api_bp
+    from app.authentication.routes import auth_bp
     from app.automation.routes import automation_bp
+    from app.compare import compare_bp
+    from app.crops.routes import crops_bp
+    from app.devices.routes import devices_bp
+    from app.email_templates.routes import email_bp
+    from app.excel_export.routes import excel_export_bp
+    from app.export import export_bp
+    from app.farms.routes import farms_bp
+    from app.fields import fields_bp
+    from app.images import images_bp
+    from app.iot.routes import iot_bp
+    from app.irrigation.routes import irrigation_bp
+    from app.map import map_bp
     from app.monitoring.routes import monitoring_bp
+    from app.notifications import notifications_bp
+    from app.push import push_bp
+    from app.reports.routes import reports_bp
+    from app.search import search_bp
+    from app.sensors.routes import sensors_bp
+    from app.users.routes import users_bp
+    from app.weather import weather_bp
 
     app.register_blueprint(monitoring_bp)
     app.register_blueprint(users_bp)
@@ -200,8 +202,8 @@ def create_app():
     # create_app() testlerde her test icin çağrıldığından, 50+ create_index
     # cagrisini her seferinde yeniden yapmak test suite'ini cok yavaslatir.
     try:
-        from app.models import init_db_indexes
         from app.database import db_instance as _db_inst
+        from app.models import init_db_indexes
 
         _db_name = getattr(_db_inst, "db", None)
         _db_name = getattr(_db_name, "name", None) or Config.MONGO_DB_NAME
@@ -230,8 +232,9 @@ def create_app():
     def health_detailed():
         """Detaylı sağlık durumu."""
         import time
-        from app.services.monitoring import HealthChecker
+
         from app.services.cache import cache
+        from app.services.monitoring import HealthChecker
 
         detailed = HealthChecker.full_check()
 
@@ -248,8 +251,8 @@ def create_app():
     @limiter.exempt
     def health():
         """Basit sağlık durumu."""
-        from app.services.monitoring import HealthChecker
         from app.database import db_instance
+        from app.services.monitoring import HealthChecker
         from app.services.websocket import socketio as _socketio
 
         try:

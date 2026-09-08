@@ -2,8 +2,8 @@
 Analytics Intelligence - Smart insights and recommendations for farming.
 """
 
-import logging
 from datetime import datetime, timedelta
+import logging
 from typing import Optional
 
 from app.database import db

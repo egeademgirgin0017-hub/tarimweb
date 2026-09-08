@@ -3,10 +3,10 @@ ML Service - Crop yield prediction, disease detection, and irrigation optimizati
 Uses simple statistical models (no heavy dependencies like TensorFlow).
 """
 
-import math
-import statistics
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
+import math
+import statistics
 
 from app.database import db
 

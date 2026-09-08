@@ -3,8 +3,8 @@ TOPRAK Platform - Plant Disease Detection
 Detects plant diseases based on sensor data patterns and image analysis.
 """
 
-import logging
 from datetime import UTC, datetime
+import logging
 from typing import Optional
 
 logger = logging.getLogger(__name__)

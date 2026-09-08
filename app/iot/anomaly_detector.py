@@ -2,9 +2,9 @@
 Anomaly Detector - Detect unusual patterns in sensor data and device behavior.
 """
 
+from datetime import datetime, timedelta
 import logging
 import statistics
-from datetime import datetime, timedelta
 from typing import Optional
 
 from app.database import db

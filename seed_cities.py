@@ -5,9 +5,9 @@ data/sehirler/<il>/<ilce>.txt dosyalarından koordinatları okur ve MongoDB’ye
 
 import io
 import os
+from pathlib import Path
 import re
 import sys
-from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from app.database import db

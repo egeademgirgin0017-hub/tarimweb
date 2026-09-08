@@ -1,5 +1,5 @@
-import random
 from datetime import UTC, datetime, timedelta
+import random
 
 from bson import ObjectId
 from bson.errors import InvalidId

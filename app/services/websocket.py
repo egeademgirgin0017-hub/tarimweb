@@ -2,11 +2,11 @@
 WebSocket Manager - Real-time sensor data streaming, notifications, and live updates.
 """
 
+from collections import defaultdict
+from datetime import UTC, datetime
 import json
 import threading
 import time
-from collections import defaultdict
-from datetime import UTC, datetime
 
 from flask_socketio import SocketIO, emit, join_room, leave_room
 

@@ -2,9 +2,9 @@
 Notification Intelligence - Smart notification delivery with rate limiting and prioritization.
 """
 
-import logging
 from datetime import datetime, timedelta
 from enum import Enum
+import logging
 from typing import Optional
 
 from app.database import db
