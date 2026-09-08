@@ -1,6 +1,7 @@
 """
 Gunicorn configuration for production
 """
+
 import os
 
 # Server socket
@@ -45,6 +46,7 @@ secure_scheme_headers = {
 limit_request_line = 8190
 limit_request_fields = 100
 limit_request_field_size = 8190
+
 
 # Server hooks
 def on_starting(server):
