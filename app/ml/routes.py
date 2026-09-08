@@ -123,9 +123,9 @@ def ml_health():
             success=True,
             data={
                 "anomaly_detector": {
-                    "tracked_devices": len(anomaly_detector.history),
-                    "window_size": anomaly_detector.window_size,
-                    "threshold_std": anomaly_detector.threshold_std,
+                    "tracked_devices": len(AnomalyDetector.history),
+                    "window_size": AnomalyDetector.window_size,
+                    "threshold_std": AnomalyDetector.threshold_std,
                 },
                 "supported_crops": list(CropPredictor.CROP_PROFILES.keys()),
             },
