@@ -43,7 +43,7 @@ class AnalyticsService:
         results = list(db.audit_logs.aggregate(pipeline))
 
         # Günlük toplam
-        daily_totals = {}
+        daily_totals: dict[str, int] = {}
         for r in results:
             date = r["_id"]["date"]
             daily_totals[date] = daily_totals.get(date, 0) + r["count"]
@@ -199,7 +199,7 @@ class AnalyticsService:
             {"$sort": {"_id": 1}},
         ]
 
-        return list(db[collection].aggregate(pipeline))
+        return list(db[collection].aggregate(pipeline))  # type: ignore[index]
 
     @staticmethod
     def generate_report(user_id: str, report_type: str = "summary") -> dict:

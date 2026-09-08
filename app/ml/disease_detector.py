@@ -89,7 +89,7 @@ class DiseaseDetector:
         detected_risks = []
 
         for disease_id, pattern in cls.DISEASE_PATTERNS.items():
-            risk_score = cls._calculate_risk_score(sensor_data, pattern["conditions"])
+            risk_score = cls._calculate_risk_score(sensor_data, pattern["conditions"])  # type: ignore[arg-type]
 
             if risk_score > 0.5:
                 detected_risks.append(
@@ -104,7 +104,7 @@ class DiseaseDetector:
                 )
 
         # Sort by risk score
-        detected_risks.sort(key=lambda x: x["risk_score"], reverse=True)
+        detected_risks.sort(key=lambda x: x["risk_score"], reverse=True)  # type: ignore[arg-type,return-value]
 
         return {
             "timestamp": datetime.now(UTC).isoformat(),

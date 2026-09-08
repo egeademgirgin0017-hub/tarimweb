@@ -103,7 +103,7 @@ class QueryOptimizer:
         if fields is None:
             fields = ["name", "description"]
 
-        query = {"$text": {"$search": search_term}}
+        query: dict[str, Any] = {"$text": {"$search": search_term}}
         if user_id:
             query["user_id"] = user_id
 

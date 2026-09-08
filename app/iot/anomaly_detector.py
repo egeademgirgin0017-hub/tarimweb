@@ -40,7 +40,7 @@ class AnomalyDetector:
         # Check absolute thresholds
         threshold = cls.THRESHOLDS.get(sensor_type)
         if threshold:
-            if value < threshold["min"] or value > threshold["max"]:
+            if value < threshold["min"] or value > threshold["max"]:  # type: ignore[operator]
                 result["anomaly"] = True
                 result["severity"] = "critical"
                 result["reason"] = (
@@ -128,8 +128,8 @@ class AnomalyDetector:
             db.anomalies.find({"device_id": device_id, "timestamp": {"$gte": cutoff}}).sort("timestamp", -1)
         )
 
-        by_severity = {}
-        by_sensor = {}
+        by_severity: dict[str, int] = {}
+        by_sensor: dict[str, int] = {}
         for a in anomalies:
             sev = a.get("severity", "unknown")
             by_severity[sev] = by_severity.get(sev, 0) + 1

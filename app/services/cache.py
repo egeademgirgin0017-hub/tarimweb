@@ -73,7 +73,7 @@ class CacheService:
     def _make_key(self, prefix: str, *args, **kwargs) -> str:
         """Generate cache key from arguments."""
         raw = f"{prefix}:{json.dumps(args, sort_keys=True, default=str)}:{json.dumps(kwargs, sort_keys=True, default=str)}"
-        return f"tarimplatform:{hashlib.md5(raw.encode()).hexdigest()}"
+        return f"tarimplatform:{hashlib.md5(raw.encode(), usedforsecurity=False).hexdigest()}"
 
     def get(self, key: str) -> Optional[Any]:
         """Get value from cache."""

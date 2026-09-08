@@ -10,9 +10,9 @@ from datetime import datetime, UTC
 from flask_socketio import SocketIO, emit, join_room, leave_room
 
 socketio = SocketIO()
-_user_sessions = defaultdict(set)
-_room_subscribers = defaultdict(set)
-_sensor_last_reading = {}
+_user_sessions: dict[str, set[str]] = defaultdict(set)
+_room_subscribers: dict[str, set[str]] = defaultdict(set)
+_sensor_last_reading: dict[str, dict] = {}
 
 
 def init_socketio(app):

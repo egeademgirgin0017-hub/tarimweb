@@ -3,7 +3,7 @@ Audit Logging - Kullanıcı aktivite takibi
 """
 
 from datetime import datetime
-from typing import Optional
+from typing import Optional, Any
 from functools import wraps
 from flask import request, g
 from bson import ObjectId
@@ -56,7 +56,7 @@ class AuditLogger:
         end_date: Optional[datetime] = None,
     ) -> list:
         """Kullanıcı denetim kayıtlarını getir"""
-        query = {"user_id": ObjectId(user_id)}
+        query: dict[str, Any] = {"user_id": ObjectId(user_id)}
 
         if action:
             query["action"] = action

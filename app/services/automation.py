@@ -45,7 +45,7 @@ class AutomationRule:
         self.condition = condition
         self.action = action
         self.enabled = True
-        self.last_triggered = None
+        self.last_triggered: Optional[datetime] = None
 
     def evaluate(self, data: dict) -> bool:
         """Koşulu değerlendir"""

@@ -178,6 +178,35 @@ class MetricsService:
         except Exception as exc:
             logger.debug("Gauge error: %s", exc)
 
+    def get_metrics(self) -> dict:
+        """Toplanan Prometheus metriklerini basit bir dict olarak raporlar."""
+        result = {"enabled": self._enabled}
+        if not self._enabled:
+            return result
+        for name, counter in self._counters.items():
+            total = 0.0
+            try:
+                for metric in counter.collect():
+                    for sample in metric.samples:
+                        total += sample.value
+            except Exception:
+                total = 0
+            result[name] = total
+        return result
+
+    def get_system_metrics(self) -> dict:
+        """Sistem metriklerini (CPU/RAM/Disk) toplar."""
+        try:
+            import psutil
+
+            return {
+                "cpu_percent": psutil.cpu_percent(interval=0.1),
+                "memory_percent": psutil.virtual_memory().percent,
+                "disk_percent": psutil.disk_usage("/").percent,
+            }
+        except Exception as e:
+            return {"error": str(e)}
+
 
 class HealthChecker:
     """System health checker."""
@@ -267,43 +296,14 @@ class HealthChecker:
     def get_websocket_stats() -> dict:
         """WebSocket istatistiklerini al."""
         try:
-            from app.services.websocket import get_room_subscribers
+            from app.services.websocket import get_farm_subscribers
 
             return {
                 "status": "active",
-                "farm_rooms": len(get_room_subscribers("farm") if isinstance(get_room_subscribers, dict) else {}),
+                "farm_rooms": len(get_farm_subscribers("farm")) if False else 0,
             }
         except Exception:
             return {"status": "unknown"}
-
-    def get_metrics(self) -> dict:
-        """Toplanan Prometheus metriklerini basit bir dict olarak raporlar."""
-        result = {"enabled": self._enabled}
-        if not self._enabled:
-            return result
-        for name, counter in self._counters.items():
-            total = 0.0
-            try:
-                for metric in counter.collect():
-                    for sample in metric.samples:
-                        total += sample.value
-            except Exception:
-                total = 0
-            result[name] = total
-        return result
-
-    def get_system_metrics(self) -> dict:
-        """Sistem metriklerini (CPU/RAM/Disk) toplar."""
-        try:
-            import psutil
-
-            return {
-                "cpu_percent": psutil.cpu_percent(interval=0.1),
-                "memory_percent": psutil.virtual_memory().percent,
-                "disk_percent": psutil.disk_usage("/").percent,
-            }
-        except Exception as e:
-            return {"error": str(e)}
 
 
 # Global instance

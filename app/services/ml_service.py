@@ -288,7 +288,7 @@ class DiseaseRiskAnalyzer:
 
         # Genel risk skoru
         risk_score = (
-            sum({"düşük": 1, "orta": 2, "yüksek": 3}[r["risk_level"]] for r in risks) / max(len(risks) * 3, 1) * 100
+            sum({"düşük": 1, "orta": 2, "yüksek": 3}[r["risk_level"]] for r in risks) / max(len(risks) * 3, 1) * 100  # type: ignore[misc,index]
             if risks
             else 0
         )

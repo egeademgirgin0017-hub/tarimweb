@@ -7,7 +7,9 @@ Verim tahmini, anomali tespiti ve sulama optimizasyonu.
 from flask import Blueprint, request, jsonify
 from bson import ObjectId
 from app.database import db
-from app.ml.predictor import anomaly_detector, crop_predictor, irrigation_optimizer
+from app.ml.predictor import CropPredictor
+from app.iot.anomaly_detector import AnomalyDetector
+from app.services.ml_service import IrrigationOptimizer
 from app.schemas import ApiResponse
 
 ml_bp = Blueprint("ml", __name__, url_prefix="/api/ml")
@@ -27,7 +29,7 @@ def check_anomaly():
             400,
         )
 
-    is_anomaly = anomaly_detector.add_reading(device_id, sensor_type, value)
+    is_anomaly = AnomalyDetector.detect(device_id, sensor_type, value)
 
     # Anomali durumunda kaydet
     if is_anomaly:
@@ -87,7 +89,7 @@ def predict_yield():
             400,
         )
 
-    prediction = crop_predictor.predict_yield(crop_name, weather_data, soil_data)
+    prediction = CropPredictor.predict_yield(crop_name, weather_data, soil_data)
 
     return jsonify(ApiResponse(success=True, data=prediction).__dict__)
 
@@ -108,7 +110,7 @@ def optimize_irrigation():
             400,
         )
 
-    result = irrigation_optimizer.calculate_optimal_schedule(float(field_area), crop_name, soil_type, weather_forecast)
+    result = IrrigationOptimizer.calculate_optimal_schedule(float(field_area), crop_name, soil_type, weather_forecast)
 
     return jsonify(ApiResponse(success=True, data=result).__dict__)
 
@@ -125,7 +127,7 @@ def ml_health():
                     "window_size": anomaly_detector.window_size,
                     "threshold_std": anomaly_detector.threshold_std,
                 },
-                "supported_crops": list(crop_predictor.CROP_PROFILES.keys()),
+                "supported_crops": list(CropPredictor.CROP_PROFILES.keys()),
             },
         ).__dict__
     )

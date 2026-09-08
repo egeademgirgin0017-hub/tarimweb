@@ -198,7 +198,7 @@ class AnalyticsIntelligence:
             {"$match": {"farm_id": farm_id, "timestamp": {"$gte": cutoff}}},
             {"$group": {"_id": None, "total_kwh": {"$sum": "$energy_used_kwh"}}},
         ]
-        energy = list(db.energy_logs.aggregate(energy_pipeline))
+        energy = list(db.energy_logs.aggregate(energy_pipeline))  # type: ignore[attr-defined]
         energy_kwh = energy[0]["total_kwh"] if energy else 0
 
         # Estimated costs (configurable rates)

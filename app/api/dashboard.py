@@ -279,16 +279,16 @@ def control_device(device_id: str):
     db.devices.update_one({"_id": ObjectId(device_id)}, {"$set": update_data})
 
     # IoT Manager'a komut gönder
-    from app.services.iot_manager import IoTManager
+    from app.services.iot_manager import IoTDeviceManager
 
-    IoTManager.send_command(device_id, new_state, duration_minutes)
+    IoTDeviceManager.send_command(device_id, new_state, duration_minutes)
 
     return jsonify(
         {
             "device_id": device_id,
             "previous_state": current_state,
             "new_state": new_state,
-            "auto_off_at": (update_data.get("auto_off_at").isoformat() if update_data.get("auto_off_at") else None),
+            "auto_off_at": (update_data.get("auto_off_at").isoformat() if update_data.get("auto_off_at") else None),  # type: ignore[attr-defined]
             "message": f"Cihaz {new_state} konumuna getirildi.",
         }
     )

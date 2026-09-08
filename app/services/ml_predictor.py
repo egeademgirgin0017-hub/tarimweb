@@ -26,7 +26,7 @@ class CropYieldPredictor:
     """Verim tahmin modeli - geçmiş veriler ile gelecek tahmini."""
 
     @staticmethod
-    @cache.memoize(timeout=3600)
+    @cache.memoize(timeout=3600)  # type: ignore[attr-defined]
     def predict_yield(field_id: str, crop_type: str) -> dict:
         """Belirli bir alan ve ürün için verim tahmini yap.
 
@@ -82,7 +82,7 @@ class CropYieldPredictor:
 
         # Son 7 günlük hava durumu ortalaması
         seven_days_ago = datetime.now(UTC) - timedelta(days=7)
-        weather_data = list(db.weather.find({"field_id": field_id, "date": {"$gte": seven_days_ago}}))
+        weather_data = list(db.weather.find({"field_id": field_id, "date": {"$gte": seven_days_ago}}))  # type: ignore[attr-defined]
 
         if not weather_data:
             return {}
@@ -221,7 +221,7 @@ class DiseaseDetector:
     }
 
     @staticmethod
-    @cache.memoize(timeout=1800)
+    @cache.memoize(timeout=1800)  # type: ignore[attr-defined]
     def check_disease_risk(field_id: str) -> dict:
         """Belirli bir alan için hastalık riskini kontrol et.
 
@@ -324,7 +324,7 @@ class IrrigationOptimizer:
     """Otomatik sulama optimizasyonu."""
 
     @staticmethod
-    @cache.memoize(timeout=1800)
+    @cache.memoize(timeout=1800)  # type: ignore[attr-defined]
     def optimize_schedule(field_id: str) -> dict:
         """Belirli bir alan için en iyi sulama zamanını hesapla.
 

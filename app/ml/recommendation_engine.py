@@ -44,6 +44,8 @@ class RecommendationEngine:
 
         optimal = OPTIMAL_MOISTURE.get(crop_type.lower(), {"min": 50, "max": 75})
 
+        water_amount: float = 0.0
+
         # Check upcoming rain
         upcoming_rain = 0
         if weather_forecast:
@@ -62,7 +64,7 @@ class RecommendationEngine:
         elif current_moisture > optimal["max"]:
             action = "stop"
             message = f"Toprak nemi yüksek ({current_moisture}%). Sulama durdurulmalı."
-            water_amount = 0
+            water_amount = 0.0
         else:
             action = "maintain"
             message = f"Toprak nemi optimal seviyede ({current_moisture}%)."
@@ -244,14 +246,16 @@ class RecommendationEngine:
             score = 0
 
             # pH suitability
-            ph_min, ph_max = conditions["ph_range"]
-            if ph_min <= ph <= ph_max:
+            ph_min: float
+            ph_max: float
+            ph_min, ph_max = conditions["ph_range"]  # type: ignore[assignment,misc]
+            if ph_min <= ph <= ph_max:  # type: ignore[has-type]
                 score += 50
             elif abs(ph - ph_min) < 0.5 or abs(ph - ph_max) < 0.5:
                 score += 25
 
             # Texture suitability
-            if texture in conditions["textures"]:
+            if texture in conditions["textures"]:  # type: ignore[operator]
                 score += 50
 
             if score > 0:
@@ -264,7 +268,7 @@ class RecommendationEngine:
                 )
 
         # Sort by score
-        recommendations.sort(key=lambda x: x["suitability_score"], reverse=True)
+        recommendations.sort(key=lambda x: x["suitability_score"], reverse=True)  # type: ignore[arg-type,return-value]
 
         return {
             "location": location,
