@@ -5,7 +5,7 @@
 Flask==3.1.3
 flask-cors==6.0.5
 flask-limiter==3.5.0
-flask-wtf==1.2.1
+flask-wtf==1.3.0
 flask-socketio==5.6.1  # upgraded: 5.3.6 incompatible w/ Flask 3.1 (RequestContext.session setter error in test_client)
 
 # Database
