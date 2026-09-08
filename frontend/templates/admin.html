@@ -237,9 +237,9 @@
         </div>
     </div>
 
+    <script src="/static/session.js"></script>
     <script>
-        const token = localStorage.getItem('token');
-        if (!token) window.location.href = '/login';
+        if (!localStorage.getItem('token')) window.location.href = '/admin/login';
 
         function log(msg) {
             const el = document.getElementById('espLog');
@@ -250,13 +250,21 @@
             document.getElementById('errorBox').innerHTML = '<div class="error">' + msg + '</div>';
         }
 
+        // Session.js'in otomatik token yenilemesine dayanan api()
+        // 401 -> refreshSession() ile sessiz yenile, bir kez tekrar dene;
+        // hala 401 ise admin giris sayfasina yonlendir.
         async function api(url, options = {}) {
+            const doFetch = () => fetch(url, {
+                ...options,
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + localStorage.getItem('token') }
+            });
             try {
-                const res = await fetch(url, {
-                    ...options,
-                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }
-                });
-                if (res.status === 401) { window.location.href = '/login'; return null; }
+                let res = await doFetch();
+                if (res.status === 401 && typeof refreshSession === 'function') {
+                    const ok = await refreshSession();
+                    if (ok) res = await doFetch();
+                }
+                if (res.status === 401) { window.location.href = '/admin/login'; return null; }
                 if (res.status === 403) { showError('Yetkisiz erişim! Admin değilsiniz.'); return null; }
                 const text = await res.text();
                 try { return { ok: res.ok, status: res.status, body: JSON.parse(text) }; }

@@ -109,6 +109,16 @@ def login():
         samesite="Lax",
         max_age=int(timedelta(hours=access_hours).total_seconds()),
     )
+    # Sessiz oturum yenileme (session.js) için refresh_token cookie'si şart
+    resp.set_cookie(
+        "refresh_token",
+        refresh_token,
+        httponly=True,
+        secure=current_app.config.get("SESSION_COOKIE_SECURE", False),
+        samesite="Lax",
+        max_age=int(timedelta(days=refresh_days).total_seconds()),
+        path="/api/authentication",
+    )
     return resp
 
 
@@ -149,6 +159,16 @@ def refresh():
         secure=current_app.config.get("SESSION_COOKIE_SECURE", False),
         samesite="Lax",
         max_age=int(timedelta(hours=access_hours).total_seconds()),
+    )
+    # Rotasyon: yeni refresh token'ı da cookie olarak tazele
+    resp.set_cookie(
+        "refresh_token",
+        new_refresh,
+        httponly=True,
+        secure=current_app.config.get("SESSION_COOKIE_SECURE", False),
+        samesite="Lax",
+        max_age=int(timedelta(days=refresh_days).total_seconds()),
+        path="/api/authentication",
     )
     return resp
 
