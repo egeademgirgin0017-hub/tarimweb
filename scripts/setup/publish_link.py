@@ -45,7 +45,11 @@ def start_ngrok() -> None:
         subprocess.run(["taskkill", "/f", "/im", "ngrok.exe"],
                        capture_output=True)
     domain = os.getenv("NGROK_DOMAIN", "").strip()
-    cmd = ["ngrok", "http", "5000", "--log=stdout",
+    # Hedef adres .env'deki NGROK_LOCAL_PORT ya da varsayilan 127.0.0.1:8090.
+    # 'localhost' kullanMA: IPv6'ya (::1) cozulur, Docker backend gibi
+    # baska bir dinleyiciye dusebilir. IPv4 adresi ile dogru surece baglanir.
+    local_addr = os.getenv("NGROK_LOCAL_PORT", "").strip() or "127.0.0.1:8090"
+    cmd = ["ngrok", "http", local_addr, "--log=stdout",
            "--response-header-add=ngrok-skip-browser-warning:1"]
     if domain:
         cmd.append(f"--domain={domain}")
