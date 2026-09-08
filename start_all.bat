@@ -103,6 +103,10 @@ if exist "generated\LINK.txt" (
     echo   Public    :
     type "generated\LINK.txt"
 )
+if exist "generated\ADMIN_LINK.txt" (
+    echo   Admin     :
+    type "generated\ADMIN_LINK.txt"
+)
 echo -----------------------------------------------------------
 echo   Tekrar calistirmak icin bu dosyayi cift tiklayin.
 echo   Durdurmak icin: docker compose down   ^|  ngrok: taskkill /im ngrok.exe

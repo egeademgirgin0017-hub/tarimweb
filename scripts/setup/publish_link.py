@@ -18,12 +18,15 @@ from pathlib import Path
 import requests
 from dotenv import load_dotenv
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+# scripts/setup/publish_link.py -> proje kokune ulasmak icin 3 ust dizin
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
 GENERATED_DIR = BASE_DIR / "generated"
 GENERATED_DIR.mkdir(exist_ok=True)
 LINK_TXT = GENERATED_DIR / "LINK.txt"
+ADMIN_LINK_TXT = GENERATED_DIR / "ADMIN_LINK.txt"
 LINK_HTML = GENERATED_DIR / "link.html"
 QR_PNG = GENERATED_DIR / "link_qr.png"
+QR_ADMIN_PNG = GENERATED_DIR / "link_admin_qr.png"
 NGROK_API = "http://127.0.0.1:4040/api/tunnels"
 
 load_dotenv(BASE_DIR / ".env")
@@ -79,15 +82,25 @@ def get_public_url(timeout_s: int = 40) -> str:
 
 
 def write_link_files(url: str) -> None:
-    """LINK.txt + QR kodlu link.html üretir ve tarayıcıda açar."""
-    LINK_TXT.write_text(url + "\n", encoding="utf-8")
+    """LINK.txt + QR kodlu link.html üretir ve tarayıcıda açar.
 
-    qr_ok = False
+    Ayrıca admin panel linki (aynı sunucu, /admin yolu) için
+    ADMIN_LINK.txt + admin QR'ı üretir ve HTML sayfasına ayrı kart olarak ekler.
+    """
+    admin_url = url.rstrip("/") + "/admin"
+    LINK_TXT.write_text(url + "\n", encoding="utf-8")
+    ADMIN_LINK_TXT.write_text(admin_url + "\n", encoding="utf-8")
+
+    qr_ok, qr_admin_ok = False, False
     try:
         import qrcode  # pip install "qrcode[pil]"
         img = qrcode.make(url)
         img.save(QR_PNG)
         qr_ok = True
+
+        img_admin = qrcode.make(admin_url)
+        img_admin.save(QR_ADMIN_PNG)
+        qr_admin_ok = True
     except ImportError:
         pass
 
@@ -100,10 +113,16 @@ def write_link_files(url: str) -> None:
          justify-content: center; min-height: 100vh; margin: 0; }}
   .card {{ background: #1a231a; padding: 40px 56px; border-radius: 16px;
            text-align: center; box-shadow: 0 8px 40px rgba(0,0,0,.5); }}
+  .card-admin {{ background: #1d1d2a; padding: 28px 44px; border-radius: 16px;
+                 text-align: center; margin-top: 24px;
+                 box-shadow: 0 8px 40px rgba(0,0,0,.5); }}
   h1 {{ color: #7fd47f; margin: 0 0 8px; }}
+  h2 {{ color: #8ab4f8; margin: 0 0 8px; }}
   a.link {{ color: #a8e6a8; font-size: 1.2em; word-break: break-all; }}
+  a.link-admin {{ color: #9ec5ff; font-size: 1.1em; word-break: break-all; }}
   img {{ margin: 24px 0; border-radius: 8px; background: #fff; padding: 12px; }}
   .hint {{ color: #6a8a6a; font-size: .9em; }}
+  .hint-admin {{ color: #6a7f9a; font-size: .9em; }}
 </style></head>
 <body><div class="card">
   <h1>🌱 TOPRAK Canli Link</h1>
@@ -111,6 +130,12 @@ def write_link_files(url: str) -> None:
   {'<img src="link_qr.png" width="260" height="260" alt="QR"><br>' if qr_ok else ''}
   {'Telefon kamerasi ile QR kodu okut veya linki tikla.' if qr_ok else 'QR icin: pip install "qrcode[pil]"'}
   <p class="hint">Mobil icin sonuna /mobile ekle: {url}/mobile</p>
+</div>
+<div class="card-admin">
+  <h2>🛡️ Admin Paneli</h2>
+  <a class="link-admin" href="{admin_url}">{admin_url}</a><br>
+  {'<img src="link_admin_qr.png" width="240" height="240" alt="Admin QR"><br>' if qr_admin_ok else ''}
+  <p class="hint-admin">Admin yetkisi gerektiren panel ve API.</p>
 </div></body></html>"""
     LINK_HTML.write_text(html, encoding="utf-8")
     webbrowser.open(LINK_HTML.as_uri())
@@ -125,6 +150,7 @@ def send_telegram(url: str) -> None:
     try:
         text = (f"🌱 TOPRAK canli link hazır!\n\n{url}\n\n"
                 f"📱 Mobil: {url}/mobile\n"
+                f"🛡️ Admin: {url}/admin\n"
                 f"(PC acik kaldikca gecerli)")
         requests.get(
             f"https://api.telegram.org/bot{token}/sendMessage",
@@ -158,11 +184,13 @@ def main() -> int:
     print(f"  Link alindi: {url}")
     write_link_files(url)
     print(f"  LINK.txt + link.html yazildi, tarayicida acildi")
+    print(f"  ADMIN_LINK.txt + admin QR'i da uretildi")
     send_telegram(url)
 
     print("-" * 52)
     print(f"  🌱 {url}")
     print(f"  📱 {url}/mobile")
+    print(f"  🛡️ Admin: {url}/admin")
     print("-" * 52)
     if not os.getenv("NGROK_DOMAIN"):
         print("  Kalici link icin: dashboard.ngrok.com > Domains >")
