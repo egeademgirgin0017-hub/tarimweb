@@ -24,6 +24,10 @@ os.environ["SMTP_SERVER"] = "localhost"
 os.environ["SMTP_PORT"] = "1"
 os.environ["SMTP_USERNAME"] = "test@toprak.local"
 os.environ["SMTP_PASSWORD"] = "dummy"
+# Weather API key - testlerde requests.get mock'landigi icin gercek API çağrısı yapılmaz
+os.environ["WEATHER_API_KEY"] = "test-weather-api-key"
+# Weather API URL - test konfigurasyonu için
+os.environ["WEATHER_API_URL"] = "https://api.openweathermap.org/data/2.5"
 
 import pytest  # noqa: E402
 
