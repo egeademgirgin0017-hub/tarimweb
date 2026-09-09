@@ -7,7 +7,7 @@ Gerçek zamanlı sensör verileri, Cihaz kontrol ve Otomasyon endpoint'leri.
 from datetime import UTC, datetime, timedelta
 
 from bson import ObjectId
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, current_app, g, jsonify, request
 
 from app import limiter
 from app.database import db
