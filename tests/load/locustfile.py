@@ -5,11 +5,9 @@ Usage: locust -f tests/load/locustfile.py --host http://localhost:8000
 Web UI: http://localhost:8089
 """
 
-import json
 import random
 
 from locust import HttpUser, between, events, task
-from locust.runners import MasterRunner
 
 # Test data
 TEST_USERS = [
@@ -89,12 +87,34 @@ class TarimPlatformUser(HttpUser):
 
     @task(2)
     def get_weather(self):
-        """Get weather data."""
-        city = random.choice(CITIES)
+        """Get weather data (koordinat + sehir bazli + tahmin + sulama onerisi)."""
+        lat = round(random.uniform(36.0, 42.0), 4)
+        lon = round(random.uniform(26.0, 45.0), 4)
         self.client.get(
-            f"/api/weather/current?city={city}",
+            f"/api/weather/current?lat={lat}&lon={lon}",
             headers=self.get_headers(),
             name="/api/weather/current",
+        )
+        city = random.choice(CITIES)
+        self.client.get(
+            f"/api/weather/current-by-city?city={city}",
+            headers=self.get_headers(),
+            name="/api/weather/current-by-city",
+        )
+        self.client.get(
+            f"/api/weather/forecast?lat={lat}&lon={lon}&days=3",
+            headers=self.get_headers(),
+            name="/api/weather/forecast",
+        )
+        self.client.get(
+            f"/api/weather/forecast-by-city?city={city}&days=3",
+            headers=self.get_headers(),
+            name="/api/weather/forecast-by-city",
+        )
+        self.client.get(
+            f"/api/weather/irrigation-advice?lat={lat}&lon={lon}",
+            headers=self.get_headers(),
+            name="/api/weather/irrigation-advice",
         )
 
     @task(1)

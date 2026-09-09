@@ -37,7 +37,7 @@ def _ensure_device_registered(device_id, device_type="esp32", **extra):
     doc = {
         "device_id": device_id,
         "device_name": f"ESP32-{device_id[:8]}",
-        "device_token": None,  # admin panelden yetkilendirince atanır
+        "device_token": None,  # nosec B105 - token henuz atanmadi (admin atar)
         "user_id": None,  # admin atayana kadar boş
         "farm_id": None,
         "location": extra.get("location"),

@@ -61,6 +61,25 @@ jobs:
           TRUST_PROXY: 'true'
         run: |
           pytest tests/ -v --cov=app --cov-report=xml --cov-report=html
+
+      - name: Run weather unit tests
+        env:
+          MONGO_URI: mongodb://localhost:27017/
+          MONGO_DB_NAME: tarim_test
+          REDIS_URL: redis://localhost:6379/0
+          SECRET_KEY: test-secret-key
+        run: |
+          pytest tests/test_weather.py -v
+
+      - name: Run Bandit audit tests
+        run: |
+          pip install bandit
+          pytest tests/security/ -v -m security
+
+      - name: Validate locustfile (smoke import)
+        run: |
+          pip install locust
+          python -c "import ast; ast.parse(open('tests/load/locustfile.py').read()); print('locustfile OK')"
       
       - name: Upload coverage report
         uses: codecov/codecov-action@v3
