@@ -111,7 +111,7 @@
         <div class="footer">
             <a href="/">← Ana siteye dön</a>
             &nbsp;|&nbsp;
-            <a href="/admin">Panele git →</a>
+            <a href="#" onclick="return goPanel()">Panele git →</a>
         </div>
     </div>
 
@@ -128,6 +128,17 @@
         function resetBtn() {
             btn.disabled = false;
             btn.textContent = '🔐 Admin Girişi Yap';
+        }
+
+        function goPanel() {
+            const tok = localStorage.getItem('token') || document.cookie.match(/(^|;\s*)token=([^;]*)/)?.[2];
+            if (tok) {
+                showMsg('Yönlendiriliyor...', 'msg-info');
+                setTimeout(() => { window.location.href = '/admin/dashboard'; }, 300);
+            } else {
+                showMsg('Önce giriş yapmalısınız.', 'msg-error');
+            }
+            return false;
         }
 
         // Zaten admin token'ı varsa direkt panele git
@@ -180,6 +191,8 @@
                 localStorage.setItem('token', body.token);
                 if (body.name) localStorage.setItem('userName', body.name);
                 if (body.email) localStorage.setItem('userEmail', body.email);
+                // Admin web paneli cookie'den okuyor
+                document.cookie = 'token=' + encodeURIComponent(body.token) + ';path=/;max-age=86400';
                 showMsg('✅ Admin girişi başarılı, panele yönlendiriliyorsunuz...', 'msg-info');
                 setTimeout(() => { window.location.href = '/admin'; }, 600);
 

@@ -54,6 +54,7 @@ cov_err.txt
 pytest_cov_out.txt
 pytest_cov_err.txt
 pytest_*.txt
+pytest_*.log
 
 # Translations
 *.mo
@@ -140,3 +141,36 @@ generated/
 
 # Kullanici dosya yuklemeleri (runtime)
 frontend/static/uploads/
+
+# Mobile app
+tarim-mobile/node_modules/
+tarim-mobile/.expo/
+tarim-mobile/build/
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+*.orig.*
+web-build/
+expires
+
+# ESP32 build
+esp32-s3/build/
+esp32-s3/.pio/
+
+# Misc
+*.pyc
+*.pyo
+*.log
+*.tlog
+run.log
+server_*.log
+tmc.log
+cookies.txt
+.env.local
+.env.production
+.env.staging
+.docker/
+*.tar
+*.tar.gz
+seed_cities.py

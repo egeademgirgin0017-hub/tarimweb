@@ -1,0 +1,94 @@
+{% extends "admin_base.html" %}
+
+{% block title %}Çiftlikler{% endblock %}
+{% block page_title %}Çiftlik Yönetimi{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h3>Yeni Çiftlik Ekle</h3>
+    <div class="filters">
+        <input type="text" id="farmName" placeholder="Çiftlik adı">
+        <input type="text" id="farmOwner" placeholder="Sahip e-posta (boşsa ilk admin)">
+        <button class="btn btn-success" onclick="createFarm()">Ekle</button>
+    </div>
+</div>
+
+<div class="card">
+    <h3>Çiftlikler (<span id="farmCount">0</span>)</h3>
+    <div id="tableWrap"><div class="empty">Yükleniyor...</div></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let farms = [];
+
+async function loadFarms() {
+    const data = await api('/api/admin/farms');
+    if (!data) return;
+    farms = data.farms || data || [];
+    document.getElementById('farmCount').textContent = Array.isArray(farms) ? farms.length : 0;
+    renderTable();
+}
+
+function renderTable() {
+    if (!Array.isArray(farms) || !farms.length) {
+        document.getElementById('tableWrap').innerHTML = '<div class="empty">Çiftlik bulunamadı.</div>';
+        return;
+    }
+    let html = '<table><thead><tr><th>Çiftlik</th><th>Sahip</th><th>Konum</th><th>Alan</th><th>Oluşturma</th><th>İşlem</th></tr></thead><tbody>';
+    for (const f of farms) {
+        const loc = [f.city, f.district].filter(Boolean).join(' / ') || '-';
+        html += `<tr>
+            <td><strong>${escapeHtml(f.name || '-')}</strong></td>
+            <td>${escapeHtml(f.owner_email || f.owner || '-')}</td>
+            <td>${escapeHtml(loc)}</td>
+            <td>${f.area ?? f.size ?? '-'}</td>
+            <td>${fmtDate(f.created_at)}</td>
+            <td><button class="btn btn-danger" onclick="deleteFarm('${f.farm_id || f._id}')">Sil</button></td>
+        </tr>`;
+    }
+    html += '</tbody></table>';
+    document.getElementById('tableWrap').innerHTML = html;
+}
+
+async function createFarm() {
+    const name = document.getElementById('farmName').value.trim();
+    const owner = document.getElementById('farmOwner').value.trim();
+    if (!name) { showToast('Çiftlik adı gerekli'); return; }
+    const body = { name: name };
+    if (owner) body.owner_email = owner;
+    const data = await api('/api/admin/farms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+    });
+    if (data) {
+        showToast('Çiftlik oluşturuldu');
+        document.getElementById('farmName').value = '';
+        document.getElementById('farmOwner').value = '';
+        await loadFarms();
+    }
+}
+
+async function deleteFarm(id) {
+    if (!confirm('Bu çiftliği silmek istediğine emin misin?')) return;
+    const data = await api('/api/admin/farms/' + id, { method: 'DELETE' });
+    if (data) {
+        showToast('Çiftlik silindi');
+        await loadFarms();
+    }
+}
+
+function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function fmtDate(iso) {
+    if (!iso) return '-';
+    try { return new Date(iso).toLocaleDateString('tr-TR'); } catch (e) { return '-'; }
+}
+
+loadFarms();
+</script>
+{% endblock %}

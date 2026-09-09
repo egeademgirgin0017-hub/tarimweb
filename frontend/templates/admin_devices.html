@@ -1,0 +1,107 @@
+{% extends "admin_base.html" %}
+
+{% block title %}Cihazlar{% endblock %}
+{% block page_title %}Cihaz Yönetimi{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h3>Bekleyen Onaylar</h3>
+    <div id="pendingWrap"><div class="empty">Yükleniyor...</div></div>
+</div>
+
+<div class="card">
+    <h3>Tüm Cihazlar (<span id="deviceCount">0</span>)</h3>
+    <div id="tableWrap"><div class="empty">Yükleniyor...</div></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let devices = [];
+
+async function loadAll() {
+    const [devRes, pendRes] = await Promise.all([
+        api('/api/admin/devices'),
+        api('/api/admin/devices/pending')
+    ]);
+    devices = (devRes && (devRes.devices || devRes)) || [];
+    renderTable();
+    renderPending(pendRes);
+}
+
+function renderPending(pendRes) {
+    const pending = (pendRes && (pendRes.devices || pendRes.pending || pendRes)) || [];
+    const wrap = document.getElementById('pendingWrap');
+    if (!Array.isArray(pending) || !pending.length) {
+        wrap.innerHTML = '<div class="empty">Bekleyen cihaz yok.</div>';
+        return;
+    }
+    let html = '<table><thead><tr><th>Cihaz ID</th><th>Ad</th><th>Tip</th><th>Kullanıcı</th><th>İşlem</th></tr></thead><tbody>';
+    for (const d of pending) {
+        html += `<tr>
+            <td>${escapeHtml(d.device_unique_id || d.device_id)}</td>
+            <td>${escapeHtml(d.device_name || '-')}</td>
+            <td>${escapeHtml(d.device_type || '-')}</td>
+            <td>${escapeHtml(d.registered_by || '-')}</td>
+            <td><button class="btn btn-success" onclick="authorizeDevice('${d.device_id}')">Onayla</button></td>
+        </tr>`;
+    }
+    html += '</tbody></table>';
+    wrap.innerHTML = html;
+}
+
+function renderTable() {
+    const wrap = document.getElementById('tableWrap');
+    document.getElementById('deviceCount').textContent = Array.isArray(devices) ? devices.length : 0;
+    if (!Array.isArray(devices) || !devices.length) {
+        wrap.innerHTML = '<div class="empty">Cihaz bulunamadı.</div>';
+        return;
+    }
+    let html = '<table><thead><tr><th>Cihaz ID</th><th>Ad</th><th>Tip</th><th>Durum</th><th>Onay</th><th>Son Görülme</th><th>İşlem</th></tr></thead><tbody>';
+    for (const d of devices) {
+        const online = d.status === 'online';
+        const auth = d.authorized !== false;
+        html += `<tr>
+            <td>${escapeHtml(d.device_unique_id || d.device_id)}</td>
+            <td>${escapeHtml(d.device_name || '-')}</td>
+            <td>${escapeHtml(d.device_type || '-')}</td>
+            <td><span class="badge ${online ? 'badge-online' : 'badge-offline'}">${online ? 'Çevrimiçi' : 'Çevrimdışı'}</span></td>
+            <td><span class="badge ${auth ? 'badge-ok' : 'badge-pending'}">${auth ? 'Onaylı' : 'Bekliyor'}</span></td>
+            <td>${fmtDate(d.last_seen)}</td>
+            <td>
+                ${auth ? '' : `<button class="btn btn-success" onclick="authorizeDevice('${d.device_id}')">Onayla</button>`}
+                <button class="btn btn-danger" onclick="deleteDevice('${d.device_id}')">Sil</button>
+            </td>
+        </tr>`;
+    }
+    html += '</tbody></table>';
+    wrap.innerHTML = html;
+}
+
+async function authorizeDevice(id) {
+    const data = await api('/api/admin/devices/' + id + '/authorize', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ authorized: true })
+    });
+    if (data) { showToast('Cihaz onaylandı'); await loadAll(); }
+}
+
+async function deleteDevice(id) {
+    if (!confirm('Bu cihazı silmek istediğine emin misin?')) return;
+    const data = await api('/api/admin/devices/' + id, { method: 'DELETE' });
+    if (data) { showToast('Cihaz silindi'); await loadAll(); }
+}
+
+function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function fmtDate(iso) {
+    if (!iso) return '-';
+    try { return new Date(iso).toLocaleString('tr-TR'); } catch (e) { return '-'; }
+}
+
+loadAll();
+</script>
+{% endblock %}

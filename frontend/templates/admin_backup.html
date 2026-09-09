@@ -1,0 +1,46 @@
+{% extends "admin_base.html" %}
+
+{% block title %}Yedekleme{% endblock %}
+{% block page_title %}Sistem & Yedekleme{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h3>Sistem Genel Durumu</h3>
+    <div id="overviewWrap"><div class="empty">Yükleniyor...</div></div>
+</div>
+
+<div class="card">
+    <h3>Yedekleme Bilgisi</h3>
+    <p class="empty" style="font-style:normal;color:#555;">
+        MongoDB yedekleri <code>backups/</code> klasörüne alınır.
+        Sunucuda: <code>python scripts/backup/mongo_backup.py</code> komutunu kullanın.
+    </p>
+    <div id="dbInfo"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadOverview() {
+    const data = await api('/api/admin/overview');
+    if (!data) return;
+    const wrap = document.getElementById('overviewWrap');
+    const rows = [];
+    if (data.stats) {
+        for (const [k, v] of Object.entries(data.stats)) {
+            rows.push(`<tr><td>${k}</td><td>${typeof v === 'object' ? JSON.stringify(v) : v}</td></tr>`);
+        }
+    }
+    if (data.system) {
+        for (const [k, v] of Object.entries(data.system)) {
+            rows.push(`<tr><td>${k}</td><td>${typeof v === 'object' ? JSON.stringify(v) : v}</td></tr>`);
+        }
+    }
+    wrap.innerHTML = rows.length
+        ? '<table><thead><tr><th>Metrik</th><th>Değer</th></tr></thead><tbody>' + rows.join('') + '</tbody></table>'
+        : `<pre style="white-space:pre-wrap;">${JSON.stringify(data, null, 2)}</pre>`;
+}
+
+loadOverview();
+</script>
+{% endblock %}

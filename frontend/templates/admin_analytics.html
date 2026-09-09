@@ -1,0 +1,83 @@
+{% extends "admin_base.html" %}
+
+{% block title %}Analitik{% endblock %}
+{% block page_title %}Platform Analitikleri{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h3>Platform Özeti</h3>
+    <div class="stat-grid" id="statsGrid"><div class="empty">Yükleniyor...</div></div>
+</div>
+
+<div class="card">
+    <h3>ESP Sensör Verisi Üretici</h3>
+    <div class="filters">
+        <input type="text" id="espDeviceId" placeholder="Cihaz ID (opsiyonel)">
+        <input type="number" id="espDays" value="7" min="1" max="365" style="width:90px">
+        <select id="espProfile">
+            <option value="summer">Yaz profili</option>
+            <option value="winter">Kış profili</option>
+            <option value="spring">İlkbahar</option>
+            <option value="autumn">Sonbahar</option>
+        </select>
+        <button class="btn btn-success" onclick="generateData()">Üret</button>
+        <button class="btn btn-danger" onclick="clearData()">Temizle</button>
+        <button class="btn btn-secondary" onclick="checkStatus()">Durum</button>
+    </div>
+    <pre id="espResult" class="empty" style="white-space:pre-wrap;">Henüz işlem yapılmadı.</pre>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadStats() {
+    const data = await api('/api/admin/stats');
+    if (!data) return;
+    const grid = document.getElementById('statsGrid');
+    const items = [
+        ['Toplam Kullanıcı', data.users ?? data.total_users ?? '-'],
+        ['Toplam Çiftlik', data.farms ?? data.total_farms ?? '-'],
+        ['Toplam Cihaz', data.devices ?? data.total_devices ?? '-'],
+        ['Sensör Kayıtları', data.sensor_readings ?? data.readings ?? '-'],
+    ];
+    grid.innerHTML = items.map(([label, val]) =>
+        `<div class="stat"><div class="num">${val}</div><div class="label">${label}</div></div>`
+    ).join('');
+}
+
+async function generateData() {
+    const body = {
+        device_id: document.getElementById('espDeviceId').value.trim() || undefined,
+        days: parseInt(document.getElementById('espDays').value, 10) || 7,
+        profile: document.getElementById('espProfile').value
+    };
+    const data = await api('/api/admin/esp/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+    });
+    if (data) document.getElementById('espResult').textContent = JSON.stringify(data, null, 2);
+}
+
+async function clearData() {
+    const deviceId = document.getElementById('espDeviceId').value.trim();
+    if (!deviceId) { showToast('Temizlemek için cihaz ID girin'); return; }
+    if (!confirm('Bu cihazın tüm sensör verileri silinecek. Emin misin?')) return;
+    const data = await api('/api/admin/esp/clear', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ device_id: deviceId })
+    });
+    if (data) document.getElementById('espResult').textContent = JSON.stringify(data, null, 2);
+}
+
+async function checkStatus() {
+    const deviceId = document.getElementById('espDeviceId').value.trim();
+    if (!deviceId) { showToast('Durum için cihaz ID girin'); return; }
+    const data = await api('/api/admin/esp/status?device_id=' + encodeURIComponent(deviceId));
+    if (data) document.getElementById('espResult').textContent = JSON.stringify(data, null, 2);
+}
+
+loadStats();
+</script>
+{% endblock %}

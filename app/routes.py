@@ -1,0 +1,81 @@
+"""
+TOPRAK - Blueprint Registration Module
+Tüm blueprint'leri kaydeden merkezi modül.
+"""
+
+from flask import Flask
+
+
+def register_blueprints(app: Flask) -> None:
+    """Tüm blueprint'leri uygular."""
+    # Core blueprints
+    from app.admin import admin_bp
+    from app.admin.web import admin_web_bp
+    from app.analytics import analytics_bp
+    from app.api.backup import backup_bp
+    from app.api.docs import docs_bp
+    from app.api.gdpr import gdpr_bp
+    from app.api.routes import api_bp
+    from app.api.system import system_bp
+    from app.api.websocket_stats import ws_stats_bp
+    from app.authentication.routes import auth_bp
+    from app.automation.routes import automation_bp
+    from app.compare import compare_bp
+    from app.crops.routes import crops_bp
+    from app.devices.routes import devices_bp
+    from app.email_templates.routes import email_bp
+    from app.excel_export.routes import excel_export_bp
+    from app.export import export_bp
+    from app.farms.routes import farms_bp
+    from app.fields import fields_bp
+    from app.images import images_bp
+    from app.iot.routes import iot_bp
+    from app.irrigation.routes import irrigation_bp
+    from app.map import map_bp
+    from app.monitoring.routes import monitoring_bp
+    from app.notifications import notifications_bp
+    from app.push import push_bp
+    from app.reports.routes import reports_bp
+    from app.search import search_bp
+    from app.sensors.routes import sensors_bp
+    from app.users.routes import users_bp
+    from app.weather import weather_bp
+
+    # Register all blueprints
+    app.register_blueprint(monitoring_bp)
+    app.register_blueprint(users_bp)
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(farms_bp)
+    app.register_blueprint(fields_bp)
+    app.register_blueprint(crops_bp)
+    app.register_blueprint(devices_bp)
+    app.register_blueprint(sensors_bp)
+    app.register_blueprint(irrigation_bp)
+    app.register_blueprint(notifications_bp)
+    app.register_blueprint(weather_bp)
+    app.register_blueprint(images_bp)
+    app.register_blueprint(iot_bp)
+    app.register_blueprint(api_bp)
+    app.register_blueprint(search_bp)
+    app.register_blueprint(compare_bp)
+    app.register_blueprint(admin_bp)
+    app.register_blueprint(admin_web_bp)
+    app.register_blueprint(analytics_bp)
+    app.register_blueprint(reports_bp)
+    app.register_blueprint(export_bp)
+    app.register_blueprint(excel_export_bp)
+    app.register_blueprint(map_bp)
+    app.register_blueprint(push_bp)
+    app.register_blueprint(automation_bp)
+    app.register_blueprint(backup_bp)
+    app.register_blueprint(docs_bp)
+    app.register_blueprint(gdpr_bp)
+    app.register_blueprint(system_bp)
+    app.register_blueprint(ws_stats_bp)
+
+    # Email şablonu endpoint'leri
+    try:
+        from app.email_templates.routes import email_bp as _email_bp
+        app.register_blueprint(_email_bp)
+    except Exception as _exc:  # pragma: no cover - non-critical
+        app.logger.warning("email_bp kayitli olamadi: %s", _exc)

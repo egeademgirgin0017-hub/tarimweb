@@ -1,0 +1,110 @@
+{% extends "admin_base.html" %}
+
+{% block title %}Kullanıcılar{% endblock %}
+{% block page_title %}Kullanıcı Yönetimi{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h3>Kullanıcılar</h3>
+    <div class="filters">
+        <input type="text" id="searchInput" placeholder="İsim veya e-posta ara..." oninput="renderTable()">
+        <select id="roleFilter" onchange="renderTable()">
+            <option value="">Tüm Roller</option>
+            <option value="admin">Admin</option>
+            <option value="user">Kullanıcı</option>
+            <option value="viewer">İzleyici</option>
+        </select>
+        </div>
+    <div id="tableWrap"><div class="empty">Yükleniyor...</div></div>
+    <div class="pagination">
+        <button class="btn btn-secondary" id="prevBtn" onclick="changePage(-1)">← Önceki</button>
+        <span id="pageInfo"></span>
+        <button class="btn btn-secondary" id="nextBtn" onclick="changePage(1)">Sonraki →</button>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let users = [];
+let page = 1;
+const perPage = 20;
+let total = 0;
+
+async function loadUsers() {
+    const data = await api('/api/admin/users?page=' + page + '&per_page=' + perPage);
+    if (!data) return;
+    users = data.users || [];
+    total = data.total || 0;
+    renderTable();
+}
+
+function renderTable() {
+    const term = document.getElementById('searchInput').value.toLowerCase();
+    const roleFilter = document.getElementById('roleFilter').value;
+    const filtered = users.filter(u =>
+        (!roleFilter || u.role === roleFilter) &&
+        (!term || (u.name || '').toLowerCase().includes(term) || (u.email || '').toLowerCase().includes(term))
+    );
+
+    if (!filtered.length) {
+        document.getElementById('tableWrap').innerHTML = '<div class="empty">Kullanıcı bulunamadı.</div>';
+        return;
+    }
+
+    let html = '<table><thead><tr><th>İsim</th><th>E-posta</th><th>Şehir</th><th>Rol</th><th>Kayıt</th><th>Son Giriş</th></tr></thead><tbody>';
+    for (const u of filtered) {
+        html += `<tr>
+            <td>${escapeHtml(u.name || '-')}</td>
+            <td>${escapeHtml(u.email || '-')}</td>
+            <td>${escapeHtml(u.city || '-')}</td>
+            <td>
+                <select class="role-select" onchange="updateRole('${u.user_id}', this.value)">
+                    <option value="user" ${u.role === 'user' ? 'selected' : ''}>Kullanıcı</option>
+                    <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
+                    <option value="viewer" ${u.role === 'viewer' ? 'selected' : ''}>İzleyici</option>
+                </select>
+            </td>
+            <td>${fmtDate(u.created_at)}</td>
+            <td>${fmtDate(u.last_login)}</td>
+        </tr>`;
+    }
+    html += '</tbody></table>';
+    document.getElementById('tableWrap').innerHTML = html;
+
+    const totalPages = Math.max(1, Math.ceil(total / perPage));
+    document.getElementById('pageInfo').textContent = `Sayfa ${page} / ${totalPages} (${total} kullanıcı)`;
+    document.getElementById('prevBtn').disabled = page <= 1;
+    document.getElementById('nextBtn').disabled = page >= totalPages;
+}
+
+async function changePage(delta) {
+    page += delta;
+    if (page < 1) page = 1;
+    await loadUsers();
+}
+
+async function updateRole(userId, role) {
+    const data = await api(`/api/admin/users/${userId}/role`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: role })
+    });
+    if (data) {
+        showToast('Rol güncellendi');
+        await loadUsers();
+    }
+}
+
+function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function fmtDate(iso) {
+    if (!iso) return '-';
+    try { return new Date(iso).toLocaleDateString('tr-TR'); } catch (e) { return '-'; }
+}
+
+loadUsers();
+</script>
+{% endblock %}

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>{% block title %}Admin Paneli{% endblock %} - TOPRAK Tarım Platformu</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f4f6f9;
+            min-height: 100vh;
+            color: #333;
+        }
+        .sidebar {
+            position: fixed; top: 0; left: 0;
+            width: 240px; height: 100vh;
+            background: #2c3e50; color: white;
+            padding: 1.5rem;
+            display: flex; flex-direction: column;
+        }
+        .sidebar .logo { font-size: 1.5rem; margin-bottom: 2rem; }
+        .sidebar h2 { font-size: 1rem; margin-bottom: 1.5rem; opacity: 0.8; }
+        .sidebar nav { flex: 1; }
+        .sidebar nav a {
+            display: block;
+            padding: 0.6rem 0.8rem;
+            color: #bbb; text-decoration: none;
+            border-radius: 6px; margin-bottom: 0.3rem;
+            transition: all 0.2s;
+        }
+        .sidebar nav a:hover,
+        .sidebar nav a.active { background: rgba(255,255,255,0.12); color: white; }
+        .main { margin-left: 240px; padding: 1.5rem; }
+        .header {
+            display: flex; justify-content: space-between;
+            align-items: center; margin-bottom: 1.5rem;
+        }
+        .header h1 { font-size: 1.4rem; }
+        .header .user-info { font-size: 0.85rem; color: #666; }
+        .header .user-info strong { color: #2c3e50; }
+        .card {
+            background: white; border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+            padding: 1.25rem; margin-bottom: 1.25rem;
+        }
+        .card h3 { font-size: 0.9rem; color: #888; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.75rem; }
+        .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; }
+        .stat { background: #f8f9fa; border-radius: 8px; padding: 1rem; text-align: center; }
+        .stat .num { font-size: 1.8rem; font-weight: 700; color: #2c3e50; }
+        .stat .label { font-size: 0.78rem; color: #888; text-transform: uppercase; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        th, td { padding: 0.5rem 0.75rem; text-align: left; border-bottom: 1px solid #eee; }
+        th { background: #f8f9fa; color: #888; font-weight: 600; text-transform: uppercase; font-size: 0.75rem; }
+        .badge { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 10px; font-size: 0.72rem; font-weight: 600; }
+        .badge-online { background: #d4edda; color: #155724; }
+        .badge-offline { background: #f8d7da; color: #721c24; }
+        .badge-admin { background: #d1ecf1; color: #0c5460; }
+        .badge-user { background: #e2e3e5; color: #383d41; }
+        .badge-viewer { background: #fff3cd; color: #856404; }
+        .badge-ok { background: #d4edda; color: #155724; }
+        .badge-pending { background: #fff3cd; color: #856404; }
+        .btn-logout {
+            display: inline-block; padding: 0.5rem 1.2rem;
+            background: #e74c3c; color: white; border: none;
+            border-radius: 6px; cursor: pointer;
+            font-size: 0.85rem; text-decoration: none;
+        }
+        .btn-logout:hover { background: #c0392b; }
+        .btn {
+            display: inline-block; padding: 0.35rem 0.8rem;
+            border: none; border-radius: 6px; cursor: pointer;
+            font-size: 0.78rem; text-decoration: none; color: white;
+        }
+        .btn-danger { background: #e74c3c; }
+        .btn-danger:hover { background: #c0392b; }
+        .btn-success { background: #27ae60; }
+        .btn-success:hover { background: #1e8449; }
+        .btn-secondary { background: #7f8c8d; }
+        .btn-secondary:hover { background: #616a6b; }
+        select.role-select {
+            padding: 0.25rem 0.4rem; border: 1px solid #ddd;
+            border-radius: 4px; font-size: 0.78rem;
+        }
+        .toast {
+            position: fixed; bottom: 1.5rem; right: 1.5rem;
+            background: #2c3e50; color: white;
+            padding: 0.8rem 1.2rem; border-radius: 8px;
+            font-size: 0.85rem;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            display: none; z-index: 100;
+        }
+        .toast.show { display: block; }
+        .empty { color: #999; font-style: italic; padding: 1rem 0; }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <div class="logo">🌱</div>
+        <h2>TOPRAK Admin</h2>
+        <nav>
+            {% set _path = request.path %}
+            <a href="/admin/dashboard" class="{{ 'active' if _path.startswith('/admin/dashboard') else '' }}">📊 Dashboard</a>
+            <a href="/admin/users" class="{{ 'active' if _path.startswith('/admin/users') else '' }}">👥 Kullanıcılar</a>
+            <a href="/admin/farms" class="{{ 'active' if _path.startswith('/admin/farms') else '' }}">🌾 Çiftlikler</a>
+            <a href="/admin/devices" class="{{ 'active' if _path.startswith('/admin/devices') else '' }}">📱 Cihazlar</a>
+            <a href="/admin/analytics" class="{{ 'active' if _path.startswith('/admin/analytics') else '' }}">📈 Analitik</a>
+            <a href="/admin/backup" class="{{ 'active' if _path.startswith('/admin/backup') else '' }}">💾 Yedekleme</a>
+        </nav>
+    </div>
+
+    <div class="main">
+        <div class="header">
+            <div>
+                <h1>{% block page_title %}Admin{% endblock %}</h1>
+                <div class="user-info">
+                    Hoş geldin, <strong>{{ user.get('name') if user else 'Yönetici' }}</strong>
+                    &nbsp;·&nbsp; <span>{{ user.get('email') if user else '' }}</span>
+                </div>
+            </div>
+            <a href="/admin/logout" class="btn-logout">Çıkış Yap</a>
+        </div>
+
+        {% block content %}{% endblock %}
+    </div>
+
+    <div class="toast" id="toast"></div>
+    <script>
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 3000);
+        }
+
+        // Cookie tabanlı kimlik doğrulama ile API çağrısı (aynı origin).
+        async function api(url, options = {}) {
+            const res = await fetch(url, Object.assign({ credentials: 'same-origin' }, options));
+            if (res.status === 401) {
+                window.location.href = '/admin/login';
+                return null;
+            }
+            let data = {};
+            try { data = await res.json(); } catch (e) { /* gövde yoksa boş geç */ }
+            if (!res.ok) {
+                showToast(data.error || ('İşlem başarısız (' + res.status + ')'));
+                return null;
+            }
+            return data;
+        }
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>
