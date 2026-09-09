@@ -1,39 +1,47 @@
 @echo off
 setlocal enabledelayedexpansion
 chcp 65001 >NUL
-title TOPRAK - Tek Tus Baslatma
+title TOPRAK - Tek Tuş Başlatma
 cd /d "%~dp0"
 
 echo ============================================================
-echo   TOPRAK Tarim Platformu - TEK TUS AYAGA KALDIRMA
+echo   TOPRAK Tarım Platformu - TEK TUŞ AYAGA KALDIRMA
 echo ============================================================
 echo.
 
-REM ------------- Python interpreter sec (venv oncelikli) -------------
+REM ------------- Python interpreter seç (venv öncelikli) -------------
 set "PY=python"
 if exist ".venv\Scripts\python.exe" set "PY=.venv\Scripts\python.exe"
 
-REM ------------- 1) DOCKER SERVISLERI (mongo + redis) -------------
+REM ------------- Ngrok domain ayarı -------------
+set "NGROK_DOMAIN="
+for /f "usebackq tokens=2 delims==" %%D in (`findstr /b /i "NGROK_DOMAIN" .env 2^>NUL`) do set "NGROK_DOMAIN=%%D"
+if "%NGROK_DOMAIN%"=="" set "NGROK_DOMAIN=drilling-pavilion-badass.ngrok-free.dev"
+
+REM ============================================================
+REM  1) DOCKER SERVİSLERİ (mongo + redis)
+REM ============================================================
+echo [1/6] Docker servisleri başlatılıyor (mongo, redis)...
 set "HAS_DOCKER=0"
 where docker >NUL 2>NUL
 if %errorlevel%==0 set "HAS_DOCKER=1"
 
 if "%HAS_DOCKER%"=="1" (
-    echo [1/5] Docker servisleri baslatiliyor ^(mongo, redis^)...
     docker compose up -d mongo redis >NUL 2>NUL
     if !errorlevel!==0 (
-        echo       OK: MongoDB + Redis konteynerleri calisiyor.
+        echo       OK: MongoDB + Redis konteynerleri çalışıyor.
     ) else (
-        echo       [!] docker compose komutu hata verdi ^(mevcut durum korunuyor^).
+        echo       [!] docker compose komutu hata verdi (mevcut durum korunuyor).
     )
 ) else (
-    echo [1/5] Docker bulunamadi - MongoDB/Redis ayri kurulduysa lokal kullanilir.
+    echo       Docker bulunamadı - MongoDB/Redis ayrı kurulduysa lokal kullanılır.
 )
-
 echo.
 
-REM ------------- 2) API SAGLIK KONTROLU (127.0.0.1:8090) -------------
-echo [2/5] API saglik kontrolu bekleniyor (127.0.0.1:8090)...
+REM ============================================================
+REM  2) API SAĞLIK KONTROLÜ (127.0.0.1:8090)
+REM ============================================================
+echo [2/6] API sağlık kontrolü bekleniyor (127.0.0.1:8090)...
 set /a api_tries=0
 
 :api_wait
@@ -46,8 +54,8 @@ goto api_wait
 
 :api_try_docker
 if "%HAS_DOCKER%"=="0" goto api_try_local
-echo       API 40 sn icinde yanit vermedi - Docker imaji baslatiliyor.
-echo       (Ilk seferde derlenir, uzun surebilir...)
+echo       API 40 sn içinde yanıt vermedi - Docker imajı başlatılıyor...
+echo       (İlk seferde derlenir, uzun sürebilir...)
 docker compose up -d --build api
 set /a api_tries=0
 
@@ -60,45 +68,111 @@ timeout /t 2 /nobreak >NUL
 goto api_wait2
 
 :api_try_local
-echo       Docker API ayakta olamadi - Lokal sunucu baslatiliyor...
+echo       Docker API ayakta olamadı - Lokal sunucu başlatılıyor...
 start "TOPRAK-API" /min cmd /c "%PY% run_server.py"
 goto api_ok
 
 :api_ok
-echo       API saglikli (127.0.0.1:8090).
+echo       API sağlıklı (127.0.0.1:8090).
 echo.
 
-REM ------------- 3) NGROK (SABIT DOMAIN ILE) -------------
-set "NGROK_DOMAIN="
-for /f "usebackq tokens=2 delims==" %%D in (`findstr /b /i "NGROK_DOMAIN" .env 2^>NUL`) do set "NGROK_DOMAIN=%%D"
-if "%NGROK_DOMAIN%"=="" set "NGROK_DOMAIN=drilling-pavilion-badass.ngrok-free.dev"
+REM ============================================================
+REM  3) NGROK TUNNEL (SABİT DOMAIN İLE)
+REM ============================================================
+echo [3/6] Ngrok hazırlanıyor (sabit domain: %NGROK_DOMAIN%)...
 
-echo [3/5] NGROK hazirlaniyor (sabit domain: %NGROK_DOMAIN%)...
+REM Ngrok zaten çalışıyor mu kontrol et
 curl -s -o NUL http://127.0.0.1:4040/api/tunnels 2>NUL
 if !errorlevel!==0 (
-    echo       NGROK zaten calisiyor - mevcut tunnel korunuyor.
+    echo       Ngrok zaten çalışıyor - mevcut tunnel korunuyor.
+    goto ngrok_done
+)
+
+REM Ngrok başlat
+echo       Ngrok başlatılıyor (127.0.0.1:8090 -> %NGROK_DOMAIN%)...
+start "NGROK" /min cmd /c "ngrok http 127.0.0.1:8090 --domain=%NGROK_DOMAIN% --log=stdout --response-header-add=ngrok-skip-browser-warning:1"
+
+REM Ngrok tunnel aktif olana kadar bekle (max 30 saniye)
+set /a ngrok_tries=0
+:ngrok_wait
+timeout /t 2 /nobreak >NUL
+curl -s -o NUL http://127.0.0.1:4040/api/tunnels 2>NUL
+if !errorlevel!==0 goto ngrok_ok
+set /a ngrok_tries+=1
+if %ngrok_tries% geq 15 goto ngrok_fail
+goto ngrok_wait
+
+:ngrok_ok
+echo       Ngrok tunnel aktif!
+goto ngrok_done
+
+:ngrok_fail
+echo       [!] Ngrok başlamadı (30 sn içinde). Elle kontrol edin: http://127.0.0.1:4040
+
+:ngrok_done
+echo.
+
+REM ============================================================
+REM  4) PUBLIC LINK DOĞRULAMA
+REM ============================================================
+echo [4/6] Public link doğrulanıyor...
+
+REM Ngrok URL'sini al
+set "PUBLIC_URL="
+for /f "tokens=*" %%A in ('curl -s http://127.0.0.1:4040/api/tunnels 2^>NUL ^| findstr /i "public_url"') do (
+    for /f "tokens=2 delims=:" %%B in ("%%A") do (
+        set "PUBLIC_URL=%%B"
+        set "PUBLIC_URL=!PUBLIC_URL:~2,-1!"
+    )
+)
+
+if not "!PUBLIC_URL!"=="" (
+    echo       Public link: !PUBLIC_URL!
+    
+    REM Link'i dosyaya kaydet
+    if not exist "generated" mkdir "generated"
+    echo !PUBLIC_URL! > "generated\LINK.txt"
+    echo !PUBLIC_URL!/admin/login > "generated\ADMIN_LINK.txt"
+    
+    REM Link'i tarayıcıda aç
+    start "" "!PUBLIC_URL!"
+    echo       Link tarayıcıda açıldı.
 ) else (
-    echo       NGROK baslatiliyor ^(127.0.0.1:8090 -^> %NGROK_DOMAIN%^)...
-    start "NGROK" /min cmd /c "ngrok http 127.0.0.1:8090 --domain=%NGROK_DOMAIN% --log=stdout --response-header-add=ngrok-skip-browser-warning:1"
-    echo       NGROK baslatma sinyali gonderildi ^(link 5-10 sn icinde hazir^).
+    echo       [!] Ngrok link alınamadı - ngrok aktif olmayabilir.
+    if exist "generated\LINK.txt" (
+        echo       Son bilinen link:
+        type "generated\LINK.txt"
+    )
 )
 echo.
 
-REM ------------- 4) LINK GUNCELLE + TARAYICIDA AC -------------
-echo [4/5] Public link cekiliyor ve guncelleniyor...
-"%PY%" scripts/setup/publish_link.py
-if !errorlevel! neq 0 (
-    echo       [!] publish_link.py hata verdi - LINK.txt elle kontrol edilebilir.
+REM ============================================================
+REM  5) API ENDPOINT TESTİ
+REM ============================================================
+echo [5/6] API endpoint testi...
+curl -s http://127.0.0.1:8090/health > nul 2>NUL
+if !errorlevel!==0 (
+    echo       /health     : OK
+) else (
+    echo       /health     : FAIL
+)
+curl -s http://127.0.0.1:8090/metrics > nul 2>NUL
+if !errorlevel!==0 (
+    echo       /metrics    : OK
+) else (
+    echo       /metrics    : FAIL
 )
 echo.
 
-REM ------------- 5) DURUM OZETI -------------
-echo [5/5] OZET
-echo.------------------------------------------------------------
+REM ============================================================
+REM  6) DURUM ÖZETİ
+REM ============================================================
+echo [6/6] ÖZET
+echo ------------------------------------------------------------
 echo   API        : http://127.0.0.1:8090
 echo   Mongo admin: http://127.0.0.1:8081
-echo   ngrok UI   : http://127.0.0.1:4040
-echo -----------------------------------------------------------
+echo   Ngrok UI   : http://127.0.0.1:4040
+echo   Ngrok domain: %NGROK_DOMAIN%
 if exist "generated\LINK.txt" (
     echo   Public    :
     type "generated\LINK.txt"
@@ -107,10 +181,14 @@ if exist "generated\ADMIN_LINK.txt" (
     echo   Admin     :
     type "generated\ADMIN_LINK.txt"
 )
-echo -----------------------------------------------------------
-echo   Tekrar calistirmak icin bu dosyayi cift tiklayin.
-echo   Durdurmak icin: docker compose down   ^|  ngrok: taskkill /im ngrok.exe
+echo ------------------------------------------------------------
+echo   Ngrok dışarıdan erişim için: %NGROK_DOMAIN%
+echo ------------------------------------------------------------
+echo.
+echo   Durdurmak için: docker compose down   ^|  ngrok: taskkill /im ngrok.exe
+echo   Tekrar çalıştırmak için bu dosyayı çift tıklayın.
 echo ============================================================
-echo   Kapatmak icin bir tusa basin...
+echo.
+echo   Kapatmak için bir tuşa basın...
 pause >NUL 2>NUL
 endlocal
