@@ -16,8 +16,21 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.core.config import Config
 
+def _rate_limit_key():
+    """Rate limit için user_id veya IP adresi döndür."""
+    from flask import request, g
+    # Authenticate kullanıcı varsa user_id kullan
+    if hasattr(g, "current_user") and g.current_user:
+        return str(g.current_user.get("_id", request.remote_addr))
+    # Request user_id varsa (decorator set ediyorsa) onu kullan
+    if hasattr(request, "user_id") and request.user_id:
+        return str(request.user_id)
+    # Yoksa IP adresi
+    return get_remote_address()
+
+
 limiter = Limiter(
-    key_func=get_remote_address,
+    key_func=_rate_limit_key,
     storage_uri=os.getenv("RATELIMIT_STORAGE_URI", "memory://"),
     default_limits=["100 per minute", "20 per second"],
     headers_enabled=True,
@@ -80,6 +93,10 @@ def create_app():
 
     metrics.init_app(app)
 
+    # Initialize request logging middleware
+    from app.core.middleware import init_middleware
+    init_middleware(app)
+
     # Swagger / API Docs UI (flasgger). init_app sırasında hatırlatma:
     # testlerde flasgger import zorunluluğu olmamalı; hata loglanır.
     try:
@@ -133,6 +150,7 @@ def create_app():
     # Blueprint importları
     from app.admin import admin_bp
     from app.analytics import analytics_bp
+    from app.api.backup import backup_bp
     from app.api.routes import api_bp
     from app.authentication.routes import auth_bp
     from app.automation.routes import automation_bp
@@ -181,6 +199,7 @@ def create_app():
     app.register_blueprint(map_bp)
     app.register_blueprint(push_bp)
     app.register_blueprint(automation_bp)
+    app.register_blueprint(backup_bp)
 
     # Email şablonu endpoint'leri (/api/email/welcome, /test, /weekly-summary)
     try:
@@ -279,6 +298,20 @@ def create_app():
                 "websocket": ws_ready,
             }
         )
+
+    @app.errorhandler(404)
+    def page_not_found(e):
+        """404 - Sayfa bulunamadı."""
+        if request.path.startswith("/api/"):
+            return jsonify({"error": "Endpoint bulunamadı", "status_code": 404}), 404
+        return render_template("404.html"), 404
+
+    @app.errorhandler(500)
+    def internal_server_error(e):
+        """500 - Sunucu hatası."""
+        if request.path.startswith("/api/"):
+            return jsonify({"error": "Sunucu hatası", "status_code": 500}), 500
+        return render_template("500.html"), 500
 
     @app.route("/")
     def index():

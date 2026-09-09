@@ -1,0 +1,133 @@
+"""
+Backup & Restore API - Veritabanı yedekleme ve geri yükleme endpoint'leri.
+"""
+
+import os
+import subprocess
+from datetime import UTC, datetime
+
+from bson import ObjectId
+from flask import Blueprint, current_app, jsonify, request
+
+from app import limiter
+from app.core.auth import token_required
+from app.schemas.response import success_response, error_response
+
+backup_bp = Blueprint("backup", __name__, url_prefix="/api/backup")
+
+BACKUP_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "backups")
+
+
+@backup_bp.route("", methods=["POST"])
+@token_required
+@limiter.limit("5 per hour")
+def create_backup():
+    """Yeni yedek oluştur."""
+    from flask import g
+    
+    user = g.current_user
+    if user.get("role") != "admin":
+        return error_response("Yetkisiz erişim", 403)
+    
+    os.makedirs(BACKUP_DIR, exist_ok=True)
+    
+    timestamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
+    filename = f"backup_{timestamp}.archive"
+    filepath = os.path.join(BACKUP_DIR, filename)
+    
+    try:
+        mongo_uri = current_app.config.get("MONGO_URI", "mongodb://localhost:27017/")
+        result = subprocess.run(
+            ["mongodump", "--uri", mongo_uri, "--archive=filepath", "--gzip"],
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        
+        if result.returncode != 0:
+            return error_response(f"Yedekleme başarısız: {result.stderr[:200]}", 500)
+        
+        # Eski yedekleri temizle (son 7 adet tut)
+        backups = sorted([f for f in os.listdir(BACKUP_DIR) if f.startswith("backup_")])
+        for old in backups[:-7]:
+            os.remove(os.path.join(BACKUP_DIR, old))
+        
+        return success_response(
+            message="Yedek oluşturuldu",
+            data={"filename": filename, "path": filepath}
+        )
+    except subprocess.TimeoutExpired:
+        return error_response("Yedekleme zaman aşımına uğradı", 504)
+    except FileNotFoundError:
+        return error_response("mongodump bulunamadı", 500)
+    except Exception as e:
+        return error_response(f"Hata: {str(e)}", 500)
+
+
+@backup_bp.route("", methods=["GET"])
+@token_required
+@limiter.limit("30 per minute")
+def list_backups():
+    """Mevcut yedekleri listele."""
+    from flask import g
+    
+    user = g.current_user
+    if user.get("role") != "admin":
+        return error_response("Yetkisiz erişim", 403)
+    
+    os.makedirs(BACKUP_DIR, exist_ok=True)
+    
+    backups = []
+    for filename in sorted(os.listdir(BACKUP_DIR), reverse=True):
+        if filename.startswith("backup_"):
+            filepath = os.path.join(BACKUP_DIR, filename)
+            stat = os.stat(filepath)
+            backups.append({
+                "filename": filename,
+                "size_mb": round(stat.st_size / (1024 * 1024), 2),
+                "created_at": datetime.fromtimestamp(stat.st_mtime).isoformat(),
+            })
+    
+    return success_response(data=backups)
+
+
+@backup_bp.route("/restore", methods=["POST"])
+@token_required
+@limiter.limit("2 per hour")
+def restore_backup():
+    """Yedekten geri yükle."""
+    from flask import g
+    
+    user = g.current_user
+    if user.get("role") != "admin":
+        return error_response("Yetkisiz erişim", 403)
+    
+    data = request.get_json(silent=True) or {}
+    filename = data.get("filename")
+    
+    if not filename:
+        return error_response("filename gerekli", 400)
+    
+    filepath = os.path.join(BACKUP_DIR, filename)
+    if not os.path.exists(filepath):
+        return error_response("Yedek dosyası bulunamadı", 404)
+    
+    try:
+        mongo_uri = current_app.config.get("MONGO_URI", "mongodb://localhost:27017/")
+        result = subprocess.run(
+            ["mongorestore", "--uri", mongo_uri, "--archive=filepath", "--gzip", "--drop"],
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        
+        if result.returncode != 0:
+            return error_response(f"Geri yükleme başarısız: {result.stderr[:200]}", 500)
+        
+        return success_response(message="Geri yükleme tamamlandı")
+    except subprocess.TimeoutExpired:
+        return error_response("Geri yükleme zaman aşımına uğradı", 504)
+    except FileNotFoundError:
+        return error_response("mongorestore bulunamadı", 500)
+    except Exception as e:
+        return error_response(f"Hata: {str(e)}", 500)
