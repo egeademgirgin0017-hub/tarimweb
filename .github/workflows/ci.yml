@@ -83,7 +83,7 @@ jobs:
       - name: Run safety check
         run: |
           pip install safety
-          safety check
+          safety scan --file requirements.txt
       
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@master
