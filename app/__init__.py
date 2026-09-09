@@ -19,7 +19,7 @@ from app.core.config import Config
 
 def _rate_limit_key():
     """Rate limit için user_id veya IP adresi döndür."""
-    from flask import request, g
+    from flask import g, request
 
     # Authenticate kullanıcı varsa user_id kullan
     if hasattr(g, "current_user") and g.current_user:
@@ -157,9 +157,9 @@ def create_app():
     from app.api.backup import backup_bp
     from app.api.docs import docs_bp
     from app.api.gdpr import gdpr_bp
+    from app.api.routes import api_bp
     from app.api.system import system_bp
     from app.api.websocket_stats import ws_stats_bp
-    from app.api.routes import api_bp
     from app.authentication.routes import auth_bp
     from app.automation.routes import automation_bp
     from app.compare import compare_bp

@@ -4,7 +4,8 @@ Request Logging Middleware - Tüm istekleri loglar.
 
 import logging
 import time
-from flask import request, g
+
+from flask import g, request
 
 logger = logging.getLogger(__name__)
 

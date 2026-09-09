@@ -4,14 +4,13 @@ Audit Logging - Kullanıcı aktivite takibi
 
 from datetime import datetime
 from functools import wraps
+import logging
 from typing import Any, Optional
 
 from bson import ObjectId
 from flask import g, request
 
 from app.database import db
-
-import logging
 
 logger = logging.getLogger(__name__)
 

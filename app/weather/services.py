@@ -4,8 +4,8 @@ Koordinat bazli fonksiyonlar icin `app.services.weather` modulu kullanilir.
 Bu modul sehir ismiyle sorgu yapan yardimci fonksiyonlari icerir.
 """
 
-import logging
 from datetime import datetime
+import logging
 
 import requests
 

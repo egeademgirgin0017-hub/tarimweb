@@ -2,8 +2,8 @@
 GDPR Compliance - Veri indirme, hesap silme, gizlilik hakları.
 """
 
-import json
 from datetime import UTC, datetime
+import json
 
 from bson import ObjectId
 from flask import Blueprint, jsonify, request
@@ -11,7 +11,7 @@ from flask import Blueprint, jsonify, request
 from app import limiter
 from app.core.auth import token_required
 from app.database import db
-from app.schemas.response import success_response, error_response
+from app.schemas.response import error_response, success_response
 
 gdpr_bp = Blueprint("gdpr", __name__, url_prefix="/api/gdpr")
 
