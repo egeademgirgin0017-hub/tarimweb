@@ -90,6 +90,15 @@ def login_and_token(client, email="test@ciftci.com", password="12345678"):
 
 
 def auth_headers(token):
+    """Build Authorization header dict for the given token."""
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture()
+def auth_headers_fixture(client):
+    """Fixture providing authenticated headers via a fresh test user."""
+    register_user(client)
+    token = login_and_token(client)
     return {"Authorization": f"Bearer {token}"}
 
 

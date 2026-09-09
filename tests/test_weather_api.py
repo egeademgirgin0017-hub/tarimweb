@@ -34,8 +34,9 @@ class TestWeatherService:
                 assert result["city"] == "Istanbul"
                 assert result["temperature"] == 25.5
 
-    def test_get_weather_no_api_key(self, app):
-        """API key olmadan hata dondurmeli."""
+    def test_get_weather_no_api_key(self, app, monkeypatch):
+        """API key yoksa hata döndürmeli."""
+        monkeypatch.setitem(app.config, "WEATHER_API_KEY", "")
         with app.app_context():
             from app.services.weather import get_weather_by_coords
 
@@ -74,8 +75,8 @@ class TestWeatherEndpoints:
         response = client.get("/api/weather/current?lat=41.0&lon=29.0")
         assert response.status_code == 401
 
-    def test_current_weather_missing_params(self, client, auth_headers):
-        response = client.get("/api/weather/current", headers=auth_headers)
+    def test_current_weather_missing_params(self, client, auth_headers_fixture):
+        response = client.get("/api/weather/current", headers=auth_headers_fixture)
         assert response.status_code == 400
 
     def test_forecast_requires_auth(self, client):
