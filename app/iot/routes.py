@@ -210,7 +210,7 @@ def list_devices():
     return jsonify(
         ApiResponse(
             success=True,
-            data={"devices": [d.to_dict() for d in devices], "count": len(devices)},
+            data={"devices": devices, "count": len(devices)},
         ).__dict__
     )
 
@@ -225,7 +225,7 @@ def get_device(device_id):
             404,
         )
 
-    return jsonify(ApiResponse(success=True, data=device.to_dict()).__dict__)
+    return jsonify(ApiResponse(success=True, data=device).__dict__)
 
 
 @iot_bp.route("/devices/<device_id>/command", methods=["POST"])

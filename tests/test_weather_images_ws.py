@@ -53,6 +53,7 @@ def test_weather_current_success(client, user_token, monkeypatch):
     client.application.config["WEATHER_API_KEY"] = "test-key"
     import app.services.weather as wsvc
 
+    wsvc._get_weather_cached.cache_clear()
     monkeypatch.setattr(wsvc.requests, "get", lambda *a, **k: _FakeResponse(_current_payload()))
 
     resp = client.get("/api/weather/current?lat=37.8&lon=32.5", headers=auth_headers(user_token))
@@ -72,6 +73,8 @@ def test_weather_current_api_error_maps_to_400(client, user_token, monkeypatch):
     def boom(*a, **k):
         raise _r.RequestException("timeout")
 
+    wsvc._get_weather_cached.cache_clear()
+
     monkeypatch.setattr(wsvc.requests, "get", boom)
 
     resp = client.get("/api/weather/current?lat=37.8&lon=32.5", headers=auth_headers(user_token))
@@ -89,6 +92,9 @@ def test_weather_current_without_api_key(client, user_token):
 def test_weather_forecast_success(client, user_token, monkeypatch):
     client.application.config["WEATHER_API_KEY"] = "test-key"
     import app.services.weather as wsvc
+
+    wsvc._get_weather_cached.cache_clear()
+    wsvc.get_forecast_by_coords._cache.clear()
 
     payload = {
         "city": {"name": "Konya"},
@@ -123,6 +129,7 @@ def test_irrigation_advice_endpoint(client, user_token, monkeypatch):
     client.application.config["WEATHER_API_KEY"] = "test-key"
     import app.services.weather as wsvc
 
+    wsvc._get_weather_cached.cache_clear()
     monkeypatch.setattr(wsvc.requests, "get", lambda *a, **k: _FakeResponse(_current_payload()))
 
     resp = client.get(
