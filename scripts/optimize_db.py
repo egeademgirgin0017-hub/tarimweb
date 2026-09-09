@@ -3,6 +3,7 @@
 Database optimization script.
 Creates indexes, analyzes queries, and provides optimization recommendations.
 """
+
 from datetime import datetime, timedelta
 import logging
 import os

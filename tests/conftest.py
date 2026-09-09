@@ -10,6 +10,11 @@ import sys
 # Test DB'sini app import'undan ÖNCE ayarla (app.database modül import'u okur)
 os.environ["MONGO_DB_NAME"] = "tarim_web_test"
 os.environ["SECRET_KEY"] = "test-secret-key-that-is-32-bytes!"
+# Test makinesinde Redis kurulu olmayabiliyor; cache'i devre disi birak (hizli).
+# Degersiz URL -> redis.from_url hata verir -> cache disabled, health checker hizli down.
+os.environ["REDIS_URL"] = "memory://"
+# Rate-limit sayaçları bellekte tutulsun (Redis'siz de testler calissin)
+os.environ["RATELIMIT_STORAGE_URI"] = "memory://"
 # pytest altinda oldugumuzu isaretle (email _send_email gibi yerlerde kontrol icin)
 os.environ["PYTEST_RUNNING"] = "1"
 # Testlerde gercek SMTP'ye baglanma (yavaslik ve ag hatasi onlemi)

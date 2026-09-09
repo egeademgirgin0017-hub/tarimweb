@@ -191,8 +191,8 @@ def main() -> int:
 
     print(f"  Link alindi: {url}")
     write_link_files(url)
-    print(f"  LINK.txt + link.html yazildi, tarayicida acildi")
-    print(f"  ADMIN_LINK.txt + admin QR'i da uretildi")
+    print("  LINK.txt + link.html yazildi, tarayicida acildi")
+    print("  ADMIN_LINK.txt + admin QR'i da uretildi")
     send_telegram(url)
 
     print("-" * 52)

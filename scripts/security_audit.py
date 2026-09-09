@@ -4,6 +4,7 @@ TOPRAK - Security Audit Script
 Güvenlik açıklarını tarar ve raporlar.
 Kullanım: python scripts/security_audit.py
 """
+
 import os
 from pathlib import Path
 import re

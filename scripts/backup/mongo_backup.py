@@ -3,10 +3,11 @@
 
 Kullanım:
     python scripts/backup/mongo_backup.py
-    
+
 Cron örneği (her gün saat 03:00):
     0 3 * * * cd /app && python scripts/backup/mongo_backup.py >> /var/log/mongo_backup.log 2>&1
 """
+
 from datetime import datetime, timedelta
 import gzip
 import os
@@ -72,7 +73,7 @@ def create_backup():
         return True
 
     except subprocess.TimeoutExpired:
-        print(f"HATA: Backup timeout (5 dk)")
+        print("HATA: Backup timeout (5 dk)")
         return False
     except Exception as e:
         print(f"HATA: Backup başarısız: {e}")
