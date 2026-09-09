@@ -272,7 +272,7 @@ def control_device(device_id: str):
     update_data = {
         "state": new_state,
         "last_command_at": datetime.now(UTC),
-        "last_command_by": "user",  # TODO: Auth'dan al
+        "last_command_by": str(user.get("_id", "user")),
     }
 
     if new_state == "on" and duration_minutes:
