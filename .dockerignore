@@ -41,3 +41,20 @@ esp32-s3
 # Geçici
 *.log
 *.tmp
+
+# Mobile (ayrı proje)
+tarim-mobile
+node_modules
+
+# Monitoring configs (opsiyonel)
+monitoring
+docker/grafana
+docker/loki-config.yml
+
+# Scripts (runtime'a gerek yok)
+scripts
+temp_admin_fix.py
+fix_admin.py
+
+# Data dumps
+data/sehirler

@@ -61,7 +61,7 @@ APScheduler==3.11.3
 
 
 # Swagger / API Documentation
-flasgger==0.9.7.1
+flasgger==0.9.7.1  # NOTE: 0.9.7.1 son stabil; Swagger UI 4.x destegi icin 0.9.7+ gerekir
 
 # NOT: Test, lint ve load-test paketleri (pytest, locust, flake8, black,
 # bandit, safety) requirements-dev.txt dosyasindadir. Production image
