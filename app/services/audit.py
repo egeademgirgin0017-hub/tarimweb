@@ -11,6 +11,10 @@ from flask import g, request
 
 from app.database import db
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 class AuditLogger:
     """Denetim kayıtları servisi"""
@@ -45,8 +49,7 @@ class AuditLogger:
         try:
             db.audit_logs.insert_one(log_entry)
         except Exception as e:
-            # Log kaydı başarısız olursa uygulama çalışmaya devam etmeli
-            print(f"Audit log error: {e}")
+            logger.warning("Audit log error: %s", e)
 
     @staticmethod
     def get_user_logs(

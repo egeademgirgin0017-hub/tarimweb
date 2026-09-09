@@ -10,6 +10,10 @@ from bson import ObjectId
 from app.database import db
 from app.services.notifications import send_push_notification
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 class EventBus:
     """Olay tabanlı mesajlaşma sistemi"""
@@ -36,7 +40,7 @@ class EventBus:
             try:
                 handler(data)
             except Exception as e:
-                print(f"Event handler error for {event_name}: {e}")
+                logger.warning("Event handler error for %s: %s", event_name, e)
 
 
 class AutomationRule:
