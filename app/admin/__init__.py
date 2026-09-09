@@ -49,6 +49,32 @@ def _serialize_device(d):
     }
 
 
+def _serialize_user(u):
+    """Kullanıcı dokümanını JSON'a dönüştürür."""
+    return {
+        "user_id": str(u["_id"]),
+        "name": u.get("name"),
+        "email": u.get("email"),
+        "city": u.get("city"),
+        "role": u.get("role", "user"),
+        "created_at": (u.get("created_at").isoformat() + "Z" if isinstance(u.get("created_at"), datetime) else None),
+        "last_login": (u.get("last_login").isoformat() + "Z" if isinstance(u.get("last_login"), datetime) else None),
+    }
+
+
+def _serialize_user(u):
+    """Kullanıcı dokümanını JSON'a dönüştürür."""
+    return {
+        "user_id": str(u["_id"]),
+        "name": u.get("name"),
+        "email": u.get("email"),
+        "city": u.get("city"),
+        "role": u.get("role", "user"),
+        "created_at": u.get("created_at").isoformat() + "Z" if isinstance(u.get("created_at"), datetime) else None,
+        "last_login": u.get("last_login").isoformat() + "Z" if isinstance(u.get("last_login"), datetime) else None,
+    }
+
+
 @admin_bp.route("/users", methods=["GET"])
 @user_auth_required
 def list_users():

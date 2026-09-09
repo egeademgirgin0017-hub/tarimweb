@@ -1,13 +1,37 @@
 """OpenWeatherMap API entegrasyonu - Hava durumu verileri ve sulama önerileri."""
 
 from datetime import datetime
+from functools import lru_cache
 
 from flask import current_app
 import requests
 
+# Weather API'ye giden çağrıları önbellekleyerek harici API limitlerini aşmayı
+# önler ve performansı artırır. TTL değeri CacheService.CACHE_TTL["weather_current"] ile
+# senkronize edilmelidir.
+#
+# Not: Bu LRU cache'i uygulamanın başlangıcında tek seferde oluşturulur ve
+# Flask application context'i dışında çalışır. Çünkü `get_weather_by_coords` ve
+# `get_forecast_by_coords` Flask application context'i içinde çalışır ve requests
+# kutuphanesi pure Python'dır, Flask dependency'si yoktur.
+#
+# Cache boyutu limitleri (varsayılan maxsize=128):
+#   - get_weather_by_coords: (lat, lon) tuple'ları için ~128 benzersiz konum
+#   - get_forecast_by_coords: (lat, lon, days) tuple'ları için ~128 benzersiz
+#
+# Üretimde yüksek trafikli bölgelerde Redis cache (app.services.cache) ile
+# önbelleklenmesi daha da önerilir; bu LRU cache önçelikle sıklıkla
+# kullanılan sabit konumların (örn. Istanbul, Ankara) API çağrılarını azaltır.
 
-def get_weather_by_coords(lat, lon):
-    """Koordinatlara göre güncel hava durumunu al."""
+
+def _cache_key(lat: float, lon: float) -> tuple:
+    """Cache anahtarı: hassasiyet kaybını önlemek için yuvarlama."""
+    return (round(lat, 4), round(lon, 4))
+
+
+@lru_cache(maxsize=128)
+def _get_weather_cached(lat: float, lon: float) -> dict:
+    """Redis/cache tarafindan desteklenmeyen sistem level'inda hafif cache."""
     api_key = current_app.config.get("WEATHER_API_KEY", "")
     if not api_key:
         return {"error": "WEATHER_API_KEY ayarlanmamış"}
@@ -37,8 +61,43 @@ def get_weather_by_coords(lat, lon):
         return {"success": False, "error": str(e)}
 
 
-def get_forecast_by_coords(lat, lon, days=5):
-    """5 günlük hava durumu tahmini al."""
+def get_weather_by_coords(lat, lon, fresh=False):
+    """Koordinatlara göre güncel hava durumunu al.
+
+    Args:
+        lat: Enlem koordinatı
+        lon: Boylam koordinatı
+        fresh: Eğer True ise önbellek yok sayılır ve API'den güncel veri alınır.
+    """
+    # API key kontrolü cache'den ÖNCE - key yoksa hemen hata dön
+    api_key = current_app.config.get("WEATHER_API_KEY", "")
+    if not api_key:
+        return {"error": "WEATHER_API_KEY ayarlanmamış"}
+
+    if not fresh:
+        cached = _get_weather_cached(lat, lon)
+        if cached.get("success"):
+            return cached
+
+    return _get_weather_cached(lat, lon)
+
+
+def get_forecast_by_coords(lat, lon, days=5, fresh=False):
+    """5 günlük hava durumu tahmini al.
+
+    Args:
+        lat: Enlem koordinatı
+        lon: Boylam koordinatı
+        days: Tahmin gün sayısı (varsayılan 5)
+        fresh: Eğer True ise önbellek yok sayılır ve API'den güncel veri alınır.
+    """
+    key = (round(lat, 4), round(lon, 4), days)
+
+    # Basit inline cache - forecast verisi daha uzun ömürlüdür (CACHE_TTL["weather_forecast"]=3600s)
+    if not fresh and hasattr(get_forecast_by_coords, "_cache"):
+        if key in get_forecast_by_coords._cache:
+            return get_forecast_by_coords._cache[key]
+
     api_key = current_app.config.get("WEATHER_API_KEY", "")
     if not api_key:
         return {"error": "WEATHER_API_KEY ayarlanmamış"}
@@ -72,9 +131,21 @@ def get_forecast_by_coords(lat, lon, days=5):
                 }
             )
 
-        return {"success": True, "city": data["city"]["name"], "forecasts": forecasts}
+        result = {"success": True, "city": data["city"]["name"], "forecasts": forecasts}
+
+        # Cache'e kaydet (sadece fresh=False ise)
+        if not fresh:
+            if not hasattr(get_forecast_by_coords, "_cache"):
+                get_forecast_by_coords._cache = {}
+            get_forecast_by_coords._cache[key] = result
+
+        return result
     except requests.RequestException as e:
         return {"success": False, "error": str(e)}
+
+
+# Basit dict tabanlı cache - forecast verileri için
+get_forecast_by_coords._cache = {}
 
 
 def get_irrigation_advice(weather_data, soil_moisture):

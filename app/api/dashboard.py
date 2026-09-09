@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 
 from bson import ObjectId
 from flask import Blueprint, current_app, g, jsonify, request
+import logging
 
 from app import limiter
 from app.database import db
@@ -17,6 +18,7 @@ from app.services.ml_predictor import (
     IrrigationOptimizer,
 )
 
+logger = logging.getLogger(__name__)
 dashboard_bp = Blueprint("dashboard", __name__, url_prefix="/api/dashboard")
 
 
