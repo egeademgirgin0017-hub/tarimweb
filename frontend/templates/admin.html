@@ -483,7 +483,7 @@
                     : f.name;
                 h += '<tr><td>' + nameCell + '</td><td>' + place + '</td><td>' + owner + '</td><td>' + (f.device_name || '-') + '</td><td>' +
                     (f.created_at ? new Date(f.created_at).toLocaleDateString('tr-TR') : '-') + '</td>';
-                h += '<td><button class="btn btn-danger btn-sm" onclick="deleteFarmAdmin(\\'' + f._id + '\\')">Sil</button></td></tr>';
+                h += '<td><button class="btn btn-danger btn-sm" onclick="deleteFarmAdmin(\'' + f._id + '\')">Sil</button></td></tr>';
             });
             document.getElementById('farmsTable').innerHTML = h + '</tbody></table>';
         }
