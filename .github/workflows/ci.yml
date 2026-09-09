@@ -60,7 +60,25 @@ jobs:
           SECRET_KEY: test-secret-key
           TRUST_PROXY: 'true'
         run: |
+          # Flask sunucusunu arka planda başlat (port 8090)
+          python run_server.py --port 8090 &
+          SERVER_PID=$!
+          
+          # Sunucunun hazır olmasını bekle
+          for i in {1..30}; do
+            if curl -s http://localhost:8090/health > /dev/null 2>&1; then
+              echo "Sunucu hazır!"
+              break
+            fi
+            echo "Sunucu hazır değil, bekleniyor... ($i/30)"
+            sleep 1
+          done
+          
+          # Testleri çalıştır
           pytest tests/ -v --cov=app --cov-report=xml --cov-report=html
+          
+          # Sunucuyu durdur
+          kill $SERVER_PID 2>/dev/null || true
 
       - name: Run weather unit tests
         env:
