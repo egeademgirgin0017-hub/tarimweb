@@ -152,6 +152,7 @@ jobs:
           # ssh user@server "cd /opt/tarimplatform && docker-compose pull && docker-compose up -d"
       
       - name: Notify deployment
+        if: secrets.SLACK_WEBHOOK_URL != ''
         uses: slackapi/slack-github-action@v1.24.0
         with:
           payload: |
