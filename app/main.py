@@ -1,6 +1,7 @@
+import logging
+
 from app import create_app
 from app.services.websocket import socketio
-import logging
 
 logger = logging.getLogger(__name__)
 

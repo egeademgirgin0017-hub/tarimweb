@@ -62,19 +62,6 @@ def _serialize_user(u):
     }
 
 
-def _serialize_user(u):
-    """Kullanıcı dokümanını JSON'a dönüştürür."""
-    return {
-        "user_id": str(u["_id"]),
-        "name": u.get("name"),
-        "email": u.get("email"),
-        "city": u.get("city"),
-        "role": u.get("role", "user"),
-        "created_at": u.get("created_at").isoformat() + "Z" if isinstance(u.get("created_at"), datetime) else None,
-        "last_login": u.get("last_login").isoformat() + "Z" if isinstance(u.get("last_login"), datetime) else None,
-    }
-
-
 @admin_bp.route("/users", methods=["GET"])
 @user_auth_required
 def list_users():
@@ -89,23 +76,7 @@ def list_users():
     total = db.users.count_documents({})
     users = list(db.users.find().skip(skip).limit(per_page).sort("created_at", -1))
 
-    results = []
-    for u in users:
-        results.append(
-            {
-                "user_id": str(u["_id"]),
-                "name": u.get("name"),
-                "email": u.get("email"),
-                "city": u.get("city"),
-                "role": u.get("role", "user"),
-                "created_at": (
-                    u.get("created_at").isoformat() + "Z" if isinstance(u.get("created_at"), datetime) else None
-                ),
-                "last_login": (
-                    u.get("last_login").isoformat() + "Z" if isinstance(u.get("last_login"), datetime) else None
-                ),
-            }
-        )
+    results = [_serialize_user(u) for u in users]
 
     return (
         jsonify(
