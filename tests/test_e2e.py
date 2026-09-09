@@ -11,6 +11,7 @@ Kullanim:
 Not: Bu testler calisan bir sunucu gerektirir (BASE_URL).
 Sunucu yoksa testler otomatik atlanir (skip).
 """
+
 import os
 
 import pytest
@@ -36,9 +37,7 @@ try:
 except ImportError:
     _PLAYWRIGHT_AVAILABLE = False
 
-needs_playwright = pytest.mark.skipif(
-    not _PLAYWRIGHT_AVAILABLE, reason="playwright kurulu degil"
-)
+needs_playwright = pytest.mark.skipif(not _PLAYWRIGHT_AVAILABLE, reason="playwright kurulu degil")
 
 
 @pytest.mark.e2e

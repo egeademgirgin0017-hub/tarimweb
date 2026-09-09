@@ -3,6 +3,7 @@
 Koordinat bazli endpoint'ler `app.services.weather` kullanir.
 Sehir bazli endpoint'ler `app.weather.services` kullanir.
 """
+
 from flask import Blueprint, current_app, jsonify, request
 
 from app.core.security import user_auth_required

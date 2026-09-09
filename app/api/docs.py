@@ -78,6 +78,7 @@ def openapi_spec():
 def _get_paths():
     """Tüm endpoint'leri otomatik listele."""
     from flask import current_app as app
+
     paths = {}
     for rule in app.url_map.iter_rules():
         if rule.endpoint == "static":

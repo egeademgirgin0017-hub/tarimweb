@@ -3,6 +3,7 @@
 Koordinat bazli fonksiyonlar icin `app.services.weather` modulu kullanilir.
 Bu modul sehir ismiyle sorgu yapan yardimci fonksiyonlari icerir.
 """
+
 import logging
 from datetime import datetime
 
@@ -158,4 +159,3 @@ def get_irrigation_advice_by_city(city: str, api_key: str) -> dict:
             "conditions": desc,
         },
     }
-

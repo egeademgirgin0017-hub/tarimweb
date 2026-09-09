@@ -16,9 +16,11 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.core.config import Config
 
+
 def _rate_limit_key():
     """Rate limit için user_id veya IP adresi döndür."""
     from flask import request, g
+
     # Authenticate kullanıcı varsa user_id kullan
     if hasattr(g, "current_user") and g.current_user:
         return str(g.current_user.get("_id", request.remote_addr))
@@ -95,6 +97,7 @@ def create_app():
 
     # Initialize request logging middleware
     from app.core.middleware import init_middleware
+
     init_middleware(app)
 
     # Swagger / API Docs UI (flasgger). init_app sırasında hatırlatma:

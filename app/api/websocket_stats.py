@@ -18,17 +18,18 @@ ws_stats_bp = Blueprint("ws_stats", __name__, url_prefix="/api/ws")
 def get_websocket_stats():
     """WebSocket bağlantı istatistikleri."""
     from flask import g
+
     user = g.current_user
-    
+
     stats = ws_stats.get_stats()
-    
+
     # Sadece admin kullanıcıları tüm istatistikleri görebilir
     if user.get("role") != "admin":
         stats = {
             "active_connections": stats.get("active_connections", 0),
             "your_subscriptions": len(get_farm_subscribers(str(user.get("_id", "")))),
         }
-    
+
     return success_response(data=stats)
 
 
@@ -37,9 +38,9 @@ def get_websocket_stats():
 def websocket_health():
     """WebSocket sağlık durumu."""
     from app.services.websocket import socketio
-    
+
     ws_ready = socketio.server is not None
-    
+
     return success_response(
         data={
             "websocket": "active" if ws_ready else "inactive",

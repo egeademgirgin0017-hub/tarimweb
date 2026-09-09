@@ -2,6 +2,7 @@
 TOPRAK - Admin Web UI Blueprint (/admin/*)
 Admin paneli HTML sayfaları.
 """
+
 from datetime import UTC, datetime
 from flask import Blueprint, render_template, session, redirect, url_for, request
 
@@ -46,12 +47,8 @@ def admin_dashboard():
     total_users = db.users.count_documents({})
     total_farms = db.farms.count_documents({})
     total_devices = db.devices.count_documents({})
-    recent_users = list(
-        db.users.find().sort("created_at", -1).limit(10)
-    )
-    recent_devices = list(
-        db.devices.find().sort("registered_at", -1).limit(5)
-    )
+    recent_users = list(db.users.find().sort("created_at", -1).limit(10))
+    recent_devices = list(db.devices.find().sort("registered_at", -1).limit(5))
 
     return render_template(
         "admin_dashboard.html",

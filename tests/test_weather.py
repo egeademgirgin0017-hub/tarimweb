@@ -1,4 +1,5 @@
 """Weather API testleri (mock'li - gercek API cagrisi yapmaz)."""
+
 from unittest.mock import MagicMock, patch
 
 import pytest

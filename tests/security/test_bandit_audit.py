@@ -8,6 +8,7 @@ Kullanim:
 
 Bandit kurulu degilse test otomatik atlanir.
 """
+
 import json
 import subprocess
 import sys
@@ -55,13 +56,10 @@ def bandit_report():
 class TestBanditAudit:
     def test_no_high_severity(self, bandit_report):
         highs = [
-            r
-            for r in bandit_report.get("results", [])
-            if SEVERITY_ORDER.get(r.get("issue_severity", "LOW"), 0) >= 2
+            r for r in bandit_report.get("results", []) if SEVERITY_ORDER.get(r.get("issue_severity", "LOW"), 0) >= 2
         ]
         details = "\n".join(
-            f"{h['filename']}:{h['line_number']} [{h['test_id']}] {h['issue_text'][:120]}"
-            for h in highs[:20]
+            f"{h['filename']}:{h['line_number']} [{h['test_id']}] {h['issue_text'][:120]}" for h in highs[:20]
         )
         assert not highs, f"{len(highs)} HIGH siddette bulgu:\n{details}"
 
@@ -73,8 +71,7 @@ class TestBanditAudit:
             and CONFIDENCE_ORDER.get(r.get("issue_confidence", "LOW"), 0) >= 2
         ]
         details = "\n".join(
-            f"{h['filename']}:{h['line_number']} [{h['test_id']}] {h['issue_text'][:120]}"
-            for h in risky[:20]
+            f"{h['filename']}:{h['line_number']} [{h['test_id']}] {h['issue_text'][:120]}" for h in risky[:20]
         )
         assert len(risky) <= 10, f"{len(risky)} yuksek guvenli MEDIUM+ bulgu:\n{details}"
 
