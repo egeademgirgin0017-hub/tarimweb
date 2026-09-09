@@ -135,5 +135,8 @@ monitoring/prometheus.yml.local
 # Generated runtime artifacts (ngrok linkler vb.)
 generated/
 
+# Temp scripts
+*.ps1
+
 # Kullanici dosya yuklemeleri (runtime)
 frontend/static/uploads/

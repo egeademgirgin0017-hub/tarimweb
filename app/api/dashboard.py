@@ -253,6 +253,9 @@ def control_device(device_id: str):
     action = data.get("action")
     duration_minutes = data.get("duration_minutes")
 
+    current_user = g.current_user  # auth'dan gelir
+    current_id = str(current_user.get("_id", "anonymous")) if current_user else "anonymous"
+
     if not action or action not in ("on", "off", "toggle"):
         return jsonify({"error": "Geçersiz aksiyon. on/off/toggle kullanın."}), 400
 
@@ -272,7 +275,7 @@ def control_device(device_id: str):
     update_data = {
         "state": new_state,
         "last_command_at": datetime.now(UTC),
-        "last_command_by": str(user.get("_id", "user")),
+        "last_command_by": current_id,
     }
 
     if new_state == "on" and duration_minutes:
