@@ -147,8 +147,9 @@ def create_app():
         )
         return response
 
-    # Blueprint importları
+    # Web UI Blueprint importları
     from app.admin import admin_bp
+    from app.admin.web import admin_web_bp
     from app.analytics import analytics_bp
     from app.api.backup import backup_bp
     from app.api.docs import docs_bp
@@ -196,6 +197,7 @@ def create_app():
     app.register_blueprint(search_bp)
     app.register_blueprint(compare_bp)
     app.register_blueprint(admin_bp)
+    app.register_blueprint(admin_web_bp)
     app.register_blueprint(analytics_bp)
     app.register_blueprint(reports_bp)
     app.register_blueprint(export_bp)

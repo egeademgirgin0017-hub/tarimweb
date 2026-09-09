@@ -21,6 +21,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Uygulama kodu
 COPY app ./app
 COPY frontend ./frontend
+COPY mobile ./mobile
 COPY run_server.py .
 COPY wsgi.py .
 COPY docker/gunicorn.conf.py .
