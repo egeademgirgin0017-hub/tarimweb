@@ -216,7 +216,7 @@ Tüm koleksiyonlar için optimize edilmiş index'ler:
 ### Redis (Şifreli) — Geliştirme Ortamı
 ```bash
 docker run -d -p 6379:6379 redis:7-alpine \
-  redis-server --requirepass A1d8wpdw1kify1trlbqc5zz1tt4ugfgvaqv57ddfc7llgs90zfg
+  redis-server --requirepass YOUR_REDIS_PASSWORD_HERE
 ```
 
 ### Docker Compose (Production)
@@ -252,7 +252,7 @@ Bu proje MIT lisansı altında lisanslanmıştır. Detaylar için [LICENSE](LICE
 
 ## 📞 İletişim
 
-- **Proje Linki:** [https://github.com/your-org/tarimplatform](https://github.com/your-org/tarimplatform)
+- **Proje Linki:** [https://github.com/egeademgirgin0017-hub/tarimweb](https://github.com/egeademgirgin0017-hub/tarimweb)
 
 ---
 
