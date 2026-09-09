@@ -191,4 +191,4 @@ echo ============================================================
 echo.
 echo   Kapatmak için bir tuşa basın...
 pause >NUL 2>NUL
-endlocal
+endlocal    

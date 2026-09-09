@@ -151,6 +151,10 @@ def create_app():
     from app.admin import admin_bp
     from app.analytics import analytics_bp
     from app.api.backup import backup_bp
+    from app.api.docs import docs_bp
+    from app.api.gdpr import gdpr_bp
+    from app.api.system import system_bp
+    from app.api.websocket_stats import ws_stats_bp
     from app.api.routes import api_bp
     from app.authentication.routes import auth_bp
     from app.automation.routes import automation_bp
@@ -200,6 +204,10 @@ def create_app():
     app.register_blueprint(push_bp)
     app.register_blueprint(automation_bp)
     app.register_blueprint(backup_bp)
+    app.register_blueprint(docs_bp)
+    app.register_blueprint(gdpr_bp)
+    app.register_blueprint(system_bp)
+    app.register_blueprint(ws_stats_bp)
 
     # Email şablonu endpoint'leri (/api/email/welcome, /test, /weekly-summary)
     try:
