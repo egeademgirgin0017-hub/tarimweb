@@ -118,6 +118,373 @@ tr:hover td{background:var(--p100)}
 @keyframes pulse-dot{0%,100%{box-shadow:0 0 0 0 rgba(76,175,80,.4)}50%{box-shadow:0 0 0 8px rgba(76,175,80,0)}}
 @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
 @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+
+/* ============================================================
+   TASARIM SISTEMI v2 — JETONLAR
+   ============================================================ */
+:root{
+--sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:24px;--sp-6:32px;--sp-7:48px;--sp-8:64px;
+--sh-1:0 1px 2px rgba(24,42,31,.08);
+--sh-2:0 4px 12px rgba(24,42,31,.1);
+--sh-3:0 8px 24px rgba(24,42,31,.12);
+--sh-4:0 16px 40px rgba(24,42,31,.16);
+--sh-p:0 4px 14px rgba(141,198,63,.35);
+--z-top:200;--z-modal:400;--z-toast:500;--z-tip:600;
+--surface:#fff;--surface-alt:var(--p100);--border:var(--p200);
+--fs-xs:.75rem;--fs-sm:.85rem;--fs-md:.95rem;--fs-lg:1.15rem;--fs-xl:1.5rem;--fs-2xl:2rem;
+--ease:cubic-bezier(.4,0,.2,1);--ease-out:cubic-bezier(.16,1,.3,1);--ease-spring:cubic-bezier(.34,1.56,.64,1);
+}
+[data-theme=dark]{--surface:var(--p100);--surface-alt:var(--p200);--border:rgba(255,255,255,.08);--err-bg:rgba(193,82,60,.12);--sh-1:0 1px 2px rgba(0,0,0,.3);--sh-2:0 4px 12px rgba(0,0,0,.35);--sh-3:0 8px 24px rgba(0,0,0,.4);--sh-4:0 16px 40px rgba(0,0,0,.5)}
+
+/* ============================================================
+   TEMEL SERTLESTIRME — SCROLLBAR, SECIM, ODAK
+   ============================================================ */
+::selection{background:rgba(141,198,63,.35);color:var(--i900)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--i200);border-radius:var(--rf);border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:var(--i400)}
+[data-theme=dark] ::-webkit-scrollbar-thumb{background:#3a4a5f;background-clip:padding-box}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--p);outline-offset:2px;border-radius:var(--rs)}
+.btn:focus-visible,.form-input:focus-visible{outline-offset:0}
+.skip-link{position:absolute;left:-9999px;top:0;z-index:1000;background:var(--p);color:#fff;padding:10px 20px;border-radius:0 0 var(--r) 0;font-weight:600}
+.skip-link:focus{left:0}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* ============================================================
+   ERISILEBILIR YAZDIRMA
+   ============================================================ */
+@media print{
+.topbar,.sidebar,.theme-toggle,.toast-stack,.loading-overlay,.btn,.fab,.modal-overlay,.skip-link{display:none!important}
+body{background:#fff!important;color:#000!important}
+.panel,.card,.stat-card,.table-container{box-shadow:none!important;border:1px solid #ddd!important;break-inside:avoid}
+a[href^="http"]::after{content:" (" attr(href) ")";font-size:10px;color:#666}
+}
+
+/* ============================================================
+   SIDEBAR / NAV YERLESIMI
+   ============================================================ */
+.sidebar-nav{position:fixed;top:0;left:0;width:250px;height:100vh;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;z-index:150;transition:width var(--tn),transform var(--tn)}
+.sidebar-nav.collapsed{width:72px}
+.sidebar-nav.hidden-mobile{transform:translateX(-100%)}
+.sidebar-head{display:flex;align-items:center;gap:10px;padding:18px 20px;border-bottom:1px solid var(--border)}
+.sidebar-body{flex:1;overflow-y:auto;padding:12px 10px}
+.sidebar-nav-item{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:var(--r);color:var(--i600);font-size:14px;font-weight:500;text-decoration:none;transition:all var(--ts);position:relative;margin-bottom:2px}
+.sidebar-nav-item:hover{background:var(--surface-alt);color:var(--i900)}
+.sidebar-nav-item.active{background:linear-gradient(135deg,rgba(141,198,63,.14),rgba(141,198,63,.06));color:var(--pd);font-weight:700}
+.sidebar-nav-item.active::before{content:'';position:absolute;left:0;top:20%;height:60%;width:3px;border-radius:var(--rf);background:var(--p)}
+.sidebar-nav-item .nav-badge{margin-left:auto;background:var(--err);color:#fff;font-size:10px;font-weight:700;padding:1px 7px;border-radius:var(--rf)}
+.sidebar-footer{padding:14px;border-top:1px solid var(--border)}
+.sidebar-section-title{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--i400);padding:14px 14px 6px}
+.main-content-nav{margin-left:250px;min-height:100vh;transition:margin var(--tn)}
+.main-content-nav.collapsed{margin-left:72px}
+.nav-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:140;opacity:0;pointer-events:none;transition:opacity var(--tn)}
+.nav-overlay.show{opacity:1;pointer-events:auto}
+
+/* ============================================================
+   BREADCRUMB
+   ============================================================ */
+.breadcrumb{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:13px;color:var(--i400);margin-bottom:12px}
+.breadcrumb a{color:var(--i400);text-decoration:none;transition:color var(--ts)}
+.breadcrumb a:hover{color:var(--p)}
+.breadcrumb .sep{color:var(--i200);user-select:none}
+.breadcrumb .current{color:var(--i900);font-weight:600}
+
+/* ============================================================
+   SEKMELER (TABS)
+   ============================================================ */
+.tabs{display:flex;gap:4px;border-bottom:2px solid var(--border);margin-bottom:20px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{padding:11px 18px;font-size:14px;font-weight:600;color:var(--i400);background:none;border:none;border-bottom:2px solid transparent;margin-bottom:-2px;cursor:pointer;white-space:nowrap;transition:all var(--ts)}
+.tab:hover{color:var(--i900)}
+.tab.active{color:var(--pd);border-bottom-color:var(--p)}
+.tab .tab-count{background:var(--surface-alt);border-radius:var(--rf);padding:1px 8px;font-size:11px;margin-left:6px}
+.tab-content{animation:fadeIn .25s var(--ease)}
+.tab-content[hidden]{display:none}
+
+/* ============================================================
+   AKORDIYON
+   ============================================================ */
+.accordion{border:1px solid var(--border);border-radius:var(--rl);overflow:hidden;background:var(--surface)}
+.accordion-item+.accordion-item{border-top:1px solid var(--border)}
+.accordion-head{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:16px 20px;background:none;border:none;font-family:var(--ms);font-size:14px;font-weight:600;color:var(--i900);cursor:pointer;text-align:left;transition:background var(--ts)}
+.accordion-head:hover{background:var(--surface-alt)}
+.accordion-head .chev{transition:transform var(--tn);flex-shrink:0;color:var(--i400)}
+.accordion-item.open>.accordion-head .chev{transform:rotate(180deg)}
+.accordion-body{max-height:0;overflow:hidden;transition:max-height .35s var(--ease),padding .35s var(--ease);padding:0 20px}
+.accordion-item.open>.accordion-body{max-height:600px;padding:0 20px 18px}
+
+/* ============================================================
+   MODAL v2
+   ============================================================ */
+.modal-overlay{position:fixed;inset:0;background:rgba(24,42,31,.5);backdrop-filter:blur(4px);z-index:400;display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;pointer-events:none;transition:opacity var(--tn)}
+.modal-overlay.show{opacity:1;pointer-events:auto}
+.modal{background:var(--surface);border-radius:var(--rxl);box-shadow:var(--sh-4);width:100%;max-width:480px;max-height:90vh;overflow-y:auto;transform:translateY(24px) scale(.97);transition:transform var(--tn) var(--ease-out)}
+.modal-overlay.show>.modal{transform:translateY(0) scale(1)}
+.modal-lg{max-width:720px}.modal-sm{max-width:360px}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 24px 0}
+.modal-title{font-family:var(--mf);font-size:1.25rem;font-weight:600}
+.modal-close{width:34px;height:34px;border:none;border-radius:50%;background:var(--surface-alt);color:var(--i600);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all var(--ts);flex-shrink:0}
+.modal-close:hover{background:var(--err);color:#fff;transform:rotate(90deg)}
+.modal-body{padding:16px 24px}
+.modal-foot{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:16px 24px 22px;border-top:1px solid var(--border);margin-top:8px}
+
+/* ============================================================
+   DROPDOWN MENÜ
+   ============================================================ */
+.dropdown{position:relative;display:inline-block}
+.dropdown-menu{position:absolute;top:calc(100% + 6px);left:0;min-width:200px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--sh-3);padding:6px;z-index:300;opacity:0;transform:translateY(-6px);pointer-events:none;transition:all var(--tn)}
+.dropdown-menu.right{left:auto;right:0}
+.dropdown.open>.dropdown-menu{opacity:1;transform:translateY(0);pointer-events:auto}
+.dropdown-item{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border:none;background:none;border-radius:var(--rs);font-size:13.5px;color:var(--i600);cursor:pointer;text-align:left;text-decoration:none;transition:all var(--ts)}
+.dropdown-item:hover{background:var(--surface-alt);color:var(--i900)}
+.dropdown-item.danger{color:var(--err)}
+.dropdown-item.danger:hover{background:rgba(193,82,60,.1)}
+.dropdown-divider{height:1px;background:var(--border);margin:6px 0}
+.dropdown-head{padding:8px 12px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--i400)}
+
+/* ============================================================
+   TOOLTIP
+   ============================================================ */
+[data-tip]{position:relative}
+[data-tip]::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%) translateY(4px);background:var(--field-800);color:#fff;font-size:12px;font-weight:500;padding:6px 10px;border-radius:var(--rs);white-space:nowrap;opacity:0;pointer-events:none;transition:all var(--ts);z-index:600}
+[data-tip]::before{content:'';position:absolute;bottom:calc(100% + 2px);left:50%;transform:translateX(-50%) translateY(4px);border:5px solid transparent;border-top-color:var(--field-800);opacity:0;pointer-events:none;transition:all var(--ts);z-index:600}
+[data-tip]:hover::after{opacity:1;transform:translateX(-50%) translateY(0)}
+[data-tip]:hover::before{opacity:1;transform:translateX(-50%) translateY(0)}
+[data-tip-pos="right"]::after{bottom:auto;left:calc(100% + 8px);top:50%;transform:translateY(-50%) translateX(4px)}
+[data-tip-pos="right"]::before{bottom:auto;left:calc(100% - 2px);top:50%;transform:translateY(-50%);border-top-color:transparent;border-left-color:var(--field-800)}
+[data-tip-pos="right"]:hover::after{transform:translateY(-50%) translateX(0)}
+[data-tip-pos="right"]:hover::before{transform:translateY(-50%)}
+
+/* ============================================================
+   CHIPS / ETIKETLER
+   ============================================================ */
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:var(--rf);background:var(--surface-alt);border:1px solid var(--border);font-size:13px;font-weight:500;color:var(--i600);transition:all var(--ts)}
+.chip:hover{border-color:var(--p);color:var(--i900)}
+.chip.active{background:rgba(141,198,63,.15);border-color:var(--p);color:var(--pd);font-weight:600}
+.chip-remove{width:16px;height:16px;border:none;border-radius:50%;background:transparent;color:inherit;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;opacity:.6}
+.chip-remove:hover{opacity:1;background:rgba(0,0,0,.1)}
+.chip-group{display:flex;flex-wrap:wrap;gap:8px}
+
+/* ============================================================
+   ADIM GOSTERGESI (STEPPER)
+   ============================================================ */
+.stepper{display:flex;align-items:center;gap:0;margin-bottom:24px}
+.step{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1;position:relative}
+.step::before,.step::after{content:'';position:absolute;top:16px;height:2px;background:var(--border);width:50%;z-index:0}
+.step::before{left:0}.step::after{right:0}
+.step:first-child::before,.step:last-child::after{display:none}
+.step-dot{width:32px;height:32px;border-radius:50%;background:var(--surface);border:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--i400);z-index:1;transition:all var(--tn)}
+.step.active .step-dot{border-color:var(--p);color:var(--pd);box-shadow:0 0 0 4px rgba(141,198,63,.18)}
+.step.done .step-dot{background:var(--p);border-color:var(--p);color:#fff}
+.step-label{font-size:12px;font-weight:600;color:var(--i400);text-align:center}
+.step.active .step-label{color:var(--pd)}
+.step.done .step-label{color:var(--i900)}
+
+/* ============================================================
+   ZAMAN CIZELGESI (TIMELINE)
+   ============================================================ */
+.timeline{position:relative;padding-left:28px}
+.timeline::before{content:'';position:absolute;left:8px;top:6px;bottom:6px;width:2px;background:var(--border);border-radius:var(--rf)}
+.timeline-item{position:relative;padding-bottom:22px}
+.timeline-item:last-child{padding-bottom:0}
+.timeline-dot{position:absolute;left:-28px;top:4px;width:18px;height:18px;border-radius:50%;background:var(--surface);border:3px solid var(--i400);z-index:1}
+.timeline-item.done .timeline-dot{border-color:var(--ok);background:var(--ok)}
+.timeline-item.active .timeline-dot{border-color:var(--p);animation:pulse-dot 2s infinite}
+.timeline-item.warn .timeline-dot{border-color:var(--warn)}
+.timeline-title{font-size:14px;font-weight:600;margin-bottom:2px}
+.timeline-meta{font-size:12px;color:var(--i400)}
+.timeline-text{font-size:13px;color:var(--i600);margin-top:4px}
+
+/* ============================================================
+   KPI RING — DAIREFSEL ILERLEME
+   ============================================================ */
+.kpi-ring{position:relative;width:96px;height:96px;display:flex;align-items:center;justify-content:center}
+.kpi-ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.kpi-ring .ring-bg{fill:none;stroke:var(--p200);stroke-width:8}
+.kpi-ring .ring-val{fill:none;stroke:var(--p);stroke-width:8;stroke-linecap:round;transition:stroke-dashoffset 1s var(--ease-out)}
+.kpi-ring .ring-val.ok{stroke:var(--ok)}.kpi-ring .ring-val.warn{stroke:var(--warn)}.kpi-ring .ring-val.err{stroke:var(--err)}
+.kpi-ring-value{font-family:var(--mm);font-size:1.25rem;font-weight:700;color:var(--i900)}
+.kpi-ring-label{position:absolute;bottom:-22px;font-size:11px;color:var(--i400);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+
+/* ============================================================
+   TOGGLE SWITCH
+   ============================================================ */
+.switch{position:relative;display:inline-block;width:44px;height:24px;flex-shrink:0}
+.switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.switch-track{position:absolute;inset:0;background:var(--i200);border-radius:var(--rf);transition:background var(--tn);pointer-events:none}
+.switch-track::before{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform var(--tn) var(--ease-spring)}
+.switch input:checked~.switch-track{background:var(--p)}
+.switch input:checked~.switch-track::before{transform:translateX(20px)}
+.switch input:focus-visible~.switch-track{box-shadow:0 0 0 3px rgba(141,198,63,.3)}
+.switch:has(input:disabled){opacity:.5;cursor:not-allowed}
+.switch-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;border-bottom:1px solid var(--border)}
+.switch-row:last-child{border-bottom:none}
+.switch-label{font-size:14px;font-weight:600;color:var(--i900)}
+.switch-desc{font-size:12.5px;color:var(--i400);margin-top:2px}
+
+/* ============================================================
+   OZEL CHECKBOX & RADIO
+   ============================================================ */
+.chk{position:relative;display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;color:var(--i600);user-select:none}
+.chk input{position:absolute;opacity:0;width:0;height:0}
+.chk-box{width:20px;height:20px;border:2px solid var(--i200);border-radius:var(--rs);background:var(--surface);display:flex;align-items:center;justify-content:center;transition:all var(--ts);flex-shrink:0}
+.chk-box::after{content:'✓';font-size:13px;font-weight:800;color:#fff;opacity:0;transform:scale(.4);transition:all var(--ts)}
+.chk input:checked~.chk-box{background:var(--p);border-color:var(--p)}
+.chk input:checked~.chk-box::after{opacity:1;transform:scale(1)}
+.chk input:focus-visible~.chk-box{box-shadow:0 0 0 3px rgba(141,198,63,.3)}
+.radio-box{border-radius:50%}
+.radio-box::after{content:'';width:10px;height:10px;border-radius:50%;background:#fff;opacity:0;transform:scale(.4);transition:all var(--ts)}
+.chk input:checked~.radio-box{border-color:var(--p)}
+.chk input:checked~.radio-box{border-color:var(--p)}
+.chk input:checked~.radio-box::after{opacity:1;transform:scale(1)}
+
+/* ============================================================
+   DOSYA YUKLEME (DROPZONE)
+   ============================================================ */
+.dropzone{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:40px 24px;border:2px dashed var(--i200);border-radius:var(--rl);background:var(--surface-alt);text-align:center;cursor:pointer;transition:all var(--tn)}
+.dropzone:hover,.dropzone.dragover{border-color:var(--p);background:rgba(141,198,63,.08)}
+.dropzone-icon{font-size:40px;opacity:.7}
+.dropzone-title{font-weight:600;font-size:15px;color:var(--i900)}
+.dropzone-hint{font-size:12.5px;color:var(--i400)}
+.dropzone.dragover{transform:scale(1.01)}
+.file-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.file-item{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);font-size:13px}
+.file-item .file-icon{font-size:18px}
+.file-item .file-name{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-item .file-size{color:var(--i400);font-size:12px;font-family:var(--mm)}
+.file-item .file-remove{border:none;background:none;color:var(--err);cursor:pointer;font-size:15px;padding:2px 6px;border-radius:var(--rs)}
+.file-item .file-remove:hover{background:rgba(193,82,60,.1)}
+
+/* ============================================================
+   UYARI KUTULARI (ALERT / CALLOUT)
+   ============================================================ */
+.alert{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:var(--r);font-size:14px;line-height:1.5;border:1px solid transparent;margin-bottom:16px}
+.alert-icon{font-size:18px;flex-shrink:0;margin-top:1px}
+.alert-title{font-weight:700;font-size:13.5px;margin-bottom:2px}
+.alert-body{color:var(--i600)}
+.alert-info{background:rgba(91,155,213,.1);border-color:rgba(91,155,213,.25);color:var(--info)}
+.alert-info .alert-body{color:var(--i600)}
+.alert-ok{background:rgba(76,175,80,.1);border-color:rgba(76,175,80,.25);color:var(--ok)}
+.alert-warn{background:rgba(232,164,0,.1);border-color:rgba(232,164,0,.3);color:var(--warn)}
+.alert-err{background:var(--err-bg);border-color:rgba(193,82,60,.3);color:var(--err)}
+.alert-dismiss{margin-left:auto;background:none;border:none;color:inherit;opacity:.6;cursor:pointer;font-size:16px;padding:0 2px}
+.alert-dismiss:hover{opacity:1}
+.alert-sm{padding:10px 14px;font-size:13px}
+
+/* ============================================================
+   ARAMA KUTUSU
+   ============================================================ */
+.search-box{position:relative;display:flex;align-items:center}
+.search-box .search-ico{position:absolute;left:14px;font-size:15px;color:var(--i400);pointer-events:none}
+.search-input{width:100%;padding:11px 16px 11px 40px;border:1.5px solid var(--border);border-radius:var(--rf);background:var(--surface);font-family:var(--ms);font-size:14px;color:var(--i900);transition:all var(--ts)}
+.search-input::placeholder{color:var(--i400)}
+.search-input:focus{border-color:var(--p);box-shadow:0 0 0 4px rgba(141,198,63,.14)}
+.search-clear{position:absolute;right:10px;width:24px;height:24px;border:none;border-radius:50%;background:var(--surface-alt);color:var(--i400);font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.search-clear:hover{background:var(--err);color:#fff}
+
+/* ============================================================
+   FAB — YUZEN AKSIYON BUTONU
+   ============================================================ */
+.fab{position:fixed;bottom:28px;right:28px;width:58px;height:58px;border:none;border-radius:50%;background:linear-gradient(135deg,var(--pl),var(--pd));color:#fff;font-size:26px;cursor:pointer;box-shadow:var(--sh-p);z-index:180;display:flex;align-items:center;justify-content:center;transition:all var(--tn) var(--ease-spring)}
+.fab:hover{transform:scale(1.08) translateY(-2px);box-shadow:0 10px 26px rgba(141,198,63,.45)}
+.fab:active{transform:scale(.96)}
+.fab-extended{width:auto;padding:0 22px;border-radius:var(--rf);gap:8px;font-size:15px;font-weight:600;font-family:var(--ms)}
+.fab-stack{position:fixed;bottom:96px;right:34px;display:flex;flex-direction:column;gap:10px;z-index:180}
+.fab-stack .fab{width:44px;height:44px;font-size:18px}
+
+/* ============================================================
+   ANIMASYON KATMANI v2
+   ============================================================ */
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.55}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(141,198,63,.4)}50%{box-shadow:0 0 0 10px rgba(141,198,63,0)}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+@keyframes pop-in{0%{opacity:0;transform:scale(.85)}60%{transform:scale(1.03)}100%{opacity:1;transform:scale(1)}}
+@keyframes slide-down{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes indeterminate{0%{transform:translateX(-100%)}100%{transform:translateX(400%)}}
+@keyframes count-up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes water-drop{0%{transform:translateY(-6px);opacity:0}30%{opacity:1}100%{transform:translateY(20px);opacity:0}}
+.animate-pulse{animation:pulse 2s ease infinite}
+.animate-float{animation:float 3s ease-in-out infinite}
+.animate-glow{animation:glow 2.4s ease infinite}
+.animate-shake{animation:shake .45s ease}
+.animate-pop{animation:pop-in .35s var(--ease-spring)}
+.animate-slide-down{animation:slide-down .3s var(--ease-out)}
+.animate-count{animation:count-up .5s var(--ease-out)}
+.progress-indeterminate{position:relative;height:3px;background:var(--p200);border-radius:var(--rf);overflow:hidden}
+.progress-indeterminate::after{content:'';position:absolute;top:0;left:0;width:25%;height:100%;background:var(--p);border-radius:var(--rf);animation:indeterminate 1.4s ease-in-out infinite}
+.stagger>*{animation:slideUp .4s var(--ease-out) both}
+.stagger>*:nth-child(1){animation-delay:.03s}.stagger>*:nth-child(2){animation-delay:.06s}.stagger>*:nth-child(3){animation-delay:.09s}
+.stagger>*:nth-child(4){animation-delay:.12s}.stagger>*:nth-child(5){animation-delay:.15s}.stagger>*:nth-child(6){animation-delay:.18s}
+.stagger>*:nth-child(7){animation-delay:.21s}.stagger>*:nth-child(8){animation-delay:.24s}.stagger>*:nth-child(9){animation-delay:.27s}
+.stagger>*:nth-child(n+10){animation-delay:.3s}
+
+/* ============================================================
+   GRID YARDIMCILARI
+   ============================================================ */
+.grid{display:grid;gap:16px}
+.grid-2{grid-template-columns:repeat(2,1fr)}
+.grid-3{grid-template-columns:repeat(3,1fr)}
+.grid-4{grid-template-columns:repeat(4,1fr)}
+.grid-auto{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+.grid-auto-sm{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.grid-auto-lg{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}
+.span-2{grid-column:span 2}.span-3{grid-column:span 3}.span-full{grid-column:1/-1}
+.row-gap-0{row-gap:0}.col-gap-2{column-gap:16px}
+
+/* ============================================================
+   RESPONSIVE KIRILIMLAR v2
+   ============================================================ */
+@media(max-width:1200px){
+.grid-4{grid-template-columns:repeat(2,1fr)}
+.stat-grid{grid-template-columns:repeat(2,1fr)}
+.lower-grid{grid-template-columns:1fr}
+}
+@media(max-width:992px){
+.sidebar-nav{transform:translateX(-100%)}
+.sidebar-nav.mobile-open{transform:translateX(0)}
+.main-content-nav{margin-left:0!important}
+.grid-3,.grid-4{grid-template-columns:repeat(2,1fr)}
+.two-col{grid-template-columns:1fr}
+}
+@media(max-width:768px){
+.grid-2,.grid-3,.grid-4{grid-template-columns:1fr}
+.stat-grid{grid-template-columns:1fr 1fr}
+.span-2,.span-3,.span-full{grid-column:auto}
+.modal{max-width:100%;border-radius:var(--rl)}
+.stepper{flex-wrap:wrap;gap:12px}
+.step::before,.step::after{display:none}
+.timeline{padding-left:24px}
+}
+@media(max-width:560px){
+.stat-grid,.grid-auto-sm{grid-template-columns:1fr}
+.fab{bottom:20px;right:20px}
+.modal-head,.modal-body,.modal-foot{padding-left:16px;padding-right:16px}
+.tabs{margin-left:-8px;margin-right:-8px;padding:0 8px}
+.accordion-head{padding:13px 14px}
+.accordion-body,.accordion-item.open>.accordion-body{padding-left:14px;padding-right:14px}
+}
+@media(max-width:400px){
+.stat-grid{grid-template-columns:1fr}
+.btn{padding:11px 18px;font-size:13px}
+.btn-lg{padding:13px 24px;font-size:14px}
+}
+
+/* ============================================================
+   HAREKET AZALTMA (ERISILEBILIRLIK)
+   ============================================================ */
+@media(prefers-reduced-motion:reduce){
+*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+.stagger>*{animation:none}
+}
+
+
+
+
+
+
 .animate-spin{animation:spin 1s linear infinite}.animate-bounce{animation:bounce 1s ease infinite}.animate-fade-in{animation:fadeIn .3s ease}.animate-slide-up{animation:slideUp .3s ease}
 .hover-lift{transition:transform var(--ts),box-shadow var(--ts)}
 .hover-lift:hover{transform:translateY(-4px);box-shadow:0 8px 24px rgba(0,0,0,.12)}
