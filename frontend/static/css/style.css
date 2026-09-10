@@ -4981,3 +4981,14 @@ meter::-moz-meter-bar{background:var(--g-500);border-radius:var(--rf)}
 .stagger-slow>*:nth-child(odd){animation-delay:.12s}
 .stagger-slow>*:nth-child(even){animation-delay:.24s}
 
+/* ============================================================
+   KAPANIS — TASARIM SISTEMI NOTLARI
+   ============================================================ */
+/* Bu dosya TOPRAK tasarim sistemidir.
+   Katmanlar: jetonlar -> taban -> bilesenler -> yardimcilar -> duyarli varyantlar.
+   Yeni bilesen eklerken jetonlari kullanin; sabit renk/px degerinden kacinin. */
+.design-note{padding:10px 16px;border-left:3px solid var(--p);background:rgba(141,198,63,.06);border-radius:0 var(--r) var(--r) 0;font-size:13px;color:var(--i600)}
+.system-end{margin-top:32px;padding-top:24px;border-top:1px solid var(--border);text-align:center;font-size:12px;color:var(--i400)}
+.system-end .se-mark{font-family:var(--mf);font-weight:700;color:var(--pd)}
+
+
