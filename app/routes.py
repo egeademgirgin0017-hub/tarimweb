@@ -76,6 +76,7 @@ def register_blueprints(app: Flask) -> None:
     # Email şablonu endpoint'leri
     try:
         from app.email_templates.routes import email_bp as _email_bp
+
         app.register_blueprint(_email_bp)
     except Exception as _exc:  # pragma: no cover - non-critical
         app.logger.warning("email_bp kayitli olamadi: %s", _exc)

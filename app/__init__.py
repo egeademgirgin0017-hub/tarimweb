@@ -152,6 +152,7 @@ def create_app():
 
     # Register all blueprints
     from app.routes import register_blueprints
+
     register_blueprints(app)
 
     # Zorunlu üretim env değişkenleri doğrulamasi.
