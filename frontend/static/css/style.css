@@ -4863,3 +4863,121 @@ meter::-moz-meter-bar{background:var(--g-500);border-radius:var(--rf)}
 .gap-fix{gap:0!important}
 .scroll-shadow-x{background:linear-gradient(90deg,var(--surface) 30%,rgba(255,255,255,0)),linear-gradient(90deg,rgba(255,255,255,0),var(--surface) 70%) 100% 0;background-repeat:no-repeat;background-size:40px 100%,40px 100%;background-attachment:local,local}
 
+
+/* ============================================================
+   SON KATMAN — YOL HARITASI & EKSTRALAR
+   ============================================================ */
+.roadmap{display:flex;flex-direction:column;gap:14px}
+.milestone{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:16px 20px;background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);transition:all var(--ts)}
+.milestone:hover{border-color:var(--p);box-shadow:var(--sh-1)}
+.milestone.done{opacity:.75}
+.milestone-icon{width:42px;height:42px;border-radius:var(--r);display:flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0}
+.milestone-icon.done{background:rgba(76,175,80,.14);color:var(--e-600)}
+.milestone-icon.current{background:rgba(141,198,63,.16);color:var(--pd)}
+.milestone-icon.next{background:var(--surface-alt);color:var(--i400)}
+.milestone-title{font-size:14px;font-weight:600}
+.milestone-desc{font-size:12.5px;color:var(--i400);margin-top:2px}
+.milestone-due{font-size:11.5px;font-family:var(--mm);color:var(--i400)}
+.badge-list{display:flex;flex-wrap:wrap;gap:8px}
+.avatar-upload{position:relative;width:88px;height:88px;border-radius:50%;overflow:hidden;background:var(--surface-alt);border:2px dashed var(--i200);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all var(--ts)}
+.avatar-upload:hover{border-color:var(--p);background:rgba(141,198,63,.07)}
+.avatar-upload img{width:100%;height:100%;object-fit:cover}
+.avatar-upload .au-plus{font-size:26px;color:var(--i400)}
+.avatar-upload .au-edit{position:absolute;bottom:0;left:0;right:0;background:rgba(18,36,24,.65);color:#fff;font-size:10.5px;text-align:center;padding:4px 0;font-weight:600}
+.signature-pad{border:1.5px dashed var(--border);border-radius:var(--rl);background:var(--surface);height:180px;position:relative;cursor:crosshair;transition:border-color var(--ts)}
+.signature-pad:hover{border-color:var(--p)}
+.signature-pad canvas{width:100%;height:100%;border-radius:var(--rl)}
+.signature-clear{position:absolute;top:10px;right:10px;font-size:11.5px;color:var(--err);background:var(--surface);border:1px solid var(--border);border-radius:var(--rs);padding:4px 10px;cursor:pointer;font-weight:600}
+.heat-legend{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--i400)}
+.heat-legend .hl-swatch{width:16px;height:10px;border-radius:3px}
+.heat-legend .hl-less,.heat-legend .hl-more{font-weight:600}
+.season-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px}
+.season-legend .sl-item{display:inline-flex;align-items:center;gap:6px;color:var(--i600);font-weight:500}
+.season-legend .sl-dot{width:11px;height:11px;border-radius:4px}
+.crop-icon{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:var(--r);font-size:19px;flex-shrink:0}
+.crop-icon.wheat{background:rgba(232,196,104,.18)}
+.crop-icon.corn{background:rgba(141,198,63,.16)}
+.crop-icon.sunflower{background:rgba(232,164,0,.14)}
+.crop-icon.cotton{background:rgba(91,155,213,.14)}
+.crop-icon.tomato{background:rgba(193,82,60,.12)}
+.mini-gauge{display:inline-flex;flex-direction:column;align-items:center;gap:4px}
+.mini-gauge .mg-track{width:64px;height:7px;border-radius:var(--rf);background:var(--t-200);overflow:hidden}
+.mini-gauge .mg-fill{height:100%;border-radius:var(--rf);background:var(--p)}
+.mini-gauge .mg-fill.warn-lv{background:var(--y-400)}
+.mini-gauge .mg-fill.err-lv{background:var(--r-400)}
+.mini-gauge .mg-val{font-family:var(--mm);font-size:11.5px;font-weight:700;color:var(--i900)}
+.status-page-hero{padding:64px 24px;text-align:center}
+.status-page-hero .sph-ico{font-size:64px;margin-bottom:14px}
+.status-page-hero .sph-title{font-family:var(--mf);font-size:1.8rem;font-weight:700;margin-bottom:8px}
+.status-page-hero .sph-sub{color:var(--i400);max-width:420px;margin-inline:auto;line-height:1.6}
+.status-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;max-width:760px;margin-inline:auto}
+.status-card{display:flex;align-items:center;gap:12px;padding:16px 18px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r)}
+.status-card .sc-dot{width:11px;height:11px;border-radius:50%;flex-shrink:0}
+.status-card.ok .sc-dot{background:var(--ok);box-shadow:0 0 0 4px rgba(76,175,80,.18)}
+.status-card.down .sc-dot{background:var(--err);box-shadow:0 0 0 4px rgba(193,82,60,.16)}
+.status-card.degraded .sc-dot{background:var(--warn);box-shadow:0 0 0 4px rgba(232,164,0,.16);animation:pulse 2s ease infinite}
+.status-card .sc-name{font-size:13.5px;font-weight:600;flex:1}
+.status-card .sc-state{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:var(--ls-wide)}
+.status-card.ok .sc-state{color:var(--e-600)}
+.status-card.down .sc-state{color:var(--r-500)}
+.status-card.degraded .sc-state{color:var(--y-600)}
+
+
+/* ============================================================
+   FINAL DOKUNUSLAR
+   ============================================================ */
+.divider-dotted{border:none;border-top:2px dotted var(--i200);margin:18px 0}
+.divider-label{display:flex;align-items:center;gap:12px;margin:20px 0;color:var(--i400);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:var(--ls-wide)}
+.divider-label::before,.divider-label::after{content:'';flex:1;height:1px;background:var(--border)}
+.dot-sep{display:inline-block;width:4px;height:4px;border-radius:50%;background:var(--i200);margin:0 8px;vertical-align:middle}
+.dot-sep::before{content:''}
+.help-dot{display:inline-flex;width:16px;height:16px;border-radius:50%;background:var(--surface-alt);color:var(--i400);font-size:10px;font-weight:700;align-items:center;justify-content:center;cursor:help;border:1px solid var(--border)}
+.help-dot:hover{background:var(--p);color:#fff;border-color:var(--p)}
+.nowrap{white-space:nowrap}
+.full-width{width:100%!important}
+.half-width{width:50%}
+.disabled-all{pointer-events:none;opacity:.45;filter:grayscale(.4)}
+.loading-state{position:relative;color:transparent!important;pointer-events:none;min-height:1em}
+.loading-state::after{content:'';position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px;border:2px solid var(--p200);border-top-color:var(--p);border-radius:50%;animation:spin .7s linear infinite}
+.success-flash{animation:success-flash .8s var(--ease-out)}
+@keyframes success-flash{0%{background:rgba(76,175,80,.3)}100%{background:transparent}}
+.error-flash{animation:error-flash .6s var(--ease-out)}
+@keyframes error-flash{0%,100%{background:transparent}25%,75%{background:rgba(193,82,60,.15)}50%{background:rgba(193,82,60,.25)}}
+.new-item-flash{animation:new-item-flash 1.4s var(--ease-out)}
+@keyframes new-item-flash{0%{background:rgba(141,198,63,.25)}100%{background:transparent}}
+.zoom-on-hover img{transition:transform .45s var(--ease-out)}
+.zoom-on-hover:hover img{transform:scale(1.06)}
+.dim-on-hover-siblings>:hover~*{opacity:.55;transition:opacity var(--ts)}
+.stack-cards>*+*{margin-top:-1px}
+.ring-focus:focus-visible{box-shadow:0 0 0 2px var(--surface),0 0 0 5px var(--p)}
+.tabular{font-variant-numeric:tabular-nums}
+.scrolldown-hint{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);font-size:22px;color:var(--i400);animation:float 2s ease-in-out infinite}
+
+
+/* ============================================================
+   EPILOG — HIZLI REFERANS KATMANI
+   ============================================================ */
+.shadow-inner-top{box-shadow:inset 0 1px 0 rgba(255,255,255,.6)}
+.glass-top{backdrop-filter:blur(10px);background:rgba(255,255,255,.6)}
+[data-theme=dark] .glass-top{background:rgba(32,48,74,.6)}
+.text-shadow-soft{text-shadow:0 1px 2px rgba(0,0,0,.08)}
+.mixed-blend{mix-blend-mode:multiply}
+.clip-rounded{clip-path:inset(0 round var(--rl))}
+.hide-scrollbar{scrollbar-width:none}
+.hide-scrollbar::-webkit-scrollbar{display:none}
+.animate-wobble-hover:hover{animation:wobble .7s var(--ease)}
+.animate-tada-hover:hover{animation:tada .9s var(--ease)}
+.hover-glow:hover{box-shadow:0 0 0 3px rgba(141,198,63,.25)}
+.hover-glow-err:hover{box-shadow:0 0 0 3px rgba(193,82,60,.22)}
+.hover-lift-sm:hover{transform:translateY(-2px)}
+.hover-rotate{transition:transform var(--ts) var(--ease-spring)}
+.hover-rotate:hover{transform:rotate(-3deg)}
+.stagger-fast>*{animation:slide-up-sm .3s var(--ease-out) both}
+.stagger-fast>*:nth-child(2){animation-delay:.04s}
+.stagger-fast>*:nth-child(3){animation-delay:.08s}
+.stagger-fast>*:nth-child(4){animation-delay:.12s}
+.stagger-fast>*:nth-child(5){animation-delay:.16s}
+.stagger-slow>*{animation:slide-up-sm .55s var(--ease-out) both}
+.stagger-slow>*:nth-child(odd){animation-delay:.12s}
+.stagger-slow>*:nth-child(even){animation-delay:.24s}
+
