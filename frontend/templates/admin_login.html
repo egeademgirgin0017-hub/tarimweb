@@ -192,7 +192,8 @@
                 if (body.name) localStorage.setItem('userName', body.name);
                 if (body.email) localStorage.setItem('userEmail', body.email);
                 // Admin web paneli cookie'den okuyor
-                document.cookie = 'token=' + encodeURIComponent(body.token) + ';path=/;max-age=86400';
+                // JWT token'lari base64url karakterler icerir (A-Z, a-z, 0-9, -, _, =) - URL encode gerekli degil
+                document.cookie = 'token=' + body.token + ';path=/;max-age=86400;SameSite=Lax';
                 showMsg('✅ Admin girişi başarılı, panele yönlendiriliyorsunuz...', 'msg-info');
                 setTimeout(() => { window.location.href = '/admin'; }, 600);
 
