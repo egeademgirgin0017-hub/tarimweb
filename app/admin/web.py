@@ -4,7 +4,6 @@ Admin paneli HTML sayfaları.
 """
 
 from datetime import UTC, datetime
-
 from functools import wraps
 
 from flask import Blueprint, current_app, redirect, render_template, request, session, url_for
