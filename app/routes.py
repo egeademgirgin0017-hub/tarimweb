@@ -12,6 +12,7 @@ def register_blueprints(app: Flask) -> None:
     from app.admin import admin_bp
     from app.admin.web import admin_web_bp
     from app.analytics import analytics_bp
+    from app.api.analytics import analytics_api_bp
     from app.api.backup import backup_bp
     from app.api.docs import docs_bp
     from app.api.gdpr import gdpr_bp
@@ -31,7 +32,8 @@ def register_blueprints(app: Flask) -> None:
     from app.images import images_bp
     from app.iot.routes import iot_bp
     from app.irrigation.routes import irrigation_bp
-    from app.map import map_bp
+    from app.map.routes import map_bp
+    from app.ml.routes import ml_bp
     from app.monitoring.routes import monitoring_bp
     from app.notifications import notifications_bp
     from app.push import push_bp
@@ -39,6 +41,7 @@ def register_blueprints(app: Flask) -> None:
     from app.search import search_bp
     from app.sensors.routes import sensors_bp
     from app.users.routes import users_bp
+    from app.utilities.routes import utilities_bp
     from app.weather import weather_bp
 
     # Register all blueprints
@@ -56,6 +59,7 @@ def register_blueprints(app: Flask) -> None:
     app.register_blueprint(images_bp)
     app.register_blueprint(iot_bp)
     app.register_blueprint(api_bp)
+    app.register_blueprint(analytics_api_bp)
     app.register_blueprint(search_bp)
     app.register_blueprint(compare_bp)
     app.register_blueprint(admin_bp)
@@ -64,6 +68,7 @@ def register_blueprints(app: Flask) -> None:
     app.register_blueprint(reports_bp)
     app.register_blueprint(export_bp)
     app.register_blueprint(excel_export_bp)
+    app.register_blueprint(ml_bp)
     app.register_blueprint(map_bp)
     app.register_blueprint(push_bp)
     app.register_blueprint(automation_bp)
@@ -72,6 +77,7 @@ def register_blueprints(app: Flask) -> None:
     app.register_blueprint(gdpr_bp)
     app.register_blueprint(system_bp)
     app.register_blueprint(ws_stats_bp)
+    app.register_blueprint(utilities_bp)
 
     # Email şablonu endpoint'leri
     try:
@@ -80,3 +86,10 @@ def register_blueprints(app: Flask) -> None:
         app.register_blueprint(_email_bp)
     except Exception as _exc:  # pragma: no cover - non-critical
         app.logger.warning("email_bp kayitli olamadi: %s", _exc)
+
+    # AI Dashboard blueprint
+    try:
+        from ai.api.dashboard import dashboard_bp as ai_dashboard_bp
+        app.register_blueprint(ai_dashboard_bp)
+    except Exception as _exc:
+        app.logger.warning("ai_dashboard_bp kayitli olamadi: %s", _exc)

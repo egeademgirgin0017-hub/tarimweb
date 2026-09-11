@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="TOPRAK - Akıllı Tarım Platformu">
+    <meta name="theme-color" content="#8dc63f">
+    <title>{% block title %}TOPRAK{% endblock %}</title>
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/x-icon" href="/static/icons/favicon.ico">
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Fraunces:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="/static/leaflet/leaflet.css">
+    
+    <!-- Main CSS -->
+    <link rel="stylesheet" href="/static/css/style.css">
+    
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <!-- Skip Link (Accessibility) -->
+    <a href="#main-content" class="skip-link">İçeriğe atla</a>
+    
+    <!-- Topbar -->
+    <header class="topbar">
+        <a href="/dashboard" class="logo">
+            <div class="logo-mark">🌱</div>
+            <span class="logo-text">TOPRAK</span>
+        </a>
+        
+        <nav class="nav" aria-label="Ana navigasyon">
+            <a href="/dashboard" class="nav-link {% if request.path == '/dashboard' %}active{% endif %}">Panel</a>
+            <a href="/cihazlar" class="nav-link {% if request.path == '/cihazlar' %}active{% endif %}">Cihazlar</a>
+            <a href="/sulama" class="nav-link {% if request.path == '/sulama' %}active{% endif %}">Sulama</a>
+            <a href="/harita" class="nav-link {% if request.path == '/harita' %}active{% endif %}">Harita</a>
+            <a href="/ekim-plani" class="nav-link {% if request.path == '/ekim-plani' %}active{% endif %}">Ekim Planı</a>
+            <a href="/karsilastirma" class="nav-link {% if request.path == '/karsilastirma' %}active{% endif %}">Karşılaştırma</a>
+            <a href="/ayarlar" class="nav-link {% if request.path == '/ayarlar' %}active{% endif %}">Ayarlar</a>
+        </nav>
+        
+        <div class="topbar-actions">
+            <!-- Theme Toggle -->
+            <button class="theme-toggle" id="themeToggle" aria-label="Tema değiştir">
+                <span class="theme-icon">🌙</span>
+            </button>
+            
+            <!-- User Menu -->
+            <div class="user-menu">
+                <button class="user-chip" id="userMenuBtn">
+                    <div class="avatar avatar-sm">EA</div>
+                    <span class="user-name">Ege</span>
+                </button>
+                <div class="dropdown-menu" id="userDropdown">
+                    <a href="/ayarlar" class="dropdown-item">⚙️ Ayarlar</a>
+                    <a href="/profil" class="dropdown-item">👤 Profil</a>
+                    <hr class="dropdown-divider">
+                    <a href="/logout" class="dropdown-item text-danger">🚪 Çıkış</a>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Mobile Menu Toggle -->
+        <button class="nav-toggle" id="navToggle" aria-label="Menüyü aç">
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+    </header>
+    
+    <!-- Main Content -->
+    <main id="main-content" class="main-content">
+        {% block content %}{% endblock %}
+    </main>
+    
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2024 TOPRAK - Akıllı Tarım Platformu. Tüm hakları saklıdır.</p>
+        </div>
+    </footer>
+    
+    <!-- Toast Container -->
+    <div class="toast-stack" id="toastStack"></div>
+    
+    <!-- Scripts -->
+    <script src="/static/leaflet/leaflet.js"></script>
+    <script src="/static/js/theme.js"></script>
+    <script src="/static/js/app.js"></script>
+    
+    {% block extra_js %}{% endblock %}
+</body>
+</html>
