@@ -52,6 +52,20 @@ _email_templates.SMTP_PASSWORD = ""
 collect_ignore = ["test_esp_workflow.py"]
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _clean_shared_test_db():
+    """Session basinda paylasilan test DB'sini temizle.
+
+    Yarida kalan/cokmus calismalardan kalan veriler ayri test degerlerine
+    sirzabilir; temiz bir baslangic tam-suit determinizmini saglar.
+    """
+    try:
+        db_instance.client.drop_database(db_instance.db.name)
+    except Exception:  # pragma: no cover - DB bagli degilse sorun yok
+        pass
+    yield
+
+
 @pytest.fixture()
 def app():
     """Test uygulaması ve temiz (boş) test veritabanı."""

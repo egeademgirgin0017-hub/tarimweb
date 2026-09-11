@@ -182,6 +182,7 @@ def train_irrigation_model():
     os.makedirs(MODEL_DIR, exist_ok=True)
     with open(IRRIGATION_MODEL, "wb") as f:
         pickle.dump(model, f)
+    _register_training("irrigation_model", {"accuracy": round(accuracy, 4)})
     return {"accuracy": accuracy, "model": "SimpleDecisionTree"}
 
 
@@ -201,7 +202,21 @@ def train_duration_model():
     rmse = math.sqrt(sum((a - b) ** 2 for a, b in zip(y_test, y_pred)) / len(y_test))
     with open(DURATION_MODEL, "wb") as f:
         pickle.dump(model, f)
+    _register_training("duration_model", {"rmse": round(rmse, 4)})
     return {"rmse": rmse, "model": "SimpleLinearRegression"}
+
+
+def _register_training(model_name: str, metrics: dict) -> None:
+    """Egitim sonucunu registry dosyasina yazar (surum takibi)."""
+    from datetime import UTC, datetime
+
+    from ai.services.model_registry import save_model_registry
+
+    version = datetime.now(UTC).strftime("%Y.%m.%d.%H%M%S")
+    try:
+        save_model_registry(model_name, version, metrics, extra={"features": ["soil_moisture", "temperature", "humidity", "light", "wind_speed"]})
+    except Exception:
+        pass  # registry yazilamazsa egitim durmaz
 
 
 if __name__ == "__main__":
@@ -212,10 +227,3 @@ if __name__ == "__main__":
     result2 = train_duration_model()
     print(f"  RMSE: {result2['rmse']:.2f}")
     print("Modeller kaydedildi!")
-
-    def predict(self, X):
-        predictions = []
-        for x in X:
-            pred = self.bias + sum(w * xi for w, xi in zip(self.weights, x))
-            predictions.append(pred)
-        return predictions

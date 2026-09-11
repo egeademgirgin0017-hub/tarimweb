@@ -25,7 +25,8 @@ class DataCollector:
             try:
                 uri = os.getenv("MONGO_URI", "mongodb://localhost:27017")
                 self.client = MongoClient(uri, serverSelectionTimeoutMS=2000)
-                self.db = self.client["tarim_platform"]
+                db_name = os.getenv("MONGO_DB_NAME", "tarim_platform")
+                self.db = self.client[db_name]
             except Exception:
                 pass
 

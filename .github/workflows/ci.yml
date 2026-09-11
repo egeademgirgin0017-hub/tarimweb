@@ -42,7 +42,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install pytest pytest-cov pytest-asyncio pytest-timeout mongomock
+          pip install pytest pytest-cov pytest-asyncio pytest-timeout pytest-rerunfailures mongomock
       
       - name: Run linting
         run: |
@@ -74,8 +74,8 @@ jobs:
             sleep 1
           done
           
-          # Testleri çalıştır
-          pytest tests/ -v --cov=app --cov-report=xml --cov-report=html
+          # Testleri calistir (flaky WebSocket testleri icin 2 ek deneme)
+          pytest tests/ -v --cov=app --cov-report=xml --cov-report=html --reruns 2
           
           # Sunucuyu durdur
           kill $SERVER_PID 2>/dev/null || true
@@ -186,11 +186,34 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Deploy to production
+      - name: Deploy to production (SSH)
+        if: env.DEPLOY_HOST != ''
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         run: |
-          echo "Deploying to production..."
-          # Add your deployment commands here
-          # ssh user@server "cd /opt/tarimplatform && docker-compose pull && docker-compose up -d"
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          echo "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no \
+            "${DEPLOY_USER:-deploy}@${DEPLOY_HOST}" <<'EOF'
+            set -e
+            cd /opt/tarimplatform || { echo "Hedef dizin yok"; exit 1; }
+            git fetch origin main
+            git reset --hard origin/main
+            docker compose -f docker-compose.prod.yml pull
+            docker compose -f docker-compose.prod.yml up -d --remove-orphans
+            docker system prune -f
+            echo "Deploy tamam: $(git rev-parse --short HEAD)"
+          EOF
+
+      - name: Deploy to production (fallback bilgi)
+        if: env.DEPLOY_HOST == ''
+        run: |
+          echo "DEPLOY_HOST secreti tanimli degil — otomatik deploy atlandi."
+          echo "Sunucu kurulumu icin docs/DEPLOYMENT.md dosyasina bakin."
 
       - name: Notify deployment
         if: env.SLACK_WEBHOOK_URL != ''

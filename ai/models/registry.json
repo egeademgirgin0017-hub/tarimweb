@@ -1,0 +1,35 @@
+{
+  "models": [
+    {
+      "model": "irrigation_model",
+      "version": "2026.09.11.211246",
+      "trained_at": "2026-09-11T21:12:46+00:00Z",
+      "metrics": {
+        "accuracy": 1.0
+      },
+      "features": [
+        "soil_moisture",
+        "temperature",
+        "humidity",
+        "light",
+        "wind_speed"
+      ]
+    },
+    {
+      "model": "duration_model",
+      "version": "2026.09.11.211246",
+      "trained_at": "2026-09-11T21:12:46+00:00Z",
+      "metrics": {
+        "rmse": 1.571
+      },
+      "features": [
+        "soil_moisture",
+        "temperature",
+        "humidity",
+        "light",
+        "wind_speed"
+      ]
+    }
+  ],
+  "updated_at": "2026-09-11T21:12:46+00:00Z"
+}

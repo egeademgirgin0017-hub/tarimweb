@@ -2,44 +2,101 @@
 
 ## Gereksinimler
 
-- Docker 20.10+
+- Python 3.10+ (geliştirme) / Docker 20.10+ (üretim)
 - Docker Compose 2.0+
+- MongoDB 7+ ve Redis 7+ (Docker container önerilir)
 
-## Kurulum
+## 1. Lokal Kurulum
 
 ```bash
 # Repo klonlama
 git clone https://github.com/egeademgirgin0017-hub/tarimweb.git
 cd tarimweb
 
+# Sanal ortam
+python -m venv venv
+# Windows: venv\Scripts\activate   |   Linux/macOS: source venv/bin/activate
+
+pip install -r requirements.txt
+pip install -r requirements-dev.txt   # test/lint araçları
+
 # Ortam değişkenleri
 cp .env.example .env
-# .env dosyasını düzenle
-
-# Başlat
-./scripts/deploy.sh
+# .env dosyasını düzenle (SECRET_KEY, MONGO_URI, REDIS_URL, ...)
 ```
 
-## Yedekleme
+### Servisleri başlatma
 
 ```bash
-# MongoDB yedekleme
-docker exec tarimplatform_mongo_1 mongodump --out /data/backup
+# 1) MongoDB + Redis (Docker)
+docker run -d --name tarim-mongo -p 27017:27017 mongo:7
+docker run -d --name tarim-redis -p 6379:6379 redis:7-alpine
 
-# Geri yükleme
-docker exec tarimplatform_mongo_1 mongorestore /data/backup
+# 2) Flask uygulaması
+python run_server.py --port 8090
+# Sağlık kontrolü
+curl http://localhost:8090/health
 ```
 
-## Monitoring
+## 2. Docker (Üretim)
 
 ```bash
-# Logları izle
-docker-compose -f docker/docker-compose.yml logs -f
-
-# Servis durumu
-docker-compose -f docker/docker-compose.yml ps
+docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml ps
+docker compose -f docker-compose.prod.yml logs -f app
 ```
 
-## SSL
+## 3. CI/CD (GitHub Actions)
 
-Let's Encrypt ile otomatik SSL için certbot ekleyin.
+- `ci.yml` iş akışı: lint (flake8/black/isort) → test (Mongo+Redis servisleriyle) → bandit → Docker build & push (ghcr.io) → deploy.
+- **Otomatik deploy** için repoda aşağıdaki GitHub Secrets tanımlayın:
+  - `DEPLOY_HOST` — sunucu IP/adresi (örn. `185.199.108.153`)
+  - `DEPLOY_USER` — SSH kullanıcısı (örn. `deploy`)
+  - `DEPLOY_SSH_KEY` — sunucuya erişim için özel anahtar
+  - `SLACK_WEBHOOK` — (opsiyonel) deploy bildirimi
+
+Secrets tanımlı değilse deploy adımı otomatik atlanır (build yine çalışır).
+
+## 4. Yedekleme (Otomasyon)
+
+```bash
+# Manuel
+./scripts/backup.sh daily          # Yedek al
+./scripts/restore.sh ./backups/daily/tarim_web_*.gz   # Geri yükle
+
+# Cron (günde 03:30, haftada Pazar 04:00)
+crontab -e
+30 3 * * *  cd /opt/tarimplatform && ./scripts/backup.sh daily >> logs/backup.log 2>&1
+0  4 * * 0  cd /opt/tarimplatform && ./scripts/backup.sh weekly >> logs/backup.log 2>&1
+```
+
+Ayrıca `scripts/backup.py` ile Python tarafında, yedeklerin belirli bir
+kotada tutulmasını da yapılandırabilirsiniz (bkz. `scripts/backup.py --help`).
+
+## 5. Monitoring
+
+```bash
+# Uygulama sağlığı
+curl http://localhost:8090/health
+curl http://localhost:8090/health/detailed
+
+# Prometheus metrikleri
+curl http://localhost:8090/metrics
+
+# Admin paneli
+# Tarayıcı:  http://SUNUCU:/admin/dashboard
+```
+
+## 6. Tarayıcı / Nginx (SSL)
+
+- `SESSION_COOKIE_SECURE=true` ve `FORCE_HTTPS=true` yapın.
+- Let's Encrypt (certbot) ile otomatik SSL sertifikası önerilir.
+- `TRUST_PROXY=true` ayarını Nginx arkasında açtığınızdan emin olun.
+
+## 7. Yeni Sürüm Yayınlama
+
+```bash
+git checkout main && git pull
+git tag vX.Y.Z && git push origin vX.Y.Z
+# Build + deploy, ci.yml tarafından otomatik tetiklenir
+```
