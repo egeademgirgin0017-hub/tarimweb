@@ -32,7 +32,7 @@ def register_blueprints(app: Flask) -> None:
     from app.images import images_bp
     from app.iot.routes import iot_bp
     from app.irrigation.routes import irrigation_bp
-    from app.map.routes import map_bp
+    from app.map import map_bp
     from app.ml.routes import ml_bp
     from app.monitoring.routes import monitoring_bp
     from app.notifications import notifications_bp

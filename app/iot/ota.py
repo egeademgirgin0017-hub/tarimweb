@@ -101,8 +101,14 @@ class OTAManager:
                     "status": status,
                     "completed_at": datetime.utcnow(),
                     "error": error_msg,
-                }
+                },
+                "$setOnInsert": {
+                    "device_id": device_id,
+                    "firmware_version": firmware_version,
+                    "started_at": datetime.utcnow(),
+                },
             },
+            upsert=True,
         )
 
         if success:

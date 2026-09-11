@@ -4,10 +4,10 @@ ML Model Eğitimi (Pure Python)
 scikit-learn/scipy olmadan çalışan basit ML modelleri.
 """
 
-import pickle
-import os
-import random
 import math
+import os
+import pickle
+import random
 
 MODEL_DIR = os.path.join(os.path.dirname(__file__), "..", "models")
 IRRIGATION_MODEL = os.path.join(MODEL_DIR, "irrigation_model.pkl")
@@ -16,11 +16,11 @@ DURATION_MODEL = os.path.join(MODEL_DIR, "duration_model.pkl")
 
 class SimpleDecisionTree:
     """Basit karar ağacı - sınıflandırma."""
-    
+
     def __init__(self, max_depth=5):
         self.max_depth = max_depth
         self.tree = None
-    
+
     def _gini(self, labels):
         if not labels:
             return 0
@@ -32,14 +32,14 @@ class SimpleDecisionTree:
             p = count / len(labels)
             gini -= p * p
         return gini
-    
+
     def _split(self, data, feature_idx, threshold):
         left = [d for d in data if d[0][feature_idx] <= threshold]
         right = [d for d in data if d[0][feature_idx] > threshold]
         return left, right
-    
+
     def _best_split(self, data):
-        best_gini = float('inf')
+        best_gini = float("inf")
         best_idx = 0
         best_threshold = 0
         n_features = len(data[0][0])
@@ -50,18 +50,19 @@ class SimpleDecisionTree:
                 left, right = self._split(data, feature_idx, threshold)
                 if not left or not right:
                     continue
-                gini = (len(left) * self._gini([d[1] for d in left]) + 
-                       len(right) * self._gini([d[1] for d in right])) / len(data)
+                gini = (
+                    len(left) * self._gini([d[1] for d in left]) + len(right) * self._gini([d[1] for d in right])
+                ) / len(data)
                 if gini < best_gini:
                     best_gini = gini
                     best_idx = feature_idx
                     best_threshold = threshold
         return best_idx, best_threshold
-    
+
     def fit(self, X, y):
         data = list(zip(X, y))
         self.tree = self._build_tree(data, 0)
-    
+
     def _build_tree(self, data, depth):
         labels = [d[1] for d in data]
         if depth >= self.max_depth or len(set(labels)) == 1 or len(data) < 5:
@@ -81,9 +82,9 @@ class SimpleDecisionTree:
             "feature_idx": feature_idx,
             "threshold": threshold,
             "left": self._build_tree(left, depth + 1),
-            "right": self._build_tree(right, depth + 1)
+            "right": self._build_tree(right, depth + 1),
         }
-    
+
     def predict_one(self, x):
         node = self.tree
         while not node["leaf"]:
@@ -92,10 +93,10 @@ class SimpleDecisionTree:
             else:
                 node = node["right"]
         return node["class"]
-    
+
     def predict(self, X):
         return [self.predict_one(x) for x in X]
-    
+
     def predict_proba(self, X):
         probabilities = []
         for x in X:
@@ -111,11 +112,11 @@ class SimpleDecisionTree:
 
 class SimpleLinearRegression:
     """Basit doğrusal regresyon."""
-    
+
     def __init__(self):
         self.weights = None
         self.bias = 0
-    
+
     def fit(self, X, y):
         X_b = [[1] + list(x) for x in X]
         Xt = list(zip(*X_b))
@@ -136,7 +137,7 @@ class SimpleLinearRegression:
             weights[i] = (Xty[i] - sum(XtX[i][j] * weights[j] for j in range(i + 1, n))) / XtX[i][i]
         self.bias = weights[0]
         self.weights = weights[1:]
-    
+
     def predict(self, X):
         predictions = []
         for x in X:
@@ -211,7 +212,7 @@ if __name__ == "__main__":
     result2 = train_duration_model()
     print(f"  RMSE: {result2['rmse']:.2f}")
     print("Modeller kaydedildi!")
-    
+
     def predict(self, X):
         predictions = []
         for x in X:

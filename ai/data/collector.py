@@ -4,11 +4,12 @@ Veri Toplama Servisi
 Sensör verilerini MongoDB'den toplar ve eğitim verisi hazırlar.
 """
 
-import os
 from datetime import datetime, timedelta
+import os
 
 try:
     from pymongo import MongoClient
+
     HAS_MONGO = True
 except ImportError:
     HAS_MONGO = False
@@ -16,7 +17,7 @@ except ImportError:
 
 class DataCollector:
     """Sensör verisi toplayıcı."""
-    
+
     def __init__(self):
         self.client = None
         self.db = None
@@ -27,91 +28,82 @@ class DataCollector:
                 self.db = self.client["tarim_platform"]
             except Exception:
                 pass
-    
+
     def get_sensor_history(self, device_id: str, hours: int = 24) -> list:
         """
         Cihazın son N saatlik sensör verisini getir.
-        
+
         Args:
             device_id: Cihaz ID
             hours: Kaç saatlik veri
-        
+
         Returns:
             Sensör okumaları listesi
         """
         if self.db is None:
             return []
-        
+
         since = datetime.utcnow() - timedelta(hours=hours)
-        
-        readings = self.db.sensor_readings.find({
-            "device_id": device_id,
-            "timestamp": {"$gte": since}
-        }).sort("timestamp", -1)
-        
+
+        readings = self.db.sensor_readings.find({"device_id": device_id, "timestamp": {"$gte": since}}).sort(
+            "timestamp", -1
+        )
+
         return list(readings)
-    
+
     def get_all_devices(self) -> list:
         """Tüm cihazları getir."""
         if self.db is None:
             return []
-        
+
         return list(self.db.devices.find({}, {"device_id": 1, "name": 1}))
-    
+
     def prepare_training_data(self, days: int = 30) -> dict:
         """
         Eğitim verisi hazırla.
-        
+
         Args:
             days: Kaç günlük veri kullanılacak
-        
+
         Returns:
             Eğitim verisi dict'i
         """
         if self.db is None:
             return {"error": "MongoDB bağlantısı yok"}
-        
+
         since = datetime.utcnow() - timedelta(days=days)
-        
+
         pipeline = [
             {"$match": {"timestamp": {"$gte": since}}},
-            {"$group": {
-                "_id": "$device_id",
-                "avg_moisture": {"$avg": "$soil_moisture"},
-                "avg_temp": {"$avg": "$temperature"},
-                "avg_humidity": {"$avg": "$humidity"},
-                "readings": {"$sum": 1}
-            }}
+            {
+                "$group": {
+                    "_id": "$device_id",
+                    "avg_moisture": {"$avg": "$soil_moisture"},
+                    "avg_temp": {"$avg": "$temperature"},
+                    "avg_humidity": {"$avg": "$humidity"},
+                    "readings": {"$sum": 1},
+                }
+            },
         ]
-        
+
         results = list(self.db.sensor_readings.aggregate(pipeline))
-        
-        return {
-            "device_count": len(results),
-            "total_readings": sum(r["readings"] for r in results),
-            "data": results
-        }
-    
+
+        return {"device_count": len(results), "total_readings": sum(r["readings"] for r in results), "data": results}
+
     def save_prediction(self, device_id: str, prediction: dict):
         """Tahmin sonucunu kaydet."""
         if self.db is None:
             return
-        
-        record = {
-            "device_id": device_id,
-            "prediction": prediction,
-            "timestamp": datetime.utcnow()
-        }
-        
+
+        record = {"device_id": device_id, "prediction": prediction, "timestamp": datetime.utcnow()}
+
         self.db.ai_predictions.insert_one(record)
-    
+
     def get_predictions(self, device_id: str, limit: int = 50) -> list:
         """Tahmin geçmişini getir."""
         if self.db is None:
             return []
-        
-        predictions = self.db.ai_predictions.find(
-            {"device_id": device_id}
-        ).sort("timestamp", -1).limit(limit)
-        
+
+        predictions = self.db.ai_predictions.find({"device_id": device_id}).sort("timestamp", -1).limit(limit)
+
         return list(predictions)

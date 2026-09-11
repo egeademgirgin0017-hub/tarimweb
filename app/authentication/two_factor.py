@@ -12,6 +12,8 @@ import hashlib
 import secrets
 from typing import Optional
 
+from bson import ObjectId
+from bson.errors import InvalidId
 import pyotp
 
 from app.database import db
@@ -59,8 +61,13 @@ def consume_recovery_code(user_id: str, code: str) -> bool:
     if not code:
         return False
     hashed = _hash_recovery(code)
+    # JWT payload'lardaki user_id string gelir; DB'de ObjectId aranır.
+    try:
+        query_id = ObjectId(user_id)
+    except (InvalidId, TypeError):
+        query_id = user_id
     result = db.users.update_one(
-        {"_id": user_id, "twofa_recovery": hashed},
+        {"_id": query_id, "twofa_recovery": hashed},
         {"$pull": {"twofa_recovery": hashed}},
     )
     return result.modified_count == 1

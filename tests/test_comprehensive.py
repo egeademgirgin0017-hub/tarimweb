@@ -361,10 +361,14 @@ class TestSecurity:
     """Güvenlik testleri."""
 
     def test_env_file_exists(self):
-        """Env dosyası mevcut mu?"""
+        """Yapilandirma açık: .env dosyası VEYA ortam değişkenleri mevcut."""
         import os
 
-        assert os.path.exists(".env")
+        has_env_file = os.path.exists(".env")
+        has_env_vars = bool(os.environ.get("SECRET_KEY")) and bool(
+            os.environ.get("MONGO_URI") or os.environ.get("MONGO_DB_NAME")
+        )
+        assert has_env_file or has_env_vars
 
     def test_gitignore_exists(self):
         """Gitignore mevcut mu?"""
