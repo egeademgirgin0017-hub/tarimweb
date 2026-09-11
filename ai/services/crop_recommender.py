@@ -1,130 +1,171 @@
 """
-Mahsul Öneri Sistemi
+Mahsul Öneri Servisi
 ====================
-Toprak ve hava koşullarına göre en uygun mahsulleri önerir.
+Toprak ve hava koşullarına göre mahsul önerisi.
 """
+
+from typing import List, Dict
+
+# Mahsul veritabanı
+CROPS = {
+    "buğday": {
+        "name": "Buğday",
+        "soil_moisture_range": (30, 60),
+        "temp_range": (10, 25),
+        "humidity_range": (40, 70),
+        "season": "kış",
+        "icon": "🌾"
+    },
+    "mısır": {
+        "name": "Mısır",
+        "soil_moisture_range": (40, 70),
+        "temp_range": (20, 35),
+        "humidity_range": (50, 80),
+        "season": "yaz",
+        "icon": "🌽"
+    },
+    "domates": {
+        "name": "Domates",
+        "soil_moisture_range": (50, 80),
+        "temp_range": (20, 30),
+        "humidity_range": (40, 60),
+        "season": "yaz",
+        "icon": "🍅"
+    },
+    "salatalık": {
+        "name": "Salatalık",
+        "soil_moisture_range": (60, 90),
+        "temp_range": (18, 28),
+        "humidity_range": (50, 70),
+        "season": "yaz",
+        "icon": "🥒"
+    },
+    "patates": {
+        "name": "Patates",
+        "soil_moisture_range": (40, 70),
+        "temp_range": (15, 22),
+        "humidity_range": (60, 80),
+        "season": "ilkbahar",
+        "icon": "🥔"
+    },
+    "soğan": {
+        "name": "Soğan",
+        "soil_moisture_range": (35, 65),
+        "temp_range": (12, 25),
+        "humidity_range": (40, 60),
+        "season": "ilkbahar",
+        "icon": "🧅"
+    },
+    "biber": {
+        "name": "Biber",
+        "soil_moisture_range": (45, 75),
+        "temp_range": (20, 30),
+        "humidity_range": (40, 65),
+        "season": "yaz",
+        "icon": "🌶️"
+    },
+    "havuç": {
+        "name": "Havuç",
+        "soil_moisture_range": (40, 70),
+        "temp_range": (15, 25),
+        "humidity_range": (50, 70),
+        "season": "ilkbahar",
+        "icon": "🥕"
+    },
+    "çavdar": {
+        "name": "Çavdar",
+        "soil_moisture_range": (25, 55),
+        "temp_range": (8, 22),
+        "humidity_range": (35, 65),
+        "season": "kış",
+        "icon": "🌾"
+    },
+    "yulaf": {
+        "name": "Yulaf",
+        "soil_moisture_range": (30, 60),
+        "temp_range": (10, 20),
+        "humidity_range": (45, 70),
+        "season": "kış",
+        "icon": "🌾"
+    }
+}
 
 
 class CropRecommender:
     """Mahsul öneri sistemi."""
     
-    # Mahsul veritabanı
-    CROPS = {
-        "buğday": {
-            "name": "Buğday",
-            "temp_range": (10, 25),
-            "soil_moisture_range": (40, 70),
-            "humidity_range": (40, 60),
-            "season": "kış",
-            "icon": "🌾"
-        },
-        "mısır": {
-            "name": "Mısır",
-            "temp_range": (18, 33),
-            "soil_moisture_range": (50, 80),
-            "humidity_range": (50, 70),
-            "season": "yaz",
-            "icon": "🌽"
-        },
-        "domates": {
-            "name": "Domates",
-            "temp_range": (18, 30),
-            "soil_moisture_range": (60, 80),
-            "humidity_range": (40, 60),
-            "season": "yaz",
-            "icon": "🍅"
-        },
-        "salatalık": {
-            "name": "Salatalık",
-            "temp_range": (18, 28),
-            "soil_moisture_range": (70, 90),
-            "humidity_range": (60, 80),
-            "season": "yaz",
-            "icon": "🥒"
-        },
-        "patates": {
-            "name": "Patates",
-            "temp_range": (15, 22),
-            "soil_moisture_range": (60, 80),
-            "humidity_range": (60, 80),
-            "season": "ilkbahar",
-            "icon": "🥔"
-        },
-        "pamuk": {
-            "name": "Pamuk",
-            "temp_range": (21, 37),
-            "soil_moisture_range": (50, 70),
-            "humidity_range": (40, 60),
-            "season": "yaz",
-            "icon": "☁️"
-        },
-        "çay": {
-            "name": "Çay",
-            "temp_range": (15, 30),
-            "soil_moisture_range": (70, 90),
-            "humidity_range": (70, 90),
-            "season": "yaz",
-            "icon": "🍵"
-        }
-    }
-    
-    def recommend(self, conditions: dict, top_n: int = 3) -> list:
+    def recommend(self, conditions: dict, top_n: int = 5) -> List[Dict]:
         """
         Koşullara göre mahsul öner.
         
         Args:
-            conditions: Toprak ve hava koşulları
-                - temperature: Sıcaklık (°C)
-                - soil_moisture: Toprak nemı (%)
-                - humidity: Hava nemi (%)
-            top_n: Döndürülecek öneri sayısı
+            conditions: Toprak/hava koşulları
+            top_n: Kaç öneri dönecek
         
         Returns:
-            Önerilen mahsulleri listesi
+            Önerilen mahsulleri ve uyumluluk skorları
         """
-        temp = conditions.get("temperature", 20)
-        soil = conditions.get("soil_moisture", 50)
+        soil_moisture = conditions.get("soil_moisture", 50)
+        temperature = conditions.get("temperature", 20)
         humidity = conditions.get("humidity", 50)
         
-        scores = []
+        scored_crops = []
         
-        for crop_id, crop in self.CROPS.items():
-            score = 0
-            
-            # Sıcaklık uyumu
-            temp_min, temp_max = crop["temp_range"]
-            if temp_min <= temp <= temp_max:
-                score += 40
-            elif abs(temp - temp_min) <= 5 or abs(temp - temp_max) <= 5:
-                score += 20
-            
-            # Toprak nemı uyumu
-            soil_min, soil_max = crop["soil_moisture_range"]
-            if soil_min <= soil <= soil_max:
-                score += 35
-            elif abs(soil - soil_min) <= 10 or abs(soil - soil_max) <= 10:
-                score += 15
-            
-            # Hava nemı uyumu
-            hum_min, hum_max = crop["humidity_range"]
-            if hum_min <= humidity <= hum_max:
-                score += 25
-            elif abs(humidity - hum_min) <= 10 or abs(humidity - hum_max) <= 10:
-                score += 10
-            
-            scores.append({
+        for crop_id, crop in CROPS.items():
+            score = self._calculate_score(
+                crop, soil_moisture, temperature, humidity
+            )
+            scored_crops.append({
                 "id": crop_id,
                 "name": crop["name"],
                 "icon": crop["icon"],
                 "score": score,
                 "season": crop["season"],
-                "match_percent": min(score, 100)
+                "details": crop
             })
         
-        # Sırala ve en iyi N tanesini döndür
-        scores.sort(key=lambda x: x["score"], reverse=True)
-        return scores[:top_n]
+        # Skora göre sırala
+        scored_crops.sort(key=lambda x: x["score"], reverse=True)
+        
+        return scored_crops[:top_n]
+    
+    def _calculate_score(self, crop: dict, moisture: float, temp: float, humidity: float) -> float:
+        """Uyumluluk skoru hesapla (0-100)."""
+        score = 0
+        
+        # Toprak nemi kontrolü
+        m_min, m_max = crop["soil_moisture_range"]
+        if m_min <= moisture <= m_max:
+            score += 40
+        else:
+            dist = min(abs(moisture - m_min), abs(moisture - m_max))
+            score += max(0, 40 - dist)
+        
+        # Sıcaklık kontrolü
+        t_min, t_max = crop["temp_range"]
+        if t_min <= temp <= t_max:
+            score += 35
+        else:
+            dist = min(abs(temp - t_min), abs(temp - t_max))
+            score += max(0, 35 - dist * 2)
+        
+        # Nem kontrolü
+        h_min, h_max = crop["humidity_range"]
+        if h_min <= humidity <= h_max:
+            score += 25
+        else:
+            dist = min(abs(humidity - h_min), abs(humidity - h_max))
+            score += max(0, 25 - dist)
+        
+        return round(score, 1)
     
     def get_crop_details(self, crop_id: str) -> dict:
         """Mahsul detaylarını getir."""
-        return self.CROPS.get(crop_id, {})
+        return CROPS.get(crop_id, {})
+    
+    def get_all_crops(self) -> list:
+        """Tüm mahsulleri getir."""
+        return [
+            {"id": k, "name": v["name"], "icon": v["icon"], "season": v["season"]}
+            for k, v in CROPS.items()
+        ]

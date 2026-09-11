@@ -1,80 +1,127 @@
 """
-Anomali Tespit Sistemi
+Anomali Tespiti Servisi
 ======================
-Sensör verilerindeki anormal durumları tespit eder.
+Sensör verilerinde anormal değer tespiti.
 """
+
+from typing import List, Dict
+import statistics
 
 
 class AnomalyDetector:
-    """Sensör anomali tespiti."""
+    """Sensör anomali tespit sistemi."""
     
-    # Normal değer aralıkları
+    # Normal aralıklar
     RANGES = {
         "soil_moisture": {"min": 0, "max": 100, "unit": "%"},
         "temperature": {"min": -10, "max": 50, "unit": "°C"},
         "humidity": {"min": 0, "max": 100, "unit": "%"},
-        "ph": {"min": 0, "max": 14, "unit": "pH"},
         "light": {"min": 0, "max": 100000, "unit": "lux"},
-        "wind_speed": {"min": 0, "max": 100, "unit": "m/s"}
+        "wind_speed": {"min": 0, "max": 50, "unit": "m/s"},
+        "ph": {"min": 0, "max": 14, "unit": "pH"},
+        "ec": {"min": 0, "max": 10, "unit": "dS/m"},
     }
     
-    def check(self, sensor_data: dict) -> list:
+    def check(self, sensor_data: dict) -> List[Dict]:
         """
-        Sensör verilerini kontrol et.
+        Sensör verilerinde anomali kontrolü.
         
         Args:
-            sensor_data: Sensör değerleri
+            sensor_data: Sensör okumaları
         
         Returns:
-            Tespit edilen anomali listesi
+            Tespit edilen anomaliler listesi
         """
         anomalies = []
         
-        for sensor, value in sensor_data.items():
-            if sensor not in self.RANGES:
+        for field, value in sensor_data.items():
+            if field in ("device_id", "timestamp", "_id"):
                 continue
             
-            range_info = self.RANGES[sensor]
+            if not isinstance(value, (int, float)):
+                continue
             
-            if value < range_info["min"] or value > range_info["max"]:
+            # Aralık kontrolü
+            if field in self.RANGES:
+                range_info = self.RANGES[field]
+                if value < range_info["min"] or value > range_info["max"]:
+                    anomalies.append({
+                        "field": field,
+                        "value": value,
+                        "type": "out_of_range",
+                        "severity": "high",
+                        "message": f"{field} değeri normal aralıkta değil: {value}{range_info['unit']}"
+                    })
+            
+            # Mantıksal kontroller
+            if field == "soil_moisture" and value < 10:
                 anomalies.append({
-                    "sensor": sensor,
+                    "field": field,
                     "value": value,
-                    "unit": range_info["unit"],
+                    "type": "critical_low",
                     "severity": "critical",
-                    "message": f"{sensor} değeri normal dışı: {value}{range_info['unit']}"
+                    "message": "Toprak çok kuru! Acil sulama gerekli."
                 })
-            elif value < range_info["min"] * 1.2 or value > range_info["max"] * 0.8:
+            
+            if field == "temperature" and value > 45:
                 anomalies.append({
-                    "sensor": sensor,
+                    "field": field,
                     "value": value,
-                    "unit": range_info["unit"],
-                    "severity": "warning",
-                    "message": f"{sensor} değeri sınırda: {value}{range_info['unit']}"
+                    "type": "critical_high",
+                    "severity": "critical",
+                    "message": "Sıcaklık çok yüksek! Bitkiler zarar görebilir."
                 })
         
         return anomalies
     
-    def detect_sensor_failure(self, readings: list) -> dict:
+    def check_batch(self, readings: List[dict]) -> List[Dict]:
+        """Toplu anomali kontrolü."""
+        results = []
+        for reading in readings:
+            anomalies = self.check(reading)
+            if anomalies:
+                results.append({
+                    "device_id": reading.get("device_id"),
+                    "timestamp": reading.get("timestamp"),
+                    "anomalies": anomalies
+                })
+        return results
+    
+    def detect_trend(self, history: List[float], field: str = "soil_moisture") -> dict:
         """
-        Sensör arızası tespiti.
+        Trend analizi - değerler düşüyor mu/yükseliyor mu?
         
         Args:
-            readings: Son N okuma listesi
+            history: Geçmiş değerler listesi
+            field: Alan adı
         
         Returns:
-            Arıza durumu
+            Trend analizi
         """
-        if not readings:
-            return {"status": "no_data", "message": "Veri yok"}
+        if len(history) < 3:
+            return {"trend": "unknown", "change_rate": 0}
         
-        # Sıfır değer kontrolü
-        zero_count = sum(1 for r in readings if r == 0)
-        if zero_count > len(readings) * 0.8:
-            return {"status": "failure", "message": "Sensör arızalı olabilir (çok fazla sıfır)"}
+        # Son değerleri al
+        recent = history[-5:]
         
-        # Değişimsizlik kontrolü
-        if len(set(readings)) == 1:
-            return {"status": "stuck", "message": "Sensör takılmış olabilir (değişmez değer)"}
+        # Değişim oranı
+        if len(recent) >= 2:
+            change = recent[-1] - recent[0]
+            rate = change / len(recent)
+        else:
+            rate = 0
         
-        return {"status": "ok", "message": "Sensör normal çalışıyor"}
+        # Trend belirle
+        if rate > 2:
+            trend = "increasing"
+        elif rate < -2:
+            trend = "decreasing"
+        else:
+            trend = "stable"
+        
+        return {
+            "trend": trend,
+            "change_rate": round(rate, 2),
+            "current": recent[-1] if recent else None,
+            "average": round(statistics.mean(history), 2) if history else None
+        }

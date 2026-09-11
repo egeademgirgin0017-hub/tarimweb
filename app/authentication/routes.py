@@ -2,13 +2,15 @@ from datetime import UTC, datetime, timedelta
 import secrets
 
 from bson import ObjectId
-from flask import Blueprint, current_app, jsonify, make_response, request
+from flask import Blueprint, current_app, g, jsonify, make_response, request
 import jwt
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app import limiter
+from app.core.auth import token_required
 from app.database import db
 from app.services.notifications import send_email_notification
+from app.authentication import two_factor
 
 auth_bp = Blueprint("authentication", __name__, url_prefix="/api/authentication")
 
@@ -73,11 +75,20 @@ SEARCH_LIMIT = "30 per minute"
 EXPORT_LIMIT = "10 per minute"
 
 
+def g_current_user_doc():
+    """token_required tarafından atanmış kullanıcı dokümanını döndürür."""
+    return g.current_user
+
+
 @auth_bp.route("/login", methods=["POST"])
 @limiter.limit(AUTH_LIMIT)
 def login():
     """Kullanıcı girişi."""
     data = request.get_json(silent=True) or {}
+
+    # 2FA kodları şema dışıdır — doğrulamadan AYIKLA
+    totp_code = (data.pop("totp_code", "") or "").strip()
+    recovery_code = (data.pop("recovery_code", "") or "").strip()
 
     # Input validation
     errors = login_schema.validate(data)
@@ -95,6 +106,32 @@ def login():
 
     if not user or not check_password_hash(user["password_hash"], password):
         return jsonify({"error": "Geçersiz email veya şifre"}), 401
+
+    # --- İki adımlı doğrulama (2FA) ---
+    if user.get("twofa_enabled"):
+        if not totp_code and not recovery_code:
+            return (
+                jsonify(
+                    {
+                        "error": "İki adımlı doğrulama kodu gerekli",
+                        "requires_2fa": True,
+                    }
+                ),
+                401,
+            )
+        code_ok = two_factor.verify_code(user.get("twofa_secret", ""), totp_code)
+        if not code_ok and recovery_code:
+            code_ok = two_factor.consume_recovery_code(str(user["_id"]), recovery_code)
+        if not code_ok:
+            return (
+                jsonify(
+                    {
+                        "error": "Geçersiz 2FA kodu",
+                        "requires_2fa": True,
+                    }
+                ),
+                401,
+            )
 
     db.users.update_one(
         {"_id": user["_id"]},
@@ -348,3 +385,97 @@ def resend_verification():
         jsonify({"message": "Eger hesap dogrulanmadiysa dogrulama e-postasi gonderildi"}),
         200,
     )
+
+# --- İki Adımlı Doğrulama (2FA / TOTP) -------------------------------------
+
+
+@auth_bp.route("/2fa/status", methods=["GET"])
+@token_required
+def twofa_status():
+    """Kullanıcının 2FA durumunu döndürür."""
+    user = g_current_user_doc()
+    return jsonify({"twofa_enabled": bool(user.get("twofa_enabled"))}), 200
+
+
+@auth_bp.route("/2fa/setup", methods=["POST"])
+@token_required
+def twofa_setup():
+    """Yeni TOTP secret üretir (pending) + otpauth URI döndürür."""
+    user = g_current_user_doc()
+    if user.get("twofa_enabled"):
+        return jsonify({"error": "2FA zaten aktif. Önce devre dışı bırakın."}), 400
+
+    secret = two_factor.generate_secret()
+    db.users.update_one(
+        {"_id": user["_id"]},
+        {"$set": {"pending_2fa_secret": secret}},
+    )
+    return jsonify(
+        {
+            "secret": secret,
+            "otpauth_uri": two_factor.provisioning_uri(user.get("email", ""), secret),
+            "message": "Kodu authenticator uygulamanıza ekleyin ve /2fa/enable ile onaylayın.",
+        }
+    ), 200
+
+
+@auth_bp.route("/2fa/enable", methods=["POST"])
+@token_required
+def twofa_enable():
+    """Pending secret'i doğrular, 2FA'yı aktifleştirir ve recovery kodları döndürür."""
+    user = g_current_user_doc()
+    if user.get("twofa_enabled"):
+        return jsonify({"error": "2FA zaten aktif."}), 400
+
+    secret = user.get("pending_2fa_secret")
+    if not secret:
+        return jsonify({"error": "Önce /2fa/setup çağırın."}), 400
+
+    data = request.get_json(silent=True) or {}
+    code = str(data.get("code") or "")
+    if not two_factor.verify_code(secret, code):
+        return jsonify({"error": "Geçersiz doğrulama kodu"}), 401
+
+    plain_codes, hashed_codes = two_factor.generate_recovery_codes()
+    db.users.update_one(
+        {"_id": user["_id"]},
+        {
+            "$set": {
+                "twofa_secret": secret,
+                "twofa_enabled": True,
+                "twofa_recovery": hashed_codes,
+            },
+            "$unset": {"pending_2fa_secret": ""},
+        },
+    )
+    return jsonify(
+        {
+            "message": "2FA etkinleştirildi. Recovery kodlarını güvenli bir yerde saklayın.",
+            "recovery_codes": plain_codes,
+        }
+    ), 200
+
+
+@auth_bp.route("/2fa/disable", methods=["POST"])
+@token_required
+def twofa_disable():
+    """Mevcut TOTP kodu veya recovery kodu ile 2FA'yı devre dışı bırakır."""
+    user = g_current_user_doc()
+    if not user.get("twofa_enabled"):
+        return jsonify({"error": "2FA zaten kapalı."}), 400
+
+    data = request.get_json(silent=True) or {}
+    code = str(data.get("code") or "")
+    recovery = str(data.get("recovery_code") or "")
+
+    ok = two_factor.verify_code(user.get("twofa_secret", ""), code)
+    if not ok and recovery:
+        ok = two_factor.consume_recovery_code(str(user["_id"]), recovery)
+    if not ok:
+        return jsonify({"error": "Geçersiz kod"}), 401
+
+    db.users.update_one(
+        {"_id": user["_id"]},
+        {"$unset": {"twofa_secret": "", "twofa_enabled": "", "twofa_recovery": ""}},
+    )
+    return jsonify({"message": "2FA devre dışı bırakıldı."}), 200

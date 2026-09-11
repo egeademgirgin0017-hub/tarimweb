@@ -274,3 +274,60 @@ def iot_health():
             },
         ).__dict__
     )
+
+# --- OTA (Over-The-Air) firmware guncellemeleri -----------------------------
+
+
+@iot_bp.route("/ota/check", methods=["POST"])
+@limiter.limit("30 per minute")
+def ota_check():
+    """Cihaz icin yeni firmware var mi kontrol eder."""
+    data = request.get_json(silent=True) or {}
+    device_id = data.get("device_id")
+    if not device_id:
+        return (jsonify(ApiResponse(success=False, error="device_id gerekli").__dict__), 400)
+
+    update = OTAManager.check_update(device_id)
+    if update is None:
+        return (jsonify(ApiResponse(success=False, error="Cihaz bulunamadi").__dict__), 404)
+
+    return jsonify(ApiResponse(success=True, data=update).__dict__)
+
+
+@iot_bp.route("/ota/report", methods=["POST"])
+@limiter.limit("60 per minute")
+def ota_report():
+    """Cihaz OTA sonucunu bildirir (basari/basarisizlik)."""
+    data = request.get_json(silent=True) or {}
+    device_id = data.get("device_id")
+    version = data.get("firmware_version")
+    if not device_id or not version:
+        return (
+            jsonify(ApiResponse(success=False, error="device_id ve firmware_version gerekli").__dict__),
+            400,
+        )
+
+    success = bool(data.get("success", False))
+    result = OTAManager.complete_update(device_id, version, success, data.get("error", ""))
+    return jsonify(ApiResponse(success=True, data=result).__dict__)
+
+
+@iot_bp.route("/firmware/<firmware_id>/download", methods=["GET"])
+@limiter.limit("10 per minute")
+def firmware_download(firmware_id):
+    """Firmware binary indirme (ESP32 bootloader)."""
+    info = OTAManager.get_firmware_binary(firmware_id)
+    if not info:
+        return (jsonify(ApiResponse(success=False, error="Firmware bulunamadi").__dict__), 404)
+
+    binary_path = info["path"]
+    if not os.path.isfile(binary_path):
+        logger.error("Firmware dosyasi diskte yok: %s", binary_path)
+        return (jsonify(ApiResponse(success=False, error="Firmware dosyasi mevcut degil").__dict__), 404)
+
+    return send_file(
+        binary_path,
+        mimetype="application/octet-stream",
+        as_attachment=False,
+        download_name=f"toprak-firmware-{info['version']}.bin",
+    )

@@ -1,37 +1,50 @@
 """
-Sulama Tahmin Modeli
-====================
-Sensör verilerine göre sulama önerisi yapar.
+Sulama Tahmin Servisi
+=====================
+ML modeli ile gerçek sulama tahmini.
 """
 
 import pickle
 import os
-from datetime import datetime
+import numpy as np
 
-MODEL_PATH = os.path.join(os.path.dirname(__file__), "..", "models", "irrigation_model.pkl")
+MODEL_DIR = os.path.join(os.path.dirname(__file__), "..", "models")
+IRRIGATION_MODEL_PATH = os.path.join(MODEL_DIR, "irrigation_model.pkl")
+DURATION_MODEL_PATH = os.path.join(MODEL_DIR, "duration_model.pkl")
 
 
 class IrrigationPredictor:
-    """Sulama ihtiyacını tahmin eden model."""
+    """Sulama tahmincisi - ML destekli."""
     
     def __init__(self):
-        self.model = None
+        self.irrigation_model = None
+        self.duration_model = None
         self.features = ["soil_moisture", "temperature", "humidity", "light", "wind_speed"]
-        self._load_model()
+        self._load_models()
     
-    def _load_model(self):
-        """Eğitilmiş modeli yükle."""
-        if os.path.exists(MODEL_PATH):
-            with open(MODEL_PATH, "rb") as f:
-                self.model = pickle.load(f)
+    def _load_models(self):
+        """Eğitilmiş modelleri yükle."""
+        try:
+            if os.path.exists(IRRIGATION_MODEL_PATH):
+                with open(IRRIGATION_MODEL_PATH, "rb") as f:
+                    self.irrigation_model = pickle.load(f)
+        except Exception:
+            pass
+        
+        try:
+            if os.path.exists(DURATION_MODEL_PATH):
+                with open(DURATION_MODEL_PATH, "rb") as f:
+                    self.duration_model = pickle.load(f)
+        except Exception:
+            pass
     
     def predict(self, sensor_data: dict) -> dict:
         """
-        Sulama tahmini yap.
+        Sensör verilerine göre sulama tahmini.
         
         Args:
             sensor_data: Sensör değerleri
-                - soil_moisture: Toprak nemı (%)
+                - soil_moisture: Toprak nemi (%)
                 - temperature: Sıcaklık (°C)
                 - humidity: Hava nemi (%)
                 - light: Işık şiddeti (lux)
@@ -40,45 +53,60 @@ class IrrigationPredictor:
         Returns:
             Tahmin sonucu
         """
-        soil = sensor_data.get("soil_moisture", 50)
-        temp = sensor_data.get("temperature", 25)
+        # Değerleri al
+        soil_moisture = sensor_data.get("soil_moisture", 50)
+        temperature = sensor_data.get("temperature", 25)
         humidity = sensor_data.get("humidity", 50)
+        light = sensor_data.get("light", 30000)
+        wind_speed = sensor_data.get("wind_speed", 5)
         
-        need_score = 0
-        reasons = []
+        features = np.array([[
+            soil_moisture, temperature, humidity, light, wind_speed
+        ]])
         
-        if soil < 30:
-            need_score += 40
-            reasons.append("Toprak nemı çok düşük")
-        elif soil < 50:
-            need_score += 20
-            reasons.append("Toprak nemı düşük")
-        
-        if temp > 30:
-            need_score += 25
-            reasons.append("Sıcaklık yüksek")
-        
-        if humidity < 40:
-            need_score += 20
-            reasons.append("Hava nemı düşük")
-        
-        needs_irrigation = need_score > 50
-        confidence = min(need_score / 100, 1.0)
-        
-        if needs_irrigation:
-            duration = int(15 + (50 - soil) * 0.5 + (temp - 25) * 0.3)
-            duration = max(10, min(duration, 60))
+        # ML modeli varsa kullan
+        if self.irrigation_model:
+            needs_irrigation = self.irrigation_model.predict(features)[0]
+            confidence = max(self.irrigation_model.predict_proba(features)[0])
         else:
-            duration = 0
+            # Fallback: kural tabanlı
+            needs_irrigation = int(
+                soil_moisture < 40 or temperature > 30 or humidity < 35
+            )
+            confidence = 0.7
+        
+        # Süre tahmini
+        duration = 0
+        if needs_irrigation and self.duration_model:
+            duration = self.duration_model.predict(features)[0]
+            duration = max(10, min(60, duration))
+        elif needs_irrigation:
+            duration = max(10, min(60, 20 + (50 - soil_moisture) * 0.5))
+        
+        # Gerekçe oluştur
+        reasons = []
+        if soil_moisture < 40:
+            reasons.append(f"Toprak nemi düşük ({soil_moisture:.0f}%)")
+        if temperature > 30:
+            reasons.append(f"Sıcaklık yüksek ({temperature:.0f}°C)")
+        if humidity < 35:
+            reasons.append(f"Hava nemi düşük ({humidity:.0f}%)")
         
         return {
-            "needs_irrigation": needs_irrigation,
-            "confidence": round(confidence, 2),
-            "duration_minutes": duration,
-            "reason": "; ".join(reasons) if reasons else "Sulama gerekli değil",
-            "timestamp": datetime.utcnow().isoformat()
+            "needs_irrigation": bool(needs_irrigation),
+            "confidence": float(confidence),
+            "duration_minutes": float(duration),
+            "reason": "; ".join(reasons) if reasons else "Koşullar normal",
+            "features": {
+                "soil_moisture": soil_moisture,
+                "temperature": temperature,
+                "humidity": humidity,
+                "light": light,
+                "wind_speed": wind_speed
+            }
         }
     
-    def train(self, training_data: list):
-        """Modeli eğit (gelecekte ML için)."""
+    def predict_batch(self, readings: list) -> list:
+        """Toplu tahmin."""
+        return [self.predict(r) for r in readings]
         pass
