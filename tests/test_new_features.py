@@ -4,9 +4,10 @@ Yeni Özellikler Test Suite
 Son eklenen modüllerin testleri.
 """
 
-import pytest
 import json
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
+
+import pytest
 
 
 class TestSensorStream:
