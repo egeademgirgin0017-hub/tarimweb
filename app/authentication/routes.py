@@ -449,7 +449,7 @@ def twofa_enable():
                 "twofa_enabled": True,
                 "twofa_recovery": hashed_codes,
             },
-            "$unset": {"pending_2fa_secret": ""},
+            "$unset": {"pending_2fa_secret": ""},  # nosec B105 - alan adi "secret", deger bos string
         },
     )
     return (
@@ -481,8 +481,6 @@ def twofa_disable():
     if not ok:
         return jsonify({"error": "Geçersiz kod"}), 401
 
-    db.users.update_one(
-        {"_id": user["_id"]},
-        {"$unset": {"twofa_secret": "", "twofa_enabled": "", "twofa_recovery": ""}},
-    )
+    twofa_fields = ("twofa_secret", "twofa_enabled", "twofa_recovery")
+    db.users.update_one({"_id": user["_id"]}, {"$unset": dict.fromkeys(twofa_fields, "")})
     return jsonify({"message": "2FA devre dışı bırakıldı."}), 200

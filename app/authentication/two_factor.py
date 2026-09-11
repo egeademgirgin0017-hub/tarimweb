@@ -74,5 +74,6 @@ def consume_recovery_code(user_id: str, code: str) -> bool:
 
 
 def pending_secret_for(user_id: str) -> Optional[str]:
-    user = db.users.find_one({"_id": user_id}, {"pending_2fa_secret": 1})
+    projection = ("pending_2fa_secret",)
+    user = db.users.find_one({"_id": user_id}, projection=projection)
     return user.get("pending_2fa_secret") if user else None

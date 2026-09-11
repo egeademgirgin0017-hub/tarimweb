@@ -8,13 +8,13 @@ import jwt
 from app.database import db
 
 
-def create_token(payload, token_type="access"):
+def create_token(payload, token_type="access"):  # nosec B107 - JWT token tipi sabiti, kimlik bilgisi degil
     """JWT token oluştur."""
     from datetime import datetime, timedelta
 
     import jwt
 
-    if token_type == "access":
+    if token_type == "access":  # nosec B105 - JWT token tipi sabiti, sifre degil
         payload["exp"] = datetime.utcnow() + timedelta(hours=2)
         payload["type"] = "access"
     else:
