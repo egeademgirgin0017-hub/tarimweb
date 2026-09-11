@@ -321,10 +321,37 @@ def create_app():
 
     @app.route("/manifest.json")
     def pwa_manifest():
+        # Ana web PWA manifest'i once frontend/static'te aranir (mobil klasor
+        # fallback olarak kalir). Boylece tek endpoint, iki hedef.
+        web_manifest = os.path.join(BASE_DIR, "frontend", "static", "manifest.json")
+        if os.path.isfile(web_manifest):
+            return send_from_directory(
+                os.path.join(BASE_DIR, "frontend", "static"),
+                "manifest.json",
+                mimetype="application/manifest+json",
+            )
         return send_from_directory(MOBILE_DIR, "manifest.json", mimetype="application/manifest+json")
 
     @app.route("/sw.js")
     def service_worker():
-        return send_from_directory(MOBILE_DIR, "sw.js", mimetype="application/javascript")
+        web_sw = os.path.join(BASE_DIR, "frontend", "static", "sw.js")
+        directory = os.path.join(BASE_DIR, "frontend", "static") if os.path.isfile(web_sw) else MOBILE_DIR
+        resp = send_from_directory(directory, "sw.js", mimetype="application/javascript")
+        # SW kok scope'ta calisabilsin
+        resp.headers["Service-Worker-Allowed"] = "/"
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
+
+    # ── Mobil PWA (mobile/) ayri alt yollarla servis edilir ──
+    @app.route("/mobile/manifest.json")
+    def mobile_manifest():
+        return send_from_directory(MOBILE_DIR, "manifest.json", mimetype="application/manifest+json")
+
+    @app.route("/mobile/sw.js")
+    def mobile_service_worker():
+        resp = send_from_directory(MOBILE_DIR, "sw.js", mimetype="application/javascript")
+        resp.headers["Service-Worker-Allowed"] = "/mobile"
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
 
     return app

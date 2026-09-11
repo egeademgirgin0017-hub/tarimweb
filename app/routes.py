@@ -94,3 +94,8 @@ def register_blueprints(app: Flask) -> None:
         app.register_blueprint(ai_dashboard_bp)
     except Exception as _exc:
         app.logger.warning("ai_dashboard_bp kayitli olamadi: %s", _exc)
+
+    # ── PWA: manifest + service worker ────────────────────────
+    # Not: /manifest.json ve /sw.js route'lari app/__init__.py icinde tek
+    # tanim olarak servis edilir (once frontend/static, yoksa mobile/).
+    # Burada ikinci bir tanim yapilmaz — endpoint adi cakisiyor.

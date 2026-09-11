@@ -165,6 +165,47 @@
         </div>
       </div>
     </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h3>İki Adımlı Doğrulama (2FA)</h3>
+        <span class="range" id="twofaStatus">Yükleniyor…</span>
+      </div>
+      <div class="settings-form" id="twofaDisabledBox">
+        <p style="margin:0;font-size:13px;color:var(--ink-600);">Hesabınızı authenticator uygulaması (Google Authenticator, Authy vb.) ile koruyun.</p>
+        <button type="button" class="action-btn" id="twofaSetupBtn" style="align-self:flex-start;background:var(--field-700);color:var(--paper-0);border:none;border-radius:10px;padding:9px 14px;font-family:'Manrope',sans-serif;font-size:12.5px;font-weight:700;cursor:pointer;">2FA'yı Etkinleştir</button>
+      </div>
+      <div class="settings-form" id="twofaSetupBox" style="display:none;">
+        <p style="margin:0;font-size:13px;color:var(--ink-600);">1) QR kodu authenticator uygulamanızla okutun veya anahtarı elle girin:</p>
+        <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;">
+          <img id="twofaQr" alt="2FA QR kodu" style="width:160px;height:160px;border-radius:10px;background:#fff;padding:8px;display:none;">
+          <div class="s-field" style="min-width:220px;">
+            <label>Anahtar (elle giriş için)</label>
+            <input type="text" class="mono" id="twofaSecret" readonly>
+          </div>
+        </div>
+        <div class="s-field" style="max-width:220px;">
+          <label>2) Uygulamadaki 6 haneli kod</label>
+          <input type="text" class="mono" id="twofaCode" maxlength="6" inputmode="numeric" placeholder="000000">
+        </div>
+        <div style="display:flex;gap:10px;">
+          <button type="button" class="action-btn" id="twofaEnableBtn" style="background:var(--field-700);color:var(--paper-0);border:none;border-radius:10px;padding:9px 14px;font-family:'Manrope',sans-serif;font-size:12.5px;font-weight:700;cursor:pointer;">Onayla ve Etkinleştir</button>
+          <button type="button" class="action-btn" id="twofaCancelBtn" style="background:transparent;color:var(--ink-600);border:1px solid var(--ink-200);border-radius:10px;padding:9px 14px;font-family:'Manrope',sans-serif;font-size:12.5px;font-weight:700;cursor:pointer;">İptal</button>
+        </div>
+      </div>
+      <div class="settings-form" id="twofaEnabledBox" style="display:none;">
+        <p style="margin:0;font-size:13px;color:var(--ok);font-weight:600;">✓ 2FA aktif — giriş sırasında doğrulama kodu istenecek.</p>
+        <div class="s-field" style="max-width:260px;">
+          <label>Devre dışı bırakmak için kod</label>
+          <input type="text" class="mono" id="twofaDisableCode" maxlength="8" placeholder="Kod veya recovery kodu">
+        </div>
+        <button type="button" class="action-btn" id="twofaDisableBtn" style="align-self:flex-start;background:var(--err-bg);color:var(--err);border:1px solid var(--err);border-radius:10px;padding:9px 14px;font-family:'Manrope',sans-serif;font-size:12.5px;font-weight:700;cursor:pointer;">2FA'yı Devre Dışı Bırak</button>
+        <div id="twofaRecovery" style="display:none;">
+          <p style="margin:12px 0 4px;font-size:13px;font-weight:700;">Kurtarma kodları (bir kez gösterilir, güvenli yere kaydedin):</p>
+          <div class="mono" id="twofaRecoveryList" style="font-size:12px;color:var(--ink-600);line-height:1.8;user-select:all;"></div>
+        </div>
+      </div>
+    </div>
   </section>
 
 
@@ -335,6 +376,105 @@
       })
       .catch(() => { btn.disabled = false; btn.textContent = 'Eşikleri kaydet'; alert('Bağlantı hatası.'); });
   });
+
+  // ---------- 2FA ----------
+  const tfa = {
+    status: document.getElementById('twofaStatus'),
+    disabledBox: document.getElementById('twofaDisabledBox'),
+    setupBox: document.getElementById('twofaSetupBox'),
+    enabledBox: document.getElementById('twofaEnabledBox'),
+    qr: document.getElementById('twofaQr'),
+    secret: document.getElementById('twofaSecret'),
+    code: document.getElementById('twofaCode'),
+    recovery: document.getElementById('twofaRecovery'),
+    recoveryList: document.getElementById('twofaRecoveryList'),
+  };
+
+  function tfaShow(box) {
+    tfa.disabledBox.style.display = box === 'disabled' ? '' : 'none';
+    tfa.setupBox.style.display = box === 'setup' ? '' : 'none';
+    tfa.enabledBox.style.display = box === 'enabled' ? '' : 'none';
+  }
+
+  function tfaLoad() {
+    api('/api/authentication/2fa/status').then(({ status, body }) => {
+      if (handleAuthError(status)) return;
+      if (status !== 200) return;
+      if (body.twofa_enabled) {
+        tfa.status.textContent = '✓ Aktif';
+        tfaShow('enabled');
+      } else {
+        tfa.status.textContent = 'Kapalı';
+        tfaShow('disabled');
+      }
+    });
+  }
+
+  document.getElementById('twofaSetupBtn').addEventListener('click', () => {
+    const btn = document.getElementById('twofaSetupBtn');
+    btn.disabled = true;
+    api('/api/authentication/2fa/setup', { method: 'POST', body: '{}' })
+      .then(({ status, body }) => {
+        if (handleAuthError(status)) return;
+        if (status !== 200) { alert(body.error || '2FA başlatılamadı.'); return; }
+        tfa.secret.value = body.secret || '';
+        if (body.qr_data_uri) {
+          tfa.qr.src = body.qr_data_uri;
+          tfa.qr.style.display = '';
+        } else {
+          tfa.qr.style.display = 'none';
+        }
+        tfaShow('setup');
+      })
+      .catch(() => alert('Bağlantı hatası.'))
+      .finally(() => { btn.disabled = false; });
+  });
+
+  document.getElementById('twofaCancelBtn').addEventListener('click', () => {
+    tfaShow('disabled');
+    tfa.code.value = '';
+  });
+
+  document.getElementById('twofaEnableBtn').addEventListener('click', () => {
+    const btn = document.getElementById('twofaEnableBtn');
+    const code = (tfa.code.value || '').trim();
+    if (!code) { alert('Lütfen 6 haneli kodu girin.'); return; }
+    btn.disabled = true;
+    api('/api/authentication/2fa/enable', { method: 'POST', body: JSON.stringify({ code }) })
+      .then(({ status, body }) => {
+        if (handleAuthError(status)) return;
+        if (status !== 200) { alert(body.error || 'Kod doğrulanamadı.'); return; }
+        if (body.recovery_codes && body.recovery_codes.length) {
+          tfa.recovery.style.display = '';
+          tfa.recoveryList.textContent = body.recovery_codes.join('\n');
+        }
+        tfa.status.textContent = '✓ Aktif';
+        tfaShow('enabled');
+        tfa.code.value = '';
+      })
+      .catch(() => alert('Bağlantı hatası.'))
+      .finally(() => { btn.disabled = false; });
+  });
+
+  document.getElementById('twofaDisableBtn').addEventListener('click', () => {
+    const btn = document.getElementById('twofaDisableBtn');
+    const code = (document.getElementById('twofaDisableCode').value || '').trim();
+    if (!code) { alert('Lütfen doğrulama kodu girin.'); return; }
+    if (!confirm('2FA devre dışı bırakılsın mı?')) return;
+    btn.disabled = true;
+    api('/api/authentication/2fa/disable', { method: 'POST', body: JSON.stringify({ code }) })
+      .then(({ status, body }) => {
+        if (handleAuthError(status)) return;
+        if (status !== 200) { alert(body.error || '2FA kapatılamadı.'); return; }
+        document.getElementById('twofaDisableCode').value = '';
+        tfa.status.textContent = 'Kapalı';
+        tfaShow('disabled');
+      })
+      .catch(() => alert('Bağlantı hatası.'))
+      .finally(() => { btn.disabled = false; });
+  });
+
+  tfaLoad();
 </script>
 
 </body>

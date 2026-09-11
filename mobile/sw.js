@@ -5,7 +5,7 @@ const STATIC_ASSETS = [
     "/static/js/app.js",
     "/static/icons/icon-192.png",
     "/static/icons/icon-512.png",
-    "/manifest.json"
+    "/mobile/manifest.json"
 ];
 
 // Install event - cache static assets

@@ -398,6 +398,23 @@ def twofa_status():
     return jsonify({"twofa_enabled": bool(user.get("twofa_enabled"))}), 200
 
 
+def _qr_data_uri(uri):
+    """otpauth URI'sini QR PNG data-URI'ine çevirir (qrcode paketi varsa)."""
+    try:
+        import io
+
+        import qrcode
+
+        buf = io.BytesIO()
+        img = qrcode.make(uri)
+        img.save(buf, format="PNG")
+        import base64
+
+        return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+    except Exception:  # pragma: no cover - qrcode kurulu degilse
+        return ""
+
+
 @auth_bp.route("/2fa/setup", methods=["POST"])
 @token_required
 def twofa_setup():
@@ -411,11 +428,13 @@ def twofa_setup():
         {"_id": user["_id"]},
         {"$set": {"pending_2fa_secret": secret}},
     )
+    uri = two_factor.provisioning_uri(user.get("email", ""), secret)
     return (
         jsonify(
             {
                 "secret": secret,
-                "otpauth_uri": two_factor.provisioning_uri(user.get("email", ""), secret),
+                "otpauth_uri": uri,
+                "qr_data_uri": _qr_data_uri(uri),
                 "message": "Kodu authenticator uygulamanıza ekleyin ve /2fa/enable ile onaylayın.",
             }
         ),

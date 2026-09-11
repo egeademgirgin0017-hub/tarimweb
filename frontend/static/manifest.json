@@ -1,0 +1,46 @@
+{
+  "name": "TOPRAK — Akıllı Tarım Platformu",
+  "short_name": "TOPRAK",
+  "description": "Sensör verileri, sulama yönetimi ve ekim planlama platformu",
+  "lang": "tr",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#fbfaf5",
+  "theme_color": "#8dc63f",
+  "icons": [
+    {
+      "src": "/static/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/static/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Panel",
+      "short_name": "Panel",
+      "url": "/dashboard",
+      "icons": [{ "src": "/static/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Cihazlar",
+      "short_name": "Cihazlar",
+      "url": "/cihazlar",
+      "icons": [{ "src": "/static/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Sulama",
+      "short_name": "Sulama",
+      "url": "/sulama",
+      "icons": [{ "src": "/static/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

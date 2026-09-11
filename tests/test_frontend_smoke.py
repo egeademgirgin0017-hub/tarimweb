@@ -218,19 +218,31 @@ def test_mobile_page_has_pwa_meta():
 
 
 def test_pwa_routes_served(client):
-    """Flask uygulaması PWA uçlarını servis etmeli."""
+    """Flask uygulaması PWA uçlarını servis etmeli (web + mobil)."""
     resp = client.get("/mobile")
     assert resp.status_code == 200
     assert b"TOPRAK" in resp.data or b"toprak" in resp.data.lower()
 
+    # Web PWA manifest'i (ana sitedeki 10+ template bu yolu kullanir)
     resp = client.get("/manifest.json")
     assert resp.status_code == 200
     body = resp.get_json()
-    assert body["name"] == "TOPRAK — Akıllı Tarım"
-    assert body["start_url"] == "/mobile"
+    assert body["name"] == "TOPRAK — Akıllı Tarım Platformu"
+    assert body["start_url"] == "/dashboard"
     assert body["icons"][0]["src"] == "/static/icons/icon-192.png"
 
     resp = client.get("/sw.js")
+    assert resp.status_code == 200
+    assert b"CACHE_NAME" in resp.data
+
+    # Mobil PWA manifest'i ve SW'si ayri alt yollarda servis edilir
+    resp = client.get("/mobile/manifest.json")
+    assert resp.status_code == 200
+    mobile_body = resp.get_json()
+    assert mobile_body["name"] == "TOPRAK — Akıllı Tarım"
+    assert mobile_body["start_url"] == "/mobile"
+
+    resp = client.get("/mobile/sw.js")
     assert resp.status_code == 200
     assert b"CACHE_NAME" in resp.data
 
