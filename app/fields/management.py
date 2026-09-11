@@ -4,12 +4,14 @@ Tarla Yönetim Sistemi
 Tarla ekleme, listeleme, güncelleme, silme.
 """
 
-from flask import Blueprint, jsonify, request
-from app.core.security import user_auth_required
-from app.database import db
 from datetime import datetime
+
 from bson import ObjectId
 from bson.errors import InvalidId
+from flask import Blueprint, jsonify, request
+
+from app.core.security import user_auth_required
+from app.database import db
 
 fields_management_bp = Blueprint("fields_management", __name__, url_prefix="/api/fields-management")
 
@@ -21,18 +23,18 @@ def list_fields():
     try:
         user_id = request.user_id
         farm_id = request.args.get("farm_id")
-        
+
         query = {"user_id": user_id}
         if farm_id:
             query["farm_id"] = farm_id
-        
+
         fields = list(db.fields.find(query).sort("created_at", -1))
-        
+
         for field in fields:
             field["_id"] = str(field["_id"])
             if "created_at" in field:
                 field["created_at"] = field["created_at"].isoformat()
-        
+
         return jsonify({"fields": fields, "count": len(fields)}), 200
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -44,7 +46,7 @@ def add_field():
     """Yeni tarla ekle."""
     try:
         data = request.get_json()
-        
+
         field = {
             "user_id": request.user_id,
             "farm_id": data.get("farm_id"),
@@ -56,10 +58,10 @@ def add_field():
             "notes": data.get("notes", ""),
             "created_at": datetime.utcnow(),
         }
-        
+
         result = db.fields.insert_one(field)
         field["_id"] = str(result.inserted_id)
-        
+
         return jsonify({"message": "Tarla eklendi", "field": field}), 201
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -72,22 +74,19 @@ def update_field(field_id):
     try:
         data = request.get_json()
         oid = ObjectId(field_id)
-        
+
         update_data = {}
         for key in ["name", "area_hectares", "soil_type", "location", "device_id", "notes"]:
             if key in data:
                 update_data[key] = data[key]
-        
+
         update_data["updated_at"] = datetime.utcnow()
-        
-        result = db.fields.update_one(
-            {"_id": oid, "user_id": request.user_id},
-            {"$set": update_data}
-        )
-        
+
+        result = db.fields.update_one({"_id": oid, "user_id": request.user_id}, {"$set": update_data})
+
         if result.matched_count == 0:
             return jsonify({"error": "Tarla bulunamadı"}), 404
-        
+
         return jsonify({"message": "Tarla güncellendi"}), 200
     except (InvalidId, Exception) as e:
         return jsonify({"error": str(e)}), 500
@@ -100,10 +99,10 @@ def delete_field(field_id):
     try:
         oid = ObjectId(field_id)
         result = db.fields.delete_one({"_id": oid, "user_id": request.user_id})
-        
+
         if result.deleted_count == 0:
             return jsonify({"error": "Tarla bulunamadı"}), 404
-        
+
         return jsonify({"message": "Tarla silindi"}), 200
     except (InvalidId, Exception) as e:
         return jsonify({"error": str(e)}), 500
@@ -116,14 +115,14 @@ def get_field(field_id):
     try:
         oid = ObjectId(field_id)
         field = db.fields.find_one({"_id": oid, "user_id": request.user_id})
-        
+
         if not field:
             return jsonify({"error": "Tarla bulunamadı"}), 404
-        
+
         field["_id"] = str(field["_id"])
         if "created_at" in field:
             field["created_at"] = field["created_at"].isoformat()
-        
+
         return jsonify(field), 200
     except (InvalidId, Exception) as e:
         return jsonify({"error": str(e)}), 500

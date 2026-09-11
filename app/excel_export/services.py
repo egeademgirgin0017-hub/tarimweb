@@ -3,16 +3,16 @@ Excel Export Servisi
 ====================
 """
 
-from typing import Dict, Any, List, Optional
 from datetime import datetime
+from typing import Any, Dict, List, Optional
 
 
 class ExcelExportService:
     """Excel export işlemlerini yöneten servis."""
-    
+
     def __init__(self):
         self.exports = {}
-    
+
     def create_export(self, data: Dict[str, Any]) -> Dict[str, Any]:
         """Export oluştur."""
         export_id = str(len(self.exports) + 1)
@@ -31,21 +31,21 @@ class ExcelExportService:
             "file_size": 0,
             "download_url": None,
             "created_at": datetime.utcnow().isoformat(),
-            "completed_at": None
+            "completed_at": None,
         }
         self.exports[export_id] = export
         return export
-    
+
     def get_export(self, export_id: str) -> Optional[Dict[str, Any]]:
         """Export getir."""
         return self.exports.get(export_id)
-    
+
     def process_export(self, export_id: str) -> Dict[str, Any]:
         """Export işle."""
         export = self.exports.get(export_id)
         if not export:
             return {"status": "failed", "message": "Export bulunamadı"}
-        
+
         # İşlem simülasyonu
         export["status"] = "processing"
         export["record_count"] = 1000
@@ -53,20 +53,20 @@ class ExcelExportService:
         export["download_url"] = f"/api/excel-export/download/{export_id}"
         export["status"] = "completed"
         export["completed_at"] = datetime.utcnow().isoformat()
-        
+
         return export
-    
+
     def list_exports(self, data_type: str = None, status: str = None) -> List[Dict[str, Any]]:
         """Exportları listele."""
         exports = list(self.exports.values())
-        
+
         if data_type:
             exports = [e for e in exports if e.get("data_type") == data_type]
         if status:
             exports = [e for e in exports if e.get("status") == status]
-        
+
         return exports
-    
+
     def delete_export(self, export_id: str) -> bool:
         """Export sil."""
         if export_id in self.exports:

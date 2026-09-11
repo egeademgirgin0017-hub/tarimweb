@@ -1,10 +1,11 @@
 """Gecici debug — sonra silinecek."""
+
 import uuid
 
+from conftest import auth_headers, login_and_token, register_user
 import pyotp
 
 from app.database import db
-from conftest import auth_headers, login_and_token, register_user
 
 
 def test_debug(client):

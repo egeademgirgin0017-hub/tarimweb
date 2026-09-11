@@ -3,8 +3,8 @@ Veritabanı Seed Verileri
 ========================
 """
 
-import logging
 from datetime import datetime, timedelta
+import logging
 import random
 
 logger = logging.getLogger(__name__)
@@ -21,7 +21,7 @@ def seed_users(db):
             "role": "admin",
             "is_active": True,
             "is_verified": True,
-            "created_at": datetime.utcnow().isoformat()
+            "created_at": datetime.utcnow().isoformat(),
         },
         {
             "username": "ciftci1",
@@ -31,10 +31,10 @@ def seed_users(db):
             "role": "farm_manager",
             "is_active": True,
             "is_verified": True,
-            "created_at": datetime.utcnow().isoformat()
-        }
+            "created_at": datetime.utcnow().isoformat(),
+        },
     ]
-    
+
     for user in users:
         if not db.users.find_one({"username": user["username"]}):
             db.users.insert_one(user)
@@ -49,17 +49,17 @@ def seed_farms(db):
             "owner_id": None,
             "location": {"lat": 39.9334, "lng": 32.8597, "city": "Ankara"},
             "size": 500,
-            "created_at": datetime.utcnow().isoformat()
+            "created_at": datetime.utcnow().isoformat(),
         },
         {
             "name": "Yan Çiftlik",
             "owner_id": None,
             "location": {"lat": 41.0082, "lng": 28.9784, "city": "İstanbul"},
             "size": 200,
-            "created_at": datetime.utcnow().isoformat()
-        }
+            "created_at": datetime.utcnow().isoformat(),
+        },
     ]
-    
+
     for farm in farms:
         if not db.farms.find_one({"name": farm["name"]}):
             db.farms.insert_one(farm)
@@ -71,7 +71,7 @@ def seed_devices(db):
     farms = list(db.farms.find())
     if not farms:
         return
-    
+
     devices = [
         {
             "device_id": "ESP32-001",
@@ -81,7 +81,7 @@ def seed_devices(db):
             "status": "active",
             "sensors": ["soil_moisture", "temperature", "humidity"],
             "last_seen": datetime.utcnow().isoformat(),
-            "created_at": datetime.utcnow().isoformat()
+            "created_at": datetime.utcnow().isoformat(),
         },
         {
             "device_id": "ESP32-002",
@@ -91,10 +91,10 @@ def seed_devices(db):
             "status": "active",
             "sensors": ["soil_moisture", "temperature", "humidity", "light"],
             "last_seen": datetime.utcnow().isoformat(),
-            "created_at": datetime.utcnow().isoformat()
-        }
+            "created_at": datetime.utcnow().isoformat(),
+        },
     ]
-    
+
     for device in devices:
         if not db.devices.find_one({"device_id": device["device_id"]}):
             db.devices.insert_one(device)
@@ -106,9 +106,9 @@ def seed_sensor_readings(db):
     devices = list(db.devices.find())
     if not devices:
         return
-    
+
     now = datetime.utcnow()
-    
+
     for device in devices:
         # Son 24 saat için örnek veriler
         for i in range(24):
@@ -119,10 +119,10 @@ def seed_sensor_readings(db):
                 "temperature": random.uniform(15, 35),
                 "humidity": random.uniform(30, 90),
                 "light": random.uniform(1000, 50000),
-                "quality": "good"
+                "quality": "good",
             }
             db.sensor_readings.insert_one(reading)
-    
+
     logger.info(f"Sensör okumaları eklendi: {len(devices) * 24} kayıt")
 
 

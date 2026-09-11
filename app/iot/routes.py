@@ -10,12 +10,14 @@ ESP32-S3 cihazları için:
 
 from datetime import UTC, datetime
 import logging
+import os
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, request, send_file
 
 from app import limiter
 from app.database import db
 from app.iot.manager import iot_manager
+from app.iot.ota import OTAManager
 from app.schemas import ApiResponse
 
 logger = logging.getLogger(__name__)
@@ -274,6 +276,7 @@ def iot_health():
             },
         ).__dict__
     )
+
 
 # --- OTA (Over-The-Air) firmware guncellemeleri -----------------------------
 

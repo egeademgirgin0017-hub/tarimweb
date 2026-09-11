@@ -7,10 +7,10 @@ import jwt
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app import limiter
+from app.authentication import two_factor
 from app.core.auth import token_required
 from app.database import db
 from app.services.notifications import send_email_notification
-from app.authentication import two_factor
 
 auth_bp = Blueprint("authentication", __name__, url_prefix="/api/authentication")
 
@@ -386,6 +386,7 @@ def resend_verification():
         200,
     )
 
+
 # --- İki Adımlı Doğrulama (2FA / TOTP) -------------------------------------
 
 
@@ -410,13 +411,16 @@ def twofa_setup():
         {"_id": user["_id"]},
         {"$set": {"pending_2fa_secret": secret}},
     )
-    return jsonify(
-        {
-            "secret": secret,
-            "otpauth_uri": two_factor.provisioning_uri(user.get("email", ""), secret),
-            "message": "Kodu authenticator uygulamanıza ekleyin ve /2fa/enable ile onaylayın.",
-        }
-    ), 200
+    return (
+        jsonify(
+            {
+                "secret": secret,
+                "otpauth_uri": two_factor.provisioning_uri(user.get("email", ""), secret),
+                "message": "Kodu authenticator uygulamanıza ekleyin ve /2fa/enable ile onaylayın.",
+            }
+        ),
+        200,
+    )
 
 
 @auth_bp.route("/2fa/enable", methods=["POST"])
@@ -448,12 +452,15 @@ def twofa_enable():
             "$unset": {"pending_2fa_secret": ""},
         },
     )
-    return jsonify(
-        {
-            "message": "2FA etkinleştirildi. Recovery kodlarını güvenli bir yerde saklayın.",
-            "recovery_codes": plain_codes,
-        }
-    ), 200
+    return (
+        jsonify(
+            {
+                "message": "2FA etkinleştirildi. Recovery kodlarını güvenli bir yerde saklayın.",
+                "recovery_codes": plain_codes,
+            }
+        ),
+        200,
+    )
 
 
 @auth_bp.route("/2fa/disable", methods=["POST"])

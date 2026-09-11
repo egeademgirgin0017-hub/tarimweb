@@ -4,12 +4,14 @@ Otomasyon Kuralları Servisi
 Otomasyon kuralı oluşturma ve yönetimi.
 """
 
-from flask import Blueprint, jsonify, request
-from app.core.security import user_auth_required
-from app.database import db
 from datetime import datetime
+
 from bson import ObjectId
 from bson.errors import InvalidId
+from flask import Blueprint, jsonify, request
+
+from app.core.security import user_auth_required
+from app.database import db
 
 automation_rules_bp = Blueprint("automation_rules", __name__, url_prefix="/api/automation-rules")
 
@@ -20,12 +22,12 @@ def list_rules():
     """Otomasyon kurallarını listele."""
     try:
         rules = list(db.automation_rules.find({"user_id": request.user_id}).sort("created_at", -1))
-        
+
         for rule in rules:
             rule["_id"] = str(rule["_id"])
             if "created_at" in rule:
                 rule["created_at"] = rule["created_at"].isoformat()
-        
+
         return jsonify({"rules": rules, "count": len(rules)}), 200
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -37,7 +39,7 @@ def create_rule():
     """Yeni otomasyon kuralı oluştur."""
     try:
         data = request.get_json()
-        
+
         rule = {
             "user_id": request.user_id,
             "name": data.get("name"),
@@ -47,10 +49,10 @@ def create_rule():
             "last_triggered": None,
             "created_at": datetime.utcnow(),
         }
-        
+
         result = db.automation_rules.insert_one(rule)
         rule["_id"] = str(result.inserted_id)
-        
+
         return jsonify({"message": "Kural oluşturuldu", "rule": rule}), 201
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -63,22 +65,19 @@ def update_rule(rule_id):
     try:
         data = request.get_json()
         oid = ObjectId(rule_id)
-        
+
         update_data = {}
         for key in ["name", "condition", "action", "enabled"]:
             if key in data:
                 update_data[key] = data[key]
-        
+
         update_data["updated_at"] = datetime.utcnow()
-        
-        result = db.automation_rules.update_one(
-            {"_id": oid, "user_id": request.user_id},
-            {"$set": update_data}
-        )
-        
+
+        result = db.automation_rules.update_one({"_id": oid, "user_id": request.user_id}, {"$set": update_data})
+
         if result.matched_count == 0:
             return jsonify({"error": "Kural bulunamadı"}), 404
-        
+
         return jsonify({"message": "Kural güncellendi"}), 200
     except (InvalidId, Exception) as e:
         return jsonify({"error": str(e)}), 500
@@ -91,10 +90,10 @@ def delete_rule(rule_id):
     try:
         oid = ObjectId(rule_id)
         result = db.automation_rules.delete_one({"_id": oid, "user_id": request.user_id})
-        
+
         if result.deleted_count == 0:
             return jsonify({"error": "Kural bulunamadı"}), 404
-        
+
         return jsonify({"message": "Kural silindi"}), 200
     except (InvalidId, Exception) as e:
         return jsonify({"error": str(e)}), 500
@@ -107,17 +106,16 @@ def toggle_rule(rule_id):
     try:
         oid = ObjectId(rule_id)
         rule = db.automation_rules.find_one({"_id": oid, "user_id": request.user_id})
-        
+
         if not rule:
             return jsonify({"error": "Kural bulunamadı"}), 404
-        
+
         new_enabled = not rule.get("enabled", True)
-        
+
         db.automation_rules.update_one(
-            {"_id": oid},
-            {"$set": {"enabled": new_enabled, "updated_at": datetime.utcnow()}}
+            {"_id": oid}, {"$set": {"enabled": new_enabled, "updated_at": datetime.utcnow()}}
         )
-        
+
         return jsonify({"message": f"Kural {'açıldı' if new_enabled else 'kapatıldı'}", "enabled": new_enabled}), 200
     except (InvalidId, Exception) as e:
         return jsonify({"error": str(e)}), 500

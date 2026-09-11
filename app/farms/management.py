@@ -4,12 +4,14 @@
 Çiftlik ekleme, listeleme, güncelleme, silme.
 """
 
-from flask import Blueprint, jsonify, request
-from app.core.security import user_auth_required
-from app.database import db
 from datetime import datetime
+
 from bson import ObjectId
 from bson.errors import InvalidId
+from flask import Blueprint, jsonify, request
+
+from app.core.security import user_auth_required
+from app.database import db
 
 farms_management_bp = Blueprint("farms_management", __name__, url_prefix="/api/farms-management")
 
@@ -21,12 +23,12 @@ def list_farms():
     try:
         user_id = request.user_id
         farms = list(db.farms.find({"user_id": user_id}).sort("created_at", -1))
-        
+
         for farm in farms:
             farm["_id"] = str(farm["_id"])
             if "created_at" in farm:
                 farm["created_at"] = farm["created_at"].isoformat()
-        
+
         return jsonify({"farms": farms, "count": len(farms)}), 200
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -38,7 +40,7 @@ def add_farm():
     """Yeni çiftlik ekle."""
     try:
         data = request.get_json()
-        
+
         farm = {
             "user_id": request.user_id,
             "name": data.get("name"),
@@ -47,10 +49,10 @@ def add_farm():
             "notes": data.get("notes", ""),
             "created_at": datetime.utcnow(),
         }
-        
+
         result = db.farms.insert_one(farm)
         farm["_id"] = str(result.inserted_id)
-        
+
         return jsonify({"message": "Çiftlik eklendi", "farm": farm}), 201
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -63,22 +65,19 @@ def update_farm(farm_id):
     try:
         data = request.get_json()
         oid = ObjectId(farm_id)
-        
+
         update_data = {}
         for key in ["name", "location", "total_area_hectares", "notes"]:
             if key in data:
                 update_data[key] = data[key]
-        
+
         update_data["updated_at"] = datetime.utcnow()
-        
-        result = db.farms.update_one(
-            {"_id": oid, "user_id": request.user_id},
-            {"$set": update_data}
-        )
-        
+
+        result = db.farms.update_one({"_id": oid, "user_id": request.user_id}, {"$set": update_data})
+
         if result.matched_count == 0:
             return jsonify({"error": "Çiftlik bulunamadı"}), 404
-        
+
         return jsonify({"message": "Çiftlik güncellendi"}), 200
     except (InvalidId, Exception) as e:
         return jsonify({"error": str(e)}), 500
@@ -91,10 +90,10 @@ def delete_farm(farm_id):
     try:
         oid = ObjectId(farm_id)
         result = db.farms.delete_one({"_id": oid, "user_id": request.user_id})
-        
+
         if result.deleted_count == 0:
             return jsonify({"error": "Çiftlik bulunamadı"}), 404
-        
+
         return jsonify({"message": "Çiftlik silindi"}), 200
     except (InvalidId, Exception) as e:
         return jsonify({"error": str(e)}), 500
@@ -107,14 +106,14 @@ def get_farm(farm_id):
     try:
         oid = ObjectId(farm_id)
         farm = db.farms.find_one({"_id": oid, "user_id": request.user_id})
-        
+
         if not farm:
             return jsonify({"error": "Çiftlik bulunamadı"}), 404
-        
+
         farm["_id"] = str(farm["_id"])
         if "created_at" in farm:
             farm["created_at"] = farm["created_at"].isoformat()
-        
+
         return jsonify(farm), 200
     except (InvalidId, Exception) as e:
         return jsonify({"error": str(e)}), 500

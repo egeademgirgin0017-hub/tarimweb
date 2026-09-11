@@ -833,6 +833,7 @@ def _get_unit(sensor_type):
     }
     return units.get(sensor_type, "")
 
+
 # --- OTA yonetimi (admin) ---------------------------------------------------
 
 FIRMWARE_UPLOAD_DIR = os.path.join("data", "firmware")

@@ -4,13 +4,13 @@ Test Utilities
 Test yardımcıları ve fixture'lar.
 """
 
-import json
 from datetime import datetime, timedelta
+import json
 
 
 class TestDataFactory:
     """Test veri fabrikası."""
-    
+
     @staticmethod
     def create_user(**overrides):
         """Test kullanıcısı oluştur."""
@@ -22,9 +22,9 @@ class TestDataFactory:
             "two_factor_enabled": False,
             "is_active": True,
             "created_at": datetime.utcnow().isoformat(),
-            **overrides
+            **overrides,
         }
-    
+
     @staticmethod
     def create_farm(**overrides):
         """Test çiftliği oluştur."""
@@ -37,9 +37,9 @@ class TestDataFactory:
             "crops": [],
             "devices": [],
             "created_at": datetime.utcnow().isoformat(),
-            **overrides
+            **overrides,
         }
-    
+
     @staticmethod
     def create_device(**overrides):
         """Test cihazı oluştur."""
@@ -53,9 +53,9 @@ class TestDataFactory:
             "sensors": ["soil_moisture", "temperature", "humidity"],
             "firmware_version": "1.0.0",
             "created_at": datetime.utcnow().isoformat(),
-            **overrides
+            **overrides,
         }
-    
+
     @staticmethod
     def create_sensor_reading(**overrides):
         """Test sensör okuması oluştur."""
@@ -68,16 +68,17 @@ class TestDataFactory:
             "ph": 6.5,
             "battery": 85,
             "timestamp": datetime.utcnow().isoformat(),
-            **overrides
+            **overrides,
         }
-    
+
     @staticmethod
     def create_batch_readings(device_id: str, count: int = 10):
         """Batch sensör okuması oluştur."""
         import random
+
         readings = []
         base_time = datetime.utcnow()
-        
+
         for i in range(count):
             reading = {
                 "device_id": device_id,
@@ -87,10 +88,10 @@ class TestDataFactory:
                 "light": random.uniform(1000, 50000),
                 "ph": random.uniform(5.5, 7.5),
                 "battery": random.uniform(20, 100),
-                "timestamp": (base_time - timedelta(minutes=i * 10)).isoformat()
+                "timestamp": (base_time - timedelta(minutes=i * 10)).isoformat(),
             }
             readings.append(reading)
-        
+
         return readings
 
 

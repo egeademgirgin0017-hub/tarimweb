@@ -1,13 +1,12 @@
 """2FA + OTA + Audit endpoint testleri."""
 
+from datetime import datetime
 import os
 import tempfile
 import uuid
-from datetime import datetime
-
-import pyotp
 
 from conftest import auth_headers, login_and_token, register_user
+import pyotp
 
 
 def test_2fa_full_flow(client):
@@ -95,9 +94,7 @@ def test_ota_check_download_report(client):
     assert b"FAKE-BINARY-CONTENT" in r.data
 
     # 3) report success
-    r = client.post(
-        "/api/iot/ota/report", json={"device_id": did, "firmware_version": "2.0.0", "success": True}
-    )
+    r = client.post("/api/iot/ota/report", json={"device_id": did, "firmware_version": "2.0.0", "success": True})
     assert r.status_code == 200
     dev = db.devices.find_one({"device_id": did})
     assert dev["firmware_version"] == "2.0.0"

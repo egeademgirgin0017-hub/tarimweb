@@ -4,10 +4,12 @@ Yardımcı Araçlar Servisi
 Genel yardımcı fonksiyonlar.
 """
 
+from datetime import datetime
+
 from flask import Blueprint, jsonify, request
+
 from app.core.security import user_auth_required
 from app.database import db
-from datetime import datetime
 
 utilities_bp = Blueprint("utilities", __name__, url_prefix="/api/utilities")
 
@@ -21,20 +23,30 @@ def health_check():
 @utilities_bp.route("/time", methods=["GET"])
 def get_server_time():
     """Sunucu zamanını getir."""
-    return jsonify({
-        "server_time": datetime.utcnow().isoformat(),
-        "timezone": "UTC",
-    }), 200
+    return (
+        jsonify(
+            {
+                "server_time": datetime.utcnow().isoformat(),
+                "timezone": "UTC",
+            }
+        ),
+        200,
+    )
 
 
 @utilities_bp.route("/version", methods=["GET"])
 def get_version():
     """API versiyonunu getir."""
-    return jsonify({
-        "version": "3.0.0",
-        "name": "TOPRAK Platform",
-        "environment": "production",
-    }), 200
+    return (
+        jsonify(
+            {
+                "version": "3.0.0",
+                "name": "TOPRAK Platform",
+                "environment": "production",
+            }
+        ),
+        200,
+    )
 
 
 @utilities_bp.route("/feedback", methods=["POST"])
@@ -43,7 +55,7 @@ def submit_feedback():
     """Geri bildirim gönder."""
     try:
         data = request.get_json()
-        
+
         feedback = {
             "user_id": request.user_id,
             "type": data.get("type", "general"),
@@ -51,9 +63,9 @@ def submit_feedback():
             "rating": data.get("rating"),
             "timestamp": datetime.utcnow(),
         }
-        
+
         db.feedback.insert_one(feedback)
-        
+
         return jsonify({"message": "Geri bildirim gönderildi"}), 201
     except Exception as e:
         return jsonify({"error": str(e)}), 500

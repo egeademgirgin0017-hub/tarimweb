@@ -90,6 +90,7 @@ def register_blueprints(app: Flask) -> None:
     # AI Dashboard blueprint
     try:
         from ai.api.dashboard import dashboard_bp as ai_dashboard_bp
+
         app.register_blueprint(ai_dashboard_bp)
     except Exception as _exc:
         app.logger.warning("ai_dashboard_bp kayitli olamadi: %s", _exc)

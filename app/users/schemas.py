@@ -5,15 +5,17 @@ Kullanıcı Şemaları
 
 from marshmallow import Schema, fields, validate
 
+
 class UserSchema(Schema):
     """Kullanıcı şeması."""
+
     id = fields.Str(dump_only=True)
     username = fields.Str(required=True, validate=validate.Length(min=3, max=50))
     email = fields.Email(required=True)
     first_name = fields.Str(validate=validate.Length(max=50))
     last_name = fields.Str(validate=validate.Length(max=50))
     phone = fields.Str()
-    role = fields.Str(validate=validate.OneOf(['admin', 'farm_manager', 'technician', 'viewer']), default='viewer')
+    role = fields.Str(validate=validate.OneOf(["admin", "farm_manager", "technician", "viewer"]), default="viewer")
     avatar_url = fields.Str()
     bio = fields.Str()
     location = fields.Str()
@@ -25,18 +27,22 @@ class UserSchema(Schema):
     created_at = fields.DateTime(dump_only=True)
     updated_at = fields.DateTime(dump_only=True)
 
+
 class UserCreateSchema(Schema):
     """Kullanıcı oluşturma şeması."""
+
     username = fields.Str(required=True, validate=validate.Length(min=3, max=50))
     email = fields.Email(required=True)
     password = fields.Str(required=True, validate=validate.Length(min=8, max=128), load_only=True)
     first_name = fields.Str()
     last_name = fields.Str()
     phone = fields.Str()
-    role = fields.Str(default='viewer')
+    role = fields.Str(default="viewer")
+
 
 class UserUpdateSchema(Schema):
     """Kullanıcı güncelleme şeması."""
+
     first_name = fields.Str()
     last_name = fields.Str()
     phone = fields.Str()
@@ -44,8 +50,10 @@ class UserUpdateSchema(Schema):
     location = fields.Str()
     avatar_url = fields.Str()
 
+
 class UserProfileSchema(Schema):
     """Kullanıcı profil şeması."""
+
     id = fields.Str(dump_only=True)
     username = fields.Str()
     email = fields.Email()
@@ -59,8 +67,10 @@ class UserProfileSchema(Schema):
     device_count = fields.Int()
     created_at = fields.DateTime(dump_only=True)
 
+
 class UserStatsSchema(Schema):
     """Kullanıcı istatistik şeması."""
+
     total_users = fields.Int()
     active_users = fields.Int()
     new_users_today = fields.Int()

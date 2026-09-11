@@ -1,5 +1,6 @@
 from functools import wraps
 
+import bcrypt
 from bson import ObjectId
 from flask import current_app, jsonify, request
 import jwt
@@ -7,21 +8,19 @@ import jwt
 from app.database import db
 
 
-import bcrypt
-
-
 def create_token(payload, token_type="access"):
     """JWT token oluştur."""
-    import jwt
     from datetime import datetime, timedelta
-    
+
+    import jwt
+
     if token_type == "access":
         payload["exp"] = datetime.utcnow() + timedelta(hours=2)
         payload["type"] = "access"
     else:
         payload["exp"] = datetime.utcnow() + timedelta(days=30)
         payload["type"] = "refresh"
-    
+
     payload["iat"] = datetime.utcnow()
     return jwt.encode(payload, current_app.config["SECRET_KEY"], algorithm="HS256")
 
@@ -34,7 +33,6 @@ def hash_password(password):
 def verify_password(password, hashed):
     """Şifre doğrula."""
     return bcrypt.checkpw(password.encode(), hashed.encode())
-
 
 
 def decode_token(token):

@@ -43,6 +43,7 @@ def verify_code(secret: str, code: str, valid_window: int = 1) -> bool:
 
 # --- Recovery kodları -------------------------------------------------------
 
+
 def _hash_recovery(code: str) -> str:
     return hashlib.sha256(code.strip().lower().encode("utf-8")).hexdigest()
 
