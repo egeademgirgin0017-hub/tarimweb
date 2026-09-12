@@ -25,7 +25,7 @@ a:hover{color:var(--pd)}
 .btn-ghost:hover{background:var(--p100);color:var(--i900)}
 .btn-icon{width:40px;height:40px;padding:0;border-radius:var(--r)}
 .btn-icon-sm{width:32px;height:32px;padding:0;border-radius:var(--rs)}
-.topbar{position:sticky;top:0;z-index:200;display:flex;align-items:center;justify-content:space-between;padding:16px 32px;background:rgba(251,250,245,.85);backdrop-filter:blur(12px);border-bottom:1px solid rgba(0,0,0,.06);transition:all var(--tn)}
+.topbar{position:-webkit-sticky;position:sticky;top:0;z-index:200;display:flex;align-items:center;justify-content:space-between;padding:16px 32px;background:rgba(251,250,245,.85);backdrop-filter:blur(12px);border-bottom:1px solid rgba(0,0,0,.06);transition:all var(--tn)}
 [data-theme=dark] .topbar{background:rgba(26,26,46,.85)}
 .logo{display:flex;align-items:center;gap:8px;text-decoration:none}
 .logo-mark{width:36px;height:36px;border-radius:var(--r);background:linear-gradient(135deg,var(--pl),var(--pd));display:flex;align-items:center;justify-content:center;font-size:18px;color:#fff;flex-shrink:0}
@@ -1975,6 +1975,7 @@ kbd.cmdk-kbd{background:transparent;border-color:var(--border)}
 meter{width:100%;height:10px;-webkit-appearance:none;appearance:none;border:none;background:var(--t-100);border-radius:var(--rf);overflow:hidden}
 meter::-webkit-meter-bar{background:var(--t-100);border:none;border-radius:var(--rf)}
 meter::-webkit-meter-optimum-value{background:linear-gradient(90deg,var(--g-400),var(--g-500));border-radius:var(--rf)}
+meter::-moz-meter-bar{background:var(--g-500);border-radius:var(--rf)}
 .meter-row{display:flex;align-items:center;gap:10px;font-size:12.5px}
 .meter-label{min-width:110px;color:var(--i600);font-weight:600}
 .meter-val{min-width:44px;text-align:right;font-family:var(--mm);font-weight:700;color:var(--i900)}
@@ -5701,6 +5702,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 }
 
 /* High Contrast */
+@media (prefers-contrast: high){
+.card{border:2px solid #000}
+.btn{border:2px solid currentColor}
+}
 
 /* ============================================================
    CONTAINER QUERIES
@@ -5748,8 +5753,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .chart-axis-text{fill:var(--surface-500);font-size:11px;font-family:var(--ms)}
 .chart-line{fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 .chart-area{opacity:.15}
-.chart-point{fill:#fff;stroke-width:2;width:8px;height:8px;transition:width var(--ts),height var(--ts)}
-.chart-point:hover{width:12px;height:12px}
+.chart-point{r:4;fill:#fff;stroke-width:2;transition:r var(--ts)}
+.chart-point:hover{r:6}
 .chart-bar{border-radius:var(--rs) var(--rs) 0 0;transition:opacity var(--ts)}
 .chart-bar:hover{opacity:.8}
 .chart-donut{position:relative;width:200px;height:200px;border-radius:50%}
