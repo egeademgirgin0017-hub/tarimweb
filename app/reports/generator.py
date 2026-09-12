@@ -132,3 +132,71 @@ def get_user_summary():
     }
 
     return jsonify(summary), 200
+
+
+@reports_service_bp.route("/farm/<farm_id>/pdf", methods=["GET"])
+@user_auth_required
+def generate_farm_pdf(farm_id):
+    """Çiftlik raporunu PDF olarak indir (reportlab)."""
+    try:
+        from io import BytesIO
+
+        from reportlab.lib.pagesizes import A4
+        from reportlab.lib.units import cm
+        from reportlab.pdfgen import canvas as pdf_canvas
+
+        farm = db.farms.find_one({"_id": ObjectId(farm_id)})
+        if not farm:
+            return jsonify({"error": "Çiftlik bulunamadı"}), 404
+
+        fields_count = db.fields.count_documents({"farm_id": farm_id})
+        devices_count = db.devices.count_documents({"farm_id": farm_id})
+        crops_count = db.crops.count_documents({"farm_id": farm_id})
+
+        since = datetime.utcnow() - timedelta(days=30)
+        device_ids = [d["device_id"] for d in db.devices.find({"farm_id": farm_id})]
+        sensor_data = list(
+            db.sensor_readings.find({"device_id": {"$in": device_ids}, "timestamp": {"$gte": since}})
+            .sort("timestamp", -1)
+            .limit(100)
+        )
+        n = max(len(sensor_data), 1)
+        stats = [
+            ("Tarla sayısı", str(fields_count)),
+            ("Cihaz sayısı", str(devices_count)),
+            ("Mahsul sayısı", str(crops_count)),
+            ("30 günlük sensör okuması", str(len(sensor_data))),
+            ("Ortalama sıcaklık (°C)", f"{sum(d.get('temperature', 0) for d in sensor_data) / n:.1f}"),
+            ("Ortalama nem (%)", f"{sum(d.get('humidity', 0) for d in sensor_data) / n:.1f}"),
+            ("Ortalama toprak nemi (%)", f"{sum(d.get('soil_moisture', 0) for d in sensor_data) / n:.1f}"),
+        ]
+
+        buf = BytesIO()
+        c = pdf_canvas.Canvas(buf, pagesize=A4)
+        width, height = A4
+        c.setFont("Helvetica-Bold", 18)
+        c.drawString(2 * cm, height - 3 * cm, "TOPRAK - Ciftlik Raporu")
+        c.setFont("Helvetica", 11)
+        c.drawString(2 * cm, height - 4.2 * cm, f"Ciftlik: {farm.get('name', 'Bilinmeyen')}")
+        c.drawString(2 * cm, height - 4.9 * cm, f"Olusturulma: {datetime.utcnow().strftime('%Y-%m-%d %H:%M')} UTC")
+
+        y = height - 6.2 * cm
+        c.setFont("Helvetica-Bold", 12)
+        c.drawString(2 * cm, y, "Ozet Istatistikler (Son 30 Gun)")
+        c.setFont("Helvetica", 11)
+        y -= 0.9 * cm
+        for label, value in stats:
+            c.drawString(2.2 * cm, y, f"- {label}:")
+            c.drawRightString(width - 2.2 * cm, y, value)
+            y -= 0.75 * cm
+
+        c.setFont("Helvetica", 8)
+        c.drawString(2 * cm, 1.5 * cm, "TOPRAK Tarim Platformu - otomatik uretilmis rapor")
+        c.save()
+
+        response = make_response(buf.getvalue())
+        response.headers["Content-Type"] = "application/pdf"
+        response.headers["Content-Disposition"] = f"attachment; filename=ciftlik_{farm_id}_rapor.pdf"
+        return response
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500

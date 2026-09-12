@@ -137,6 +137,69 @@ def admin_backup_page():
     return _admin_page("admin_backup.html")()
 
 
+def _rate_limit_stats():
+    """Rate limiter (flask-limiter) durumu: Redis'teki LIMITER anahtarları."""
+    try:
+        import redis as redis_lib
+
+        url = current_app.config.get("RATELIMIT_STORAGE_URI") or current_app.config.get("REDIS_URL")
+        if not url:
+            return {"available": False, "entries": []}
+        client = redis_lib.Redis.from_url(url, decode_responses=True)
+        entries = []
+        for key in client.scan_iter("LIMITER*", count=200):
+            try:
+                raw = client.get(key)
+                value = int(raw) if raw is not None else 0
+                if not value:
+                    value = int(client.zcount(key, "-inf", "+inf") or 0)
+            except Exception:
+                value = 0
+            if value:
+                entries.append({"key": key, "hits": value})
+            if len(entries) >= 50:
+                break
+        return {"available": True, "entries": entries}
+    except Exception:
+        return {"available": False, "entries": []}
+
+
+@admin_web_bp.route("/audit")
+@admin_web_bp.route("/audit/")
+@web_admin_required
+def admin_audit_page(user):
+    """Admin denetim kayıtları + rate limit panosu."""
+    try:
+        page = max(int(request.args.get("page", 1)), 1)
+    except (TypeError, ValueError):
+        page = 1
+    action = request.args.get("action", "")
+    per_page = 50
+
+    query = {}
+    if action:
+        query["action"] = action
+    total = db.audit_logs.count_documents(query)
+    logs = list(db.audit_logs.find(query).sort("timestamp", -1).skip((page - 1) * per_page).limit(per_page))
+    # ObjectId -> str (şablonda güvenli gösterim için)
+    for lg in logs:
+        if lg.get("user_id"):
+            lg["user_id"] = str(lg["user_id"])
+    actions = sorted({a for a in db.audit_logs.distinct("action") if a})
+
+    return render_template(
+        "admin_audit.html",
+        user=user,
+        logs=logs,
+        page=page,
+        total=total,
+        per_page=per_page,
+        actions=actions,
+        action_filter=action,
+        rl_stats=_rate_limit_stats(),
+    )
+
+
 @admin_web_bp.route("/logout")
 def admin_logout():
     """Admin çıkış yap - JWT cookie'yi sil ve login'e yönlendir."""

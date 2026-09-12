@@ -12,6 +12,40 @@ from app.database import db
 logger = logging.getLogger(__name__)
 
 
+def _notify_push(anomaly: dict) -> None:
+    """Kritik/yüksek anomalileri push abonelerine bildir.
+
+    Uygulama (Flask) bağlamı yoksa sessizce atlanır; bildirim zinciri
+    asla sensör veri akışını bozmaz.
+    """
+    try:
+        from flask import current_app, has_app_context
+
+        if not has_app_context():
+            return
+        if current_app.config.get("PUSH_ON_ANOMALY", True) is False:
+            return
+
+        # Yerel import: testlerde _send_one kolayca mock edilebilsin.
+        from app.push.notifications import _payload_from, _send_one
+
+        subs = list(db.push_subscriptions.find())
+        if not subs:
+            return
+
+        payload = _payload_from(
+            {
+                "title": "Kritik sensör uyarısı",
+                "body": f"{anomaly.get('device_id')} / {anomaly.get('sensor_type')}: {anomaly.get('reason')}",
+                "url": "/cihazlar",
+            }
+        )
+        sent = sum(1 for sub in subs if _send_one(sub, payload))
+        logger.info("Anomali push bildirimi: %d/%d aboneye gönderildi", sent, len(subs))
+    except Exception:  # pragma: no cover - bildirim hatası akışı bozmasın
+        logger.exception("Anomali push bildirimi başarısız")
+
+
 class AnomalyDetector:
     """Detect anomalies in IoT sensor readings and device behavior."""
 
@@ -161,5 +195,6 @@ class AnomalyDetector:
 
         if severity == "critical":
             logger.warning(f"CRITICAL anomaly: {device_id}/{sensor_type} = {value} ({reason})")
+            _notify_push(anomaly)
 
         return anomaly
