@@ -13,8 +13,8 @@ Gönderim akışı:
        abonelik otomatik temizlenir.
 """
 
-import logging
 from datetime import UTC, datetime
+import logging
 
 from bson import ObjectId
 from flask import Blueprint, current_app, jsonify, request
@@ -67,11 +67,7 @@ def _send_one(sub_doc: dict, payload: str | None) -> bool:
             },
             data=payload or "{}",
             vapid_private_key=current_app.config.get("VAPID_PRIVATE_KEY", ""),
-            vapid_claims={
-                "sub": current_app.config.get(
-                    "VAPID_SUBJECT", "mailto:info@toprak.example"
-                )
-            },
+            vapid_claims={"sub": current_app.config.get("VAPID_SUBJECT", "mailto:info@toprak.example")},
         )
         return True
     except WebPushException as exc:
@@ -124,9 +120,7 @@ def unsubscribe():
     if not endpoint:
         return jsonify({"error": "endpoint gerekli"}), 400
 
-    db.push_subscriptions.delete_one(
-        {"user_id": ObjectId(request.user_id), "endpoint": endpoint}
-    )
+    db.push_subscriptions.delete_one({"user_id": ObjectId(request.user_id), "endpoint": endpoint})
     return jsonify({"message": "Abonelik iptal edildi"}), 200
 
 
@@ -138,9 +132,7 @@ def send_push():
     if not data.get("body") and not data.get("message"):
         return jsonify({"error": "body veya message gerekli"}), 400
 
-    subscriptions = list(
-        db.push_subscriptions.find({"user_id": ObjectId(request.user_id)})
-    )
+    subscriptions = list(db.push_subscriptions.find({"user_id": ObjectId(request.user_id)}))
     if not subscriptions:
         return jsonify({"error": "Abonelik bulunamadı"}), 404
 
