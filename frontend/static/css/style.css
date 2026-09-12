@@ -1975,7 +1975,6 @@ kbd.cmdk-kbd{background:transparent;border-color:var(--border)}
 meter{width:100%;height:10px;-webkit-appearance:none;appearance:none;border:none;background:var(--t-100);border-radius:var(--rf);overflow:hidden}
 meter::-webkit-meter-bar{background:var(--t-100);border:none;border-radius:var(--rf)}
 meter::-webkit-meter-optimum-value{background:linear-gradient(90deg,var(--g-400),var(--g-500));border-radius:var(--rf)}
-meter::-moz-meter-bar{background:var(--g-500);border-radius:var(--rf)}
 .meter-row{display:flex;align-items:center;gap:10px;font-size:12.5px}
 .meter-label{min-width:110px;color:var(--i600);font-weight:600}
 .meter-val{min-width:44px;text-align:right;font-family:var(--mm);font-weight:700;color:var(--i900)}
