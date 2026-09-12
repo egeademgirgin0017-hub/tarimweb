@@ -245,20 +245,6 @@ def create_app():
             }
         )
 
-    @app.errorhandler(404)
-    def page_not_found(e):
-        """404 - Sayfa bulunamadı."""
-        if request.path.startswith("/api/"):
-            return jsonify({"error": "Endpoint bulunamadı", "status_code": 404}), 404
-        return render_template("404.html"), 404
-
-    @app.errorhandler(500)
-    def internal_server_error(e):
-        """500 - Sunucu hatası."""
-        if request.path.startswith("/api/"):
-            return jsonify({"error": "Sunucu hatası", "status_code": 500}), 500
-        return render_template("500.html"), 500
-
     @app.route("/")
     def index():
         return render_template("login.html")

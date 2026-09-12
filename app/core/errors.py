@@ -5,7 +5,7 @@ Global Error Handling - Merkezi hata yönetimi.
 import logging
 
 from bson.errors import InvalidId
-from flask import current_app, jsonify
+from flask import current_app, jsonify, render_template, request
 from marshmallow import ValidationError
 from pymongo.errors import PyMongoError
 from redis.exceptions import RedisError
@@ -31,16 +31,18 @@ def register_error_handlers(app):
 
     @app.errorhandler(404)
     def not_found(e):
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "Kaynak bulunamadı",
-                    "message": "İstenen kaynak mevcut değil",
-                }
-            ),
-            404,
-        )
+        if request.path.startswith("/api/"):
+            return (
+                jsonify(
+                    {
+                        "success": False,
+                        "error": "Kaynak bulunamadı",
+                        "message": "İstenen kaynak mevcut değil",
+                    }
+                ),
+                404,
+            )
+        return render_template("404.html"), 404
 
     @app.errorhandler(405)
     def method_not_allowed(e):
@@ -72,6 +74,8 @@ def register_error_handlers(app):
     @app.errorhandler(500)
     def internal_error(e):
         logger.error(f"Sunucu hatasi: {e}", exc_info=True)
+        # API istekleri için tutarlı JSON; sayfa istekleri de JSON alır çünkü
+        # 500.html şablonu repo'da bulunmuyor (eskiden render hatası riski vardı).
         return (
             jsonify(
                 {

@@ -23,14 +23,17 @@ def get_farm_locations():
 
     locations = []
     for farm in farms:
-        location = farm.get("location", {})
-        if location and location.get("lat") and location.get("lng"):
+        location = farm.get("location", {}) or {}
+        # Hem location dict hem kök alandaki latitude/longitude formatlarını destekle
+        lat = location.get("lat") or farm.get("latitude")
+        lng = location.get("lng") or farm.get("longitude")
+        if lat and lng:
             locations.append(
                 {
                     "farm_id": str(farm["_id"]),
                     "name": farm.get("name", "Bilinmeyen"),
-                    "lat": location["lat"],
-                    "lng": location["lng"],
+                    "lat": lat,
+                    "lng": lng,
                 }
             )
 
@@ -47,14 +50,16 @@ def get_device_locations():
 
     locations = []
     for device in devices:
-        location = device.get("location", {})
-        if location and location.get("lat") and location.get("lng"):
+        location = device.get("location", {}) or {}
+        lat = location.get("lat") or device.get("latitude")
+        lng = location.get("lng") or device.get("longitude")
+        if lat and lng:
             locations.append(
                 {
                     "device_id": str(device["_id"]),
                     "name": device.get("device_name", "Bilinmeyen"),
-                    "lat": location["lat"],
-                    "lng": location["lng"],
+                    "lat": lat,
+                    "lng": lng,
                     "status": device.get("status", "offline"),
                 }
             )
@@ -77,13 +82,14 @@ def get_field_boundaries():
 
     boundaries = []
     for field in fields:
-        location = field.get("location", {})
-        if location and location.get("boundaries"):
+        location = field.get("location", {}) or {}
+        field_boundaries = location.get("boundaries") or field.get("boundaries")
+        if field_boundaries:
             boundaries.append(
                 {
                     "field_id": str(field["_id"]),
                     "name": field.get("name", "Bilinmeyen"),
-                    "boundaries": location["boundaries"],
+                    "boundaries": field_boundaries,
                     "area_hectares": field.get("area_hectares", 0),
                 }
             )

@@ -60,6 +60,13 @@ class RateLimitError(APIError):
         super().__init__(message, status_code=429)
 
 
+class ConflictError(APIError):
+    """Çakışma/mükerrer kayıt hatası."""
+
+    def __init__(self, message: str = "Bu kayıt zaten mevcut"):
+        super().__init__(message, status_code=409)
+
+
 def register_error_handlers(app):
     """Tüm hata handler'larını Flask app'e kaydet."""
 

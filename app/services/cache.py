@@ -149,6 +149,34 @@ class CacheService:
 
         return decorator
 
+    def memoize(self, timeout: int = 300, prefix: str = "memoize"):
+        """Flask-Caching'in memoize dekoratorune gecis uyumlulugu.
+
+        Fonksiyon sonuclarini argumanlara gore onbellekler. ``cached()``
+        uzerine insa edildigi icin ayni key uretme/okuma mantigini kullanir.
+        """
+
+        def decorator(f: Callable):
+            @wraps(f)
+            def wrapper(*args, **kwargs):
+                # Skip cache for fresh data requests
+                if kwargs.get("fresh"):
+                    return f(*args, **kwargs)
+
+                key = self._make_key(prefix, *args, **kwargs)
+                cached = self.get(key)
+                if cached is not None:
+                    return cached
+
+                result = f(*args, **kwargs)
+                if result is not None:
+                    self.set(key, result, timeout)
+                return result
+
+            return wrapper
+
+        return decorator
+
     def clear(self) -> bool:
         """Clear all tarimplatform cache keys."""
         return self.invalidate_pattern("tarimplatform:*") > 0

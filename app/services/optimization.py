@@ -5,6 +5,7 @@ import logging
 from typing import Any, List, Optional
 
 from bson import ObjectId
+from pymongo import UpdateOne
 
 logger = logging.getLogger(__name__)
 
@@ -54,15 +55,7 @@ class QueryOptimizer:
         for doc in documents:
             key_value = doc.get(key_field)
             if key_value:
-                operations.append(
-                    {
-                        "updateOne": {
-                            "filter": {key_field: key_value},
-                            "update": {"$set": doc},
-                            "upsert": True,
-                        }
-                    }
-                )
+                operations.append(UpdateOne({key_field: key_value}, {"$set": doc}, upsert=True))
 
         if not operations:
             return {"matched": 0, "modified": 0, "upserted": 0}
