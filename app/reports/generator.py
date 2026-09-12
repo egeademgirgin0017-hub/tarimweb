@@ -5,10 +5,15 @@ PDF ve Excel rapor oluşturma.
 """
 
 from datetime import datetime, timedelta
+import io
 import json
 
 from bson import ObjectId
 from flask import Blueprint, jsonify, make_response, request
+from reportlab.lib.colors import HexColor
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.units import cm
+from reportlab.pdfgen import canvas
 
 from app.core.security import user_auth_required
 from app.database import db
