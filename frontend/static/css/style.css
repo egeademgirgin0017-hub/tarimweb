@@ -5701,10 +5701,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 }
 
 /* High Contrast */
-@media (prefers-contrast: high){
-.card{border:2px solid #000}
-.btn{border:2px solid currentColor}
-}
 
 /* ============================================================
    CONTAINER QUERIES
