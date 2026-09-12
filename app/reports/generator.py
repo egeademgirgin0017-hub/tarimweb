@@ -200,3 +200,93 @@ def generate_farm_pdf(farm_id):
         return response
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
+
+def _draw_bar_chart(c, x, y, width, height, labels, values, color="#4b5c50"):
+    """Reportlab canvas uzerine basit bar chart cizer (matplotlib bagimliligi yok)."""
+    if not values:
+        return
+    max_v = max(values) or 1
+    n = len(values)
+    gap = width * 0.03
+    bar_w = (width - gap * (n + 1)) / max(n, 1)
+    chart_h = height - 0.9 * cm
+    c.setFont("Helvetica", 7)
+    for i, (label, value) in enumerate(zip(labels, values)):
+        bar_h = (float(value) / max_v) * chart_h
+        bx = x + gap + i * (bar_w + gap)
+        c.setFillColor(HexColor(color))
+        c.rect(bx, y + 0.6 * cm, bar_w, bar_h, stroke=0, fill=1)
+        c.setFillColor(HexColor("#182a1f"))
+        c.drawCentredString(bx + bar_w / 2, y + 0.6 * cm + bar_h + 4, str(value))
+        c.drawCentredString(bx + bar_w / 2, y + 0.25 * cm, str(label)[:12])
+
+
+def _farm_irrigation_totals(farm_id: str) -> dict:
+    """Ciftligin son 30 gun sulama olaylari ve su miktarini toplar."""
+    from app.database import db
+
+    since = datetime.utcnow() - timedelta(days=30)
+    pipeline = [
+        {"$match": {"farm_id": farm_id, "timestamp": {"$gte": since}}},
+        {
+            "$group": {
+                "_id": None,
+                "events": {"$sum": 1},
+                "liters": {"$sum": {"$ifNull": ["$water_liters", 0]}},
+            }
+        },
+    ]
+    rows = list(db.irrigation_events.aggregate(pipeline))
+    if rows:
+        return {"events": rows[0].get("events", 0), "liters": rows[0].get("liters", 0) or 0}
+    return {"events": 0, "liters": 0}
+
+
+@reports_bp.route("/compare/pdf", methods=["GET"])
+def compare_farms_pdf():
+    """Coklu ciftlik karsilastirma raporu (bar chart'li PDF)."""
+    try:
+        farm_ids = [f.strip() for f in request.args.get("farms", "").split(",") if f.strip()][:6]
+        if len(farm_ids) < 2:
+            return jsonify({"error": "En az 2 ciftlik gerekli: ?farms=id1,id2"}), 400
+
+        from app.database import db
+
+        farms = {str(f["_id"]): f for f in db.farms.find({"_id": {"$in": [ObjectId(i) for i in farm_ids if ObjectId.is_valid(i)]}})}
+
+        labels, events_list, liters_list = [], [], []
+        for fid in farm_ids:
+            farm = farms.get(fid) or db.farms.find_one({"_id": ObjectId(fid)}) if ObjectId.is_valid(fid) else None
+            labels.append((farm or {}).get("name", fid[:8]))
+            totals = _farm_irrigation_totals(fid)
+            events_list.append(totals["events"])
+            liters_list.append(totals["liters"])
+
+        buf = io.BytesIO()
+        c = canvas.Canvas(buf, pagesize=A4)
+        width, height = A4
+        c.setFont("Helvetica-Bold", 16)
+        c.drawString(2 * cm, height - 3 * cm, "TOPRAK - Ciftlik Karsilastirma Raporu")
+        c.setFont("Helvetica", 11)
+        c.drawString(2 * cm, height - 4.2 * cm, f"Ciftlik sayisi: {len(farm_ids)} | Donem: Son 30 Gun")
+        c.drawString(2 * cm, height - 4.9 * cm, f"Olusturulma: {datetime.utcnow().strftime('%Y-%m-%d %H:%M')} UTC")
+
+        c.setFont("Helvetica-Bold", 12)
+        c.drawString(2 * cm, height - 6.4 * cm, "Sulama Olayi Sayisi")
+        _draw_bar_chart(c, 1.5 * cm, height - 12.4 * cm, width - 3.5 * cm, 5.4 * cm, labels, events_list, color="#4b5c50")
+
+        c.setFont("Helvetica-Bold", 12)
+        c.drawString(2 * cm, height - 13.2 * cm, "Kullanilan Su (L)")
+        _draw_bar_chart(c, 1.5 * cm, height - 19.2 * cm, width - 3.5 * cm, 5.4 * cm, labels, liters_list, color="#5b9bd5")
+
+        c.setFont("Helvetica", 8)
+        c.drawString(2 * cm, 1.5 * cm, "TOPRAK Tarim Platformu - otomatik uretilmis rapor")
+        c.save()
+
+        response = make_response(buf.getvalue())
+        response.headers["Content-Type"] = "application/pdf"
+        response.headers["Content-Disposition"] = "attachment; filename=ciftlik_karsilastirma.pdf"
+        return response
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500

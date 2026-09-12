@@ -3,10 +3,10 @@ TOPRAK - Admin Web UI Blueprint (/admin/*)
 Admin paneli HTML sayfaları.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import wraps
 
-from flask import Blueprint, current_app, redirect, render_template, request, session, url_for
+from flask import Blueprint, current_app, jsonify, redirect, render_template, request, session, url_for
 
 from app.admin import _require_admin
 from app.core.security import decode_token
@@ -207,3 +207,47 @@ def admin_logout():
     response = redirect("/admin/login")
     response.delete_cookie(current_app.config.get("JWT_COOKIE_NAME", "token"))
     return response
+
+
+def _health_payload():
+    """Saglik panosu icin sistem durumu verisini toplar."""
+    from datetime import datetime as _dt
+
+    from app.database import db
+
+    status = {"checked_at": _dt.utcnow().isoformat(), "mongo": "down", "redis": "down", "devices": []}
+    try:
+        db.client.admin.command("ping")
+        status["mongo"] = "ok"
+    except Exception:
+        status["mongo"] = "down"
+    try:
+        from app.services.cache import cache_client
+
+        cache_client.ping()
+        status["redis"] = "ok"
+    except Exception:
+        status["redis"] = "down"
+    try:
+        cutoff = _dt.utcnow() - timedelta(minutes=15)
+        recent = db.devices.count_documents({"last_seen": {"$gte": cutoff}})
+        total = db.devices.count_documents({})
+        status["devices"] = {"total": total, "online_15m": recent, "offline": max(total - recent, 0)}
+    except Exception:
+        status["devices"] = {"total": 0, "online_15m": 0, "offline": 0}
+    return status
+
+
+@admin_web_bp.route("/health")
+def admin_health_page():
+    """Canli sistem saglik panosu."""
+    user = session.get("admin_user")
+    if not user:
+        return redirect("/admin/login")
+    return render_template("admin_health.html", user=user, health=_health_payload())
+
+
+@admin_web_bp.route("/api/health")
+def admin_health_api():
+    """Saglik verisi JSON ( polling icin)."""
+    return jsonify(_health_payload())

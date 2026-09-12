@@ -136,3 +136,23 @@ class OTAManager:
                 "version": firmware["version"],
             }
         return None
+
+
+def verify_firmware_checksum(binary_path: str, expected_sha256: str) -> dict:
+    """
+    Firmware binary'nin SHA256 ozetini hesaplar ve beklenen degerle karsilastirir.
+    OTA imza dogrulamasinin sunucu tarafi: ozet eslesmezse dagitim reddedilir.
+    """
+    import hashlib
+
+    result = {"path": binary_path, "ok": False, "computed": None, "expected": expected_sha256}
+    try:
+        h = hashlib.sha256()
+        with open(binary_path, "rb") as fh:
+            for chunk in iter(lambda: fh.read(65536), b""):
+                h.update(chunk)
+        result["computed"] = h.hexdigest()
+        result["ok"] = result["computed"].lower() == (expected_sha256 or "").lower()
+    except OSError as exc:
+        result["error"] = str(exc)
+    return result

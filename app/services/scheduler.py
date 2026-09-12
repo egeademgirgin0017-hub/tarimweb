@@ -66,6 +66,15 @@ def start_scheduler(app):
             name="Generate daily reports",
         )
 
+        # Nightly backup at 02:30 AM + 7-day retention inside the job
+        scheduler.add_job(
+            _run_nightly_backup,
+            trigger=CronTrigger(hour=2, minute=30),
+            args=[app],
+            id="nightly_backup",
+            name="Nightly MongoDB backup",
+        )
+
         scheduler.start()
         app.logger.info("Scheduler started with %d jobs", len(scheduler.get_jobs()))
         app.extensions["scheduler"] = scheduler
@@ -168,3 +177,51 @@ def _generate_daily_reports(app):
             app.logger.info("Daily report generated: %s", stats["date"])
         except Exception as exc:
             app.logger.error("Daily report generation failed: %s", exc)
+
+
+def _run_nightly_backup(app):
+    """Gecelik otomatik yedek: mongodump benzeri koleksiyon dump'i + 7 gunden eski yedekleri temizler."""
+    with app.app_context():
+        try:
+            from datetime import datetime as _dt
+
+            from app.database import db
+
+            backup_dir = Path(current_app.config.get("BACKUP_DIR", "backups"))
+            backup_dir.mkdir(parents=True, exist_ok=True)
+
+            stamp = _dt.utcnow().strftime("%Y%m%d_%H%M%S")
+            backup_path = backup_dir / f"nightly_{stamp}"
+            backup_path.mkdir(exist_ok=True)
+
+            meta = {"created_at": _dt.utcnow().isoformat(), "collections": {}}
+            for name in db.list_collection_names():
+                count = db[name].count_documents({})
+                meta["collections"][name] = count
+                if count == 0:
+                    continue
+                docs = list(db[name].find({}))
+                for doc in docs:
+                    doc["_id"] = str(doc["_id"])
+                (backup_path / f"{name}.json").write_text(
+                    json.dumps(docs, default=str, ensure_ascii=False), encoding="utf-8"
+                )
+
+            (backup_path / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+
+            # Retansiyon: 7 gunden eski gecelik yedekleri sil
+            cutoff = _dt.utcnow() - timedelta(days=7)
+            for old in backup_dir.glob("nightly_*"):
+                if old.is_dir():
+                    try:
+                        created = _dt.fromisoformat((old / "meta.json").read_text(encoding="utf-8") and json.loads((old / "meta.json").read_text(encoding="utf-8"))["created_at"])
+                    except Exception:
+                        created = None
+                    if created and created < cutoff:
+                        shutil.rmtree(old, ignore_errors=True)
+
+            app.logger.info("Nightly backup OK: %s (%d koleksiyon)", backup_path, len(meta["collections"]))
+            return str(backup_path)
+        except Exception as exc:
+            app.logger.error("Nightly backup failed: %s", exc)
+            return None

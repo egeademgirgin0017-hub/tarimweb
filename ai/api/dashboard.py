@@ -117,3 +117,56 @@ def history():
 def models():
     """Egitilmis model surumleri ve metrikler."""
     return jsonify({"models": current_models()})
+
+
+@dashboard_bp.route("/irrigation-command", methods=["POST"])
+def irrigation_command():
+    """
+    Sulama komut zinciri: sensör verisi -> AI tahmini -> esik degerlendirme ->
+    komut kaydi (+ audit). Cihaz espressif tarafindaki sulama actuator'una
+    MQTT/WS ile yonlendirilir; cihaz cevrimdisi ise komut kuyruktan cekilir.
+    """
+    from datetime import datetime as _dt
+
+    from app.database import db
+
+    data = request.get_json(silent=True) or {}
+    device_id = data.get("device_id", "")
+    if not device_id:
+        return jsonify({"error": "device_id gerekli"}), 400
+
+    features = {
+        "soil_moisture": float(data.get("soil_moisture", 0)),
+        "air_temperature": float(data.get("air_temperature", 0)),
+        "air_humidity": float(data.get("air_humidity", 0)),
+        "soil_ph": float(data.get("soil_ph", 6.5)),
+        "light_intensity": float(data.get("light_intensity", 0)),
+    }
+
+    from ai.services.irrigation_predictor import predictor
+
+    prediction = predictor.predict(features)
+    minutes = int(prediction.get("minutes", 0))
+    should_irrigate = minutes <= 0 and features["soil_moisture"] < 30
+
+    command_doc = {
+        "device_id": device_id,
+        "action": "irrigation_start" if should_irrigate else "irrigation_skip",
+        "minutes": minutes,
+        "features": features,
+        "confidence": prediction.get("confidence", 0),
+        "reason": prediction.get("reason", ""),
+        "created_at": _dt.utcnow(),
+        "status": "queued" if should_irrigate else "skipped",
+    }
+    res = db.irrigation_commands.insert_one(command_doc)
+    command_doc["_id"] = str(res.inserted_id)
+
+    try:
+        from app.services.audit import log as audit_log
+
+        audit_log(None, f"ai_irrigation_{command_doc['action']}", device_id, {"minutes": minutes})
+    except Exception:
+        pass
+
+    return jsonify({"command": command_doc, "should_irrigate": should_irrigate}), 201

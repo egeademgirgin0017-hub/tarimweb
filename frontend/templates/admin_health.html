@@ -1,0 +1,46 @@
+{% extends "admin_base.html" %}
+
+{% block title %}Sistem Sağlığı{% endblock %}
+
+{% block content %}
+<div class="health-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:24px;">
+  <div class="card" style="padding:20px;">
+    <h3 style="margin:0 0 8px;font-size:14px;opacity:.7;">MongoDB</h3>
+    <p id="h-mongo" style="margin:0;font-size:26px;font-weight:700;color:{% if health.mongo == 'ok' %}#4caf50{% else %}#c1523c{% endif %};">
+      {{ '🟢 Aktif' if health.mongo == 'ok' else '🔴 Kapalı' }}
+    </p>
+  </div>
+  <div class="card" style="padding:20px;">
+    <h3 style="margin:0 0 8px;font-size:14px;opacity:.7;">Redis</h3>
+    <p id="h-redis" style="margin:0;font-size:26px;font-weight:700;color:{% if health.redis == 'ok' %}#4caf50{% else %}#e8a400{% endif %};">
+      {{ '🟢 Aktif' if health.redis == 'ok' else '🟡 Kapalı' }}
+    </p>
+  </div>
+  <div class="card" style="padding:20px;">
+    <h3 style="margin:0 0 8px;font-size:14px;opacity:.7;">Cihazlar (15 dk)</h3>
+    <p id="h-devices" style="margin:0;font-size:26px;font-weight:700;">
+      📶 {{ health.devices.online_15m }} / {{ health.devices.total }}
+      <span style="font-size:13px;opacity:.6;">(offline: {{ health.devices.offline }})</span>
+    </p>
+  </div>
+</div>
+<p style="opacity:.6;font-size:12px;">Son kontrol: {{ health.checked_at }} — 30 sn'de bir yenilenir.</p>
+
+<script>
+  setInterval(async () => {
+    try {
+      const r = await fetch('/admin/api/health');
+      const d = await r.json();
+      const set = (id, ok, okTxt, badTxt, okColor, badColor) => {
+        const el = document.getElementById(id);
+        el.textContent = ok ? okTxt : badTxt;
+        el.style.color = ok ? okColor : badColor;
+      };
+      set('h-mongo', d.mongo === 'ok', '🟢 Aktif', '🔴 Kapalı', '#4caf50', '#c1523c');
+      set('h-redis', d.redis === 'ok', '🟢 Aktif', '🟡 Kapalı', '#4caf50', '#e8a400');
+      document.getElementById('h-devices').textContent =
+        `📶 ${d.devices.online_15m} / ${d.devices.total} (offline: ${d.devices.offline})`;
+    } catch (e) { /* sessiz geç */ }
+  }, 30000);
+</script>
+{% endblock %}
