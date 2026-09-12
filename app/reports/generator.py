@@ -243,7 +243,7 @@ def _farm_irrigation_totals(farm_id: str) -> dict:
     return {"events": 0, "liters": 0}
 
 
-@reports_bp.route("/compare/pdf", methods=["GET"])
+@reports_service_bp.route("/compare/pdf", methods=["GET"])
 def compare_farms_pdf():
     """Coklu ciftlik karsilastirma raporu (bar chart'li PDF)."""
     try:
