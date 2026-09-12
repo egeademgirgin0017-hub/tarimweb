@@ -16,6 +16,7 @@
 
     <link rel="stylesheet" href="/static/css/style.css">
 <script src="/static/js/theme.js" defer></script>
+<script src="/static/js/push-client.js" defer></script>
 </head>
 <body>
 
@@ -125,7 +126,10 @@
           <input type="checkbox" id="setIrrigAlerts" data-key="irrigation_alerts">
         </label>
       </div>
-      <button type="button" class="action-btn" id="savePrefsBtn" style="margin-top:12px;align-self:flex-start;background:var(--field-700);color:var(--paper-0);border:none;border-radius:10px;padding:9px 14px;font-family:'Manrope',sans-serif;font-size:12.5px;font-weight:700;cursor:pointer;">Tercihleri kaydet</button>
+      <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;">
+        <button type="button" class="action-btn" id="savePrefsBtn" style="background:var(--field-700);color:var(--paper-0);border:none;border-radius:10px;padding:9px 14px;font-family:'Manrope',sans-serif;font-size:12.5px;font-weight:700;cursor:pointer;">Tercihleri kaydet</button>
+        <button type="button" class="action-btn" data-push-enable style="background:var(--p);color:#fff;border:none;border-radius:10px;padding:9px 14px;font-family:'Manrope',sans-serif;font-size:12.5px;font-weight:700;cursor:pointer;">🔔 Push bildirimlerini etkinleştir</button>
+      </div>
     </div>
 
     <div class="panel">
