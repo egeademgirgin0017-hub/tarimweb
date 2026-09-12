@@ -219,7 +219,10 @@ def _run_nightly_backup(app):
             for old in backup_dir.glob("nightly_*"):
                 if old.is_dir():
                     try:
-                        created = _dt.fromisoformat((old / "meta.json").read_text(encoding="utf-8") and json.loads((old / "meta.json").read_text(encoding="utf-8"))["created_at"])
+                        created = _dt.fromisoformat(
+                            (old / "meta.json").read_text(encoding="utf-8")
+                            and json.loads((old / "meta.json").read_text(encoding="utf-8"))["created_at"]
+                        )
                     except Exception:
                         created = None
                     if created and created < cutoff:

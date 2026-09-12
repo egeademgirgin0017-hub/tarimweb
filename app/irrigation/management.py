@@ -142,20 +142,29 @@ def get_irrigation_stats():
 
         pipeline = [
             {"$match": {"user_id": user_id, "created_at": {"$gte": since}}},
-            {"$group": {
-                "_id": None,
-                "total_runs": {"$sum": 1},
-                "total_duration_min": {"$sum": {"$ifNull": ["$duration_min", 0]}},
-                "avg_duration_min": {"$avg": {"$ifNull": ["$duration_min", 0]}},
-                "completed": {"$sum": {"$cond": [{"$eq": ["$status", "completed"]}, 1, 0]}},
-                "water_liters": {"$sum": {"$ifNull": ["$water_liters", 0]}},
-            }},
+            {
+                "$group": {
+                    "_id": None,
+                    "total_runs": {"$sum": 1},
+                    "total_duration_min": {"$sum": {"$ifNull": ["$duration_min", 0]}},
+                    "avg_duration_min": {"$avg": {"$ifNull": ["$duration_min", 0]}},
+                    "completed": {"$sum": {"$cond": [{"$eq": ["$status", "completed"]}, 1, 0]}},
+                    "water_liters": {"$sum": {"$ifNull": ["$water_liters", 0]}},
+                }
+            },
         ]
         result = list(db.irrigation_schedules.aggregate(pipeline))
-        stats = result[0] if result else {
-            "total_runs": 0, "total_duration_min": 0, "avg_duration_min": 0,
-            "completed": 0, "water_liters": 0,
-        }
+        stats = (
+            result[0]
+            if result
+            else {
+                "total_runs": 0,
+                "total_duration_min": 0,
+                "avg_duration_min": 0,
+                "completed": 0,
+                "water_liters": 0,
+            }
+        )
         stats.pop("_id", None)
 
         # Hesaplanan metrikler

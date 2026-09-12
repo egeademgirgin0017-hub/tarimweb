@@ -258,7 +258,10 @@ def compare_farms_pdf():
 
         from app.database import db
 
-        farms = {str(f["_id"]): f for f in db.farms.find({"_id": {"$in": [ObjectId(i) for i in farm_ids if ObjectId.is_valid(i)]}})}
+        farms = {
+            str(f["_id"]): f
+            for f in db.farms.find({"_id": {"$in": [ObjectId(i) for i in farm_ids if ObjectId.is_valid(i)]}})
+        }
 
         labels, events_list, liters_list = [], [], []
         for fid in farm_ids:
@@ -279,11 +282,15 @@ def compare_farms_pdf():
 
         c.setFont("Helvetica-Bold", 12)
         c.drawString(2 * cm, height - 6.4 * cm, "Sulama Olayi Sayisi")
-        _draw_bar_chart(c, 1.5 * cm, height - 12.4 * cm, width - 3.5 * cm, 5.4 * cm, labels, events_list, color="#4b5c50")
+        _draw_bar_chart(
+            c, 1.5 * cm, height - 12.4 * cm, width - 3.5 * cm, 5.4 * cm, labels, events_list, color="#4b5c50"
+        )
 
         c.setFont("Helvetica-Bold", 12)
         c.drawString(2 * cm, height - 13.2 * cm, "Kullanilan Su (L)")
-        _draw_bar_chart(c, 1.5 * cm, height - 19.2 * cm, width - 3.5 * cm, 5.4 * cm, labels, liters_list, color="#5b9bd5")
+        _draw_bar_chart(
+            c, 1.5 * cm, height - 19.2 * cm, width - 3.5 * cm, 5.4 * cm, labels, liters_list, color="#5b9bd5"
+        )
 
         c.setFont("Helvetica", 8)
         c.drawString(2 * cm, 1.5 * cm, "TOPRAK Tarim Platformu - otomatik uretilmis rapor")
