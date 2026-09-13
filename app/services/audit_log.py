@@ -66,10 +66,6 @@ class AuditLogger:
         try:
             from app.database import db
 
-            return list(
-                db.audit_logs.find({"user_id": str(user_id)})
-                .sort("timestamp", -1)
-                .limit(limit)
-            )
+            return list(db.audit_logs.find({"user_id": str(user_id)}).sort("timestamp", -1).limit(limit))
         except Exception:
             return []

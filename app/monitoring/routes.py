@@ -13,6 +13,17 @@ monitoring_bp = Blueprint("monitoring", __name__, url_prefix="/api/monitoring")
 def health_check():
     """Public health check endpoint with system stats."""
     health = HealthChecker.full_health_check()
+
+    # Genel durumu hesapla: MongoDB (ana veri deposu) sağlıklıysa "ok".
+    # Redis test/dev ortamında kapatılabilir (memory://) — bilgisel olarak kalır.
+    mongo = health.get("mongodb", {})
+    if mongo.get("status") == "healthy":
+        health["status"] = "ok"
+    elif mongo.get("status") == "unhealthy" or "error" in mongo:
+        health["status"] = "degraded"
+    else:
+        health["status"] = "ok"
+
     return jsonify(health)
 
 

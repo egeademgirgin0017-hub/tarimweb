@@ -4,6 +4,7 @@ User Tier Rate Limiting - Farklı kullanıcı seviyeleri için farklı limitler
 
 from functools import wraps
 
+from bson import ObjectId
 from flask import current_app, jsonify, request
 
 from app import limiter
@@ -65,7 +66,7 @@ def get_user_tier(user_id=None):
     # Veritabanından al
     from app.database import db
 
-    user = db.users.find_one({"_id": __import__("bson").ObjectId(user_id)})
+    user = db.users.find_one({"_id": ObjectId(user_id)})
     return user.get("tier", UserTier.FREE) if user else UserTier.FREE
 
 

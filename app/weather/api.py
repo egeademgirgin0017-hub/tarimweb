@@ -4,7 +4,7 @@ Hava Durumu API Servisi
 OpenWeatherMap entegrasyonu.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from flask import Blueprint, jsonify, request
 import requests
@@ -83,8 +83,7 @@ def get_forecast():
             forecast.append(
                 {
                     "date": (
-                        datetime.now(UTC).replace(tzinfo=None).replace(hour=12, minute=0)
-                        + __import__("datetime").timedelta(days=i)
+                        datetime.now(UTC).replace(tzinfo=None).replace(hour=12, minute=0) + timedelta(days=i)
                     ).isoformat(),
                     "temperature": 25 + i,
                     "humidity": 60 - i * 2,

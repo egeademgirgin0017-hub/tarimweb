@@ -2,6 +2,7 @@
 API Versioning - v1 ve v2 desteği
 """
 
+from datetime import UTC, datetime
 from functools import wraps
 
 from flask import current_app, jsonify, request
@@ -65,7 +66,7 @@ def version_response(data, version=None):
             "data": data,
             "meta": {
                 "api_version": "v2",
-                "timestamp": __import__("datetime").datetime.now(__import__("datetime").UTC).isoformat(),
+                "timestamp": datetime.now(UTC).isoformat(),
                 "request_id": request.headers.get("X-Request-ID", ""),
             },
         }

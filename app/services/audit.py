@@ -2,7 +2,7 @@
 Audit Logging - Kullanıcı aktivite takibi
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import wraps
 import logging
 from typing import Any, Optional
@@ -92,7 +92,7 @@ class AuditLogger:
     @staticmethod
     def get_activity_summary(user_id: str, days: int = 30) -> dict:
         """Kullanıcı aktivite özeti"""
-        start_date = datetime.now() - __import__("datetime").timedelta(days=days)
+        start_date = datetime.now() - timedelta(days=days)
 
         pipeline = [
             {

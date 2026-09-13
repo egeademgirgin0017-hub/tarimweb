@@ -1,5 +1,6 @@
 """E-posta bildirim endpoint'leri."""
 
+from bson import ObjectId
 from flask import Blueprint, jsonify, request
 
 from app.core.security import user_auth_required
@@ -20,7 +21,7 @@ def welcome():
     """Hosgeldin e-postasi gonder."""
     from app.database import db
 
-    user = db.users.find_one({"_id": __import__("bson").ObjectId(request.user_id)})
+    user = db.users.find_one({"_id": ObjectId(request.user_id)})
     if not user:
         return jsonify({"error": "Kullanici bulunamadi"}), 404
 
@@ -42,7 +43,7 @@ def weekly_summary():
     """Haftalik ozet e-postasi gonder."""
     from app.database import db
 
-    user = db.users.find_one({"_id": __import__("bson").ObjectId(request.user_id)})
+    user = db.users.find_one({"_id": ObjectId(request.user_id)})
     if not user:
         return jsonify({"error": "Kullanici bulunamadi"}), 404
 
@@ -64,7 +65,7 @@ def test_email():
     """Test e-postasi gonder."""
     from app.database import db
 
-    user = db.users.find_one({"_id": __import__("bson").ObjectId(request.user_id)})
+    user = db.users.find_one({"_id": ObjectId(request.user_id)})
     if not user:
         return jsonify({"error": "Kullanici bulunamadi"}), 404
 

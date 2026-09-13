@@ -3,6 +3,7 @@
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
 
+from bson import ObjectId
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_LEFT
 from reportlab.lib.pagesizes import A4
@@ -133,7 +134,7 @@ def generate_weekly_report(user_id):
     elements.append(Spacer(1, 20))
 
     # Kullanici bilgisi
-    user = db.users.find_one({"_id": __import__("bson").ObjectId(user_id)})
+    user = db.users.find_one({"_id": ObjectId(user_id)})
     if user:
         elements.append(Paragraph(f'Kullanici: {user.get("name", "-")}', styles["ReportBodyText"]))
         elements.append(Paragraph(f'E-posta: {user.get("email", "-")}', styles["ReportBodyText"]))
@@ -280,7 +281,7 @@ def generate_monthly_report(user_id):
     elements.append(Spacer(1, 20))
 
     # Kullanici bilgisi
-    user = db.users.find_one({"_id": __import__("bson").ObjectId(user_id)})
+    user = db.users.find_one({"_id": ObjectId(user_id)})
     if user:
         elements.append(Paragraph(f'Kullanici: {user.get("name", "-")}', styles["ReportBodyText"]))
     elements.append(Spacer(1, 12))
