@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+   #!/usr/bin/env python3
 """Veritabanı migrasyon scripti."""
 
 import os
@@ -41,7 +41,7 @@ def run_migrations():
             db.migrations.insert_one({
                 "version": migration["version"],
                 "description": migration["description"],
-                "applied_at": __import__("datetime").datetime.utcnow()
+                "applied_at": __import__("datetime").datetime.now(UTC)
             })
             print(f"  ✅ Tamamlandı")
     

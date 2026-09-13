@@ -139,10 +139,10 @@ class TestMLModules:
 class TestSearchModules:
     """app/search/*.py coverage."""
 
-    def test_search_routes_import(self):
-        from app.search import routes
+    def test_search_module_import(self):
+        from app.search import search_bp
 
-        assert routes is not None
+        assert search_bp is not None
 
     def test_search_schemas_import(self):
         from app.search import schemas
@@ -266,10 +266,10 @@ class TestApiModules:
 class TestCompareModules:
     """app/compare/*.py coverage."""
 
-    def test_compare_routes_import(self):
-        from app.compare import routes
+    def test_compare_module_import(self):
+        from app.compare import compare_bp
 
-        assert routes is not None
+        assert compare_bp is not None
 
     def test_compare_schemas_import(self):
         from app.compare import schemas
@@ -291,13 +291,13 @@ class TestAdminRoutes:
         assert routes is not None
 
 
-class TestMapRoutes:
-    """app/map/routes.py coverage."""
+class TestMapModule:
+    """app/map/__init__.py (route'lar blueprint ile birlesik)."""
 
-    def test_map_routes_import(self):
-        from app.map import routes
+    def test_map_module_import(self):
+        from app.map import map_bp
 
-        assert routes is not None
+        assert map_bp is not None
 
 
 class TestAutomationRules:
@@ -347,10 +347,10 @@ class TestIotModules:
 class TestPushNotifications:
     """app/push/*.py coverage."""
 
-    def test_push_notifications_import(self):
-        from app.push import notifications
+    def test_push_utils_import(self):
+        from app.push import utils
 
-        assert notifications is not None
+        assert utils is not None
 
 
 class TestExportModules:
@@ -367,20 +367,6 @@ class TestExportModules:
         assert services is not None
 
 
-class TestFieldModules:
-    """app/fields/*.py coverage."""
-
-    def test_fields_routes_import(self):
-        from app.fields import routes
-
-        assert routes is not None
-
-    def test_fields_management_import(self):
-        from app.fields import management
-
-        assert management is not None
-
-
 class TestDeviceModules:
     """app/devices/*.py coverage."""
 
@@ -393,20 +379,6 @@ class TestDeviceModules:
         from app.devices import management
 
         assert management is not None
-
-
-class TestImageModules:
-    """app/images/*.py coverage."""
-
-    def test_images_routes_import(self):
-        from app.images import routes
-
-        assert routes is not None
-
-    def test_images_upload_import(self):
-        from app.images import upload
-
-        assert upload is not None
 
 
 class TestSensorModules:

@@ -87,7 +87,7 @@ class EnergyOptimizer:
     @classmethod
     def get_device_energy_report(cls, device_id: str, days: int = 30) -> dict:
         """Get energy consumption report for a specific device."""
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=days)
 
         pipeline = [
             {
@@ -136,7 +136,7 @@ class EnergyOptimizer:
     @classmethod
     def get_farm_energy_summary(cls, farm_id: str, days: int = 30) -> dict:
         """Get total energy consumption for a farm."""
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=days)
 
         # Get all devices for this farm
         devices = list(db.devices.find({"farm_id": farm_id}, {"device_id": 1}))
@@ -190,7 +190,7 @@ class EnergyOptimizer:
             db.irrigation_logs.find(
                 {
                     "farm_id": farm_id,
-                    "timestamp": {"$gte": datetime.utcnow() - timedelta(days=7)},
+                    "timestamp": {"$gte": datetime.now(UTC).replace(tzinfo=None) - timedelta(days=7)},
                 }
             )
         )
@@ -214,7 +214,7 @@ class EnergyOptimizer:
                 {
                     "farm_id": farm_id,
                     "status": "online",
-                    "last_seen": {"$gte": datetime.utcnow() - timedelta(days=7)},
+                    "last_seen": {"$gte": datetime.now(UTC).replace(tzinfo=None) - timedelta(days=7)},
                 }
             )
         )
@@ -236,7 +236,7 @@ class EnergyOptimizer:
                 "$match": {
                     "farm_id": farm_id,
                     "energy_kwh": {"$exists": True},
-                    "timestamp": {"$gte": datetime.utcnow() - timedelta(days=30)},
+                    "timestamp": {"$gte": datetime.now(UTC).replace(tzinfo=None) - timedelta(days=30)},
                 }
             },
             {"$group": {"_id": "$device_id", "total_kwh": {"$sum": "$energy_kwh"}}},

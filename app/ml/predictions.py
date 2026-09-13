@@ -39,7 +39,7 @@ def predict_irrigation():
                 "temperature": temperature,
                 "humidity": humidity,
             },
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
         }
 
         # Tahmin kaydet
@@ -48,7 +48,7 @@ def predict_irrigation():
                 "user_id": request.user_id,
                 "type": "irrigation",
                 "prediction": prediction,
-                "timestamp": datetime.utcnow(),
+                "timestamp": datetime.now(UTC).replace(tzinfo=None),
             }
         )
 
@@ -78,7 +78,7 @@ def predict_crop_yield():
             "estimated_yield_tons": estimated_yield,
             "confidence": 0.75,
             "unit": "tons",
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
         }
 
         return jsonify(prediction), 200

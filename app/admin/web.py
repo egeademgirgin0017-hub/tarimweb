@@ -222,9 +222,9 @@ def _health_payload():
     except Exception:
         status["mongo"] = "down"
     try:
-        from app.services.cache import cache_client
+        from app.services.cache import cache
 
-        cache_client.ping()
+        cache._redis.ping()
         status["redis"] = "ok"
     except Exception:
         status["redis"] = "down"

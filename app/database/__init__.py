@@ -115,6 +115,10 @@ class Collections:
         return db_instance.db.notifications
 
     @property
+    def feedback(self):
+        return db_instance.db.feedback
+
+    @property
     def weather_data(self):
         return db_instance.db.weather_data
 

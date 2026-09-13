@@ -3,7 +3,7 @@ Kullanıcı Servisi
 =================
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, Dict, List, Optional
 
 
@@ -16,6 +16,7 @@ class UserService:
     def create_user(self, data: Dict[str, Any]) -> Dict[str, Any]:
         """Kullanıcı oluştur."""
         user_id = str(len(self.users) + 1)
+        now = datetime.now(UTC).replace(tzinfo=None)
         user = {
             "id": user_id,
             "username": data.get("username"),
@@ -27,8 +28,8 @@ class UserService:
             "is_active": True,
             "is_verified": False,
             "two_factor_enabled": False,
-            "created_at": datetime.utcnow().isoformat(),
-            "updated_at": datetime.utcnow().isoformat(),
+            "created_at": now.isoformat(),
+            "updated_at": now.isoformat(),
         }
         self.users[user_id] = user
         return user
@@ -61,7 +62,7 @@ class UserService:
             if key in ["first_name", "last_name", "phone", "bio", "location", "avatar_url"]:
                 user[key] = value
 
-        user["updated_at"] = datetime.utcnow().isoformat()
+        user["updated_at"] = datetime.now(UTC).replace(tzinfo=None).isoformat()
         return user
 
     def delete_user(self, user_id: str) -> bool:

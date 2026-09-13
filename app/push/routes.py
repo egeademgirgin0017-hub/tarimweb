@@ -11,6 +11,7 @@ from flask import Blueprint, current_app, g, jsonify, request
 from app import limiter
 from app.core.auth import token_required
 from app.database import db
+from app.push.utils import _payload_from, _send_one
 
 push_bp = Blueprint("push", __name__, url_prefix="/api/push")
 
@@ -114,23 +115,10 @@ def send_push():
     if not subscriptions:
         return jsonify({"error": "Abonelik bulunamadı"}), 404
 
-    # Push gönder
+    # Push gönder (ortak helper: JSON payload + geçersiz abonelik temizliği)
     sent_count = 0
     for sub in subscriptions:
-        try:
-            from pywebpush import WebPushException, webpush
-
-            webpush(
-                subscription_info={
-                    "endpoint": sub["endpoint"],
-                    "keys": sub.get("keys", {}),
-                },
-                data=data.get("body"),
-                vapid_private_key=current_app.config.get("VAPID_PRIVATE_KEY", ""),
-                vapid_claims={"sub": current_app.config.get("VAPID_SUBJECT", "mailto:info@toprak.example")},
-            )
+        if _send_one(sub, _payload_from(data)):
             sent_count += 1
-        except Exception as e:
-            current_app.logger.error("Push gönderme hatası: %s", str(e))
 
     return jsonify({"message": f"{sent_count} bildirim gönderildi"})

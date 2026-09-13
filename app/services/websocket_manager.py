@@ -31,7 +31,7 @@ class WebSocketManager:
         with self._lock:
             self._online_users[user_id] = {
                 "sid": sid,
-                "connected_at": datetime.utcnow().isoformat(),
+                "connected_at": datetime.now(UTC).replace(tzinfo=None).isoformat(),
             }
         logger.info(f"Kullanıcı bağlandı: {user_id}")
 
@@ -89,7 +89,7 @@ class WebSocketManager:
         event_data = {
             "device_id": device_id,
             **data,
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
         }
 
         # Cihaz odasına yayın
@@ -105,7 +105,7 @@ class WebSocketManager:
         event_data = {
             "device_id": device_id,
             "status": status,
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
             **kwargs,
         }
 
@@ -122,7 +122,7 @@ class WebSocketManager:
         room = f"user:{user_id}"
         socketio.emit(
             "notification",
-            {**notification, "timestamp": datetime.utcnow().isoformat()},
+            {**notification, "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat()},
             room=room,
         )
 
@@ -133,7 +133,7 @@ class WebSocketManager:
             "field_id": field_id,
             "alert_type": alert_type,
             "value": value,
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
         }
 
         room = f"farm:{farm_id}"

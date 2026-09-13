@@ -4,7 +4,7 @@ Veri Toplama Servisi
 Sensör verilerini MongoDB'den toplar ve eğitim verisi hazırlar.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 import os
 
 try:
@@ -44,7 +44,7 @@ class DataCollector:
         if self.db is None:
             return []
 
-        since = datetime.utcnow() - timedelta(hours=hours)
+        since = datetime.now(UTC) - timedelta(hours=hours)
 
         readings = self.db.sensor_readings.find({"device_id": device_id, "timestamp": {"$gte": since}}).sort(
             "timestamp", -1
@@ -72,7 +72,7 @@ class DataCollector:
         if self.db is None:
             return {"error": "MongoDB bağlantısı yok"}
 
-        since = datetime.utcnow() - timedelta(days=days)
+        since = datetime.now(UTC) - timedelta(days=days)
 
         pipeline = [
             {"$match": {"timestamp": {"$gte": since}}},
@@ -96,7 +96,7 @@ class DataCollector:
         if self.db is None:
             return
 
-        record = {"device_id": device_id, "prediction": prediction, "timestamp": datetime.utcnow()}
+        record = {"device_id": device_id, "prediction": prediction, "timestamp": datetime.now(UTC)}
 
         self.db.ai_predictions.insert_one(record)
 

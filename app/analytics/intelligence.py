@@ -2,7 +2,7 @@
 Analytics Intelligence - Smart insights and recommendations for farming.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 import logging
 from typing import Optional
 
@@ -54,13 +54,13 @@ class AnalyticsIntelligence:
         return {
             "farm_id": farm_id,
             "predictions": predictions,
-            "generated_at": datetime.utcnow(),
+            "generated_at": datetime.now(UTC).replace(tzinfo=None),
         }
 
     @staticmethod
     def get_resource_efficiency(farm_id: str, days: int = 30) -> dict:
         """Calculate water and fertilizer efficiency."""
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=days)
 
         # Water usage
         water_pipeline = [
@@ -96,7 +96,7 @@ class AnalyticsIntelligence:
     @staticmethod
     def get_sensor_trends(farm_id: str, hours: int = 24) -> dict:
         """Get sensor reading trends (temperature, humidity, soil moisture)."""
-        cutoff = datetime.utcnow() - timedelta(hours=hours)
+        cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=hours)
 
         pipeline = [
             {"$match": {"farm_id": farm_id, "timestamp": {"$gte": cutoff}}},
@@ -152,7 +152,7 @@ class AnalyticsIntelligence:
                 {
                     "user_id": user_id,
                     "read": False,
-                    "created_at": {"$gte": datetime.utcnow() - timedelta(days=7)},
+                    "created_at": {"$gte": datetime.now(UTC).replace(tzinfo=None) - timedelta(days=7)},
                 }
             )
             .sort("created_at", -1)
@@ -177,13 +177,13 @@ class AnalyticsIntelligence:
                 "unread": len(recent_alerts),
                 "recent": recent_alerts,
             },
-            "generated_at": datetime.utcnow(),
+            "generated_at": datetime.now(UTC).replace(tzinfo=None),
         }
 
     @staticmethod
     def get_cost_analysis(farm_id: str, days: int = 90) -> dict:
         """Analyze farming costs (water, fertilizer, energy)."""
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=days)
 
         # Water costs
         water_pipeline = [

@@ -4,7 +4,7 @@ Sulama Yönetim Sistemi
 Sulama programları ve kontrol.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from bson import ObjectId
 from bson.errors import InvalidId
@@ -52,11 +52,11 @@ def create_schedule():
         schedule = {
             "user_id": request.user_id,
             "field_id": data.get("field_id"),
-            "start_time": datetime.fromisoformat(data["start_time"]) if data.get("start_time") else datetime.utcnow(),
+            "start_time": datetime.fromisoformat(data["start_time"]) if data.get("start_time") else datetime.now(UTC).replace(tzinfo=None),
             "duration_minutes": data.get("duration_minutes", 30),
             "zones": data.get("zones", []),
             "status": "scheduled",
-            "created_at": datetime.utcnow(),
+            "created_at": datetime.now(UTC).replace(tzinfo=None),
         }
 
         result = db.irrigation_schedules.insert_one(schedule)
@@ -75,7 +75,7 @@ def start_irrigation(schedule_id):
         oid = ObjectId(schedule_id)
 
         result = db.irrigation_schedules.update_one(
-            {"_id": oid, "user_id": request.user_id}, {"$set": {"status": "running", "started_at": datetime.utcnow()}}
+            {"_id": oid, "user_id": request.user_id}, {"$set": {"status": "running", "started_at": datetime.now(UTC).replace(tzinfo=None)}}
         )
 
         if result.matched_count == 0:
@@ -95,7 +95,7 @@ def stop_irrigation(schedule_id):
 
         result = db.irrigation_schedules.update_one(
             {"_id": oid, "user_id": request.user_id},
-            {"$set": {"status": "completed", "completed_at": datetime.utcnow()}},
+            {"$set": {"status": "completed", "completed_at": datetime.now(UTC).replace(tzinfo=None)}},
         )
 
         if result.matched_count == 0:
@@ -113,7 +113,7 @@ def get_irrigation_history():
     try:
         user_id = request.user_id
         days = min(int(request.args.get("days", 30)), 365)
-        since = datetime.utcnow() - timedelta(days=days)
+        since = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=days)
 
         history = list(
             db.irrigation_schedules.find({"user_id": user_id, "created_at": {"$gte": since}}).sort("created_at", -1)
@@ -138,7 +138,7 @@ def get_irrigation_stats():
     try:
         user_id = request.user_id
         days = min(int(request.args.get("days", 30)), 365)
-        since = datetime.utcnow() - timedelta(days=days)
+        since = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=days)
 
         pipeline = [
             {"$match": {"user_id": user_id, "created_at": {"$gte": since}}},

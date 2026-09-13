@@ -2,7 +2,7 @@
 OTA (Over-The-Air) Manager - Firmware updates for IoT devices.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 import hashlib
 import logging
 from typing import Optional
@@ -36,7 +36,7 @@ class OTAManager:
             "binary_path": binary_path,
             "device_types": device_types or ["esp32-s3"],
             "status": "available",
-            "created_at": datetime.utcnow(),
+            "created_at": datetime.now(UTC),
         }
 
         result = db.firmware.insert_one(firmware)
@@ -83,7 +83,7 @@ class OTAManager:
                 "device_id": device_id,
                 "firmware_version": firmware_version,
                 "status": "in_progress",
-                "started_at": datetime.utcnow(),
+                "started_at": datetime.now(UTC),
             }
         )
         logger.info(f"OTA update started: {device_id} -> v{firmware_version}")
@@ -99,13 +99,13 @@ class OTAManager:
             {
                 "$set": {
                     "status": status,
-                    "completed_at": datetime.utcnow(),
+                    "completed_at": datetime.now(UTC),
                     "error": error_msg,
                 },
                 "$setOnInsert": {
                     "device_id": device_id,
                     "firmware_version": firmware_version,
-                    "started_at": datetime.utcnow(),
+                    "started_at": datetime.now(UTC),
                 },
             },
             upsert=True,

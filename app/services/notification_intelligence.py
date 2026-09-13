@@ -2,7 +2,7 @@
 Notification Intelligence - Smart notification delivery with rate limiting and prioritization.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from enum import Enum
 import logging
 from typing import Optional
@@ -37,7 +37,7 @@ class NotificationIntelligence:
         if cooldown == 0:
             return True
 
-        cutoff = datetime.utcnow() - timedelta(minutes=cooldown)
+        cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=cooldown)
 
         recent = db.notifications.find_one(
             {
@@ -73,7 +73,7 @@ class NotificationIntelligence:
             "priority": priority.name,
             "data": data or {},
             "read": False,
-            "created_at": datetime.utcnow(),
+            "created_at": datetime.now(UTC).replace(tzinfo=None),
         }
 
         result = db.notifications.insert_one(notification)
@@ -107,7 +107,7 @@ class NotificationIntelligence:
         """Mark a notification as read."""
         result = db.notifications.update_one(
             {"_id": notification_id, "user_id": user_id},
-            {"$set": {"read": True, "read_at": datetime.utcnow()}},
+            {"$set": {"read": True, "read_at": datetime.now(UTC).replace(tzinfo=None)}},
         )
         return result.modified_count > 0
 
@@ -116,7 +116,7 @@ class NotificationIntelligence:
         """Mark all notifications as read."""
         result = db.notifications.update_many(
             {"user_id": user_id, "read": False},
-            {"$set": {"read": True, "read_at": datetime.utcnow()}},
+            {"$set": {"read": True, "read_at": datetime.now(UTC).replace(tzinfo=None)}},
         )
         return result.modified_count
 
@@ -128,7 +128,7 @@ class NotificationIntelligence:
     @classmethod
     def trim_old_notifications(cls, days: int = 90) -> int:
         """Remove old read notifications."""
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=days)
         result = db.notifications.delete_many({"read": True, "created_at": {"$lt": cutoff}})
         logger.info(f"Trimmed {result.deleted_count} old notifications")
         return result.deleted_count

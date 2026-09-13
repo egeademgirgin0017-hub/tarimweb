@@ -4,7 +4,7 @@ Hava Durumu API Servisi
 OpenWeatherMap entegrasyonu.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 
 from flask import Blueprint, jsonify, request
 import requests
@@ -32,7 +32,7 @@ def get_current_weather():
                     "humidity": 60,
                     "description": "Güneşli",
                     "wind_speed": 5,
-                    "timestamp": datetime.utcnow().isoformat(),
+                    "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
                 }
             ),
             200,
@@ -61,7 +61,7 @@ def get_current_weather():
                     "humidity": data["main"]["humidity"],
                     "description": data["weather"][0]["description"],
                     "wind_speed": data["wind"]["speed"],
-                    "timestamp": datetime.utcnow().isoformat(),
+                    "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
                 }
             ),
             200,
@@ -83,7 +83,7 @@ def get_forecast():
             forecast.append(
                 {
                     "date": (
-                        datetime.utcnow().replace(hour=12, minute=0) + __import__("datetime").timedelta(days=i)
+                        datetime.now(UTC).replace(tzinfo=None).replace(hour=12, minute=0) + __import__("datetime").timedelta(days=i)
                     ).isoformat(),
                     "temperature": 25 + i,
                     "humidity": 60 - i * 2,
@@ -133,7 +133,7 @@ def get_weather_history():
     # Veritabanından geçmiş verileri al
     from datetime import timedelta
 
-    since = datetime.utcnow() - timedelta(days=days)
+    since = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=days)
 
     history = list(db.weather_history.find({"city": city, "timestamp": {"$gte": since}}).sort("timestamp", -1))
 

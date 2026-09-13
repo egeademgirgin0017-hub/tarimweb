@@ -5,7 +5,7 @@ Sensör verilerine göre sulama önerisi yapar.
 Basit regresyon modeli ile çalışır.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 import os
 import pickle
 
@@ -84,7 +84,7 @@ class IrrigationPredictor:
             "confidence": round(confidence, 2),
             "duration_minutes": duration,
             "reason": "; ".join(reasons) if reasons else "Sulama gerekli değil",
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(UTC).isoformat(),
         }
 
     def train(self, training_data: list):

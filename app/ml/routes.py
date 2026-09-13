@@ -39,7 +39,7 @@ def check_anomaly():
                 "device_id": device_id,
                 "sensor_type": sensor_type,
                 "value": value,
-                "detected_at": __import__("datetime").datetime.utcnow(),
+                "detected_at": datetime.now(UTC).replace(tzinfo=None),
                 "status": "active",
             }
         )

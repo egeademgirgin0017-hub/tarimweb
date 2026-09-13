@@ -26,8 +26,8 @@ class EmailTemplateService:
             "variables": data.get("variables", []),
             "category": data.get("category", "notification"),
             "enabled": data.get("enabled", True),
-            "created_at": datetime.utcnow().isoformat(),
-            "updated_at": datetime.utcnow().isoformat(),
+            "created_at": datetime.now(UTC).replace(tzinfo=None).isoformat(),
+            "updated_at": datetime.now(UTC).replace(tzinfo=None).isoformat(),
         }
         self.templates[template_id] = template
         return template
@@ -46,7 +46,7 @@ class EmailTemplateService:
             if key in data:
                 template[key] = data[key]
 
-        template["updated_at"] = datetime.utcnow().isoformat()
+        template["updated_at"] = datetime.now(UTC).replace(tzinfo=None).isoformat()
         return template
 
     def delete_template(self, template_id: str) -> bool:
@@ -79,7 +79,7 @@ class EmailTemplateService:
             "recipient": recipient,
             "subject": template.get("subject"),
             "status": "sent",
-            "sent_at": datetime.utcnow().isoformat(),
+            "sent_at": datetime.now(UTC).replace(tzinfo=None).isoformat(),
         }
         self.logs.append(log)
         return log

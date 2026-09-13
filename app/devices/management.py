@@ -60,7 +60,7 @@ def add_device():
             "status": data.get("status", "offline"),
             "authorized": data.get("authorized", True),
             "location": data.get("location", {}),
-            "created_at": datetime.utcnow(),
+            "created_at": datetime.now(UTC).replace(tzinfo=None),
         }
 
         result = db.devices.insert_one(device)
@@ -84,7 +84,7 @@ def update_device(device_id):
             if key in data:
                 update_data[key] = data[key]
 
-        update_data["updated_at"] = datetime.utcnow()
+        update_data["updated_at"] = datetime.now(UTC).replace(tzinfo=None)
 
         result = db.devices.update_one({"_id": oid, "user_id": request.user_id}, {"$set": update_data})
 

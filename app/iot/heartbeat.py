@@ -2,7 +2,7 @@
 Heartbeat Monitor - Track device health and detect failures.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 import logging
 from typing import Optional
 
@@ -21,7 +21,7 @@ class HeartbeatMonitor:
     @classmethod
     def record_heartbeat(cls, device_id: str, data: Optional[dict] = None) -> dict:
         """Record a heartbeat from a device."""
-        now = datetime.utcnow()
+        now = datetime.now(UTC).replace(tzinfo=None)
 
         # Store heartbeat
         heartbeat = {
@@ -43,7 +43,7 @@ class HeartbeatMonitor:
     @classmethod
     def check_device_health(cls, device_id: str) -> dict:
         """Check if a device is healthy based on heartbeat history."""
-        now = datetime.utcnow()
+        now = datetime.now(UTC).replace(tzinfo=None)
         last_heartbeat = db.heartbeats.find_one({"device_id": device_id}, sort=[("timestamp", -1)])
 
         if not last_heartbeat:
@@ -109,7 +109,7 @@ class HeartbeatMonitor:
     @classmethod
     def get_heartbeat_history(cls, device_id: str, hours: int = 24) -> list:
         """Get heartbeat history for a device."""
-        cutoff = datetime.utcnow() - timedelta(hours=hours)
+        cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=hours)
         return list(
             db.heartbeats.find({"device_id": device_id, "timestamp": {"$gte": cutoff}}, {"_id": 0}).sort(
                 "timestamp", -1

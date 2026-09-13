@@ -4,7 +4,7 @@ Raporlama Servisi
 PDF ve Excel rapor oluşturma.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 import io
 import json
 
@@ -36,7 +36,7 @@ def generate_farm_report(farm_id):
         crops_count = db.crops.count_documents({"farm_id": farm_id})
 
         # Son 30 günlük sensör verileri
-        since = datetime.utcnow() - timedelta(days=30)
+        since = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=30)
         sensor_data = list(
             db.sensor_readings.find(
                 {
@@ -50,7 +50,7 @@ def generate_farm_report(farm_id):
 
         report = {
             "farm_name": farm.get("name", "Bilinmeyen"),
-            "generated_at": datetime.utcnow().isoformat(),
+            "generated_at": datetime.now(UTC).replace(tzinfo=None).isoformat(),
             "statistics": {
                 "fields_count": fields_count,
                 "devices_count": devices_count,
@@ -75,7 +75,7 @@ def export_device_data(device_id):
     """Cihaz verilerini CSV olarak dışa aktar."""
     try:
         days = min(int(request.args.get("days", 30)), 365)
-        since = datetime.utcnow() - timedelta(days=days)
+        since = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=days)
 
         readings = list(
             db.sensor_readings.find({"device_id": device_id, "timestamp": {"$gte": since}}).sort("timestamp", -1)
@@ -114,7 +114,7 @@ def get_user_summary():
     crops_count = db.crops.count_documents({"user_id": user_id})
 
     # Son 7 günlük aktivite
-    since = datetime.utcnow() - timedelta(days=7)
+    since = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=7)
     recent_readings = db.sensor_readings.count_documents(
         {
             "device_id": {"$in": [d["device_id"] for d in db.devices.find({"user_id": user_id})]},
@@ -124,7 +124,7 @@ def get_user_summary():
 
     summary = {
         "user_id": user_id,
-        "generated_at": datetime.utcnow().isoformat(),
+        "generated_at": datetime.now(UTC).replace(tzinfo=None).isoformat(),
         "totals": {
             "farms": farms_count,
             "fields": fields_count,
@@ -158,7 +158,7 @@ def generate_farm_pdf(farm_id):
         devices_count = db.devices.count_documents({"farm_id": farm_id})
         crops_count = db.crops.count_documents({"farm_id": farm_id})
 
-        since = datetime.utcnow() - timedelta(days=30)
+        since = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=30)
         device_ids = [d["device_id"] for d in db.devices.find({"farm_id": farm_id})]
         sensor_data = list(
             db.sensor_readings.find({"device_id": {"$in": device_ids}, "timestamp": {"$gte": since}})
@@ -183,7 +183,7 @@ def generate_farm_pdf(farm_id):
         c.drawString(2 * cm, height - 3 * cm, "TOPRAK - Ciftlik Raporu")
         c.setFont("Helvetica", 11)
         c.drawString(2 * cm, height - 4.2 * cm, f"Ciftlik: {farm.get('name', 'Bilinmeyen')}")
-        c.drawString(2 * cm, height - 4.9 * cm, f"Olusturulma: {datetime.utcnow().strftime('%Y-%m-%d %H:%M')} UTC")
+        c.drawString(2 * cm, height - 4.9 * cm, f"Olusturulma: {datetime.now(UTC).replace(tzinfo=None).strftime('%Y-%m-%d %H:%M')} UTC")
 
         y = height - 6.2 * cm
         c.setFont("Helvetica-Bold", 12)
@@ -231,7 +231,7 @@ def _farm_irrigation_totals(farm_id: str) -> dict:
     """Ciftligin son 30 gun sulama olaylari ve su miktarini toplar."""
     from app.database import db
 
-    since = datetime.utcnow() - timedelta(days=30)
+    since = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=30)
     pipeline = [
         {"$match": {"farm_id": farm_id, "timestamp": {"$gte": since}}},
         {
@@ -278,7 +278,7 @@ def compare_farms_pdf():
         c.drawString(2 * cm, height - 3 * cm, "TOPRAK - Ciftlik Karsilastirma Raporu")
         c.setFont("Helvetica", 11)
         c.drawString(2 * cm, height - 4.2 * cm, f"Ciftlik sayisi: {len(farm_ids)} | Donem: Son 30 Gun")
-        c.drawString(2 * cm, height - 4.9 * cm, f"Olusturulma: {datetime.utcnow().strftime('%Y-%m-%d %H:%M')} UTC")
+        c.drawString(2 * cm, height - 4.9 * cm, f"Olusturulma: {datetime.now(UTC).replace(tzinfo=None).strftime('%Y-%m-%d %H:%M')} UTC")
 
         c.setFont("Helvetica-Bold", 12)
         c.drawString(2 * cm, height - 6.4 * cm, "Sulama Olayi Sayisi")

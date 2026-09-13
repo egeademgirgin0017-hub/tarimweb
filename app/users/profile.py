@@ -4,7 +4,7 @@ Kullanıcı Yönetim Sistemi
 Kullanıcı profili ve ayarlar.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 
 from bson import ObjectId
 from flask import Blueprint, jsonify, request
@@ -47,7 +47,7 @@ def update_profile():
         if key in data:
             update_data[key] = data[key]
 
-    update_data["updated_at"] = datetime.utcnow()
+    update_data["updated_at"] = datetime.now(UTC).replace(tzinfo=None)
 
     db.users.update_one({"_id": ObjectId(request.user_id)}, {"$set": update_data})
 
@@ -79,7 +79,7 @@ def update_preferences():
     data = request.get_json()
 
     db.users.update_one(
-        {"_id": ObjectId(request.user_id)}, {"$set": {"preferences": data, "updated_at": datetime.utcnow()}}
+        {"_id": ObjectId(request.user_id)}, {"$set": {"preferences": data, "updated_at": datetime.now(UTC).replace(tzinfo=None)}}
     )
 
     return jsonify({"message": "Tercihler güncellendi"}), 200

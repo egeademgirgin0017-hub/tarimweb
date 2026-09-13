@@ -4,7 +4,7 @@ Sensör Veri Akışı Servisi
 Sensör verilerini kaydet ve getir.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from flask import Blueprint, jsonify, request
 
@@ -29,7 +29,7 @@ def save_reading():
             "humidity": data.get("humidity"),
             "light": data.get("light"),
             "battery": data.get("battery"),
-            "timestamp": datetime.utcnow(),
+            "timestamp": datetime.now(UTC),
         }
 
         result = db.sensor_readings.insert_one(reading)
@@ -48,7 +48,7 @@ def get_readings(device_id):
         limit = min(int(request.args.get("limit", 100)), 1000)
         hours = int(request.args.get("hours", 24))
 
-        since = datetime.utcnow() - timedelta(hours=hours)
+        since = datetime.now(UTC) - timedelta(hours=hours)
 
         readings = list(
             db.sensor_readings.find({"device_id": device_id, "timestamp": {"$gte": since}})
@@ -91,7 +91,7 @@ def get_sensor_stats(device_id):
     """Sensör istatistikleri."""
     try:
         hours = int(request.args.get("hours", 24))
-        since = datetime.utcnow() - timedelta(hours=hours)
+        since = datetime.now(UTC) - timedelta(hours=hours)
 
         pipeline = [
             {"$match": {"device_id": device_id, "timestamp": {"$gte": since}}},

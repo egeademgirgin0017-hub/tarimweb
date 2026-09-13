@@ -132,7 +132,3 @@ def validate_config():
         warnings.append("WEATHER_API_KEY eksik: Hava durumu ozellikleri calismayacak.")
 
     return warnings
-
-
-# Genel adres (e-posta dogrulama linkleri icin)
-PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "http://127.0.0.1:5000")

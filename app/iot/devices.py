@@ -4,7 +4,7 @@ IoT Yönetim Sistemi
 IoT cihazları ve protokolleri.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 
 from bson import ObjectId
 from flask import Blueprint, jsonify, request
@@ -74,7 +74,7 @@ def send_command(device_id):
             "user_id": request.user_id,
             "command": command,
             "status": "sent",
-            "sent_at": datetime.utcnow(),
+            "sent_at": datetime.now(UTC).replace(tzinfo=None),
         }
 
         db.device_commands.insert_one(command_record)

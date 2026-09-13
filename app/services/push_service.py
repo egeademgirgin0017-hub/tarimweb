@@ -79,8 +79,8 @@ class PushService:
                 "endpoint": subscription.get("endpoint"),
                 "keys": subscription.get("keys", {}),
                 "user_agent": subscription.get("user_agent", ""),
-                "created_at": datetime.utcnow(),
-                "updated_at": datetime.utcnow(),
+                "created_at": datetime.now(UTC).replace(tzinfo=None),
+                "updated_at": datetime.now(UTC).replace(tzinfo=None),
                 "active": True,
             }
 
@@ -134,7 +134,7 @@ class PushService:
                 "icon": template.get("icon"),
                 "action": (template.get("action", "").format(**data) if template.get("action") else None),
                 "data": data,
-                "sent_at": datetime.utcnow(),
+                "sent_at": datetime.now(UTC).replace(tzinfo=None),
                 "read": False,
             }
 
@@ -210,7 +210,7 @@ class PushService:
 
             result = db.notifications.update_one(
                 {"_id": ObjectId(notification_id)},
-                {"$set": {"read": True, "read_at": datetime.utcnow()}},
+                {"$set": {"read": True, "read_at": datetime.now(UTC).replace(tzinfo=None)}},
             )
 
             return {
@@ -235,7 +235,7 @@ class PushService:
         try:
             result = db.push_subscriptions.update_one(
                 {"endpoint": endpoint},
-                {"$set": {"active": False, "updated_at": datetime.utcnow()}},
+                {"$set": {"active": False, "updated_at": datetime.now(UTC).replace(tzinfo=None)}},
             )
 
             return {

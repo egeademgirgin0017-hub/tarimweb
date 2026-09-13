@@ -10,18 +10,19 @@ from app.database import db
 
 def create_token(payload, token_type="access"):  # nosec B107 - JWT token tipi sabiti, kimlik bilgisi degil
     """JWT token oluştur."""
-    from datetime import datetime, timedelta
+    from datetime import UTC, datetime, timedelta
 
     import jwt
 
+    now = datetime.now(UTC).replace(tzinfo=None)
     if token_type == "access":  # nosec B105 - JWT token tipi sabiti, sifre degil
-        payload["exp"] = datetime.utcnow() + timedelta(hours=2)
+        payload["exp"] = now + timedelta(hours=2)
         payload["type"] = "access"
     else:
-        payload["exp"] = datetime.utcnow() + timedelta(days=30)
+        payload["exp"] = now + timedelta(days=30)
         payload["type"] = "refresh"
 
-    payload["iat"] = datetime.utcnow()
+    payload["iat"] = now
     return jwt.encode(payload, current_app.config["SECRET_KEY"], algorithm="HS256")
 
 

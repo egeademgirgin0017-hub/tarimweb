@@ -2,12 +2,11 @@
 
 Hedef modüller:
 - app/weather/api.py      (%0)
-- app/utilities/helpers.py (%0)
 - app/map/service.py      (%0)
 - app/services/session.py (%0)
 - app/services/rate_limiter.py (%0)
 
-Not: weather_api_bp, helpers.utilities_bp ve map_service_bp blueprint'leri
+Not: weather_api_bp ve map_service_bp blueprint'leri
 app/routes.py'de KAYITLI DEĞİL (canlıda 404 verirler). Bu yüzden aşağıdaki
 `client` fixture'ı bunları test app'ine ayrıca kaydeder.
 """
@@ -25,14 +24,9 @@ def client(app):
     from app.map.service import map_service_bp
     from app.sensors.data import sensors_data_bp
     from app.users.profile import users_service_bp
-    from app.utilities.helpers import utilities_bp
     from app.weather.api import weather_api_bp
 
     app.register_blueprint(weather_api_bp, url_prefix="/api/weather-api")
-    # helpers.utilities_bp ile app/utilities/routes'deki kayitli blueprint ayni adi
-    # tasir -> Flask isim cakismasi verir, bu yuzden benzersiz isimle kaydedilir.
-    app.register_blueprint(utilities_bp, name="utilities_helpers")
-    app.register_blueprint(map_service_bp)
     # users_service_bp / sensors_data_bp uretimde baska blueprint'lerle ayni
     # prefix'i paylasiyor (/api/users, /api/sensors) -> route cakismasini onlemek
     # icin izole prefix'lerle kaydedilir (davranis ayni, sadece URL farkli).
@@ -272,10 +266,10 @@ class TestWeatherApi:
 
 
 # ---------------------------------------------------------------------------
-# app/utilities/helpers.py
+# app/utilities/routes.py
 # ---------------------------------------------------------------------------
-class TestUtilitiesHelpers:
-    """app/utilities/helpers.py endpoint'leri."""
+class TestUtilitiesRoutes:
+    """app/utilities/routes.py endpoint'leri."""
 
     def test_health_check(self, client):
         resp = client.get("/api/utilities/health")
@@ -310,7 +304,7 @@ class TestUtilitiesHelpers:
         # db.feedback koleksiyonu Collections whitelist'inde yok -> mock
         fake_db = MagicMock()
 
-        with patch("app.utilities.helpers.db", fake_db):
+        with patch("app.utilities.routes.db", fake_db):
             resp = client.post(
                 "/api/utilities/feedback",
                 json={"type": "improvement", "message": "Harika platform", "rating": 5},
@@ -342,7 +336,7 @@ class TestUtilitiesHelpers:
         fake_db = MagicMock()
         fake_db.feedback.insert_one.side_effect = Exception("mongo down")
 
-        with patch("app.utilities.helpers.db", fake_db):
+        with patch("app.utilities.routes.db", fake_db):
             resp = client.post("/api/utilities/feedback", json={"message": "selam"}, headers=headers)
 
         assert resp.status_code == 500
@@ -357,7 +351,7 @@ class TestUtilitiesHelpers:
         fake_db = MagicMock()
         fake_db.notifications.delete_many.side_effect = Exception("mongo down")
 
-        with patch("app.utilities.helpers.db", fake_db):
+        with patch("app.utilities.routes.db", fake_db):
             resp = client.post("/api/utilities/notifications/clear", headers=headers)
 
         assert resp.status_code == 500

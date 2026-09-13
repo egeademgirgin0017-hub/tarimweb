@@ -50,7 +50,6 @@ def handle_connect():
     from flask import request as flask_request
 
     from app.core.auth import verify_token
-    from app.services.websocket import ws_stats
 
     token = flask_request.args.get("token")
     payload = verify_token(token) if token else None
@@ -76,8 +75,6 @@ def handle_connect():
 @socketio.on("disconnect")
 def handle_disconnect():
     """Handle WebSocket disconnection."""
-    from app.services.websocket import ws_stats
-
     ws_stats.record_disconnection()
 
 

@@ -24,7 +24,6 @@ def register_blueprints(app: Flask) -> None:
     from app.compare import compare_bp
     from app.crops.routes import crops_bp
     from app.devices.routes import devices_bp
-    from app.email_templates.routes import email_bp
     from app.excel_export.routes import excel_export_bp
     from app.export import export_bp
     from app.farms.routes import farms_bp
@@ -33,6 +32,7 @@ def register_blueprints(app: Flask) -> None:
     from app.iot.routes import iot_bp
     from app.irrigation.routes import irrigation_bp
     from app.map import map_bp
+    from app.map.service import map_service_bp
     from app.ml.routes import ml_bp
     from app.monitoring.routes import monitoring_bp
     from app.notifications import notifications_bp
@@ -70,6 +70,7 @@ def register_blueprints(app: Flask) -> None:
     app.register_blueprint(excel_export_bp)
     app.register_blueprint(ml_bp)
     app.register_blueprint(map_bp)
+    app.register_blueprint(map_service_bp)
     app.register_blueprint(push_bp)
     app.register_blueprint(automation_bp)
     app.register_blueprint(backup_bp)

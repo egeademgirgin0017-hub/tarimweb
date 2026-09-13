@@ -4,7 +4,7 @@ from flask import Flask
 import pytest
 
 from app.iot import anomaly_detector as ad
-from app.push import notifications as push_mod
+from app.push import utils as push_mod
 
 
 class _FakeCollection:

@@ -56,13 +56,13 @@ def add_crop():
             "name": data.get("name"),
             "variety": data.get("variety"),
             "planting_date": (
-                datetime.fromisoformat(data["planting_date"]) if data.get("planting_date") else datetime.utcnow()
+                datetime.fromisoformat(data["planting_date"]) if data.get("planting_date") else datetime.now(UTC).replace(tzinfo=None)
             ),
             "harvest_date": datetime.fromisoformat(data["harvest_date"]) if data.get("harvest_date") else None,
             "area_hectares": data.get("area_hectares", 0),
             "status": data.get("status", "planted"),
             "notes": data.get("notes", ""),
-            "created_at": datetime.utcnow(),
+            "created_at": datetime.now(UTC).replace(tzinfo=None),
         }
 
         result = db.crops.insert_one(crop)
@@ -89,7 +89,7 @@ def update_crop(crop_id):
         if "harvest_date" in data:
             update_data["harvest_date"] = datetime.fromisoformat(data["harvest_date"])
 
-        update_data["updated_at"] = datetime.utcnow()
+        update_data["updated_at"] = datetime.now(UTC).replace(tzinfo=None)
 
         result = db.crops.update_one({"_id": oid, "user_id": request.user_id}, {"$set": update_data})
 

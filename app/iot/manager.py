@@ -1,6 +1,6 @@
 """IoT device management - heartbeat, OTA, anomaly detection."""
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 import logging
 from typing import Any, Dict, List, Optional
 
@@ -17,7 +17,7 @@ class IoTDeviceManager:
     @staticmethod
     def check_heartbeat(device_id: str, last_seen: datetime) -> dict:
         """Check if device is alive based on last heartbeat."""
-        now = datetime.utcnow()
+        now = datetime.now(UTC).replace(tzinfo=None)
         if last_seen.tzinfo:
             now = datetime.now(last_seen.tzinfo)
 
@@ -141,7 +141,7 @@ class IoTDeviceManager:
         ip_address: str = None,
     ) -> dict:
         """Cihaz heartbeat kaydet."""
-        now = datetime.utcnow()
+        now = datetime.now(UTC).replace(tzinfo=None)
         device = db.devices.find_one({"device_id": device_id})
 
         if device:
@@ -205,7 +205,7 @@ class IoTDeviceManager:
             )
             db.device_commands.update_one(
                 {"_id": cmd["_id"]},
-                {"$set": {"status": "sent", "sent_at": datetime.utcnow()}},
+                {"$set": {"status": "sent", "sent_at": datetime.now(UTC).replace(tzinfo=None)}},
             )
 
         return result
@@ -239,7 +239,7 @@ class IoTDeviceManager:
                 "command": command,
                 "payload": payload or {},
                 "status": "pending",
-                "created_at": datetime.utcnow(),
+                "created_at": datetime.now(UTC).replace(tzinfo=None),
             }
         )
 
@@ -264,7 +264,7 @@ class IoTDeviceManager:
     @staticmethod
     def check_stale_devices() -> list:
         """Guncellemeyen cihazlari kontrol et."""
-        cutoff = datetime.utcnow() - timedelta(minutes=15)
+        cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=15)
         stale = list(db.devices.find({"last_seen": {"$lt": cutoff}, "status": "online"}))
 
         for device in stale:

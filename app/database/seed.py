@@ -3,7 +3,7 @@ Veritabanı Seed Verileri
 ========================
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 import logging
 import random
 
@@ -21,7 +21,7 @@ def seed_users(db):
             "role": "admin",
             "is_active": True,
             "is_verified": True,
-            "created_at": datetime.utcnow().isoformat(),
+            "created_at": datetime.now(UTC).replace(tzinfo=None).isoformat(),
         },
         {
             "username": "ciftci1",
@@ -31,7 +31,7 @@ def seed_users(db):
             "role": "farm_manager",
             "is_active": True,
             "is_verified": True,
-            "created_at": datetime.utcnow().isoformat(),
+            "created_at": datetime.now(UTC).replace(tzinfo=None).isoformat(),
         },
     ]
 
@@ -49,14 +49,14 @@ def seed_farms(db):
             "owner_id": None,
             "location": {"lat": 39.9334, "lng": 32.8597, "city": "Ankara"},
             "size": 500,
-            "created_at": datetime.utcnow().isoformat(),
+            "created_at": datetime.now(UTC).replace(tzinfo=None).isoformat(),
         },
         {
             "name": "Yan Çiftlik",
             "owner_id": None,
             "location": {"lat": 41.0082, "lng": 28.9784, "city": "İstanbul"},
             "size": 200,
-            "created_at": datetime.utcnow().isoformat(),
+            "created_at": datetime.now(UTC).replace(tzinfo=None).isoformat(),
         },
     ]
 
@@ -80,8 +80,8 @@ def seed_devices(db):
             "field_id": None,
             "status": "active",
             "sensors": ["soil_moisture", "temperature", "humidity"],
-            "last_seen": datetime.utcnow().isoformat(),
-            "created_at": datetime.utcnow().isoformat(),
+            "last_seen": datetime.now(UTC).replace(tzinfo=None).isoformat(),
+            "created_at": datetime.now(UTC).replace(tzinfo=None).isoformat(),
         },
         {
             "device_id": "ESP32-002",
@@ -90,8 +90,8 @@ def seed_devices(db):
             "field_id": None,
             "status": "active",
             "sensors": ["soil_moisture", "temperature", "humidity", "light"],
-            "last_seen": datetime.utcnow().isoformat(),
-            "created_at": datetime.utcnow().isoformat(),
+            "last_seen": datetime.now(UTC).replace(tzinfo=None).isoformat(),
+            "created_at": datetime.now(UTC).replace(tzinfo=None).isoformat(),
         },
     ]
 
@@ -107,7 +107,7 @@ def seed_sensor_readings(db):
     if not devices:
         return
 
-    now = datetime.utcnow()
+    now = datetime.now(UTC).replace(tzinfo=None)
 
     for device in devices:
         # Son 24 saat için örnek veriler

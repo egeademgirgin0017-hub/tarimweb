@@ -3,7 +3,7 @@ API Analytics - Track API usage patterns, latency, and error rates.
 """
 
 from collections import defaultdict
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 import logging
 import time
 from typing import Optional
@@ -33,7 +33,7 @@ class APIAnalytics:
                     "status_code": status_code,
                     "duration_ms": round(duration_ms, 2),
                     "user_id": user_id,
-                    "timestamp": datetime.utcnow(),
+                    "timestamp": datetime.now(UTC).replace(tzinfo=None),
                 }
             )
         except Exception as e:
@@ -42,7 +42,7 @@ class APIAnalytics:
     @staticmethod
     def get_usage_stats(hours: int = 24) -> dict:
         """Get API usage statistics."""
-        cutoff = datetime.utcnow() - timedelta(hours=hours)
+        cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=hours)
 
         pipeline = [
             {"$match": {"timestamp": {"$gte": cutoff}}},
@@ -79,7 +79,7 @@ class APIAnalytics:
     @staticmethod
     def get_slow_endpoints(threshold_ms: float = 1000, hours: int = 24) -> list:
         """Find endpoints that are slower than threshold."""
-        cutoff = datetime.utcnow() - timedelta(hours=hours)
+        cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=hours)
 
         pipeline = [
             {
@@ -105,7 +105,7 @@ class APIAnalytics:
     @staticmethod
     def get_error_summary(hours: int = 24) -> dict:
         """Get error rate summary."""
-        cutoff = datetime.utcnow() - timedelta(hours=hours)
+        cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=hours)
 
         pipeline = [
             {"$match": {"timestamp": {"$gte": cutoff}, "status_code": {"$gte": 400}}},
@@ -140,7 +140,7 @@ class APIAnalytics:
     @staticmethod
     def trim_old_logs(days: int = 30):
         """Remove API logs older than specified days."""
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=days)
         result = db.api_logs.delete_many({"timestamp": {"$lt": cutoff}})
         logger.info(f"Trimmed {result.deleted_count} API analytics logs (older than {days} days)")
         return result.deleted_count

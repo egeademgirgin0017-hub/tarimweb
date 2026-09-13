@@ -58,7 +58,7 @@ def schedule_irrigation(field_id):
             "duration_minutes": data.get("duration_minutes", 30),
             "zones": data.get("zones", []),
             "status": "scheduled",
-            "created_at": datetime.utcnow(),
+            "created_at": datetime.now(UTC).replace(tzinfo=None),
         }
 
         result = db.irrigation_schedules.insert_one(schedule)
@@ -107,5 +107,5 @@ def calculate_irrigation(field, sensor_data, weather):
         "temperature": temperature,
         "weather": weather,
         "water_saved_liters": water_saved,
-        "timestamp": datetime.utcnow().isoformat(),
+        "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
     }

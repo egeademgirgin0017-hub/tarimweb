@@ -26,7 +26,7 @@ class DeviceManager:
         capabilities: Optional[list] = None,
     ) -> dict:
         """Register a new IoT device or update existing one."""
-        now = datetime.utcnow()
+        now = datetime.now(UTC).replace(tzinfo=None)
 
         device = db.devices.find_one_and_update(
             {"device_id": device_id},
@@ -67,7 +67,7 @@ class DeviceManager:
         """Update device status (online/offline/sleeping/error)."""
         update = {
             "status": status,
-            "last_seen": datetime.utcnow(),
+            "last_seen": datetime.now(UTC).replace(tzinfo=None),
         }
         if metadata:
             update["metadata"] = metadata
@@ -86,8 +86,8 @@ class DeviceManager:
             "command": command,
             "payload": payload or {},
             "status": "pending",
-            "created_at": datetime.utcnow(),
-            "expires_at": datetime.utcnow() + timedelta(hours=24),
+            "created_at": datetime.now(UTC).replace(tzinfo=None),
+            "expires_at": datetime.now(UTC).replace(tzinfo=None) + timedelta(hours=24),
         }
         result = db.device_commands.insert_one(cmd_doc)
         cmd_doc["_id"] = result.inserted_id
@@ -102,7 +102,7 @@ class DeviceManager:
                 {
                     "device_id": device_id,
                     "status": "pending",
-                    "expires_at": {"$gt": datetime.utcnow()},
+                    "expires_at": {"$gt": datetime.now(UTC).replace(tzinfo=None)},
                 }
             ).sort("created_at", 1)
         )
@@ -112,7 +112,7 @@ class DeviceManager:
             ids = [c["_id"] for c in commands]
             db.device_commands.update_many(
                 {"_id": {"$in": ids}},
-                {"$set": {"status": "delivered", "delivered_at": datetime.utcnow()}},
+                {"$set": {"status": "delivered", "delivered_at": datetime.now(UTC).replace(tzinfo=None)}},
             )
 
         return commands
@@ -125,7 +125,7 @@ class DeviceManager:
             {
                 "$set": {
                     "status": "completed",
-                    "completed_at": datetime.utcnow(),
+                    "completed_at": datetime.now(UTC).replace(tzinfo=None),
                     "result": result or {},
                 }
             },
@@ -135,7 +135,7 @@ class DeviceManager:
     @staticmethod
     def get_offline_devices(threshold_minutes: int = 60) -> list:
         """Get devices that haven't been seen recently."""
-        cutoff = datetime.utcnow() - timedelta(minutes=threshold_minutes)
+        cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=threshold_minutes)
         return list(db.devices.find({"last_seen": {"$lt": cutoff}, "status": "online"}))
 
     @staticmethod

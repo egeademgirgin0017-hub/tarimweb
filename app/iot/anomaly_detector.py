@@ -2,7 +2,7 @@
 Anomaly Detector - Detect unusual patterns in sensor data and device behavior.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 import logging
 import statistics
 from typing import Optional
@@ -27,7 +27,7 @@ def _notify_push(anomaly: dict) -> None:
             return
 
         # Yerel import: testlerde _send_one kolayca mock edilebilsin.
-        from app.push.notifications import _payload_from, _send_one
+        from app.push.utils import _payload_from, _send_one
 
         subs = list(db.push_subscriptions.find())
         if not subs:
@@ -113,7 +113,7 @@ class AnomalyDetector:
     @classmethod
     def _get_sensor_stats(cls, device_id: str, sensor_type: str, hours: int = 24) -> Optional[dict]:
         """Get statistical summary of recent sensor readings."""
-        cutoff = datetime.utcnow() - timedelta(hours=hours)
+        cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=hours)
 
         pipeline = [
             {
@@ -156,7 +156,7 @@ class AnomalyDetector:
     @classmethod
     def get_anomaly_summary(cls, device_id: str, hours: int = 24) -> dict:
         """Get a summary of all anomalies for a device in a time period."""
-        cutoff = datetime.utcnow() - timedelta(hours=hours)
+        cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=hours)
 
         anomalies = list(
             db.anomalies.find({"device_id": device_id, "timestamp": {"$gte": cutoff}}).sort("timestamp", -1)
@@ -189,7 +189,7 @@ class AnomalyDetector:
             "value": value,
             "severity": severity,
             "reason": reason,
-            "timestamp": datetime.utcnow(),
+            "timestamp": datetime.now(UTC).replace(tzinfo=None),
         }
         db.anomalies.insert_one(anomaly)
 

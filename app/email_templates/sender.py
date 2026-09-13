@@ -4,7 +4,7 @@ E-posta Şablonu Servisi
 E-posta şablonları ve gönderimi.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 
 from bson import ObjectId
 from bson.errors import InvalidId
@@ -46,7 +46,7 @@ def create_template():
             "subject": data.get("subject"),
             "body": data.get("body"),
             "variables": data.get("variables", []),
-            "created_at": datetime.utcnow(),
+            "created_at": datetime.now(UTC).replace(tzinfo=None),
         }
 
         result = db.email_templates.insert_one(template)
@@ -70,7 +70,7 @@ def update_template(template_id):
             if key in data:
                 update_data[key] = data[key]
 
-        update_data["updated_at"] = datetime.utcnow()
+        update_data["updated_at"] = datetime.now(UTC).replace(tzinfo=None)
 
         result = db.email_templates.update_one({"_id": oid, "user_id": request.user_id}, {"$set": update_data})
 
@@ -112,7 +112,7 @@ def send_email():
             "subject": data.get("subject"),
             "body": data.get("body"),
             "status": "sent",
-            "sent_at": datetime.utcnow(),
+            "sent_at": datetime.now(UTC).replace(tzinfo=None),
         }
 
         db.email_log.insert_one(email_record)

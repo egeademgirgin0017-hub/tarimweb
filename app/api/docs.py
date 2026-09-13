@@ -83,7 +83,7 @@ def _get_paths():
     for rule in app.url_map.iter_rules():
         if rule.endpoint == "static":
             continue
-        path = str(rule.path)
+        path = str(rule.rule)
         methods = {}
         for method in rule.methods - {"HEAD", "OPTIONS"}:
             methods[method.lower()] = {

@@ -44,7 +44,7 @@ def get_device_history(device_id):
 
         from datetime import datetime, timedelta
 
-        since = datetime.utcnow() - timedelta(hours=hours)
+        since = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=hours)
 
         readings = list(
             db.sensor_readings.find({"device_id": device_id, "timestamp": {"$gte": since}})
@@ -92,7 +92,7 @@ def init_socketio_handlers(socketio):
         # Veritabanına kaydet
         reading = {
             "device_id": device_id,
-            "timestamp": __import__("datetime").datetime.utcnow(),
+            "timestamp": __import__("datetime").datetime.now(UTC).replace(tzinfo=None),
             "soil_moisture": data.get("soil_moisture"),
             "temperature": data.get("temperature"),
             "humidity": data.get("humidity"),

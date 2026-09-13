@@ -26,24 +26,6 @@ class TestSensorStream:
         assert sensor_stream_bp is not None
 
 
-class TestNotifications:
-    """Bildirim yönetimi testleri."""
-
-    def test_notification_module_exists(self):
-        """Bildirim modülü mevcut mu?"""
-        from app.notifications import routes
-
-        assert routes is not None
-
-    def test_create_notification_function(self):
-        """Bildirim oluşturma fonksiyonu var mı?"""
-        from app.notifications.routes import notifications_bp
-
-        create_notification = lambda *a, **k: None
-
-        assert create_notification is not None
-
-
 class TestIrrigationOptimization:
     """Sulama optimizasyonu testleri."""
 
@@ -74,38 +56,6 @@ class TestCropManagement:
         from app.crops.management import crops_management_bp
 
         assert crops_management_bp is not None
-
-
-class TestFieldManagement:
-    """Tarla yönetimi testleri."""
-
-    def test_field_management_module_exists(self):
-        """Tarla yönetim modülü mevcut mu?"""
-        from app.fields import management
-
-        assert management is not None
-
-    def test_field_management_blueprint(self):
-        """Tarla yönetim blueprint'i var mı?"""
-        from app.fields.management import fields_management_bp
-
-        assert fields_management_bp is not None
-
-
-class TestFarmManagement:
-    """Çiftlik yönetimi testleri."""
-
-    def test_farm_management_module_exists(self):
-        """Çiftlik yönetim modülü mevcut mu?"""
-        from app.farms import management
-
-        assert management is not None
-
-    def test_farm_management_blueprint(self):
-        """Çiftlik yönetim blueprint'i var mı?"""
-        from app.farms.management import farms_management_bp
-
-        assert farms_management_bp is not None
 
 
 class TestDeviceManagement:
@@ -170,22 +120,6 @@ class TestReportGeneration:
         from app.reports.generator import reports_service_bp
 
         assert reports_service_bp is not None
-
-
-class TestExcelExport:
-    """Excel dışa aktarma testleri."""
-
-    def test_excel_module_exists(self):
-        """Excel modülü mevcut mu?"""
-        from app.excel_export import generator
-
-        assert generator is not None
-
-    def test_excel_blueprint(self):
-        """Excel blueprint'i var mı?"""
-        from app.excel_export.generator import excel_export_bp
-
-        assert excel_export_bp is not None
 
 
 class TestEmailTemplates:
@@ -319,31 +253,19 @@ class TestSensorData:
 class TestPushNotifications:
     """Push bildirim testleri."""
 
-    def test_push_module_exists(self):
-        """Push modülü mevcut mu?"""
-        from app.push import notifications
+    def test_push_blueprint(self):
+        """Canlı push blueprint'i var mı?"""
+        from app.push import push_bp
 
-        assert notifications is not None
-
-    def test_push_notifications_blueprint(self):
-        """Push bildirim blueprint'i var mı?"""
-        from app.push.notifications import push_service_bp
-
-        assert push_service_bp is not None
+        assert push_bp is not None
 
 
 class TestImageUpload:
     """Görsel yükleme testleri."""
 
-    def test_image_upload_module_exists(self):
-        """Görsel yükleme modülü mevcut mu?"""
-        from app.images import upload
-
-        assert upload is not None
-
     def test_image_upload_blueprint(self):
-        """Görsel yükleme blueprint'i var mı?"""
-        from app.images.upload import images_bp
+        """Canlı görsel blueprint'i var mı?"""
+        from app.images import images_bp
 
         assert images_bp is not None
 
@@ -380,52 +302,14 @@ class TestMLPredictions:
         assert ml_predictions_bp is not None
 
 
-class TestMonitoringSystem:
-    """İzleme sistemi testleri."""
-
-    def test_monitoring_system_module_exists(self):
-        """İzleme sistemi modülü mevcut mu?"""
-        from app.monitoring import system
-
-        assert system is not None
-
-    def test_monitoring_system_blueprint(self):
-        """İzleme sistemi blueprint'i var mı?"""
-        from app.monitoring.system import monitoring_bp
-
-        assert monitoring_bp is not None
-
-
-class TestAnalyticsDashboard:
-    """Analitik dashboard testleri."""
-
-    def test_analytics_dashboard_module_exists(self):
-        """Analitik dashboard modülü mevcut mu?"""
-        from app.analytics import dashboard
-
-        assert dashboard is not None
-
-    def test_analytics_dashboard_blueprint(self):
-        """Analitik dashboard blueprint'i var mı?"""
-        from app.analytics.dashboard import analytics_bp
-
-        assert analytics_bp is not None
-
-
 class TestUtilitiesHelpers:
     """Yardımcı araçlar testleri."""
 
     def test_utilities_helpers_module_exists(self):
         """Yardımcı araçlar modülü mevcut mu?"""
-        from app.utilities import helpers
+        from app.utilities import routes
 
-        assert helpers is not None
-
-    def test_utilities_helpers_blueprint(self):
-        """Yardımcı araçlar blueprint'i var mı?"""
-        from app.utilities.helpers import utilities_bp
-
-        assert utilities_bp is not None
+        assert routes.utilities_bp is not None
 
 
 class TestChangelog:

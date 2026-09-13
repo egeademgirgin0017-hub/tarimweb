@@ -28,8 +28,8 @@ class AutomationService:
             "enabled": data.get("enabled", True),
             "farm_id": data.get("farm_id"),
             "field_id": data.get("field_id"),
-            "created_at": datetime.utcnow().isoformat(),
-            "updated_at": datetime.utcnow().isoformat(),
+            "created_at": datetime.now(UTC).replace(tzinfo=None).isoformat(),
+            "updated_at": datetime.now(UTC).replace(tzinfo=None).isoformat(),
         }
         self.rules[rule_id] = rule
         return rule
@@ -48,7 +48,7 @@ class AutomationService:
             if key in data:
                 rule[key] = data[key]
 
-        rule["updated_at"] = datetime.utcnow().isoformat()
+        rule["updated_at"] = datetime.now(UTC).replace(tzinfo=None).isoformat()
         return rule
 
     def delete_rule(self, rule_id: str) -> bool:
@@ -86,7 +86,7 @@ class AutomationService:
             "action_type": rule.get("action_type"),
             "status": "success",
             "message": "Kural başarıyla çalıştırıldı",
-            "executed_at": datetime.utcnow().isoformat(),
+            "executed_at": datetime.now(UTC).replace(tzinfo=None).isoformat(),
         }
         self.logs.append(log)
         return log

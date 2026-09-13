@@ -47,7 +47,7 @@ def create_rule():
             "action": data.get("action", {}),
             "enabled": data.get("enabled", True),
             "last_triggered": None,
-            "created_at": datetime.utcnow(),
+            "created_at": datetime.now(UTC).replace(tzinfo=None),
         }
 
         result = db.automation_rules.insert_one(rule)
@@ -71,7 +71,7 @@ def update_rule(rule_id):
             if key in data:
                 update_data[key] = data[key]
 
-        update_data["updated_at"] = datetime.utcnow()
+        update_data["updated_at"] = datetime.now(UTC).replace(tzinfo=None)
 
         result = db.automation_rules.update_one({"_id": oid, "user_id": request.user_id}, {"$set": update_data})
 
@@ -113,7 +113,7 @@ def toggle_rule(rule_id):
         new_enabled = not rule.get("enabled", True)
 
         db.automation_rules.update_one(
-            {"_id": oid}, {"$set": {"enabled": new_enabled, "updated_at": datetime.utcnow()}}
+            {"_id": oid}, {"$set": {"enabled": new_enabled, "updated_at": datetime.now(UTC).replace(tzinfo=None)}}
         )
 
         return jsonify({"message": f"Kural {'açıldı' if new_enabled else 'kapatıldı'}", "enabled": new_enabled}), 200

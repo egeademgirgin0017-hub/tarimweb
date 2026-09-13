@@ -30,7 +30,7 @@ class ExcelExportService:
             "record_count": 0,
             "file_size": 0,
             "download_url": None,
-            "created_at": datetime.utcnow().isoformat(),
+            "created_at": datetime.now(UTC).replace(tzinfo=None).isoformat(),
             "completed_at": None,
         }
         self.exports[export_id] = export
@@ -52,7 +52,7 @@ class ExcelExportService:
         export["file_size"] = 50000
         export["download_url"] = f"/api/excel-export/download/{export_id}"
         export["status"] = "completed"
-        export["completed_at"] = datetime.utcnow().isoformat()
+        export["completed_at"] = datetime.now(UTC).replace(tzinfo=None).isoformat()
 
         return export
 

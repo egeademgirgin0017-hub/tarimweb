@@ -2,8 +2,8 @@
   "models": [
     {
       "model": "irrigation_model",
-      "version": "2026.09.12.234109",
-      "trained_at": "2026-09-12T23:41:09+00:00Z",
+      "version": "2026.09.13.163418",
+      "trained_at": "2026-09-13T16:34:18+00:00Z",
       "metrics": {
         "accuracy": 1.0
       },
@@ -17,8 +17,8 @@
     },
     {
       "model": "duration_model",
-      "version": "2026.09.12.234109",
-      "trained_at": "2026-09-12T23:41:09+00:00Z",
+      "version": "2026.09.13.163418",
+      "trained_at": "2026-09-13T16:34:18+00:00Z",
       "metrics": {
         "rmse": 1.571
       },
@@ -31,5 +31,5 @@
       ]
     }
   ],
-  "updated_at": "2026-09-12T23:41:09+00:00Z"
+  "updated_at": "2026-09-13T16:34:18+00:00Z"
 }

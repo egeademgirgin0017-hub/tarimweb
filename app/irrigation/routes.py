@@ -225,10 +225,10 @@ def create_rule():
         return jsonify({"error": "soil_below 0-100 arasi sayisal olmalidir"}), 400
 
     try:
-        void = ObjectId(valve_id)
+        oid = ObjectId(valve_id)
     except (InvalidId, TypeError):
         return jsonify({"error": "Vana bulunamadi"}), 404
-    valve = db.irrigation.find_one({"_id": void, "user_id": request.user_id})
+    valve = db.irrigation.find_one({"_id": oid, "user_id": request.user_id})
     if not valve:
         return jsonify({"error": "Vana bulunamadi"}), 404
 
