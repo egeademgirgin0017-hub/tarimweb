@@ -11,7 +11,10 @@ class Config:
     MONGO_DB_NAME = os.getenv("MONGO_DB_NAME", "tarim_web")
 
     # Security
-    SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret-change-me")
+    SECRET_KEY = os.getenv(
+        "SECRET_KEY",
+        "tarim-platform-secret-key-256-bit-prod-CHANGE-ME-IN-PRODUCTION-32bytes",
+    )
 
     # Test modu: create_app cagrilmadan once TESTING env ile aktif edilir
     # (rate limiter kisilmalari ve e-posta akislari icin).

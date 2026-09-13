@@ -11,8 +11,9 @@ monitoring_bp = Blueprint("monitoring", __name__, url_prefix="/api/monitoring")
 @monitoring_bp.route("/health", methods=["GET"])
 @limiter.exempt
 def health_check():
-    """Public health check endpoint."""
-    return jsonify({"status": "ok"})
+    """Public health check endpoint with system stats."""
+    health = HealthChecker.full_health_check()
+    return jsonify(health)
 
 
 @monitoring_bp.route("/health/detailed", methods=["GET"])
