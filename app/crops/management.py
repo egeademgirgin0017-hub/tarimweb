@@ -56,7 +56,9 @@ def add_crop():
             "name": data.get("name"),
             "variety": data.get("variety"),
             "planting_date": (
-                datetime.fromisoformat(data["planting_date"]) if data.get("planting_date") else datetime.now(UTC).replace(tzinfo=None)
+                datetime.fromisoformat(data["planting_date"])
+                if data.get("planting_date")
+                else datetime.now(UTC).replace(tzinfo=None)
             ),
             "harvest_date": datetime.fromisoformat(data["harvest_date"]) if data.get("harvest_date") else None,
             "area_hectares": data.get("area_hectares", 0),

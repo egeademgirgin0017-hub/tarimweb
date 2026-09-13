@@ -40,7 +40,9 @@ def migrate_add_user_fields(db):
     """Kullanıcı alanlarını ekle."""
     db.users.update_many({"role": {"$exists": False}}, {"$set": {"role": "viewer"}})
     db.users.update_many({"is_active": {"$exists": False}}, {"$set": {"is_active": True}})
-    db.users.update_many({"created_at": {"$exists": False}}, {"$set": {"created_at": datetime.now(UTC).replace(tzinfo=None).isoformat()}})
+    db.users.update_many(
+        {"created_at": {"$exists": False}}, {"$set": {"created_at": datetime.now(UTC).replace(tzinfo=None).isoformat()}}
+    )
 
 
 def migrate_add_device_status(db):

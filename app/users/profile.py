@@ -79,7 +79,8 @@ def update_preferences():
     data = request.get_json()
 
     db.users.update_one(
-        {"_id": ObjectId(request.user_id)}, {"$set": {"preferences": data, "updated_at": datetime.now(UTC).replace(tzinfo=None)}}
+        {"_id": ObjectId(request.user_id)},
+        {"$set": {"preferences": data, "updated_at": datetime.now(UTC).replace(tzinfo=None)}},
     )
 
     return jsonify({"message": "Tercihler güncellendi"}), 200

@@ -183,7 +183,11 @@ def generate_farm_pdf(farm_id):
         c.drawString(2 * cm, height - 3 * cm, "TOPRAK - Ciftlik Raporu")
         c.setFont("Helvetica", 11)
         c.drawString(2 * cm, height - 4.2 * cm, f"Ciftlik: {farm.get('name', 'Bilinmeyen')}")
-        c.drawString(2 * cm, height - 4.9 * cm, f"Olusturulma: {datetime.now(UTC).replace(tzinfo=None).strftime('%Y-%m-%d %H:%M')} UTC")
+        c.drawString(
+            2 * cm,
+            height - 4.9 * cm,
+            f"Olusturulma: {datetime.now(UTC).replace(tzinfo=None).strftime('%Y-%m-%d %H:%M')} UTC",
+        )
 
         y = height - 6.2 * cm
         c.setFont("Helvetica-Bold", 12)
@@ -278,7 +282,11 @@ def compare_farms_pdf():
         c.drawString(2 * cm, height - 3 * cm, "TOPRAK - Ciftlik Karsilastirma Raporu")
         c.setFont("Helvetica", 11)
         c.drawString(2 * cm, height - 4.2 * cm, f"Ciftlik sayisi: {len(farm_ids)} | Donem: Son 30 Gun")
-        c.drawString(2 * cm, height - 4.9 * cm, f"Olusturulma: {datetime.now(UTC).replace(tzinfo=None).strftime('%Y-%m-%d %H:%M')} UTC")
+        c.drawString(
+            2 * cm,
+            height - 4.9 * cm,
+            f"Olusturulma: {datetime.now(UTC).replace(tzinfo=None).strftime('%Y-%m-%d %H:%M')} UTC",
+        )
 
         c.setFont("Helvetica-Bold", 12)
         c.drawString(2 * cm, height - 6.4 * cm, "Sulama Olayi Sayisi")

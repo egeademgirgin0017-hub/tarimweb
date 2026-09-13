@@ -83,7 +83,8 @@ def get_forecast():
             forecast.append(
                 {
                     "date": (
-                        datetime.now(UTC).replace(tzinfo=None).replace(hour=12, minute=0) + __import__("datetime").timedelta(days=i)
+                        datetime.now(UTC).replace(tzinfo=None).replace(hour=12, minute=0)
+                        + __import__("datetime").timedelta(days=i)
                     ).isoformat(),
                     "temperature": 25 + i,
                     "humidity": 60 - i * 2,

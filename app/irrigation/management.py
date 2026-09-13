@@ -52,7 +52,11 @@ def create_schedule():
         schedule = {
             "user_id": request.user_id,
             "field_id": data.get("field_id"),
-            "start_time": datetime.fromisoformat(data["start_time"]) if data.get("start_time") else datetime.now(UTC).replace(tzinfo=None),
+            "start_time": (
+                datetime.fromisoformat(data["start_time"])
+                if data.get("start_time")
+                else datetime.now(UTC).replace(tzinfo=None)
+            ),
             "duration_minutes": data.get("duration_minutes", 30),
             "zones": data.get("zones", []),
             "status": "scheduled",
@@ -75,7 +79,8 @@ def start_irrigation(schedule_id):
         oid = ObjectId(schedule_id)
 
         result = db.irrigation_schedules.update_one(
-            {"_id": oid, "user_id": request.user_id}, {"$set": {"status": "running", "started_at": datetime.now(UTC).replace(tzinfo=None)}}
+            {"_id": oid, "user_id": request.user_id},
+            {"$set": {"status": "running", "started_at": datetime.now(UTC).replace(tzinfo=None)}},
         )
 
         if result.matched_count == 0:
