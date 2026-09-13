@@ -4,7 +4,7 @@ ML Tahmin Servisi
 Makine öğrenmesi tahminleri.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 
 from flask import Blueprint, jsonify, request
 

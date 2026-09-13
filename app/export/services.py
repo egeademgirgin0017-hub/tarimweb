@@ -3,7 +3,7 @@ Export Servisi
 ==============
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, Dict, List, Optional
 
 

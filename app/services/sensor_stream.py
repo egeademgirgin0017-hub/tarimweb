@@ -4,6 +4,7 @@ Gerçek Zamanlı Sensör Veri Akışı
 WebSocket ile canlı sensör verisi gönderimi.
 """
 
+from datetime import UTC, datetime
 from flask import Blueprint, jsonify, request
 from flask_socketio import emit, join_room, leave_room
 

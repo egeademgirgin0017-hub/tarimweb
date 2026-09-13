@@ -9,7 +9,7 @@ Bu modül push bildirimlerini yöner:
 - Bildirim geçmişi
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 import json
 import os
 from typing import Any, Dict, List, Optional

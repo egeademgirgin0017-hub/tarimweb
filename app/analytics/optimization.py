@@ -4,7 +4,7 @@ Sulama Optimizasyon Servisi
 AI tabanlı sulama optimizasyonu.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from flask import Blueprint, jsonify, request
 

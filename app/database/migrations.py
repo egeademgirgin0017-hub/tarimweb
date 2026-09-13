@@ -3,7 +3,7 @@ Veritabanı Migrasyonları
 ========================
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 import logging
 
 logger = logging.getLogger(__name__)

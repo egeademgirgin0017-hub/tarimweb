@@ -9,7 +9,7 @@ Gerçek zamanlı:
 """
 
 from collections import defaultdict
-from datetime import datetime
+from datetime import UTC, datetime
 import logging
 from threading import Lock
 from typing import Any, Dict, List, Optional, Set

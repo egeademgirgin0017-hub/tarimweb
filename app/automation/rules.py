@@ -4,7 +4,7 @@ Otomasyon Kuralları Servisi
 Otomasyon kuralı oluşturma ve yönetimi.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 
 from bson import ObjectId
 from bson.errors import InvalidId

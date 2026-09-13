@@ -2,7 +2,7 @@
 IoT Device Manager - Registration, status tracking, and command dispatch.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 import logging
 from typing import Optional
 
