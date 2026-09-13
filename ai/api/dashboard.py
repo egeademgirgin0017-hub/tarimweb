@@ -110,7 +110,13 @@ def history():
     if not device_id:
         return jsonify({"error": "device_id gerekli"}), 400
     predictions = collector.get_predictions(device_id, limit=limit)
-    return jsonify({"device_id": device_id, "count": len(predictions), "predictions": [_serialize_prediction(p) for p in predictions]})
+    return jsonify(
+        {
+            "device_id": device_id,
+            "count": len(predictions),
+            "predictions": [_serialize_prediction(p) for p in predictions],
+        }
+    )
 
 
 @dashboard_bp.route("/models", methods=["GET"])

@@ -214,7 +214,12 @@ def _register_training(model_name: str, metrics: dict) -> None:
 
     version = datetime.now(UTC).strftime("%Y.%m.%d.%H%M%S")
     try:
-        save_model_registry(model_name, version, metrics, extra={"features": ["soil_moisture", "temperature", "humidity", "light", "wind_speed"]})
+        save_model_registry(
+            model_name,
+            version,
+            metrics,
+            extra={"features": ["soil_moisture", "temperature", "humidity", "light", "wind_speed"]},
+        )
     except Exception:
         pass  # registry yazilamazsa egitim durmaz
 

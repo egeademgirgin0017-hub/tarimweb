@@ -79,6 +79,7 @@ class TestVersionDecorator:
         @APIVersion.versioned
         def view():
             from flask import request
+
             return {"version": request.api_version}
 
         with app.test_client() as client:
@@ -93,6 +94,7 @@ class TestVersionDecorator:
         @APIVersion.versioned
         def view():
             from flask import request
+
             return {
                 "version": request.api_version,
                 "metadata": hasattr(request, "include_metadata"),
@@ -114,6 +116,7 @@ class TestVersionDecorator:
         @APIVersion.versioned
         def view():
             from flask import request
+
             return {
                 "version": request.api_version,
                 "has_metadata": hasattr(request, "include_metadata"),
@@ -162,6 +165,7 @@ class TestVersionResponse:
         app = Flask(__name__)
         with app.test_request_context("/", headers={"X-API-Version": "v2"}):
             from flask import request
+
             request.query_stats = {"rows": 42}
             result = version_response({"a": 1})
             assert result["meta"]["query_stats"] == {"rows": 42}
