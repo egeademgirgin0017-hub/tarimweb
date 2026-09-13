@@ -43,7 +43,7 @@ def get_device_history(device_id):
         limit = min(int(request.args.get("limit", 100)), 1000)
         hours = int(request.args.get("hours", 24))
 
-        from datetime import datetime, timedelta
+                from datetime import timedelta
 
         since = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=hours)
 
