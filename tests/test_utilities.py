@@ -6,7 +6,7 @@ from bson import ObjectId
 from bson.errors import InvalidId
 import pytest
 
-from app.utilities import to_json_safe, parse_object_id, clean_str
+from app.utilities import clean_str, parse_object_id, to_json_safe
 
 
 class TestToJsonSafe:

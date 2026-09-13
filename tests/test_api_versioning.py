@@ -2,8 +2,8 @@
 
 from unittest.mock import MagicMock, patch
 
-import pytest
 from flask import Flask
+import pytest
 
 from app.api.versioning import APIVersion, version_response
 
