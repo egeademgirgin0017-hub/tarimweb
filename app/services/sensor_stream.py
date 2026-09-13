@@ -68,17 +68,36 @@ def get_device_history(device_id):
 def init_socketio_handlers(socketio):
     """SocketIO event handler'larını kaydet."""
 
+    @socketio.on("connect")
+    def handle_connect():
+        """WebSocket bağlantısı kuruldu."""
+        emit("connected", {"status": "ok"})
+
+    @socketio.on("disconnect")
+    def handle_disconnect():
+        """WebSocket bağlantısı kesildi."""
+        pass
+
     @socketio.on("subscribe_sensor")
     def handle_subscribe(data):
         """Sensör verilerine abone ol."""
+        if not isinstance(data, dict):
+            emit("error", {"message": "Invalid data format"})
+            return
+
         device_id = data.get("device_id")
         if device_id:
             join_room(device_id)
             emit("subscribed", {"device_id": device_id, "status": "ok"})
+        else:
+            emit("error", {"message": "device_id required"})
 
     @socketio.on("unsubscribe_sensor")
     def handle_unsubscribe(data):
         """Sensör verilerinden ayrıl."""
+        if not isinstance(data, dict):
+            return
+
         device_id = data.get("device_id")
         if device_id:
             leave_room(device_id)
@@ -87,21 +106,32 @@ def init_socketio_handlers(socketio):
     @socketio.on("sensor_data")
     def handle_sensor_data(data):
         """Sensör verisini kaydet ve yayınla."""
+        # Event validation
+        if not isinstance(data, dict):
+            emit("error", {"message": "Invalid data format"})
+            return
+
         device_id = data.get("device_id")
         if not device_id:
+            emit("error", {"message": "device_id required"})
+            return
+
+        # Veri tiplerini doğrula
+        try:
+            reading = {
+                "device_id": str(device_id),
+                "timestamp": datetime.now(UTC).replace(tzinfo=None),
+                "soil_moisture": float(data.get("soil_moisture", 0)),
+                "temperature": float(data.get("temperature", 0)),
+                "humidity": float(data.get("humidity", 0)),
+                "light": float(data.get("light", 0)),
+                "battery": float(data.get("battery", 0)) if data.get("battery") is not None else None,
+            }
+        except (ValueError, TypeError) as e:
+            emit("error", {"message": f"Invalid sensor data: {str(e)}"})
             return
 
         # Veritabanına kaydet
-        reading = {
-            "device_id": device_id,
-            "timestamp": __import__("datetime").datetime.now(UTC).replace(tzinfo=None),
-            "soil_moisture": data.get("soil_moisture"),
-            "temperature": data.get("temperature"),
-            "humidity": data.get("humidity"),
-            "light": data.get("light"),
-            "battery": data.get("battery"),
-        }
-
         try:
             db.sensor_readings.insert_one(reading)
         except Exception:
