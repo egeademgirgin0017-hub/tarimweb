@@ -10,6 +10,7 @@ from app import limiter
 from app.authentication import two_factor
 from app.core.auth import token_required
 from app.database import db
+from app.services.audit import AuditLogger, log_login, log_logout
 from app.services.notifications import send_email_notification
 
 auth_bp = Blueprint("authentication", __name__, url_prefix="/api/authentication")
@@ -105,6 +106,10 @@ def login():
     user = db.users.find_one({"email": email})
 
     if not user or not check_password_hash(user["password_hash"], password):
+        AuditLogger.log(
+            action="user_login_failed",
+            details={"email": email, "ip": request.remote_addr, "reason": "invalid_credentials"},
+        )
         return jsonify({"error": "Geçersiz email veya şifre"}), 401
 
     # --- İki adımlı doğrulama (2FA) ---
@@ -173,6 +178,8 @@ def login():
         max_age=int(timedelta(days=refresh_days).total_seconds()),
         path="/api/authentication",
     )
+    # Audit: başarılı giriş kaydı
+    log_login(str(user["_id"]))
     return resp
 
 
@@ -234,8 +241,19 @@ def refresh():
 @auth_bp.route("/logout", methods=["POST"])
 def logout():
     token = request.cookies.get("refresh_token") or (request.get_json(silent=True) or {}).get("refresh_token")
+    user_id = None
     if token:
+        # Çıkış kaydı için kullanıcıyı belirle (token süresi dolsa bile jti iptali çalışır)
+        try:
+            payload = jwt.decode(
+                token, current_app.config["SECRET_KEY"], algorithms=["HS256"], options={"verify_exp": False}
+            )
+            user_id = payload.get("user_id")
+        except jwt.InvalidTokenError:
+            user_id = None
         _revoke_refresh_token(token)
+    if user_id:
+        log_logout(user_id)
     resp = make_response(jsonify({"message": "Çıkış yapıldı"}))
     resp.delete_cookie(current_app.config.get("JWT_COOKIE_NAME", "token"))
     resp.delete_cookie("refresh_token")
