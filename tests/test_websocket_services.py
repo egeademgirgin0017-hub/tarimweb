@@ -1,5 +1,4 @@
 """WebSocket service broadcast tests."""
-from unittest.mock import patch
 
 
 # ============================================================================
