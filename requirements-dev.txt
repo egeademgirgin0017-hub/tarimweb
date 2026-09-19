@@ -16,7 +16,7 @@ mongomock==4.3.0
 # Code Quality
 flake8==7.1.1
 black==26.5.1
-isort==5.13.2
+isort==9.0.1
 mypy==1.14.1
 pylint==3.3.3
 
