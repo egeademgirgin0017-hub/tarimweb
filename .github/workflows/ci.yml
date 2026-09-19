@@ -42,7 +42,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install pytest pytest-cov pytest-asyncio pytest-timeout pytest-rerunfailures mongomock
+          pip install -r requirements-dev.txt
       
       - name: Verify minified CSS is up to date
         run: |

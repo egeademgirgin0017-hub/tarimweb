@@ -8,7 +8,7 @@ Durumlar:
 
 Kullanım:
     weather_breaker = CircuitBreaker(name="weather", failure_threshold=3, recovery_timeout=30)
-    
+
     @weather_breaker.call
     def get_weather(lat, lon):
         return requests.get(...).json()
