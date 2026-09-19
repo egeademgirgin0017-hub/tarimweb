@@ -1,12 +1,6 @@
-"""
-API endpoint tests.
-Coverage: error handling, rate limiting, request validation, response formats.
-"""
-
-import pytest
+"""API endpoint tests."""
 import json
-from datetime import datetime, timedelta
-from tests.conftest import create_test_user, create_test_farm, create_test_device
+from tests.conftest import create_test_user, create_test_farm
 
 
 class TestAPIErrorHandling:

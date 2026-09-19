@@ -2,8 +2,6 @@
 User Tier Rate Limiting - Farklı kullanıcı seviyeleri için farklı limitler
 """
 
-from functools import wraps
-
 from bson import ObjectId
 
 from app import limiter

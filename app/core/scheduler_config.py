@@ -4,9 +4,8 @@ APScheduler entegrasyonu: Arka planda düzenli backup ve maintenance işleri.
 Flask uygulamasından startup'da çağrılır: app/core/scheduler.py
 """
 
-import os
 import logging
-from datetime import datetime, time
+from apscheduler.triggers.cron import CronTrigger
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 from scripts.backup_manager import BackupManager

@@ -1,11 +1,5 @@
-"""
-Authentication and JWT token tests.
-Coverage: login, logout, token validation, 2FA, password reset.
-"""
-
-import pytest
+"""Authentication and JWT token tests."""
 import json
-from datetime import datetime, timedelta
 from tests.conftest import UserFactory, create_test_user
 
 

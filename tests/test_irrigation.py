@@ -1,14 +1,7 @@
-"""
-Irrigation scheduling tests.
-Coverage: schedule creation, execution, timing, watering logic.
-"""
-
-import pytest
+"""Irrigation scheduling tests."""
 import json
-from datetime import datetime, timedelta
 from bson import ObjectId
 from tests.conftest import (
-    UserFactory, FarmFactory, DeviceFactory,
     create_test_user, create_test_farm, create_test_device
 )
 

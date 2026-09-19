@@ -1,14 +1,7 @@
-"""
-Device management tests.
-Coverage: CRUD operations, health checks, status updates, device communication.
-"""
-
-import pytest
+"""Device management tests."""
 import json
-from datetime import datetime, timedelta
 from bson import ObjectId
 from tests.conftest import (
-    UserFactory, FarmFactory, DeviceFactory, SensorDataFactory,
     create_test_user, create_test_farm, create_test_device
 )
 
