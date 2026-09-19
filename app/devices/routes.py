@@ -5,7 +5,7 @@ from bson import ObjectId
 from bson.errors import InvalidId
 from flask import Blueprint, jsonify, request
 
-from app.core.security import user_auth_required
+from app.core.security import hash_device_token, user_auth_required
 from app.database import db
 
 devices_bp = Blueprint("devices", __name__, url_prefix="/api/devices")
@@ -30,7 +30,9 @@ def register_device():
         "farm_id": farm_id,
         "device_name": device_name,
         "location": location,
-        "device_token": device_token,
+        # Güvenlik: token plaintext saklanmaz, yalnızca SHA256 hash'i tutulur.
+        # Plaintext token yalnızca kayıt yanıtında bir kez paylaşılır.
+        "device_token_hash": hash_device_token(device_token),
         "status": "offline",
         "last_seen": None,
         "created_at": datetime.now(UTC).replace(tzinfo=None),

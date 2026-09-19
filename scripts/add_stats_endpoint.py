@@ -1,5 +1,3 @@
-import os
-
 content = """@devices_bp.route("/<device_id>/stats", methods=["GET"])
 @user_auth_required
 def device_stats(device_id):

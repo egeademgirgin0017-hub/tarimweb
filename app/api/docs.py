@@ -3,10 +3,9 @@ API Documentation - OpenAPI 3.0 spec ve Swagger UI.
 Flasgger yerine lightweight alternatif.
 """
 
-from flask import Blueprint, current_app, jsonify, render_template_string
+from flask import Blueprint, jsonify, render_template_string
 
 from app import limiter
-from app.core.auth import token_required
 
 docs_bp = Blueprint("docs", __name__, url_prefix="/api/docs")
 

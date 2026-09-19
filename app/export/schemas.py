@@ -13,7 +13,7 @@ class ExportRequestSchema(Schema):
         required=True,
         validate=validate.OneOf(["sensors", "devices", "farms", "fields", "irrigation", "crops", "reports"]),
     )
-    format = fields.Str(validate=validate.OneOf(["json", "csv", "xlsx", "pdf"]), default="json")
+    format = fields.Str(validate=validate.OneOf(["json", "csv", "xlsx", "pdf"]), dump_default="json")
     date_from = fields.DateTime()
     date_to = fields.DateTime()
     device_ids = fields.List(fields.Str())
@@ -21,7 +21,7 @@ class ExportRequestSchema(Schema):
     field_id = fields.Str()
     include_fields = fields.List(fields.Str())
     filters = fields.Dict()
-    compress = fields.Bool(default=False)
+    compress = fields.Bool(dump_default=False)
 
 
 class ExportResponseSchema(Schema):

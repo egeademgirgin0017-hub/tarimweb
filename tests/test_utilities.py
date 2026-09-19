@@ -3,8 +3,6 @@
 from datetime import datetime
 
 from bson import ObjectId
-from bson.errors import InvalidId
-import pytest
 
 from app.utilities import clean_str, parse_object_id, to_json_safe
 

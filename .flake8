@@ -1,5 +1,10 @@
 [flake8]
 max-line-length = 120
 extend-ignore = E203, E501, W503
-exclude = .git,__pycache__,venv,.venv,logs,generated,node_modules,tarim-mobile,build,dist,.pytest_cache,migrations,scripts
-select = E9, F63, F7, F82
+exclude = .git,__pycache__,venv,.venv,logs,generated,node_modules,tarim-mobile,build,dist,.pytest_cache,migrations
+select = E9, F63, F7, F82, F401
+# __init__.py dosyalarindaki importlar bilincli re-export katmanidir (paketi
+# kullanan moduller 'from app.x import Y' seklinde erisir) — muaf tutulur.
+per-file-ignores =
+    __init__.py:F401
+

@@ -1,7 +1,7 @@
 """
 Hava Durumu API Servisi
 ========================
-OpenWeatherMap entegrasyonu.
+OpenWeatherMap entegrasyonu + Circuit Breaker koruması.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -12,8 +12,70 @@ import requests
 from app.core.config import Config
 from app.core.security import user_auth_required
 from app.database import db
+from app.services.circuit_breaker import CircuitBreaker
 
 weather_api_bp = Blueprint("weather_api", __name__, url_prefix="/api/weather")
+
+# Circuit Breaker instance'ları
+_weather_circuit = CircuitBreaker(
+    name="weather_current",
+    failure_threshold=3,
+    recovery_timeout=30.0,
+    expected_exceptions=(requests.RequestException,),
+)
+_forecast_circuit = CircuitBreaker(
+    name="weather_forecast",
+    failure_threshold=3,
+    recovery_timeout=30.0,
+    expected_exceptions=(requests.RequestException,),
+)
+
+
+class WeatherAPIError(Exception):
+    """OpenWeatherMap servisinin hata döndürmesi durumu (4xx/5xx)."""
+
+    def __init__(self, message: str, status_code: int = 400):
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
+
+
+def _check_response(response, label: str) -> None:
+    """HTTP durum kodunu doğrula; hata varsa WeatherAPIError fırlat.
+
+    4xx → 400 (istemci kaynaklı hata: geçersiz/eksik şehir vb.)
+    5xx → 502 (upstream servis geçici olarak kullanılamıyor)
+    """
+    status = getattr(response, "status_code", 200)
+    if status < 400:
+        return
+
+    detail = ""
+    try:
+        payload = response.json()
+        if isinstance(payload, dict):
+            detail = payload.get("message", "") or ""
+    except Exception:  # pragma: no cover - JSON olmayan hata gövdesi
+        detail = ""
+
+    suffix = f": {detail}" if detail else ""
+    if status >= 500:
+        raise WeatherAPIError(f"{label} servisi gecici olarak kullanilamiyor ({status}){suffix}", status_code=502)
+    raise WeatherAPIError(f"{label} istegi basarisiz ({status}){suffix}", status_code=400)
+
+
+def _fetch_weather(url, params, timeout=5):
+    """OpenWeatherMap API'ine request gönder (circuit breaker ile)."""
+    response = _weather_circuit.call(requests.get, url, params=params, timeout=timeout)
+    _check_response(response, "Hava durumu")
+    return response.json()
+
+
+def _fetch_forecast(url, params, timeout=5):
+    """OpenWeatherMap forecast API'ine request gönder (circuit breaker ile)."""
+    response = _forecast_circuit.call(requests.get, url, params=params, timeout=timeout)
+    _check_response(response, "Tahmin")
+    return response.json()
 
 
 @weather_api_bp.route("/current", methods=["GET"])
@@ -47,11 +109,7 @@ def get_current_weather():
             "lang": "tr",
         }
 
-        response = requests.get(url, params=params, timeout=5)
-        data = response.json()
-
-        if response.status_code != 200:
-            return jsonify({"error": "Hava durumu alınamadı"}), 400
+        data = _fetch_weather(url, params)
 
         return (
             jsonify(
@@ -66,6 +124,8 @@ def get_current_weather():
             ),
             200,
         )
+    except WeatherAPIError as e:
+        return jsonify({"error": e.message}), e.status_code
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -101,11 +161,7 @@ def get_forecast():
             "lang": "tr",
         }
 
-        response = requests.get(url, params=params, timeout=5)
-        data = response.json()
-
-        if response.status_code != 200:
-            return jsonify({"error": "Tahmin alınamadı"}), 400
+        data = _fetch_forecast(url, params)
 
         forecast = []
         for item in data["list"][:5]:
@@ -119,6 +175,8 @@ def get_forecast():
             )
 
         return jsonify({"city": data["city"]["name"], "forecast": forecast}), 200
+    except WeatherAPIError as e:
+        return jsonify({"error": e.message}), e.status_code
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 

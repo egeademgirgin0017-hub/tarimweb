@@ -33,6 +33,7 @@ def register_blueprints(app: Flask) -> None:
     from app.irrigation.routes import irrigation_bp
     from app.map import map_bp
     from app.map.service import map_service_bp
+    from app.ml.predictions import ml_predictions_bp
     from app.ml.routes import ml_bp
     from app.monitoring.routes import monitoring_bp
     from app.notifications import notifications_bp
@@ -69,6 +70,7 @@ def register_blueprints(app: Flask) -> None:
     app.register_blueprint(export_bp)
     app.register_blueprint(excel_export_bp)
     app.register_blueprint(ml_bp)
+    app.register_blueprint(ml_predictions_bp)
     app.register_blueprint(map_bp)
     app.register_blueprint(map_service_bp)
     app.register_blueprint(push_bp)

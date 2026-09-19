@@ -62,6 +62,7 @@ def consume_recovery_code(user_id: str, code: str) -> bool:
         return False
     hashed = _hash_recovery(code)
     # JWT payload'lardaki user_id string gelir; DB'de ObjectId aranır.
+    query_id: object
     try:
         query_id = ObjectId(user_id)
     except (InvalidId, TypeError):

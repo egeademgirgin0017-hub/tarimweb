@@ -1,5 +1,3 @@
-import os
-
 content = '''
 
 @users_bp.route("/search", methods=["GET"])

@@ -3,9 +3,8 @@
 from datetime import UTC, datetime, timedelta
 
 import jwt
-import pytest
 
-from app.core.security import decode_token, verify_device_token
+from app.core.security import decode_token
 
 
 class TestDecodeToken:

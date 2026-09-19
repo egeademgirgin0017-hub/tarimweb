@@ -22,6 +22,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
 COPY frontend ./frontend
 COPY mobile ./mobile
+# ai/ ZORUNLU: app/routes.py ai.api.dashboard blueprint'ini import eder.
+# Eksikse import try/except içinde sessizce başarısız olur ve AI endpoint'leri
+# kayıt edilmez (404). Bkz. docker/Dockerfile.prod ile parite.
+COPY ai ./ai
 COPY run_server.py .
 COPY wsgi.py .
 COPY docker/gunicorn.conf.py .

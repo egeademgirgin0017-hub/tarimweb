@@ -5,7 +5,6 @@ Tüm modüller için entegrasyon ve birim testleri.
 """
 
 import json
-from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -100,14 +99,16 @@ class TestAuthentication:
             assert payload is not None
             assert payload["user_id"] == "test123"
 
-    def test_password_hashing(self):
-        """Şifre hashleme çalışıyor mu?"""
-        from app.core.security import hash_password, verify_password
+    def test_device_token_hashing(self):
+        """Device token SHA256 hashleme (app.core.security) çalışıyor mu?"""
+        from app.core.security import hash_device_token
 
-        password = "test_password_123"
-        hashed = hash_password(password)
-        assert hashed is not None
-        assert verify_password(password, hashed)
+        token = "test_password_123"
+        digest = hash_device_token(token)
+        assert digest is not None
+        assert digest != token  # plaintext saklanmaz
+        assert len(digest) == 64  # sha256 hexdigest uzunluğu
+        assert digest == hash_device_token(token)  # deterministik
 
     def test_2fa_generation(self):
         """2FA secret oluşturma çalışıyor mu?"""

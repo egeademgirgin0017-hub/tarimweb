@@ -4,7 +4,6 @@ Harita Servisi
 Konum ve harita işlemleri.
 """
 
-from bson import ObjectId
 from flask import Blueprint, jsonify, request
 
 from app.core.security import user_auth_required

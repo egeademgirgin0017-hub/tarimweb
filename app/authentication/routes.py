@@ -11,7 +11,6 @@ from app.authentication import two_factor
 from app.core.auth import token_required
 from app.database import db
 from app.services.audit import AuditLogger, log_login, log_logout
-from app.services.notifications import send_email_notification
 
 auth_bp = Blueprint("authentication", __name__, url_prefix="/api/authentication")
 
@@ -66,7 +65,7 @@ def _is_revoked(jti):
     return db.revoked_tokens.find_one({"jti": jti}) is not None
 
 
-from app.schemas.validation import login_schema, register_schema
+from app.schemas.validation import login_schema
 
 # Rate limit stratejisi (endpoint'e özel)
 AUTH_LIMIT = "5 per minute"
@@ -87,6 +86,35 @@ def login():
     """Kullanıcı girişi."""
     data = request.get_json(silent=True) or {}
 
+    # ── Brute force koruması (account-specific failed attempt tracking) ──
+    from datetime import datetime, timedelta
+
+    # Bu dict süper basit bir in-memory fallback — production'da Redis önerilir
+    _failed_attempts: dict = getattr(current_app, "_failed_login_attempts", {})
+    _lockouts: dict = getattr(current_app, "_locked_accounts", {})
+
+    email = (data.get("email") or "").strip().lower()
+    if email:
+        now = datetime.utcnow()
+        # Kilitli hesap kontrolü
+        if email in _lockouts:
+            lock_info = _lockouts[email]
+            if lock_info["locked_until"] > now:
+                remaining = (lock_info["locked_until"] - now).seconds
+                AuditLogger.log(
+                    action="login_blocked_locked",
+                    details={"email": email, "remaining_seconds": remaining, "ip": request.remote_addr},
+                )
+                return jsonify({"error": "Hesap geçici olarak kilitlenmiştir. Lütfen bekleyin."}), 429
+            else:
+                # Kilit süresi doldu — temizle
+                del _lockouts[email]
+                _failed_attempts.pop(email, None)
+
+        # Failed attempt'ları temizle (30 dakika eski olanlar)
+        cutoff = now - timedelta(minutes=30)
+        _failed_attempts[email] = [t for t in _failed_attempts.get(email, []) if t > cutoff]
+
     # 2FA kodları şema dışıdır — doğrulamadan AYIKLA
     totp_code = (data.pop("totp_code", "") or "").strip()
     recovery_code = (data.pop("recovery_code", "") or "").strip()
@@ -106,6 +134,23 @@ def login():
     user = db.users.find_one({"email": email})
 
     if not user or not check_password_hash(user["password_hash"], password):
+        # Failed attempt'ı kaydet
+        now = datetime.utcnow()
+        _failed_attempts.setdefault(email, []).append(now)
+        # Son 15 dakikadaki failed sayısını say
+        recent = [t for t in _failed_attempts.get(email, []) if t > now - timedelta(minutes=15)]
+        if len(recent) >= 5:
+            # Hesap kilitlen (15 dakika)
+            _lockouts[email] = {"locked_until": now + timedelta(minutes=15)}
+            current_app._failed_login_attempts = _failed_attempts
+            current_app._locked_accounts = _lockouts
+            AuditLogger.log(
+                action="login_account_locked",
+                details={"email": email, "failed_attempts": len(recent), "ip": request.remote_addr},
+            )
+            return jsonify({"error": "Hesap güvenlik nedeniyle kilitlenmiştir. 15 dakika bekleyin."}), 429
+
+        current_app._failed_login_attempts = _failed_attempts
         AuditLogger.log(
             action="user_login_failed",
             details={"email": email, "ip": request.remote_addr, "reason": "invalid_credentials"},
@@ -240,20 +285,54 @@ def refresh():
 
 @auth_bp.route("/logout", methods=["POST"])
 def logout():
-    token = request.cookies.get("refresh_token") or (request.get_json(silent=True) or {}).get("refresh_token")
+    """Çıkış yap — access + refresh token'ları iptal et (blacklist'e ekle)."""
+    # Refresh token (cookie veya body)
+    refresh_token = request.cookies.get("refresh_token") or (request.get_json(silent=True) or {}).get("refresh_token")
+    # Access token (header veya cookie)
+    auth_header = request.headers.get("Authorization", "")
+    access_token = None
+    if auth_header.startswith("Bearer "):
+        access_token = auth_header[7:]
+    if not access_token:
+        access_token = request.cookies.get(current_app.config.get("JWT_COOKIE_NAME", "token"))
+
     user_id = None
-    if token:
-        # Çıkış kaydı için kullanıcıyı belirle (token süresi dolsa bile jti iptali çalışır)
+
+    # Access token'ı blacklist'e ekle (jti ile)
+    if access_token:
         try:
             payload = jwt.decode(
-                token, current_app.config["SECRET_KEY"], algorithms=["HS256"], options={"verify_exp": False}
+                access_token, current_app.config["SECRET_KEY"], algorithms=["HS256"], options={"verify_exp": False}
             )
+            jti = payload.get("jti")
+            if jti:
+                expires_at = datetime.fromtimestamp(payload.get("exp", 0), tz=UTC).replace(tzinfo=None)
+                db.revoked_tokens.update_one(
+                    {"jti": jti},
+                    {"$set": {"jti": jti, "expires_at": expires_at}},
+                    upsert=True,
+                )
             user_id = payload.get("user_id")
         except jwt.InvalidTokenError:
-            user_id = None
-        _revoke_refresh_token(token)
+            pass
+
+    # Refresh token'ı revoke et
+    if refresh_token:
+        _revoke_refresh_token(refresh_token)
+        # Refresh token payload'ından da user_id al (opsiyonel)
+        try:
+            payload = jwt.decode(
+                refresh_token, current_app.config["SECRET_KEY"], algorithms=["HS256"], options={"verify_exp": False}
+            )
+            rid = payload.get("user_id")
+            if rid and not user_id:
+                user_id = rid
+        except jwt.InvalidTokenError:
+            pass
+
     if user_id:
         log_logout(user_id)
+
     resp = make_response(jsonify({"message": "Çıkış yapıldı"}))
     resp.delete_cookie(current_app.config.get("JWT_COOKIE_NAME", "token"))
     resp.delete_cookie("refresh_token")
@@ -264,7 +343,6 @@ def logout():
 @limiter.limit("60 per minute")
 def me():
     """Giriş yapan kullanıcının bilgilerini döndürür."""
-    from flask import g
 
     from app.core.auth import get_current_user
 

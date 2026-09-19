@@ -12,7 +12,7 @@ class AnomalyDetector:
     """Sensör anomali tespit sistemi."""
 
     # Normal aralıklar
-    RANGES = {
+    RANGES: Dict[str, Dict[str, object]] = {
         "soil_moisture": {"min": 0, "max": 100, "unit": "%"},
         "temperature": {"min": -10, "max": 50, "unit": "°C"},
         "humidity": {"min": 0, "max": 100, "unit": "%"},
@@ -44,7 +44,10 @@ class AnomalyDetector:
             # Aralık kontrolü
             if field in self.RANGES:
                 range_info = self.RANGES[field]
-                if value < range_info["min"] or value > range_info["max"]:
+                value = float(value)  # isinstance kontrolü geçildi; mypy için daralt
+                min_v = float(range_info["min"])  # type: ignore[arg-type]
+                max_v = float(range_info["max"])  # type: ignore[arg-type]
+                if value < min_v or value > max_v:
                     anomalies.append(
                         {
                             "field": field,

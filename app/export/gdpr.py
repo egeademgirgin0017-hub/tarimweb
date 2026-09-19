@@ -4,7 +4,6 @@ Veri Dışa Aktarma Servisi
 JSON, CSV, XML formatında veri dışa aktarma.
 """
 
-from datetime import datetime
 import json
 
 from bson import ObjectId

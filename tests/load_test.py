@@ -3,7 +3,6 @@ Load testing script using Locust
 Run with: locust -f tests/load_test.py --host=http://localhost:8000
 """
 
-import json
 import random
 
 from locust import HttpUser, between, task

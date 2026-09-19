@@ -4,7 +4,6 @@ WebSocket Manager - Real-time sensor data streaming, notifications, and live upd
 
 from collections import defaultdict
 from datetime import UTC, datetime
-import json
 import threading
 import time
 

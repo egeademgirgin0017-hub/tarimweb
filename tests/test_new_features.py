@@ -4,27 +4,6 @@ Yeni Özellikler Test Suite
 Son eklenen modüllerin testleri.
 """
 
-import json
-from unittest.mock import MagicMock, patch
-
-import pytest
-
-
-class TestSensorStream:
-    """Sensör veri akışı testleri."""
-
-    def test_sensor_stream_module_exists(self):
-        """Sensör stream modülü mevcut mu?"""
-        from app.services import sensor_stream
-
-        assert sensor_stream is not None
-
-    def test_sensor_stream_blueprint(self):
-        """Sensör stream blueprint'i var mı?"""
-        from app.services.sensor_stream import sensor_stream_bp
-
-        assert sensor_stream_bp is not None
-
 
 class TestIrrigationOptimization:
     """Sulama optimizasyonu testleri."""
@@ -40,38 +19,6 @@ class TestIrrigationOptimization:
         from app.analytics.optimization import optimization_bp
 
         assert optimization_bp is not None
-
-
-class TestCropManagement:
-    """Mahsul yönetimi testleri."""
-
-    def test_crop_management_module_exists(self):
-        """Mahsul yönetim modülü mevcut mu?"""
-        from app.crops import management
-
-        assert management is not None
-
-    def test_crop_management_blueprint(self):
-        """Mahsul yönetim blueprint'i var mı?"""
-        from app.crops.management import crops_management_bp
-
-        assert crops_management_bp is not None
-
-
-class TestDeviceManagement:
-    """Cihaz yönetimi testleri."""
-
-    def test_device_management_module_exists(self):
-        """Cihaz yönetim modülü mevcut mu?"""
-        from app.devices import management
-
-        assert management is not None
-
-    def test_device_management_blueprint(self):
-        """Cihaz yönetim blueprint'i var mı?"""
-        from app.devices.management import devices_management_bp
-
-        assert devices_management_bp is not None
 
 
 class TestWeatherAPI:
@@ -111,15 +58,9 @@ class TestReportGeneration:
 
     def test_report_module_exists(self):
         """Rapor modülü mevcut mu?"""
-        from app.reports import generator
+        from app.reports import routes
 
-        assert generator is not None
-
-    def test_report_blueprint(self):
-        """Rapor blueprint'i var mı?"""
-        from app.reports.generator import reports_service_bp
-
-        assert reports_service_bp is not None
+        assert routes.reports_bp is not None
 
 
 class TestEmailTemplates:
@@ -127,15 +68,9 @@ class TestEmailTemplates:
 
     def test_email_module_exists(self):
         """E-posta şablonu modülü mevcut mu?"""
-        from app.email_templates import sender
+        from app.email_templates import send_welcome_email
 
-        assert sender is not None
-
-    def test_email_blueprint(self):
-        """E-posta blueprint'i var mı?"""
-        from app.email_templates.sender import email_templates_bp
-
-        assert email_templates_bp is not None
+        assert send_welcome_email is not None
 
 
 class TestGDPRExport:
@@ -218,22 +153,6 @@ class TestUserProfile:
         assert users_service_bp is not None
 
 
-class TestIrrigationManagement:
-    """Sulama yönetimi testleri."""
-
-    def test_irrigation_module_exists(self):
-        """Sulama modülü mevcut mu?"""
-        from app.irrigation import management
-
-        assert management is not None
-
-    def test_irrigation_blueprint(self):
-        """Sulama blueprint'i var mı?"""
-        from app.irrigation.management import irrigation_management_bp
-
-        assert irrigation_management_bp is not None
-
-
 class TestSensorData:
     """Sensör veri testleri."""
 
@@ -270,24 +189,14 @@ class TestImageUpload:
         assert images_bp is not None
 
 
-class TestIoTManagement:
-    """IoT yönetim testleri."""
-
-    def test_iot_management_module_exists(self):
-        """IoT yönetim modülü mevcut mu?"""
-        from app.iot import devices
-
-        assert devices is not None
-
-    def test_iot_management_blueprint(self):
-        """IoT yönetim blueprint'i var mı?"""
-        from app.iot.devices import iot_management_bp
-
-        assert iot_management_bp is not None
-
-
 class TestMLPredictions:
-    """ML tahmin testleri."""
+    """ML tahmin endpoint'leri (``app.ml.predictions``)."""
+
+    def _auth(self, client):
+        from tests.conftest import auth_headers, login_and_token, register_user
+
+        register_user(client, email="ml-pred@ciftci.com")
+        return auth_headers(login_and_token(client, email="ml-pred@ciftci.com"))
 
     def test_ml_predictions_module_exists(self):
         """ML tahmin modülü mevcut mu?"""
@@ -300,6 +209,60 @@ class TestMLPredictions:
         from app.ml.predictions import ml_predictions_bp
 
         assert ml_predictions_bp is not None
+
+    def test_irrigation_prediction_needed(self, client):
+        headers = self._auth(client)
+        resp = client.post(
+            "/api/ml/irrigation",
+            json={"soil_moisture": 20, "temperature": 35, "humidity": 40},
+            headers=headers,
+        )
+        assert resp.status_code == 200
+        body = resp.get_json()
+        assert body["needs_irrigation"] is True
+        assert body["recommended_duration_minutes"] > 0
+
+    def test_irrigation_prediction_not_needed(self, client):
+        headers = self._auth(client)
+        resp = client.post(
+            "/api/ml/irrigation",
+            json={"soil_moisture": 80, "temperature": 20, "humidity": 60},
+            headers=headers,
+        )
+        assert resp.status_code == 200
+        assert resp.get_json()["needs_irrigation"] is False
+
+    def test_irrigation_prediction_requires_auth(self, client):
+        resp = client.post("/api/ml/irrigation", json={"soil_moisture": 20})
+        assert resp.status_code == 401
+
+    def test_crop_yield_prediction(self, client):
+        headers = self._auth(client)
+        resp = client.post(
+            "/api/ml/crop-yield",
+            json={"crop_type": "corn", "area_hectares": 2},
+            headers=headers,
+        )
+        assert resp.status_code == 200
+        body = resp.get_json()
+        assert body["estimated_yield_tons"] == 12
+        assert body["unit"] == "tons"
+
+    def test_crop_yield_prediction_defaults(self, client):
+        headers = self._auth(client)
+        resp = client.post("/api/ml/crop-yield", json={}, headers=headers)
+        assert resp.status_code == 200
+        assert resp.get_json()["crop_type"] == "wheat"
+
+    def test_prediction_history(self, client):
+        headers = self._auth(client)
+        client.post("/api/ml/irrigation", json={"soil_moisture": 20}, headers=headers)
+
+        resp = client.get("/api/ml/history", headers=headers)
+        assert resp.status_code == 200
+        body = resp.get_json()
+        assert body["count"] >= 1
+        assert body["predictions"][0]["type"] == "irrigation"
 
 
 class TestUtilitiesHelpers:

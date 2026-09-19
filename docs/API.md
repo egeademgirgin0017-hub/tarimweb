@@ -1,14 +1,14 @@
 # API Dokümantasyonu
 
-## Kimlik Doğrulama
+## Kimlik Doğrulama (app/authentication)
 
 | Endpoint | Method | Açıklama |
 |----------|--------|----------|
-| `/auth/login` | POST | Giriş yap |
-| `/auth/register` | POST | Kayıt ol |
-| `/auth/logout` | POST | Çıkış yap |
-| `/auth/2fa/enable` | POST | 2FA etkinleştir |
-| `/auth/2fa/verify` | POST | 2FA doğrula |
+| `/api/authentication/login` | POST | Giriş yap |
+| `/api/users/register` | POST | Kayıt ol |
+| `/api/authentication/refresh` | POST | Access token yenile |
+| `/api/authentication/2fa/setup` | POST | 2FA kurulumu |
+| `/api/authentication/2fa/verify` | POST | 2FA doğrula |
 
 ## Cihazlar
 

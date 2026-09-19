@@ -1,8 +1,6 @@
 """WebSocket bağlılık ve yayın testleri."""
 
-from unittest.mock import MagicMock, patch
-
-import pytest
+from unittest.mock import patch
 
 from app.services.websocket import (
     broadcast_notification,

@@ -4,8 +4,6 @@ Weather API Tests - OpenWeatherMap entegrasyon testleri.
 
 from unittest.mock import MagicMock, patch
 
-import pytest
-
 
 class TestWeatherService:
     """Weather servis fonksiyonlar testleri."""

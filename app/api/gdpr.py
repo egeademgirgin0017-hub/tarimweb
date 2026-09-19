@@ -3,7 +3,6 @@ GDPR Compliance - Veri indirme, hesap silme, gizlilik hakları.
 """
 
 from datetime import UTC, datetime
-import json
 
 from bson import ObjectId
 from flask import Blueprint, jsonify, request

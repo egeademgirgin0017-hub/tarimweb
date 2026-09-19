@@ -16,6 +16,12 @@ class Config:
         "tarim-platform-secret-key-256-bit-prod-CHANGE-ME-IN-PRODUCTION-32bytes",
     )
 
+    # Ortam: development | production
+    # Not: Flask 3.x FLASK_ENV ortam degiskenini app.config'e kopyalamaz; bu
+    # yüzden degeri burada okuyup app.config["FLASK_ENV"] olarak kullanilabilir
+    # hale getiriyoruz (security header + uretim fail-fast kontrolleri buna baglidir).
+    FLASK_ENV = os.getenv("FLASK_ENV", "development")
+
     # Test modu: create_app cagrilmadan once TESTING env ile aktif edilir
     # (rate limiter kisilmalari ve e-posta akislari icin).
     TESTING = os.getenv("TESTING", "false").lower() == "true"
@@ -90,14 +96,6 @@ class Config:
     LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
 
 
-# Zorunlu üretim env degiskenleri dogrulamasi.
-REQUIRED_IN_PRODUCTION = [
-    "SECRET_KEY",
-    "MONGO_URI",
-    "JWT_SECRET_KEY" if os.getenv("JWT_SECRET_KEY") else "SECRET_KEY",
-]
-
-
 def validate_config():
     """Üretim için kritik env degiskenlerini dogrula.
 
@@ -105,6 +103,28 @@ def validate_config():
         list[str]: Eksik/uyari mesajlari (bos liste = sorun yok).
     """
     warnings = []
+
+    # Üretimde zayıf/varsayılan SECRET_KEY sert hatadır (fail-fast).
+    if Config.FLASK_ENV == "production" and Config.SECRET_KEY in (
+        None,
+        "",
+        "dev-secret-change-me",
+        "tarim-platform-secret-key-256-bit-prod-CHANGE-ME-IN-PRODUCTION-32bytes",
+    ):
+        raise RuntimeError(
+            "SECRET_KEY uretim modunda (FLASK_ENV=production) varsayilan olamaz. "
+            'Rastgele deger uretin: python -c "import secrets; print(secrets.token_hex(32))"'
+        )
+
+    # Üretimde CORS_ORIGINS bos birakilamaz: bos deger CORS'u "*" yapar, yani
+    # kimlik bilgisi tasıyan istekler her origin'den kabul edilir (fail-fast).
+    if Config.FLASK_ENV == "production" and not Config.CORS_ORIGINS:
+        raise RuntimeError(
+            "CORS_ORIGINS uretim modunda bos birakilamaz — aksi halde CORS '*' olur ve "
+            "supports_credentials ile her origin'den kimlik tasıyan istek kabul edilir. "
+            "Arayuz ayni origin'den servis ediliyorsa tek bir origin yeterli, "
+            "ornek: CORS_ORIGINS=https://sizin-domaininiz.com"
+        )
 
     if not Config.SESSION_COOKIE_SECURE:
         warnings.append("SESSION_COOKIE_SECURE=false: Uretimde HTTPS zorunludur, " "true olarak ayarlayin.")

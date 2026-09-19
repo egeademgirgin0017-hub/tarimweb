@@ -4,15 +4,16 @@
 
 | Metrik | Değer |
 |--------|-------|
-| Toplam Python Dosyası | 134 (app/) + 35 (tests) = 169 |
-| Modül Sayısı | 35 |
-| Test Dosyası | 35 |
-| Template Sayfası | 24 |
-| CSS Dosyası | 1 (484 satır) |
-| JS Dosyası | 2 (app.js, theme.js) |
+| Toplam Python Dosyası | 132 (app/) + 53 (tests) = 185 |
+| Modül Sayısı | 33 (app/) + 1 (ai/) |
+| Test Dosyası | 54 (`test_*.py`; E2E Playwright/Locust hariç; 10 E2E testi skip) |
+| Template Sayfası | 25 |
+| CSS | 1 kaynak (`style.css`, ~12.182 satır) + üretilen `style.min.css` / `.gz` |
+| JS Dosyası | 4 (app.js, theme.js, ai-widget.js, push-client.js) |
+| Route / Blueprint | 227 route / 37 blueprint |
 | Docker Servisi | 8 (app, mongo, redis, nginx, grafana, prometheus, loki, mosquitto) |
 | CI/CD Pipeline | 2 (ci.yml, ci-cd.yml) |
-| ESP32 Dosyası | 2403 |
+| ESP32 Dosyası | 1552 |
 
 ## 🏗️ Mimari Yapı
 
@@ -57,12 +58,18 @@ app/
 ```
 frontend/
 ├── static/
-│   ├── css/style.css     # Ana stil (484 satır)
+│   ├── css/style.css      # Ana stil — KAYNAK (~12.182 satır)
+│   ├── css/style.min.css  # Üretilen (commit edilir) + style.min.css.gz
 │   └── js/
 │       ├── app.js        # Ana uygulama
 │       └── theme.js      # Karanlık mod yöneticisi
-└── templates/            # 24 HTML şablon
+└── templates/            # 25 HTML şablon
 ```
+
+> **CSS hattı:** Template'ler ve service worker `style.min.css`'i referans eder.
+> Kaynağı değiştirdikten sonra `python scripts/minify_css.py` çalıştırıp üretilen
+> dosyaları commit edin; CI (`scripts/minify_css.py --check`) bayat dosyayı yakalar.
+> nginx `gzip_static on` ile hazır `.gz` dosyasını anlık sıkıştırma maliyeti olmadan sunar.
 
 ### AI/ML
 ```
@@ -127,13 +134,14 @@ ai/
 - [x] automated backups
 
 ### Test
-- [x] 35+ test dosyası
+- [x] 54 test dosyası (`test_*.py`), **943 test** toplanır — 933 geçer, 10 skip (E2E)
 - [x] Unit testler
 - [x] Entegrasyon testleri
-- [x] E2E testler (Playwright)
+- [x] E2E testler (Playwright, canlı sunucu gerektirir)
 - [x] Load testler (Locust)
 - [x] Güvenlik testleri
 - [x] Smoke testler
+- [x] Ölçülen coverage: **%73.5** (`app/` + `ai/` paketleri) — `pytest tests/ --cov=app --cov=ai`
 
 ## 🔧 Geliştirme Ortamı
 
@@ -174,10 +182,14 @@ docker-compose up -d
 
 ## 📈 Performans
 
-- Response time: < 100ms (ortalama)
-- Throughput: 1000+ req/s
-- Uptime: %99.9
-- Test coverage: %85+
+Aşağıdaki değerler gerçek ölçümlere dayanır (uydurma hedef değil):
+
+- Test coverage: %73.5 (`pytest --cov=app --cov=ai`; 8.814 statement, 2.333 missed)
+- Test suite: 943 test (933 geçer + 10 skip; unit + entegrasyon). E2E Playwright testleri canlı sunucu
+  gerektirdiği için varsayılan olarak skip edilir.
+- Response time hedefi: < 200ms (p95) — CI eşiği `ci.yml` içinde yönetilir.
+- Load test: `locust -f tests/load/locustfile.py` (100 kullanıcı / 60s senaryosu).
+- CI coverage eşiği: %70 ratchet (`ci.yml` → `--cov-fail-under=70`; ölçülen %73.5).
 
 ## 🔐 Güvenlik
 

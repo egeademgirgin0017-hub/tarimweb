@@ -3,13 +3,11 @@ Session Management - Multi-device session kontrolü
 """
 
 from datetime import datetime, timedelta
-import secrets
 from typing import List, Optional
 
 from bson import ObjectId
 from flask import request
 
-from app import limiter
 from app.database import db
 
 

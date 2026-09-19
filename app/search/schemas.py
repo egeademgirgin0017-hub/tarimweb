@@ -11,12 +11,13 @@ class SearchQuerySchema(Schema):
 
     q = fields.Str(required=True, validate=validate.Length(min=1, max=200))
     type = fields.Str(
-        validate=validate.OneOf(["all", "devices", "farms", "fields", "sensors", "users", "crops"]), default="all"
+        validate=validate.OneOf(["all", "devices", "farms", "fields", "sensors", "users", "crops"]),
+        dump_default="all",
     )
     farm_id = fields.Str()
-    limit = fields.Int(validate=validate.Range(min=1, max=100), default=20)
-    offset = fields.Int(validate=validate.Range(min=0), default=0)
-    sort_by = fields.Str(validate=validate.OneOf(["relevance", "date", "name"]), default="relevance")
+    limit = fields.Int(validate=validate.Range(min=1, max=100), dump_default=20)
+    offset = fields.Int(validate=validate.Range(min=0), dump_default=0)
+    sort_by = fields.Str(validate=validate.OneOf(["relevance", "date", "name"]), dump_default="relevance")
 
 
 class SearchResultItemSchema(Schema):

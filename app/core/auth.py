@@ -152,39 +152,18 @@ def get_current_user():
     return db.users.find_one({"_id": ObjectId(payload["user_id"])})
 
 
-# Geriye dönük uyumluluk için (kullanılmıyorsa kaldırılabilir)
-def _token_required_legacy():
-    """Eski token_required fonksiyonu (geriye dönük uyumluluk)."""
-    token = None
+def _get_token_payload(token, verify_exp=True):
+    """Token'ı decode edip payload döndürür (expired kontrolü isteğe bağlı).
 
-    auth_header = request.headers.get("Authorization", "")
-    if auth_header.startswith("Bearer "):
-        token = auth_header[7:]
+    Args:
+        token: JWT token string
+        verify_exp: expires kontrolü yapılsın mı (default True)
 
-    if not token:
-        token = request.cookies.get(current_app.config.get("JWT_COOKIE_NAME", "token"))
-
-    if not token:
-        return None
-
+    Returns:
+        dict: Payload veya None (decode edilemezse)
+    """
     try:
-        payload = jwt.decode(token, current_app.config["SECRET_KEY"], algorithms=["HS256"])
-
-        if payload.get("type") != "access":
-            return None
-
-        jti = payload.get("jti")
-        if jti and db.revoked_tokens.find_one({"jti": jti}):
-            return None
-
-        user = db.users.find_one({"_id": ObjectId(payload["user_id"])})
-        if not user:
-            return None
-
-        g.current_user = user
-        return user
-
-    except jwt.ExpiredSignatureError:
-        return None
+        options = {"verify_exp": verify_exp} if verify_exp is not None else {}
+        return jwt.decode(token, current_app.config["SECRET_KEY"], algorithms=["HS256"], options=options)
     except jwt.InvalidTokenError:
         return None

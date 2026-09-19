@@ -2,11 +2,11 @@
 WebSocket Stats Endpoint - Bağlantı ve mesaj istatistikleri.
 """
 
-from flask import Blueprint, jsonify
+from flask import Blueprint
 
 from app import limiter
 from app.core.auth import token_required
-from app.schemas.response import error_response, success_response
+from app.schemas.response import success_response
 from app.services.websocket import get_farm_subscribers, ws_stats
 
 ws_stats_bp = Blueprint("ws_stats", __name__, url_prefix="/api/ws")

@@ -1,4 +1,4 @@
-# 🌾 TOPRAK - Tarım Platformu
+                                                                                                                                                                                                                                                                                   # 🌾 TOPRAK - Tarım Platformu
 
 Modern tarım yönetim platformu - IoT sensörler, sulama yönetimi, hava durumu entegrasyonu ve daha fazlası.
 
@@ -43,6 +43,15 @@ pip install -r requirements-dev.txt
 
 # Geliştirme sunucusunu başlat
 python run_server.py
+```
+
+**CSS kaynağını (`frontend/static/css/style.css`) değiştirdiyseniz:**
+üretilen `style.min.css` (+ `.gz`) dosyaları commit edilir ve template'ler ile
+service worker bunları referans eder. Bu yüzden kaynağı düzenledikten sonra:
+
+```bash
+python scripts/minify_css.py          # style.min.css + style.min.css.gz üretir
+python scripts/minify_css.py --check  # yalnızca doğrular (diske yazmaz) — CI'da çalışır
 ```
 
 ## 📁 Proje Yapısı
@@ -129,16 +138,22 @@ curl http://localhost:8090/metrics
 
 Uygulama merkezi log yapılandırmasına sahiptir (`app/core/logging.py`):
 
-| Dosya | Açıklama |
+| Hedef | Açıklama |
 |-------|----------|
 | `logs/app.log` | Günlük rotasyon (30 gün tutulur, `app.log.2026-09-05` formatında) |
-| `logs/app_size.log` | Boyut tabanlı rotasyon (10 MB, 5 dosya) |
-| `logs/errors.log` | Sadece ERROR seviyesi hatalar |
+| `logs/app_size.log` | Boyut tabanlı rotasyon (10 MB, 5 dosya) — yedek güvence |
+| Konsol (stdout) | Docker/systemd görünürlüğü (aynı format, aynı seviye) |
+
+Her kayıt şu formatı taşır: `zaman | seviye | logger | correlation_id | mesaj`.
+`correlation_id`, istek başına üretilen ve `X-Correlation-ID` başlığı ile istemciye
+de döndürülen izleme kimliğidir. `init_logging` idempotenttir: `create_app()` birden
+çok kez çağrılsa bile handler'lar çoğaltılmaz.
 
 Yapılandırma `.env` dosyasından:
 ```bash
 LOG_DIR=logs
 LOG_LEVEL=INFO          # DEBUG, INFO, WARNING, ERROR, CRITICAL
+LOG_LEVEL_NOISY=WARNING # urllib3, requests, werkzeug, socketio, engineio
 ```
 
 ## 🧪 Test Çalıştırma
@@ -153,6 +168,12 @@ pytest tests/ --cov=app --cov-report=html
 # Load test
 locust -f tests/load_test.py --host=http://localhost:8000
 ```
+
+> **Not:** Mevcut test suite'i **943 test** toplar (933 geçer + 10 skip; E2E Playwright
+> testleri canlı sunucu gerektirdiğinden varsayılan olarak skip edilir).
+> CI'daki coverage eşiği `ci.yml` içinde `--cov-fail-under=70` ile yönetilir (ratchet).
+> Ölçülen toplam coverage: **%73.5** (`app/` + `ai/` paketleri; 8.814 statement, 2.333 missed).
+
 
 ## 🔧 Bakım
 

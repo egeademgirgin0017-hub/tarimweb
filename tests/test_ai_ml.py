@@ -7,14 +7,10 @@ ML modelleri, veri toplama ve dashboard API testleri.
 import os
 import sys
 
-import pytest
-
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
+from ai.training import train_models as tm
 from ai.training.train_models import (
-    DURATION_MODEL,
-    IRRIGATION_MODEL,
-    MODEL_DIR,
     SimpleDecisionTree,
     SimpleLinearRegression,
     generate_training_data,
@@ -107,18 +103,22 @@ class TestTrainModels:
         result = train_irrigation_model()
         assert "accuracy" in result
         assert 0 <= result["accuracy"] <= 1
-        assert os.path.exists(IRRIGATION_MODEL)
+        # Modul sabitini oku (conftest egitim ciktisini gecici dizine yonlendirir)
+        assert os.path.exists(tm.IRRIGATION_MODEL)
 
     def test_train_duration(self):
         result = train_duration_model()
         assert "rmse" in result
         assert result["rmse"] > 0
-        assert os.path.exists(DURATION_MODEL)
+        assert os.path.exists(tm.DURATION_MODEL)
 
     def test_models_saved(self):
-        assert os.path.isdir(MODEL_DIR)
-        assert os.path.exists(IRRIGATION_MODEL)
-        assert os.path.exists(DURATION_MODEL)
+        # Egitim sonrasi artefaktlar hedef dizinde olusmali
+        train_irrigation_model()
+        train_duration_model()
+        assert os.path.isdir(tm.MODEL_DIR)
+        assert os.path.exists(tm.IRRIGATION_MODEL)
+        assert os.path.exists(tm.DURATION_MODEL)
 
 
 class TestDataCollector:

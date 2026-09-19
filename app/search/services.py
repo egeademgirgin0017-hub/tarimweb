@@ -3,8 +3,6 @@ Arama Servisi
 =============
 """
 
-from typing import Optional
-
 
 class SearchService:
     """Arama işlemlerini yöneten servis."""

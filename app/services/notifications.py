@@ -163,7 +163,10 @@ def _lookup_device_name(device_id):
         return None
     oid = device_id if isinstance(device_id, ObjectId) else parse_object_id(device_id)
     if oid is None:
-        dev = db.devices.find_one({"device_token": device_id}, {"device_name": 1})
+        dev = db.devices.find_one(
+            {"$or": [{"device_token_hash": device_id}, {"device_token": device_id}]},
+            {"device_name": 1},
+        )
     else:
         dev = db.devices.find_one({"_id": oid}, {"device_name": 1})
     if not dev:
@@ -195,7 +198,7 @@ def create_notification(
     farm_id=None,
     title=None,
     message=None,
-    severity="info",
+    severity=None,
     device_name=None,
     value=None,
     threshold=None,

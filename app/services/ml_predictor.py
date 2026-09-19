@@ -7,8 +7,10 @@ basit makine öğrenmesi modelleri.
 
 from datetime import UTC, datetime, timedelta
 import math
-import os
 from typing import Optional
+
+from bson import ObjectId
+from bson.errors import InvalidId
 
 from app.database import db
 from app.services.cache import cache
@@ -16,11 +18,32 @@ from app.services.cache import cache
 # Opsiyonel import - scikit-learn yoksa basit hesaplamalar kullanılır
 try:
     from sklearn.linear_model import LinearRegression
-    from sklearn.preprocessing import PolynomialFeatures
 
     HAS_SKLEARN = True
 except ImportError:
     HAS_SKLEARN = False
+
+
+def _find_field(field_id):
+    """Alanı ``_id`` ile bul: ObjectId ve string id'yi birlikte destekler.
+
+    Bu modül alan kimliğini string olarak alır (URL parametresi), ancak
+    ``fields`` koleksiyonundaki ``_id`` gerçek MongoDB'de ObjectId'dir.
+    Eskiden yalnızca string karşılaştırıldığı için arama hep başarısız
+    oluyor ve ``optimize_schedule`` her zaman "Alan bulunamadı" dönüyordu.
+    """
+    candidates = []
+    try:
+        candidates.append(ObjectId(str(field_id)))
+    except (InvalidId, TypeError, ValueError):
+        pass
+    candidates.append(field_id)
+
+    for candidate in candidates:
+        field = db.fields.find_one({"_id": candidate})
+        if field:
+            return field
+    return None
 
 
 class CropYieldPredictor:
@@ -77,13 +100,13 @@ class CropYieldPredictor:
     @staticmethod
     def _get_weather_forecast(field_id: str) -> dict:
         """Hava durumu tahmini al."""
-        field = db.fields.find_one({"_id": field_id})
+        field = _find_field(field_id)
         if not field:
             return {}
 
         # Son 7 günlük hava durumu ortalaması
         seven_days_ago = datetime.now(UTC) - timedelta(days=7)
-        weather_data = list(db.weather.find({"field_id": field_id, "date": {"$gte": seven_days_ago}}))  # type: ignore[attr-defined]
+        weather_data = list(db.weather_data.find({"field_id": field_id, "date": {"$gte": seven_days_ago}}))
 
         if not weather_data:
             return {}
@@ -185,7 +208,7 @@ class CropYieldPredictor:
         """Tahmin sonucuna göre öneriler oluştur."""
         recommendations = []
 
-        if prediction["predicted_yield"] < prediction["historical_avg"] * 0.8:
+        if prediction["yield"] < prediction["historical_avg"] * 0.8:
             recommendations.append(
                 "⚠️ Tahmini verim geçmiş ortalamadan düşük. Sulama ve gübreleme planını gözden geçirin."
             )
@@ -336,7 +359,7 @@ class IrrigationOptimizer:
             dict: Sulama önerileri
         """
         # Alan bilgisi
-        field = db.fields.find_one({"_id": field_id})
+        field = _find_field(field_id)
         if not field:
             return {"error": "Alan bulunamadı"}
 

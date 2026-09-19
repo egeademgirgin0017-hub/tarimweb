@@ -4,7 +4,6 @@ from functools import wraps
 import logging
 from typing import Any, List, Optional
 
-from bson import ObjectId
 from pymongo import UpdateOne
 
 logger = logging.getLogger(__name__)

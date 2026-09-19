@@ -1,7 +1,5 @@
 """TOPRAK — Sehir ve Ilce Listesi"""
 
-from pathlib import Path
-
 SEHIR_ILCELERI = {
     "Adana": [
         "Aladag",

@@ -4,7 +4,7 @@ Sulama Optimizasyon Servisi
 AI tabanlı sulama optimizasyonu.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 from flask import Blueprint, jsonify, request
 
@@ -49,7 +49,6 @@ def schedule_irrigation(field_id):
     """Sulama programı oluştur."""
     try:
         data = request.get_json()
-        from bson import ObjectId
 
         schedule = {
             "field_id": field_id,

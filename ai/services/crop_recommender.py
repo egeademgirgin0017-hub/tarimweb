@@ -4,7 +4,7 @@ Mahsul Öneri Servisi
 Toprak ve hava koşullarına göre mahsul önerisi.
 """
 
-from typing import Dict, List
+from typing import Any, Dict, List
 
 # Mahsul veritabanı
 CROPS = {
@@ -109,7 +109,7 @@ class CropRecommender:
         temperature = conditions.get("temperature", 20)
         humidity = conditions.get("humidity", 50)
 
-        scored_crops = []
+        scored_crops: List[Dict[str, Any]] = []
 
         for crop_id, crop in CROPS.items():
             score = self._calculate_score(crop, soil_moisture, temperature, humidity)
@@ -125,7 +125,7 @@ class CropRecommender:
             )
 
         # Skora göre sırala
-        scored_crops.sort(key=lambda x: x["score"], reverse=True)
+        scored_crops.sort(key=lambda x: float(x["score"]), reverse=True)
 
         return scored_crops[:top_n]
 

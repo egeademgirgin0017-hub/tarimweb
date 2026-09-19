@@ -25,7 +25,6 @@ def _build_pdf(title, rows, headers):
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import getSampleStyleSheet
-    from reportlab.lib.units import mm
     from reportlab.platypus import (
         Paragraph,
         SimpleDocTemplate,

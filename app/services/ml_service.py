@@ -11,10 +11,6 @@ Bu modül:
 
 from datetime import UTC, datetime, timedelta
 import logging
-from typing import Optional
-
-from bson import ObjectId
-from flask import current_app
 
 from app.database import db
 from app.services.cache import cache

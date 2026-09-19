@@ -94,7 +94,7 @@ def test_weather_forecast_success(client, user_token, monkeypatch):
     import app.services.weather as wsvc
 
     wsvc._get_weather_cached.cache_clear()
-    wsvc.get_forecast_by_coords._cache.clear()
+    wsvc._forecast_cache.clear()
 
     payload = {
         "city": {"name": "Konya"},

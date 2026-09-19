@@ -3,7 +3,6 @@
 from functools import wraps
 import logging
 import time
-from typing import Callable
 
 logger = logging.getLogger(__name__)
 

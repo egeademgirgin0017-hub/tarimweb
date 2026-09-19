@@ -7,7 +7,6 @@ import logging
 from typing import Optional
 
 from app.database import db
-from app.services.notifications import send_push_notification
 
 logger = logging.getLogger(__name__)
 

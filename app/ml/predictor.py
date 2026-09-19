@@ -1,8 +1,6 @@
 """ML-based crop yield prediction and disease detection."""
 
-from datetime import datetime, timedelta
 import logging
-from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -84,10 +82,43 @@ class CropPredictor:
         },
     }
 
+    # Turkce karakterleri ASCII karsiliklarina esler; DB'de "Mısır"/"Buğday"
+    # gibi kayitli urun adlari CROP_CONDITIONS anahtarlariyla eslesebilsin.
+    TR_MAP = str.maketrans(
+        {
+            "ı": "i",
+            "İ": "i",
+            "ş": "s",
+            "Ş": "s",
+            "ğ": "g",
+            "Ğ": "g",
+            "ü": "u",
+            "Ü": "u",
+            "ö": "o",
+            "Ö": "o",
+            "ç": "c",
+            "Ç": "c",
+            "â": "a",
+            "î": "i",
+            "û": "u",
+        }
+    )
+
+    @classmethod
+    def normalise_crop(cls, crop_type: str) -> str:
+        """Urun adini CROP_CONDITIONS anahtar formatina cevir.
+
+        ``"Mısır"`` -> ``"misir"``, ``"Sarımsak Uzumu"`` -> ``"sarimsak_uzumu"``.
+        """
+        if not isinstance(crop_type, str):
+            return ""
+        cleaned = crop_type.strip().translate(cls.TR_MAP).lower()
+        return cleaned.replace(" ", "_").replace("-", "_")
+
     @classmethod
     def predict_yield(cls, crop_type: str, sensor_data: dict) -> dict:
         """Predict crop yield based on current conditions."""
-        crop = crop_type.lower().replace(" ", "_")
+        crop = cls.normalise_crop(crop_type)
         conditions = cls.CROP_CONDITIONS.get(crop)
 
         if not conditions:
@@ -200,7 +231,7 @@ class CropPredictor:
         soil_moisture = sensor_data.get("soil_moisture", 0)
         temp = sensor_data.get("temperature", 0)
 
-        crop = crop_type.lower().replace(" ", "_")
+        crop = cls.normalise_crop(crop_type)
         conditions = cls.CROP_CONDITIONS.get(crop, {})
         min_moisture = conditions.get("soil_moisture_min", 40)
 

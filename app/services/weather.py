@@ -94,9 +94,8 @@ def get_forecast_by_coords(lat, lon, days=5, fresh=False):
     key = (round(lat, 4), round(lon, 4), days)
 
     # Basit inline cache - forecast verisi daha uzun ömürlüdür (CACHE_TTL["weather_forecast"]=3600s)
-    if not fresh and hasattr(get_forecast_by_coords, "_cache"):
-        if key in get_forecast_by_coords._cache:
-            return get_forecast_by_coords._cache[key]
+    if not fresh and key in _forecast_cache:
+        return _forecast_cache[key]
 
     api_key = current_app.config.get("WEATHER_API_KEY", "")
     if not api_key:
@@ -135,17 +134,15 @@ def get_forecast_by_coords(lat, lon, days=5, fresh=False):
 
         # Cache'e kaydet (sadece fresh=False ise)
         if not fresh:
-            if not hasattr(get_forecast_by_coords, "_cache"):
-                get_forecast_by_coords._cache = {}
-            get_forecast_by_coords._cache[key] = result
+            _forecast_cache[key] = result
 
         return result
     except requests.RequestException as e:
         return {"success": False, "error": str(e)}
 
 
-# Basit dict tabanlı cache - forecast verileri için
-get_forecast_by_coords._cache = {}
+# Basit dict tabanlı cache - forecast verileri için (fonksiyon niteliği yerine modül seviyesi)
+_forecast_cache: dict = {}
 
 
 def get_irrigation_advice(weather_data, soil_moisture):

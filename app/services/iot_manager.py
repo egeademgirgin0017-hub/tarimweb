@@ -4,10 +4,7 @@ IoT Device Manager - Device registration, heartbeat monitoring, OTA updates, and
 
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
-import hashlib
-import json
 import logging
-import time
 
 from bson import ObjectId
 
@@ -91,6 +88,10 @@ class IoTDeviceManager:
         last_hb = device.get("last_heartbeat")
         if last_hb:
             hb_time = datetime.fromisoformat(last_hb)
+            if hb_time.tzinfo:
+                # record_heartbeat UTC offset'li ISO string yazar; esik ise
+                # naive oldugu icin karsilastirma oncesi normalize et.
+                hb_time = hb_time.replace(tzinfo=None)
             stale_threshold = datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=5)
             if hb_time < stale_threshold:
                 device["status"] = "offline"
@@ -109,8 +110,13 @@ class IoTDeviceManager:
         stale_threshold = datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=5)
         for device in devices:
             last_hb = device.get("last_heartbeat")
-            if last_hb and datetime.fromisoformat(last_hb) < stale_threshold:
-                device["status"] = "offline"
+            if last_hb:
+                hb_time = datetime.fromisoformat(last_hb)
+                if hb_time.tzinfo:
+                    # UTC offset'li ISO string -> esik ile karsilastirilabilir yap
+                    hb_time = hb_time.replace(tzinfo=None)
+                if hb_time < stale_threshold:
+                    device["status"] = "offline"
 
         return devices
 

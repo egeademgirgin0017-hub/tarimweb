@@ -5,7 +5,7 @@ Global Error Handling - Merkezi hata yönetimi.
 import logging
 
 from bson.errors import InvalidId
-from flask import current_app, jsonify, render_template, request
+from flask import jsonify, render_template, request
 from marshmallow import ValidationError
 from pymongo.errors import PyMongoError
 from redis.exceptions import RedisError

@@ -100,6 +100,52 @@ def create_app():
 
     init_middleware(app)
 
+    # ── Security headers (zorunlu — tüm response'lar için) ──
+    @app.after_request
+    def enforce_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        # Content-Security-Policy sadece HTML response'lara
+        if "text/html" in response.content_type or "application/xhtml" in response.content_type:
+            csp = (
+                "default-src 'self'; "
+                "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net; "
+                "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                "img-src 'self' data: blob: https:; "
+                "connect-src 'self' wss: https:; "
+                "font-src 'self' data:; "
+                "frame-ancestors 'none'; "
+                "base-uri 'self'; "
+                "form-action 'self'"
+            )
+            response.headers.setdefault("Content-Security-Policy", csp)
+        # HSTS sadece HTTPS environment'da
+        if app.config.get("FORCE_HTTPS") or app.config.get("FLASK_ENV") == "production":
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        return response
+
+    # ── Veritabanı index'lerini otomatik oluştur (eksik olursa) ──
+    from app.database import db_instance
+
+    db_instance.init_app(app)
+    db_instance.ensure_indexes(app)
+
+    # ── Konfigürasyon validasyonu (production'da kritik eksikleri yakalar) ──
+    from app.core.config import validate_config
+
+    # Not: Üretimde zayıf SECRET_KEY / boş CORS_ORIGINS konfigurasyonu
+    # validate_config() içinde RuntimeError ile fail-fast yapar (tek kaynak);
+    # burada yalnızca kritik olmayan uyarılar loglanır.
+    config_warnings = validate_config()
+    if app.config.get("FLASK_ENV") == "production":
+        for warning in config_warnings:
+            app.logger.warning("Kritik konfig uyarisi: %s", warning)
+    else:
+        for warning in config_warnings:
+            app.logger.info("Konfig uyari: %s", warning)
+
     # Swagger / API Docs UI (flasgger). init_app sırasında hatırlatma:
     # testlerde flasgger import zorunluluğu olmamalı; hata loglanır.
     try:
@@ -108,11 +154,6 @@ def create_app():
         init_swagger(app)
     except Exception as _exc:  # pragma: no cover - non-critical
         app.logger.warning("Swagger init atlandı: %s", _exc)
-
-    # Initialize MongoDB connection
-    from app.database import db_instance
-
-    db_instance.init_app(app)
 
     # Initialize WebSocket (SocketIO) - gerçek zamanlı veri akışı
     from app.services.websocket import init_socketio
@@ -154,13 +195,6 @@ def create_app():
     from app.routes import register_blueprints
 
     register_blueprints(app)
-
-    # Zorunlu üretim env değişkenleri doğrulamasi.
-    from app.core.config import validate_config
-
-    warnings = validate_config()
-    for warning in warnings:
-        app.logger.warning("Yapilandirma uyarisi: %s", warning)
 
     # Initialize MongoDB indexes
     # Not: Index'ler veritabani başina yalnızca BIR KEZ oluşturulur.

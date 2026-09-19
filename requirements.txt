@@ -14,7 +14,6 @@ redis==5.2.1
 
 # Security
 PyJWT==2.13.0
-bcrypt==4.1.2
 cryptography==44.0.3
 pyotp==2.9.0
 python-dotenv==1.2.3

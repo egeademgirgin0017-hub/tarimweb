@@ -3,7 +3,7 @@ from flask import Blueprint, g, jsonify, request
 from app import limiter
 from app.core.auth import token_required
 from app.services.audit import AuditLogger
-from app.services.automation import AutomationRule, EventBus, automation_engine
+from app.services.automation import EventBus, automation_engine
 
 automation_bp = Blueprint("automation", __name__, url_prefix="/api/automation")
 

@@ -1,9 +1,6 @@
 """Tests for app/api/versioning.py - API versioning logic."""
 
-from unittest.mock import MagicMock, patch
-
 from flask import Flask
-import pytest
 
 from app.api.versioning import APIVersion, version_response
 

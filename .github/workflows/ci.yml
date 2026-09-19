@@ -44,12 +44,17 @@ jobs:
           pip install -r requirements.txt
           pip install pytest pytest-cov pytest-asyncio pytest-timeout pytest-rerunfailures mongomock
       
+      - name: Verify minified CSS is up to date
+        run: |
+          pip install rcssmin==1.2.2
+          python scripts/minify_css.py --check
+
       - name: Run linting
         run: |
           pip install flake8 black isort
-          flake8 app tests --max-line-length 120 --statistics
-          black app tests --check --diff
-          isort app tests --check-only --diff
+          flake8 app tests scripts --max-line-length 120 --statistics
+          black app tests scripts --check --diff
+          isort app tests scripts --check-only --diff
       
       - name: Run tests with coverage
         env:
@@ -75,11 +80,22 @@ jobs:
           done
           
           # Testleri calistir (flaky WebSocket testleri icin 2 ek deneme)
-          # Coverage esigi: %50'nin altina dusersi CI fail eder
-          pytest tests/ -v --cov=app --cov-report=xml --cov-report=html --cov-fail-under=40 --reruns 2
+          # Coverage esigi ratchet: olculen %73 (app+ai), esik 70 — her artista yukari cekilir, asagi inmez
+          pytest tests/ -v --junitxml=test-results/junit.xml --cov=app --cov=ai --cov-report=xml --cov-report=html --cov-fail-under=70 --reruns 2
           
           # Sunucuyu durdur
           kill $SERVER_PID 2>/dev/null || true
+
+      - name: Upload test & coverage artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            test-results/junit.xml
+            coverage.xml
+            htmlcov/
+          retention-days: 14
 
       - name: Run weather unit tests
         env:

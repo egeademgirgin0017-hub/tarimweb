@@ -21,7 +21,6 @@ from tests.conftest import auth_headers, login_and_token, register_user
 @pytest.fixture()
 def client(app):
     """conftest client fixture'ını override — coverage'ı ölçülen blueprint'leri kaydeder."""
-    from app.map.service import map_service_bp
     from app.sensors.data import sensors_data_bp
     from app.users.profile import users_service_bp
     from app.weather.api import weather_api_bp

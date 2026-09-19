@@ -26,6 +26,14 @@ ENV PATH=/home/appuser/.local/bin:$PATH
 
 # Copy application code
 COPY app/ ./app/
+# frontend/ (templates + static) ZORUNLU: render_template ve /sw.js, /manifest.json
+# route'lari bu dizinden okur. Eksikse her HTML sayfasi 500 doner.
+COPY frontend/ ./frontend/
+# mobile/ PWA varliklari: /mobile route'lari ve SW fallback'i icin.
+COPY mobile/ ./mobile/
+# ai/ dashboard blueprint'i app/routes.py icinde import edilir (eksikse
+# AI endpoint'leri sessizce kayit edilmez).
+COPY ai/ ./ai/
 COPY run_server.py .
 COPY wsgi.py .
 COPY docker/gunicorn.conf.py ./docker/

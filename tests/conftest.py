@@ -5,7 +5,6 @@ test öncesi temizler. Ortam değişkenleri app import'undan önce ayarlanır.
 """
 
 import os
-import sys
 
 # Test DB'sini app import'undan ÖNCE ayarla (app.database modül import'u okur)
 os.environ["MONGO_DB_NAME"] = "tarim_web_test"
@@ -37,7 +36,7 @@ os.environ["WEATHER_API_URL"] = "https://api.openweathermap.org/data/2.5"
 import pytest  # noqa: E402
 
 from app import create_app  # noqa: E402
-from app.database import db, db_instance  # noqa: E402
+from app.database import db_instance  # noqa: E402
 
 # Testlerde gercek SMTP'ye baglanma (yavaslik ve ag hatasi onlemi).
 # .env degerleri load_dotenv ile module sabitlerine yazilmis olabilir;
@@ -64,6 +63,28 @@ def _clean_shared_test_db():
     except Exception:  # pragma: no cover - DB bagli degilse sorun yok
         pass
     yield
+
+
+@pytest.fixture(autouse=True)
+def _isolate_ai_model_artifacts(tmp_path, monkeypatch):
+    """Egitim yapan testler gercek `ai/models/` dosyalarini ezmesin.
+
+    Aksi halde her test kosusu `ai/models/*.pkl` + `registry.json` dosyalarini
+    yeniden uretip calisma agacini kirletir (surum ve zaman damgasi degisir,
+    commit'lere sahte binary diff girer). Testler kendi gecici dizininde
+    egitir; gercek model dosyalari yalnizca `ai/training/train_models.py`
+    elle calistirildiginda guncellenir.
+    """
+    from ai.services import model_registry as _model_registry
+    from ai.training import train_models as _train_models
+
+    model_dir = tmp_path / "ai_models"
+    model_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(_train_models, "MODEL_DIR", str(model_dir))
+    monkeypatch.setattr(_train_models, "IRRIGATION_MODEL", str(model_dir / "irrigation_model.pkl"))
+    monkeypatch.setattr(_train_models, "DURATION_MODEL", str(model_dir / "duration_model.pkl"))
+    monkeypatch.setattr(_model_registry, "MODEL_DIR", str(model_dir))
+    monkeypatch.setattr(_model_registry, "REGISTRY_PATH", str(model_dir / "registry.json"))
 
 
 @pytest.fixture()

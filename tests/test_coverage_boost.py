@@ -1,8 +1,6 @@
 """Coverage artırma testleri — düşük coverage'ı olan modüller."""
 
-from unittest.mock import MagicMock, patch
-
-import pytest
+from unittest.mock import MagicMock
 
 
 class TestMain:
@@ -14,65 +12,62 @@ class TestMain:
         assert main is not None
 
 
-class TestCoreErrorHandlers:
-    """app/core/error_handlers.py coverage."""
-
-    def test_error_handlers_import(self):
-        from app.core import error_handlers
-
-        assert error_handlers is not None
-
-    def test_api_error(self):
-        from app.core.error_handlers import APIError
-
-        e = APIError("test error", status_code=400, details={"key": "value"})
-        assert e.message == "test error"
-        assert e.status_code == 400
-        assert e.details == {"key": "value"}
-
-    def test_validation_error(self):
-        from app.core.error_handlers import ValidationError
-
-        e = ValidationError("invalid")
-        assert e.status_code == 400
-
-    def test_not_found_error(self):
-        from app.core.error_handlers import NotFoundError
-
-        e = NotFoundError()
-        assert e.status_code == 404
-
-    def test_forbidden_error(self):
-        from app.core.error_handlers import ForbiddenError
-
-        e = ForbiddenError()
-        assert e.status_code == 403
-
-    def test_unauthorized_error(self):
-        from app.core.error_handlers import UnauthorizedError
-
-        e = UnauthorizedError()
-        assert e.status_code == 401
-
-    def test_conflict_error(self):
-        from app.core.error_handlers import ConflictError
-
-        e = ConflictError()
-        assert e.status_code == 409
-
-
 class TestCoreErrors:
-    """app/core/errors.py coverage."""
+    """app/core/errors.py — merkezi hata handler'lari (gercek davranis)."""
 
-    def test_custom_exceptions(self):
-        from app.core.error_handlers import APIError, NotFoundError, ValidationError
+    def test_api_404_returns_json(self, client):
+        """/api/... altindaki 404 JSON dondurmeli."""
+        resp = client.get("/api/boyle-bir-route-yok")
+        assert resp.status_code == 404
+        body = resp.get_json()
+        assert body["success"] is False
+        assert body["error"] == "Kaynak bulunamadı"
 
-        e = APIError("test")
-        assert str(e) == "test"
-        nfe = NotFoundError()
-        assert nfe.status_code == 404
-        ve = ValidationError("invalid")
-        assert ve.status_code == 400
+    def test_non_api_404_returns_html(self, client):
+        """/api/ disi 404 HTML sayfasi dondurmeli."""
+        resp = client.get("/boyle-bir-sayfa-yok")
+        assert resp.status_code == 404
+        assert b"<" in resp.data
+
+    def test_method_not_allowed_returns_json(self, client):
+        """POST-only /login icin GET -> 405 JSON."""
+        resp = client.get("/api/authentication/login")
+        assert resp.status_code == 405
+        assert resp.get_json()["error"] == "Method izin verilmiyor"
+
+    def test_validation_error_handler(self, app):
+        """marshmallow ValidationError -> 400 JSON."""
+        from marshmallow import ValidationError
+
+        from app.core.errors import register_error_handlers
+
+        register_error_handlers(app)
+
+        @app.route("/_test_validation_error")
+        def _raise_validation_error():
+            raise ValidationError("bozuk veri")
+
+        with app.test_client() as test_client:
+            resp = test_client.get("/_test_validation_error")
+        assert resp.status_code == 400
+        assert resp.get_json()["error"] == "Doğrulama hatası"
+
+    def test_invalid_object_id_handler(self, app):
+        """Gecersiz ObjectId (bson InvalidId) -> 400 JSON."""
+        from bson.errors import InvalidId
+
+        from app.core.errors import register_error_handlers
+
+        register_error_handlers(app)
+
+        @app.route("/_test_invalid_id")
+        def _raise_invalid_id():
+            raise InvalidId("kotu id")
+
+        with app.test_client() as test_client:
+            resp = test_client.get("/_test_invalid_id")
+        assert resp.status_code == 400
+        assert resp.get_json()["error"] == "Geçersiz ID"
 
 
 class TestCoreSecurity:
@@ -108,22 +103,7 @@ class TestCropsAdvice:
 
 
 class TestMLModules:
-    """app/ml/*.py coverage."""
-
-    def test_crop_predictor_import(self):
-        from app.ml import crop_predictor
-
-        assert crop_predictor is not None
-
-    def test_disease_detector_import(self):
-        from app.ml import disease_detector
-
-        assert disease_detector is not None
-
-    def test_recommendation_engine_import(self):
-        from app.ml import recommendation_engine
-
-        assert recommendation_engine is not None
+    """app/ml/*.py coverage (olumlu kod modulleri)."""
 
     def test_predictor_import(self):
         from app.ml import predictor
@@ -134,6 +114,13 @@ class TestMLModules:
         from app.ml import predictions
 
         assert predictions is not None
+
+    def test_ml_serving_modules_import(self):
+        """Tekillestirme sonrasi yasayan ML servis katmani."""
+        from app.services import ml_predictor, ml_service
+
+        assert ml_predictor is not None
+        assert ml_service is not None
 
 
 class TestSearchModules:
@@ -202,20 +189,15 @@ class TestServicesModules:
 
         assert iot_manager is not None
 
-    def test_ml_import(self):
-        from app.services import ml
+    def test_ml_service_import(self):
+        from app.services import ml_service
 
-        assert ml is not None
+        assert ml_service is not None
 
     def test_ml_predictor_import(self):
         from app.services import ml_predictor
 
         assert ml_predictor is not None
-
-    def test_notification_intelligence_import(self):
-        from app.services import notification_intelligence
-
-        assert notification_intelligence is not None
 
     def test_optimization_import(self):
         from app.services import optimization
@@ -251,11 +233,6 @@ class TestServicesModules:
 
 class TestApiModules:
     """app/api/*.py coverage."""
-
-    def test_dashboard_import(self):
-        from app.api import dashboard
-
-        assert dashboard is not None
 
     def test_versioning_import(self):
         from app.api import versioning
@@ -318,10 +295,10 @@ class TestIotModules:
 
         assert routes is not None
 
-    def test_iot_devices_import(self):
-        from app.iot import devices
+    def test_iot_ota_import(self):
+        from app.iot import ota
 
-        assert devices is not None
+        assert ota is not None
 
     def test_iot_manager_import(self):
         from app.iot import manager
@@ -375,11 +352,6 @@ class TestDeviceModules:
 
         assert routes is not None
 
-    def test_devices_management_import(self):
-        from app.devices import management
-
-        assert management is not None
-
 
 class TestSensorModules:
     """app/sensors/*.py coverage."""
@@ -416,11 +388,6 @@ class TestWeatherModules:
 
 class TestReportModules:
     """app/reports/*.py coverage."""
-
-    def test_reports_generator_import(self):
-        from app.reports import generator
-
-        assert generator is not None
 
     def test_reports_routes_import(self):
         from app.reports import routes

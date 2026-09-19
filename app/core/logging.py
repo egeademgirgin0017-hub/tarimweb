@@ -1,16 +1,23 @@
 """TOPRAK - Merkezi Logging Yapılandırması.
 
 Log rotation (günlük döndürme) + boyut tabanlı döndürme sağlar.
-- Günlük loglar: logs/app_<tarih>.log (30 gün boyunca tutulur)
-- Ağır/üniform loglar: logs/<modul>.log (10 MB'a ulaşınca rotasyon, 5 dosya)
+- Günlük loglar: logs/app.log (30 gün boyunca tutulur, app.log.<tarih> olarak döner)
+- Boyut tabanlı yedek: logs/app_size.log (10 MB'a ulaşınca rotasyon, 5 dosya)
 - Konsol output'u da aynı düzeyde çalışır
+
+ÖNEMLİ: Format `%(correlation_id)s` alanını içerir. Bu alan yalnızca
+`CorrelationIdFilter` bir handler'a ekli olduğunda log record'unda bulunur.
+Bu yüzden HER handler'a filtre eklenir (bkz. `_configure_handler`).
 """
 
 import logging
-import logging.handlers
 from logging.handlers import RotatingFileHandler, TimedRotatingFileHandler
 import os
 from pathlib import Path
+
+# Bu uygulamaya ait handler'ları sonraki init_logging çağrılarında ayırt etmek
+# için kullanılan işaret (idempotent kurulum).
+_HANDLER_MARKER = "_toprak_managed"
 
 
 def _ensure_log_dir(log_dir: str) -> Path:
@@ -20,16 +27,30 @@ def _ensure_log_dir(log_dir: str) -> Path:
     return path
 
 
-def _formatter() -> logging.Formatter:
-    """Ortak log formatını döndürür."""
+def _build_formatter() -> logging.Formatter:
+    """Correlation ID içeren ortak log formatı."""
     return logging.Formatter(
-        fmt="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
+        fmt="%(asctime)s | %(levelname)-8s | %(name)s | %(correlation_id)s | %(message)s",
         datefmt="%Y-%m-%d %H:%M:%S",
     )
 
 
-class _NoOpProcessor(logging.Filter):
-    """Yapılandırma esnasında çıktıyı sessize almak için kullanılmaz; yedek."""
+def _configure_handler(handler: logging.Handler, fmt: logging.Formatter, level: str) -> logging.Handler:
+    """Handler'a format + seviye + correlation filtresi uygular.
+
+    Filtre handler bazında eklenir: logger bazında eklenen filtreler başka
+    logger'lardan propagate edilen kayıtlara uygulanmaz, dolayısıyla format
+    alanı boş kalır ve logging 'Formatting field not found' hatası verir.
+    """
+    # Import burada: middleware logging'i import ettiği için döngüsel import olmasın.
+    from app.core.middleware import CorrelationIdFilter
+
+    handler.setFormatter(fmt)
+    handler.setLevel(level.upper())
+    if not any(isinstance(f, CorrelationIdFilter) for f in handler.filters):
+        handler.addFilter(CorrelationIdFilter())
+    setattr(handler, _HANDLER_MARKER, True)
+    return handler
 
 
 def init_logging(
@@ -55,11 +76,15 @@ def init_logging(
     # burada kök logger'ın yeniden yapılandırılmamasına özen gösterilir.
     root_logger.setLevel(level.upper())
 
-    fmt = _formatter()
+    fmt = _build_formatter()
 
-    # Zaten eklenmiş handler'ları tekrar ekleme (idempotent)
-    if any(isinstance(h, (RotatingFileHandler, TimedRotatingFileHandler)) for h in root_logger.handlers):
-        return
+    # Idempotent kurulum: önceki init_logging çağrılarında eklenen handler'ları
+    # kaldır. create_app() her çağrıldığında (özellikle test suite'inde) yeni
+    # handler eklenirse dosya tanıtıcıları birikir ve her log satırı N kez yazılır.
+    for old_handler in list(root_logger.handlers):
+        if getattr(old_handler, _HANDLER_MARKER, False):
+            root_logger.removeHandler(old_handler)
+            old_handler.close()
 
     # 1) Genel uygulama log dosyası (günlük rotasyon)
     daily_handler = TimedRotatingFileHandler(
@@ -70,9 +95,6 @@ def init_logging(
         encoding="utf-8",
     )
     daily_handler.suffix = "%Y-%m-%d"
-    daily_handler.setFormatter(fmt)
-    daily_handler.setLevel(level.upper())
-    root_logger.addHandler(daily_handler)
 
     # 2) Süreç boyut tabanlı rotasyon (konuşkan modüller için yedek güvence)
     size_handler = RotatingFileHandler(
@@ -81,33 +103,18 @@ def init_logging(
         backupCount=backup_count,
         encoding="utf-8",
     )
-    size_handler.setFormatter(fmt)
-    size_handler.setLevel(level.upper())
-    root_logger.addHandler(size_handler)
 
     # 3) Konsol handler - geliştirme / systemd / docker görünürlüğü
     console_handler = logging.StreamHandler()
-    console_handler.setFormatter(fmt)
-    console_handler.setLevel(level.upper())
-    root_logger.addHandler(console_handler)
+
+    # Her handler'a format + seviye + correlation filtresi uygulanır. Filtre
+    # eklenmezse formattaki %(correlation_id)s alanı bulunamaz ve logging her
+    # kayıtta '--- Logging error ---' basar; log dosyaları boş kalır.
+    for handler in (daily_handler, size_handler, console_handler):
+        _configure_handler(handler, fmt, level)
+        root_logger.addHandler(handler)
 
     # 4) SQL/verbose kütüphaneleri gürültüyü azalt
     for noisy in ("urllib3", "requests", "werkzeug", "socketio", "engineio"):
         noisy_logger = logging.getLogger(noisy)
         noisy_logger.setLevel(getattr(logging, os.getenv("LOG_LEVEL_NOISY", "WARNING").upper()))
-
-    # Rotasyona takılmayan kritik modüller için ayrı hata logu
-    error_log = logging.getLogger("error")
-    error_log.propagate = False
-    if not error_log.handlers:
-        error_handler = RotatingFileHandler(
-            filename=str(log_path / "errors.log"),
-            maxBytes=max_bytes,
-            backupCount=backup_count,
-            encoding="utf-8",
-        )
-        error_handler.setFormatter(fmt)
-        error_handler.setLevel(logging.ERROR)
-        error_log.addHandler(error_handler)
-
-    return root_logger

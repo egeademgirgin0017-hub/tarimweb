@@ -1,7 +1,7 @@
-const CACHE_NAME = "toprak-v1";
+const CACHE_NAME = "toprak-v2";
 const STATIC_ASSETS = [
     "/mobile",
-    "/static/css/style.css",
+    "/static/css/style.min.css",
     "/static/js/app.js",
     "/static/icons/icon-192.png",
     "/static/icons/icon-512.png",

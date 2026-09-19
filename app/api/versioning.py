@@ -5,7 +5,7 @@ API Versioning - v1 ve v2 desteği
 from datetime import UTC, datetime
 from functools import wraps
 
-from flask import current_app, jsonify, request
+from flask import request
 
 
 class APIVersion:

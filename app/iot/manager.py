@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Optional
 
 from app.database import db
 

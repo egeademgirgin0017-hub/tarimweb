@@ -1,4 +1,5 @@
 import logging
+import os
 
 from app import create_app
 from app.services.websocket import socketio
@@ -26,4 +27,6 @@ if __name__ == "__main__":
                 pass
 
     logger.info("TOPRAK sunucu baslatiliyor: http://0.0.0.0:%s", port)
-    socketio.run(app, debug=True, host="0.0.0.0", port=port, allow_unsafe_werkzeug=True)
+    # Debug modu yalnızca FLASK_DEBUG ile acilir (uretimde asla aktif olmamali).
+    debug = os.getenv("FLASK_DEBUG", "false").lower() == "true"
+    socketio.run(app, debug=debug, host="0.0.0.0", port=port, allow_unsafe_werkzeug=debug)

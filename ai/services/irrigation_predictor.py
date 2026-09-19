@@ -82,7 +82,7 @@ class IrrigationPredictor:
             confidence = float(max(0.05, severity))
 
         # Süre tahmini
-        duration = 0
+        duration: float = 0
         if needs_irrigation and self.duration_model:
             try:
                 duration = float(self.duration_model.predict(features)[0])
@@ -118,4 +118,3 @@ class IrrigationPredictor:
     def predict_batch(self, readings: list) -> list:
         """Toplu tahmin."""
         return [self.predict(r) for r in readings]
-        pass

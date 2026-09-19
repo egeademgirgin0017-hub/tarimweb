@@ -9,7 +9,6 @@ Cron örneği (her gün saat 03:00):
 """
 
 from datetime import datetime, timedelta
-import gzip
 import os
 from pathlib import Path
 import shutil

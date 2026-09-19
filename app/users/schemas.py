@@ -15,14 +15,14 @@ class UserSchema(Schema):
     first_name = fields.Str(validate=validate.Length(max=50))
     last_name = fields.Str(validate=validate.Length(max=50))
     phone = fields.Str()
-    role = fields.Str(validate=validate.OneOf(["admin", "farm_manager", "technician", "viewer"]), default="viewer")
+    role = fields.Str(validate=validate.OneOf(["admin", "farm_manager", "technician", "viewer"]), dump_default="viewer")
     avatar_url = fields.Str()
     bio = fields.Str()
     location = fields.Str()
     farm_ids = fields.List(fields.Str())
-    is_active = fields.Bool(default=True)
-    is_verified = fields.Bool(default=False)
-    two_factor_enabled = fields.Bool(default=False)
+    is_active = fields.Bool(dump_default=True)
+    is_verified = fields.Bool(dump_default=False)
+    two_factor_enabled = fields.Bool(dump_default=False)
     last_login = fields.DateTime(dump_only=True)
     created_at = fields.DateTime(dump_only=True)
     updated_at = fields.DateTime(dump_only=True)
@@ -37,7 +37,7 @@ class UserCreateSchema(Schema):
     first_name = fields.Str()
     last_name = fields.Str()
     phone = fields.Str()
-    role = fields.Str(default="viewer")
+    role = fields.Str(dump_default="viewer")
 
 
 class UserUpdateSchema(Schema):

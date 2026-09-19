@@ -1,6 +1,5 @@
 from functools import wraps
 
-import bcrypt
 from bson import ObjectId
 from flask import current_app, jsonify, request
 import jwt
@@ -26,16 +25,6 @@ def create_token(payload, token_type="access"):  # nosec B107 - JWT token tipi s
     return jwt.encode(payload, current_app.config["SECRET_KEY"], algorithm="HS256")
 
 
-def hash_password(password):
-    """Şifre hashle."""
-    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
-
-
-def verify_password(password, hashed):
-    """Şifre doğrula."""
-    return bcrypt.checkpw(password.encode(), hashed.encode())
-
-
 def decode_token(token):
     """JWT token'ı çözer ve payload döndürür, geçersizse None."""
     try:
@@ -44,22 +33,71 @@ def decode_token(token):
         return None
 
 
+def hash_device_token(token: str) -> str:
+    """Device token'ın SHA256 özetini döndürür (DB'de yalnızca hash saklanır)."""
+    import hashlib
+
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
 def verify_device_token():
-    """Header'dan device-token'ı okuyup kayıtlı cihazı döndürür, yoksa None."""
+    """Header'dan device-token'ı okuyup kayıtlı cihazı döndürür, yoksa None.
+
+    Güvenlik: DB'de token plaintext değil SHA256 hash olarak saklanır
+    (device_token_hash). Geriye dönük uyumluluk için plaintext token'lı
+    eski cihaz kayıtları ilk doğrulamada otomatik olarak hash'e taşınır.
+    """
     token = request.headers.get("device-token")
     if not token:
         return None
-    return db.devices.find_one({"device_token": token})
+    token_hash = hash_device_token(token)
+    device = db.devices.find_one({"device_token_hash": token_hash})
+    if device:
+        return device
+    # Legacy: plaintext device_token alanlı eski kayıt — hash'e geçir ve temizle
+    legacy = db.devices.find_one({"device_token": token})
+    if legacy:
+        db.devices.update_one(
+            {"_id": legacy["_id"]},
+            {"$set": {"device_token_hash": token_hash}, "$unset": {"device_token": ""}},
+        )
+        legacy.pop("device_token", None)
+        legacy["device_token_hash"] = token_hash
+        return legacy
+    return None
+
+
+def _claimed_device_id():
+    """İstekteki cihaz sahipliği iddiasını döndürür (body veya URL parametresi)."""
+    data = request.get_json(silent=True) or {}
+    claimed = data.get("device_id")
+    if not claimed:
+        claimed = request.view_args.get("device_id") if request.view_args else None
+    return claimed
 
 
 def device_auth_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
-        device = verify_device_token()
-        if not device:
+        token = request.headers.get("device-token")
+        if not token:
             return jsonify({"error": "Geçersiz veya eksik device-token"}), 401
-        request.device = device
-        return f(*args, **kwargs)
+
+        device = verify_device_token()
+        claimed = _claimed_device_id()
+
+        if device:
+            # Token tanınıyor: başka bir cihazın adına işlem yapılmasın
+            if claimed and device.get("device_id") != str(claimed):
+                return jsonify({"error": "device_id, token sahibiyle eşleşmiyor"}), 403
+            request.device = device
+            return f(*args, **kwargs)
+
+        # Token hiçbir cihaza ait değil: iddia edilen cihaz mevcutsa bu
+        # "yanlış anahtar" demektir (403); hiçbiri yoksa kimlik yok (401).
+        if claimed and db.devices.find_one({"device_id": str(claimed)}):
+            return jsonify({"error": "device-token bu cihaza ait değil"}), 403
+        return jsonify({"error": "Geçersiz veya eksik device-token"}), 401
 
     return decorated
 

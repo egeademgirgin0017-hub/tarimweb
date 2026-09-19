@@ -1,5 +1,3 @@
-import os
-
 content = '''
 
 @irrigation_bp.route("/<valve_id>/schedule", methods=["POST"])

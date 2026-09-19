@@ -4,8 +4,6 @@ AI Servisleri Testleri
 Yapay zeka modüllerinin testleri.
 """
 
-import pytest
-
 from ai.services.anomaly_detector import AnomalyDetector
 from ai.services.crop_recommender import CropRecommender
 from ai.services.irrigation_predictor import IrrigationPredictor

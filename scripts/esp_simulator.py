@@ -7,14 +7,15 @@ Flask sunucusuna POST /api/iot/data endpoint'ine sahte sensör verisi gönderir.
 Kullanım:
     python scripts/esp_simulator.py --device-id sim-001 --interval 5 --server http://localhost:8090
 """
+
 from __future__ import annotations
 
 import argparse
 import json
 import random
 import time
-import urllib.request
 import urllib.error
+import urllib.request
 
 
 def generate_sensor_reading() -> dict:
@@ -30,11 +31,13 @@ def generate_sensor_reading() -> dict:
 
 def send_data(server: str, device_id: str, token: str, data: dict) -> bool:
     """Sensör verisini Flask sunucusuna gönderir."""
-    payload = json.dumps({
-        "device_id": device_id,
-        "token": token,
-        "readings": [data],
-    }).encode("utf-8")
+    payload = json.dumps(
+        {
+            "device_id": device_id,
+            "token": token,
+            "readings": [data],
+        }
+    ).encode("utf-8")
 
     req = urllib.request.Request(
         f"{server}/api/iot/data",

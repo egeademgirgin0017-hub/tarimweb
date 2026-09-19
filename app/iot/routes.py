@@ -15,6 +15,7 @@ import os
 from flask import Blueprint, jsonify, request, send_file
 
 from app import limiter
+from app.core.security import device_auth_required, role_required, user_auth_required
 from app.database import db
 from app.iot.manager import iot_manager
 from app.iot.ota import OTAManager
@@ -39,7 +40,7 @@ def _ensure_device_registered(device_id, device_type="esp32", **extra):
     doc = {
         "device_id": device_id,
         "device_name": f"ESP32-{device_id[:8]}",
-        "device_token": None,  # nosec B105 - token henuz atanmadi (admin atar)
+        "device_token_hash": None,  # nosec B105 - token henuz atanmadi (admin atar)
         "user_id": None,  # admin atayana kadar boş
         "farm_id": None,
         "location": extra.get("location"),
@@ -136,8 +137,9 @@ def heartbeat():
 
 @iot_bp.route("/data", methods=["POST"])
 @limiter.limit("120 per minute")
+@device_auth_required
 def sensor_data():
-    """Sensör verisi al ve kaydet (yalnızca yetkili cihazlar)."""
+    """Sensör verisi al ve kaydet (yalnızca yetkili, token'lı cihazlar)."""
     data = request.get_json()
     if not data:
         return (
@@ -154,21 +156,12 @@ def sensor_data():
             400,
         )
 
-    # Yetki kontrolü
-    device = db.devices.find_one({"device_id": device_id})
-    if not device:
-        # Otomatik kaydet, ama veri kabul etme — heartbeat ile bildir
-        _ensure_device_registered(
-            device_id,
-            ip_address=request.remote_addr,
-        )
+    # Token sahipliği + yetki kontrolü: device-token başka bir cihazın
+    # adına veri gönderemez (token'sız auto-register yolu burada kapalı).
+    device = request.device
+    if device.get("device_id") != device_id:
         return (
-            jsonify(
-                ApiResponse(
-                    success=False,
-                    error="Cihaz kaydoldu, önce heartbeat gönderin ve admin onayı bekleyin",
-                ).__dict__
-            ),
+            jsonify(ApiResponse(success=False, error="device_id, token sahibiyle eşleşmiyor").__dict__),
             403,
         )
 
@@ -206,8 +199,10 @@ def sensor_data():
 
 
 @iot_bp.route("/devices", methods=["GET"])
+@user_auth_required
+@role_required("admin")
 def list_devices():
-    """Cihaz listesi"""
+    """Cihaz listesi (yalnızca admin)."""
     devices = iot_manager.get_all_devices()
     return jsonify(
         ApiResponse(
@@ -218,6 +213,7 @@ def list_devices():
 
 
 @iot_bp.route("/devices/<device_id>", methods=["GET"])
+@user_auth_required
 def get_device(device_id):
     """Cihaz detayı"""
     device = iot_manager.get_device(device_id)
@@ -231,8 +227,10 @@ def get_device(device_id):
 
 
 @iot_bp.route("/devices/<device_id>/command", methods=["POST"])
+@user_auth_required
+@role_required("admin")
 def send_command(device_id):
-    """Cihazla komut gönder"""
+    """Cihazla komut gönder (yalnızca admin)."""
     data = request.get_json()
     command = data.get("command")
     payload = data.get("payload", {})
@@ -255,12 +253,15 @@ def send_command(device_id):
 
 
 @iot_bp.route("/stats", methods=["GET"])
+@user_auth_required
+@role_required("admin")
 def iot_stats():
-    """IoT istatistikleri"""
+    """IoT istatistikleri (yalnızca admin)."""
     return jsonify(ApiResponse(success=True, data=iot_manager.get_stats()).__dict__)
 
 
 @iot_bp.route("/health", methods=["GET"])
+@user_auth_required
 def iot_health():
     """IoT modülü sağlık durumu"""
     stats = iot_manager.get_stats()
@@ -283,6 +284,7 @@ def iot_health():
 
 @iot_bp.route("/ota/check", methods=["POST"])
 @limiter.limit("30 per minute")
+@device_auth_required
 def ota_check():
     """Cihaz icin yeni firmware var mi kontrol eder."""
     data = request.get_json(silent=True) or {}
@@ -299,6 +301,7 @@ def ota_check():
 
 @iot_bp.route("/ota/report", methods=["POST"])
 @limiter.limit("60 per minute")
+@device_auth_required
 def ota_report():
     """Cihaz OTA sonucunu bildirir (basari/basarisizlik)."""
     data = request.get_json(silent=True) or {}
@@ -317,8 +320,9 @@ def ota_report():
 
 @iot_bp.route("/firmware/<firmware_id>/download", methods=["GET"])
 @limiter.limit("10 per minute")
+@device_auth_required
 def firmware_download(firmware_id):
-    """Firmware binary indirme (ESP32 bootloader)."""
+    """Firmware binary indirme (ESP32 bootloader, token zorunlu)."""
     info = OTAManager.get_firmware_binary(firmware_id)
     if not info:
         return (jsonify(ApiResponse(success=False, error="Firmware bulunamadi").__dict__), 404)

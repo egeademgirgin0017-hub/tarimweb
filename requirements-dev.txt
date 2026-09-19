@@ -5,6 +5,7 @@
 pytest==8.3.4
 pytest-cov==6.0.0
 pytest-timeout==2.3.1  # pytest.ini --timeout=30 icin gerekli
+pytest-rerunfailures==14.0  # CI'daki --reruns 2 ile ayni komutu yerelde calistirmak icin
 pytest-mock==3.14.0
 pytest-xdist==3.6.0
 coverage==7.6.10
@@ -41,3 +42,6 @@ ipython==8.31.0
 
 # Documentation
 mkdocs==1.6.1
+
+# Frontend assets
+rcssmin==1.2.2

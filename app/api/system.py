@@ -3,7 +3,6 @@ System Settings & Health Check - Sistem ayarları ve dış API kontrolü.
 """
 
 from datetime import UTC, datetime
-import time
 
 from flask import Blueprint, current_app, jsonify
 

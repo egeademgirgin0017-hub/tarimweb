@@ -190,7 +190,7 @@ def _run_nightly_backup(app):
         try:
             from datetime import datetime as _dt
 
-            from app.database import db
+            from app.database import db_instance
 
             backup_dir = Path(current_app.config.get("BACKUP_DIR", "backups"))
             backup_dir.mkdir(parents=True, exist_ok=True)
@@ -200,12 +200,15 @@ def _run_nightly_backup(app):
             backup_path.mkdir(exist_ok=True)
 
             meta = {"created_at": _dt.utcnow().isoformat(), "collections": {}}
-            for name in db.list_collection_names():
-                count = db[name].count_documents({})
+            # Not: ``db`` (Collections) koleksiyon property'lerini sunar; koleksiyon
+            # listesi ve dinamik erisim icin ham pymongo db'si kullanilir.
+            raw_db = db_instance.db
+            for name in raw_db.list_collection_names():
+                count = raw_db[name].count_documents({})
                 meta["collections"][name] = count
                 if count == 0:
                     continue
-                docs = list(db[name].find({}))
+                docs = list(raw_db[name].find({}))
                 for doc in docs:
                     doc["_id"] = str(doc["_id"])
                 (backup_path / f"{name}.json").write_text(
@@ -220,11 +223,14 @@ def _run_nightly_backup(app):
                 if old.is_dir():
                     try:
                         created = _dt.fromisoformat(
-                            (old / "meta.json").read_text(encoding="utf-8")
-                            and json.loads((old / "meta.json").read_text(encoding="utf-8"))["created_at"]
+                            json.loads((old / "meta.json").read_text(encoding="utf-8"))["created_at"]
                         )
                     except Exception:
                         created = None
+                    if created and created.tzinfo:
+                        # meta.json farkli bir kaynak tarafindan offset'li yazilmis
+                        # olabilir; naive cutoff ile karsilastirilabilir yap.
+                        created = created.replace(tzinfo=None)
                     if created and created < cutoff:
                         shutil.rmtree(old, ignore_errors=True)
 

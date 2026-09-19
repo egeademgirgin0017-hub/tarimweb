@@ -5,11 +5,7 @@ from flask import Blueprint, jsonify, request
 
 from app.core.security import user_auth_required
 from app.email_templates import (
-    send_alert_email,
-    send_irrigation_notification,
-    send_password_reset_email,
     send_weekly_summary_email,
-    send_welcome_email,
 )
 
 email_bp = Blueprint("email", __name__, url_prefix="/api/email")

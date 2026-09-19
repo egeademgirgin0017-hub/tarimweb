@@ -10,9 +10,7 @@ Bu modül push bildirimlerini yöner:
 """
 
 from datetime import UTC, datetime
-import json
-import os
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from app.database import db
 from app.services.cache import cache

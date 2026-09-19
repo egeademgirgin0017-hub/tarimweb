@@ -18,6 +18,16 @@ services:
       - SOCKETIO_MESSAGE_QUEUE=redis://redis:6379/0
       - MONGO_URI=mongodb://mongo:27017/
       - TRUST_PROXY=true
+      # CORS: arayuz ayni origin'den (nginx) servis ediliyor; yine de bos
+      # birakilmaz — validate_config() production'da bos degerde fail yapar.
+      - CORS_ORIGINS=https://sizin-domaininiz.com
+      # Uretim modu: zayif/varsayilan SECRET_KEY ile baslatmayi engeller (fail-fast)
+      # ve HSTS basligini etkinlestirir. Bkz. app/core/config.py validate_config().
+      - FLASK_ENV=production
+      # Gunicorn portu: docker/gunicorn.conf.py varsayilani 8090'dir; nginx
+      # upstream'i, EXPOSE ve HEALTHCHECK ise 8000 bekler. Ikisini hizalamazsak
+      # nginx API'ye hicbir zaman ulasamaz.
+      - GUNICORN_BIND=0.0.0.0:8000
     depends_on:
       mongo:
         condition: service_healthy
@@ -62,13 +72,17 @@ services:
     image: redis:7-alpine
     container_name: tarim-redis
     restart: always
-    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru --requirepass ${REDIS_PASSWORD:-A1d8wpdw1kify1trlbqc5zz1tt4ugfgvaqv57ddfc7llgs90zfg}
+    # GUVENLIK: Sifre .env / ortam degiskeninden gelir; repoda plaintext sifre TUTMA!
+    #   .env:  REDIS_PASSWORD=<rastgele-32-byte>   (python -c "import secrets; print(secrets.token_hex(32))")
+    command: >
+      redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+      --requirepass ${REDIS_PASSWORD:?REDIS_PASSWORD .env dosyasinda zorunludur}
     volumes:
       - redis-data:/data
     networks:
       - tarim-network
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli -a $REDIS_PASSWORD ping || redis-cli -a ${REDIS_PASSWORD:-A1d8wpdw1kify1trlbqc5zz1tt4ugfgvaqv57ddfc7llgs90zfg} ping"]
+      test: ["CMD-SHELL", "redis-cli -a $$REDIS_PASSWORD ping"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -120,7 +134,8 @@ services:
     container_name: tarim-grafana
     restart: always
     environment:
-      - GF_SECURITY_ADMIN_PASSWORD=admin123
+      # GUVENLIK: Sifre .env / ortam degiskeninden gelir (repoda plaintext sifre tutma!)
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD .env dosyasinda zorunludur}
     volumes:
       - grafana-data:/var/lib/grafana
     ports:

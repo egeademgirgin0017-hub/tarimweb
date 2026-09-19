@@ -1,5 +1,3 @@
-import os
-
 content = '''
 
 @farms_bp.route("/<farm_id>/stats", methods=["GET"])

@@ -152,7 +152,7 @@ def verify_firmware_checksum(binary_path: str, expected_sha256: str) -> dict:
             for chunk in iter(lambda: fh.read(65536), b""):
                 h.update(chunk)
         result["computed"] = h.hexdigest()
-        result["ok"] = result["computed"].lower() == (expected_sha256 or "").lower()
+        result["ok"] = str(result["computed"]).lower() == (expected_sha256 or "").lower()
     except OSError as exc:
         result["error"] = str(exc)
     return result

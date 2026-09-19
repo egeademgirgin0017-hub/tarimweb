@@ -1,5 +1,5 @@
 /* TOPRAK — Service Worker (offline cache v1) */
-const CACHE_NAME = 'toprak-cache-v1';
+const CACHE_NAME = 'toprak-cache-v3';
 const OFFLINE_URL = '/login';
 
 /* Yükleme: statik çekirdek dosyaları önden önbellekle */
@@ -7,7 +7,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
       cache.addAll([
-        '/static/css/style.css',
+        '/static/css/style.min.css',
         '/static/js/theme.js',
         '/static/session.js',
         '/static/icons/icon-192.png',

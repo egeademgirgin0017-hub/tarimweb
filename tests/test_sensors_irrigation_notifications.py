@@ -163,6 +163,189 @@ def test_irrigation_valve_delete_not_found(client):
     assert resp.status_code == 404
 
 
+def test_irrigation_valve_validation_errors(client):
+    """Vana oluşturma doğrulama hataları ve sahiplik kontrolü."""
+    headers, farm_id, device_token = full_setup(client)
+
+    # name zorunlu
+    resp = client.post("/api/irrigation", json={"farm_id": farm_id}, headers=headers)
+    assert resp.status_code == 400
+
+    # Geçersiz tarla id -> 404
+    resp = client.post("/api/irrigation", json={"name": "V1", "farm_id": "gecersiz"}, headers=headers)
+    assert resp.status_code == 404
+
+    # Başka kullanıcının tarlası -> 404
+    register_user(client, email="diger@ciftci.com")
+    token2 = login_and_token(client, email="diger@ciftci.com")
+    resp = client.post(
+        "/api/irrigation",
+        json={"name": "V2", "farm_id": farm_id},
+        headers=auth_headers(token2),
+    )
+    assert resp.status_code == 404
+
+    # Geçersiz durum değeri "kapalı"ya normalize edilir
+    resp = client.post(
+        "/api/irrigation",
+        json={"name": "V3", "status": "PATLAK"},
+        headers=headers,
+    )
+    assert resp.status_code == 201
+    valve_id = resp.get_json()["valve_id"]
+
+    resp = client.get(f"/api/irrigation/{valve_id}", headers=headers)
+    assert resp.status_code == 200
+    assert resp.get_json()["status"] == "kapalı"
+
+    # acik -> açık normalizasyonu
+    resp = client.post("/api/irrigation", json={"name": "V4", "status": "acik"}, headers=headers)
+    assert resp.status_code == 201
+    resp = client.get(f"/api/irrigation/{resp.get_json()['valve_id']}", headers=headers)
+    assert resp.get_json()["status"] == "açık"
+
+
+def test_irrigation_valve_get_not_found_and_invalid_id(client):
+    headers, farm_id, device_token = full_setup(client)
+
+    assert client.get("/api/irrigation/gecersiz-id", headers=headers).status_code == 404
+    assert client.get("/api/irrigation/600000000000000000000000", headers=headers).status_code == 404
+    assert client.patch("/api/irrigation/gecersiz-id", json={"status": "açık"}, headers=headers).status_code == 404
+
+
+def test_irrigation_rules_crud_flow(client):
+    """Otomatik sulama kuralı oluştur/güncelle/sil akışı."""
+    headers, farm_id, device_token = full_setup(client)
+
+    valve_resp = client.post("/api/irrigation", json={"name": "Kural Vanası", "farm_id": farm_id}, headers=headers)
+    valve_id = valve_resp.get_json()["valve_id"]
+
+    # Zorunlu alan
+    assert client.post("/api/irrigation/rules", json={}, headers=headers).status_code == 400
+
+    # Eşik aralık dışı
+    resp = client.post("/api/irrigation/rules", json={"valve_id": valve_id, "soil_below": 150}, headers=headers)
+    assert resp.status_code == 400
+
+    # Eşik tipi hatalı
+    resp = client.post("/api/irrigation/rules", json={"valve_id": valve_id, "soil_below": "dusuk"}, headers=headers)
+    assert resp.status_code == 400
+
+    # Bozuk vana id
+    resp = client.post("/api/irrigation/rules", json={"valve_id": "gecersiz", "soil_below": 30}, headers=headers)
+    assert resp.status_code == 404
+
+    # Var olmayan vana
+    resp = client.post(
+        "/api/irrigation/rules",
+        json={"valve_id": "600000000000000000000000", "soil_below": 30},
+        headers=headers,
+    )
+    assert resp.status_code == 404
+
+    # Başarılı oluşturma
+    resp = client.post("/api/irrigation/rules", json={"valve_id": valve_id, "soil_below": 30}, headers=headers)
+    assert resp.status_code == 201
+    rule_id = resp.get_json()["rule"]["_id"]
+    assert resp.get_json()["rule"]["soil_below"] == 30.0
+
+    # Listeleme
+    resp = client.get("/api/irrigation/rules", headers=headers)
+    assert resp.status_code == 200
+    assert resp.get_json()["count"] == 1
+
+    # Güncelleme (enabled kapat + eşik değiştir)
+    resp = client.patch(
+        f"/api/irrigation/rules/{rule_id}",
+        json={"soil_below": 45, "enabled": False},
+        headers=headers,
+    )
+    assert resp.status_code == 200
+    assert resp.get_json()["soil_below"] == 45.0
+    assert resp.get_json()["enabled"] is False
+
+    # Geçersiz eşik ile güncelleme
+    resp = client.patch(f"/api/irrigation/rules/{rule_id}", json={"soil_below": -5}, headers=headers)
+    assert resp.status_code == 400
+
+    # Boş gövde ile güncelleme (değişiklik yok, yine 200)
+    resp = client.patch(f"/api/irrigation/rules/{rule_id}", json={}, headers=headers)
+    assert resp.status_code == 200
+
+    # Geçersiz id ile güncelleme/silme
+    assert client.patch("/api/irrigation/rules/gecersiz", json={}, headers=headers).status_code == 404
+    assert client.delete("/api/irrigation/rules/gecersiz", headers=headers).status_code == 404
+    assert client.patch("/api/irrigation/rules/600000000000000000000000", json={}, headers=headers).status_code == 404
+
+    # Silme
+    resp = client.delete(f"/api/irrigation/rules/{rule_id}", headers=headers)
+    assert resp.status_code == 200
+    assert client.get("/api/irrigation/rules", headers=headers).get_json()["count"] == 0
+
+    # Tekrar silme -> 404
+    assert client.delete(f"/api/irrigation/rules/{rule_id}", headers=headers).status_code == 404
+
+
+def test_irrigation_valve_schedule_and_partial_updates(client):
+    """Zamanlı sulama ayarı ve kısmi vana güncellemeleri."""
+    headers, farm_id, device_token = full_setup(client)
+
+    valve_id = client.post(
+        "/api/irrigation",
+        json={"name": "Programli Vana", "farm_id": farm_id},
+        headers=headers,
+    ).get_json()["valve_id"]
+
+    # schedule zorunlu
+    assert client.post(f"/api/irrigation/{valve_id}/schedule", json={}, headers=headers).status_code == 400
+
+    # duration_minutes sayısal değil
+    resp = client.post(
+        f"/api/irrigation/{valve_id}/schedule",
+        json={"schedule": "05:30", "duration_minutes": "uzun"},
+        headers=headers,
+    )
+    assert resp.status_code == 400
+
+    # Başarılı zamanlama
+    resp = client.post(
+        f"/api/irrigation/{valve_id}/schedule",
+        json={"schedule": "05:30", "duration_minutes": 20},
+        headers=headers,
+    )
+    assert resp.status_code == 200
+    assert resp.get_json()["schedule"] == "05:30"
+    assert resp.get_json()["duration_minutes"] == 20
+
+    # Bozuk/var olmayan vana id
+    assert (
+        client.post("/api/irrigation/gecersiz/schedule", json={"schedule": "06:00"}, headers=headers).status_code == 404
+    )
+    assert (
+        client.post(
+            "/api/irrigation/600000000000000000000000/schedule",
+            json={"schedule": "06:00"},
+            headers=headers,
+        ).status_code
+        == 404
+    )
+
+    # Kısmi güncelleme: name + schedule + bekliyor durumu
+    resp = client.patch(
+        f"/api/irrigation/{valve_id}",
+        json={"name": "Yeni Ad", "schedule": "", "status": "bekliyor"},
+        headers=headers,
+    )
+    assert resp.status_code == 200
+    body = resp.get_json()
+    assert body["name"] == "Yeni Ad"
+    assert body["schedule"] is None
+    assert body["status"] == "bekliyor"
+
+    # Boş gövde: değişiklik yok, 200
+    assert client.patch(f"/api/irrigation/{valve_id}", json={}, headers=headers).status_code == 200
+
+
 def test_notifications_read_flow(client):
     headers, farm_id, device_token = full_setup(client)
 

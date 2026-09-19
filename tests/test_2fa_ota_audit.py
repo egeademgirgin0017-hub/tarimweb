@@ -68,12 +68,21 @@ def test_2fa_full_flow(client):
 
 def test_ota_check_download_report(client):
     """OTA: check -> download -> report akisi."""
+    from app.core.security import hash_device_token
     from app.database import db
     from app.iot.ota import OTAManager
 
     did = f"OTA-{uuid.uuid4().hex[:8]}"
+    device_token = f"tok-{did}"
+    device_headers = {"device-token": device_token}
     db.devices.insert_one(
-        {"device_id": did, "authorized": True, "firmware_version": "1.0.0", "device_type": "esp32-s3"}
+        {
+            "device_id": did,
+            "authorized": True,
+            "firmware_version": "1.0.0",
+            "device_type": "esp32-s3",
+            "device_token_hash": hash_device_token(device_token),
+        }
     )
 
     tmp = os.path.join(tempfile.gettempdir(), f"{did}.bin")
@@ -82,25 +91,69 @@ def test_ota_check_download_report(client):
     OTAManager.upload_firmware(version="2.0.0", binary_path=tmp, changelog="test fw")
 
     # 1) check
-    r = client.post("/api/iot/ota/check", json={"device_id": did})
+    r = client.post("/api/iot/ota/check", json={"device_id": did}, headers=device_headers)
     assert r.status_code == 200, r.get_json()
     data = r.get_json()["data"]
     assert data["available"] is True
     assert data["version"] == "2.0.0"
 
     # 2) download
-    r = client.get(data["download_url"])
+    r = client.get(data["download_url"], headers=device_headers)
     assert r.status_code == 200
     assert b"FAKE-BINARY-CONTENT" in r.data
 
     # 3) report success
-    r = client.post("/api/iot/ota/report", json={"device_id": did, "firmware_version": "2.0.0", "success": True})
+    r = client.post(
+        "/api/iot/ota/report",
+        json={"device_id": did, "firmware_version": "2.0.0", "success": True},
+        headers=device_headers,
+    )
     assert r.status_code == 200
     dev = db.devices.find_one({"device_id": did})
     assert dev["firmware_version"] == "2.0.0"
 
     # 4) update history
     assert len(OTAManager.get_update_history(did)) >= 1
+
+
+def test_iot_endpoints_reject_unauthenticated(client):
+    """Sertleştirme: /api/iot uçları korumasız istekleri 401 ile reddetmeli.
+
+    Regresyon: bu uçlar önceden tamamen korumasızdı — herhangi bir anonymous
+    istemci cihaz listesini görebilir ve cihazlara komut gönderebiliyordu.
+    """
+    assert client.get("/api/iot/devices").status_code == 401
+    assert client.post("/api/iot/devices/D1/command", json={"command": "pump_on"}).status_code == 401
+    assert client.get("/api/iot/stats").status_code == 401
+    assert client.get("/api/iot/health").status_code == 401
+    assert client.post("/api/iot/ota/check", json={"device_id": "X"}).status_code == 401
+    assert (
+        client.post("/api/iot/data", json={"device_id": "X", "readings": [{"type": "temp", "value": 1}]}).status_code
+        == 401
+    )
+
+
+def test_iot_sensor_data_rejects_wrong_token(client):
+    """Sensör verisi: token sahibiyle eşleşmeyen device_id reddedilmeli."""
+    from app.core.security import hash_device_token
+    from app.database import db
+
+    did = f"DATA-{uuid.uuid4().hex[:8]}"
+    other_token = f"tok-other-{did}"
+    db.devices.insert_one(
+        {
+            "device_id": did,
+            "authorized": True,
+            "device_token_hash": hash_device_token(f"tok-{did}"),
+        }
+    )
+
+    r = client.post(
+        "/api/iot/data",
+        json={"device_id": did, "readings": [{"type": "temp", "value": 22.5}]},
+        headers={"device-token": other_token},
+    )
+    assert r.status_code == 403, r.get_json()
 
 
 def test_admin_audit_endpoint(client, app):

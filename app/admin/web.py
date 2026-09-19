@@ -3,10 +3,10 @@ TOPRAK - Admin Web UI Blueprint (/admin/*)
 Admin paneli HTML sayfaları.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from functools import wraps
 
-from flask import Blueprint, current_app, jsonify, redirect, render_template, request, session, url_for
+from flask import Blueprint, current_app, jsonify, redirect, render_template, request, session
 
 from app.admin import _require_admin
 from app.core.security import decode_token

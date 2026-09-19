@@ -1,6 +1,6 @@
 """Saf yardımcı fonksiyon ve servis testleri (mongomock ile, gerçek DB gerektirmez)."""
 
-from datetime import UTC, datetime
+from datetime import datetime
 
 from bson import ObjectId
 import mongomock

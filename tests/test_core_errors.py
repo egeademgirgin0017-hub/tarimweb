@@ -1,7 +1,5 @@
 """Tests for app/core/errors.py - global error handling."""
 
-import pytest
-
 from app.core.errors import register_error_handlers
 
 

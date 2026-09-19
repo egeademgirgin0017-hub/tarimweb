@@ -3,7 +3,7 @@ TOPRAK - Server Entry Point
 Flask + SocketIO (WebSocket) sunucusunu başlatır.
 
 Kullanim:
-    python run_server.py                # varsayilan port 8000
+    python run_server.py                # varsayilan port 8090 (FLASK_PORT)
     python run_server.py --port 5000    # ozel port
 """
 
