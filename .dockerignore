@@ -14,11 +14,11 @@ htmlcov
 venv
 .venv
 
-# Test & build çıktıları
-tests
+# Test & build çıktıları (test files kept for CI/CD)
 full_out.txt
 *.txt
 !requirements.txt
+!requirements-dev.txt
 
 # Docs
 docs
@@ -51,8 +51,13 @@ monitoring
 docker/grafana
 docker/loki-config.yml
 
-# Scripts (runtime'a gerek yok)
-scripts
+# Dev scripts only (backup_manager.py, seed_sample_data.py hariç tut)
+scripts/dev/
+scripts/*.sh
+scripts/esp_simulator.py
+scripts/check_endpoints.py
+scripts/dump_url_map.py
+scripts/migrate.py
 temp_admin_fix.py
 fix_admin.py
 

@@ -5,14 +5,24 @@ This module defines all MongoDB indexes for optimal query performance.
 Run init_db_indexes() on application startup to ensure all indexes exist.
 """
 
+# Degistirilen index'lerin eski versiyonlari: startup'ta dusurulur,
+# ayni key'lerle yeni tanim gereksiz skip edilmesin.
+LEGACY_INDEX_DROPS = {
+    "users": ["idx_users_phone_unique"],
+}
+
 INDEX_DEFINITIONS = {
     "users": [
         {"keys": [("email", 1)], "unique": True, "name": "idx_users_email_unique"},
+        # NOT: sparse yerine partialFilterExpression — sparse index, phone: ""
+        # (bos string) alanini da indeksledigi icin ikinci phone'suz kullanici
+        # kaydinda E11000 DuplicateKeyError firlatiyordu. Partial index yalnizca
+        # dolu ("" dan buyuk) string phone alanlarini indeksler.
         {
             "keys": [("phone", 1)],
             "unique": True,
-            "sparse": True,
-            "name": "idx_users_phone_unique",
+            "partialFilterExpression": {"phone": {"$type": "string", "$gt": ""}},
+            "name": "idx_users_phone_unique_v2",
         },
         {"keys": [("created_at", -1)], "name": "idx_users_created_at"},
         {"keys": [("last_login", -1)], "name": "idx_users_last_login"},
@@ -183,6 +193,16 @@ def init_db_indexes():
             existing_indexes = collection.index_information()
         except Exception:
             existing_indexes = {}
+
+        # Legacy index migration: kalmis eski index'leri dusur (yerine v2 geldi)
+        for legacy_name in LEGACY_INDEX_DROPS.get(collection_name, []):
+            if legacy_name in existing_indexes:
+                try:
+                    collection.drop_index(legacy_name)
+                    logger.info("Dropped legacy index %s on %s", legacy_name, collection_name)
+                    existing_indexes.pop(legacy_name, None)
+                except Exception as e:
+                    logger.warning("Failed to drop legacy index %s on %s: %s", legacy_name, collection_name, e)
 
         # Mevcut index'lerin key'lerini hesapla (comparison icin)
         existing_key_map = {}

@@ -1,5 +1,5 @@
 /* TOPRAK — Service Worker (offline cache v1) */
-const CACHE_NAME = 'toprak-cache-v3';
+const CACHE_NAME = 'toprak-cache-v1789807108908';
 const OFFLINE_URL = '/login';
 
 /* Yükleme: statik çekirdek dosyaları önden önbellekle */

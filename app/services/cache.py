@@ -110,13 +110,19 @@ class CacheService:
             return False
 
     def invalidate_pattern(self, pattern: str) -> int:
-        """Invalidate all keys matching pattern."""
+        """Invalidate all keys matching pattern (SCAN tabanlı, KEYS yok)."""
         if not self._enabled or not self._redis:
             return 0
         try:
-            keys = self._redis.keys(pattern)
-            if keys:
-                return self._redis.delete(*keys)
+            deleted = 0
+            cursor = 0
+            while True:
+                cursor, keys = self._redis.scan(cursor=cursor, match=pattern, count=200)
+                if keys:
+                    deleted += self._redis.delete(*keys)
+                if cursor == 0:
+                    break
+            return deleted
         except Exception as exc:
             logger.debug("Cache invalidate error: %s", exc)
         return 0
@@ -202,15 +208,18 @@ def get_ttl(key_type: str) -> int:
 
 
 def invalidate_user_cache(user_id: str):
-    """Kullaniciyla ilgili tum cache'i temizle."""
+    """Kullaniciyla ilgili tum cache'i temizle (gerçek key formatlarıyla)."""
     patterns = [
-        f"user:{user_id}:*",
-        f"farms:user:{user_id}",
-        f"notifications:user:{user_id}",
-        f"irrigation:schedule:{user_id}",
-        f"analytics:{user_id}:*",
-        f"map:{user_id}:*",
+        f"user:{user_id}:*",  # CACHE_KEYS user_profile
+        f"farms:user:{user_id}",  # farm_list
+        f"notifications:user:{user_id}",  # notifications
+        f"irrigation:schedule:{user_id}",  # irrigation_schedule
+        f"analytics:{user_id}:*",  # analytics
+        f"map:{user_id}:*",  # map_data
+        "tarimplatform:*",  # cached()/memoize() md5 key'leri user bazında ayrılamaz
     ]
+    # Not: tarimplatform:* geniş süpürme sadece user cache'inde yapılır, tüm
+    # clear() çağrılmaz. md5 key'ler user_id içermediği için dar pattern tutmaz.
     for pattern in patterns:
         cache.invalidate_pattern(pattern)
 

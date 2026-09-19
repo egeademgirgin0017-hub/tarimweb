@@ -14,11 +14,13 @@ def create_token(payload, token_type="access"):  # nosec B107 - JWT token tipi s
     import jwt
 
     now = datetime.now(UTC).replace(tzinfo=None)
+    # Süreler config'den gelir — /api/authentication/_make_token ile aynı kontrat.
+    # Böylece tek token süresi kaynağı olur (JWT_ACCESS_HOURS / JWT_REFRESH_DAYS).
     if token_type == "access":  # nosec B105 - JWT token tipi sabiti, sifre degil
-        payload["exp"] = now + timedelta(hours=2)
+        payload["exp"] = now + timedelta(hours=current_app.config.get("JWT_ACCESS_HOURS", 2))
         payload["type"] = "access"
     else:
-        payload["exp"] = now + timedelta(days=30)
+        payload["exp"] = now + timedelta(days=current_app.config.get("JWT_REFRESH_DAYS", 30))
         payload["type"] = "refresh"
 
     payload["iat"] = now
@@ -126,7 +128,24 @@ def user_auth_required(f):
         if payload.get("type") == "refresh":
             return jsonify({"error": "Geçersiz token"}), 401
 
-        request.user_id = payload["user_id"]
+        # Logout ile iptal edilmiş token'ları reddet (token_required ile aynı kural)
+        jti = payload.get("jti")
+        if jti and db.revoked_tokens.find_one({"jti": jti}):
+            return jsonify({"error": "Token iptal edilmiş"}), 401
+
+        user_id = payload.get("user_id")
+        if not user_id:
+            return jsonify({"error": "Geçersiz token"}), 401
+
+        try:
+            user = db.users.find_one({"_id": ObjectId(user_id)})
+        except Exception:
+            return jsonify({"error": "Geçersiz token"}), 401
+        if not user:
+            return jsonify({"error": "Kullanıcı bulunamadı"}), 404
+
+        request.user_id = str(user["_id"])
+        request.user = user
         return f(*args, **kwargs)
 
     return decorated
@@ -141,7 +160,10 @@ def role_required(*roles):
     def decorator(f):
         @wraps(f)
         def decorated(*args, **kwargs):
-            user = db.users.find_one({"_id": ObjectId(request.user_id)})
+            try:
+                user = db.users.find_one({"_id": ObjectId(request.user_id)})
+            except Exception:
+                return jsonify({"error": "Geçersiz token"}), 401
             if not user:
                 return jsonify({"error": "Kullanıcı bulunamadı"}), 404
             if user.get("role", "user") not in roles:

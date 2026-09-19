@@ -110,8 +110,10 @@ def test_forgot_password_returns_code_in_testing(client):
 
 
 def test_forgot_password_unknown_email_404(client):
+    # User enumeration engeli: bilinmeyen e-posta da 200 döner, kod sızmaz.
     resp = client.post("/api/authentication/forgot", json={"email": "yok@test.com"})
-    assert resp.status_code == 404
+    assert resp.status_code == 200
+    assert "reset_code" not in resp.get_json()
 
 
 def test_reset_password_full_flow(client):

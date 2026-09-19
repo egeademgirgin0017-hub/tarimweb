@@ -4,6 +4,7 @@ Backup & Restore API - Veritabanı yedekleme ve geri yükleme endpoint'leri.
 
 from datetime import UTC, datetime
 import os
+import re
 import subprocess
 
 from flask import Blueprint, current_app, request
@@ -15,6 +16,19 @@ from app.schemas.response import error_response, success_response
 backup_bp = Blueprint("backup", __name__, url_prefix="/api/backup")
 
 BACKUP_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "backups")
+
+# Sadece bizim ürettiğimiz dosya adlarına izin ver (path traversal engeli)
+_BACKUP_FILENAME_RE = re.compile(r"^backup_\d{8}_\d{6}\.archive$")
+
+
+def _safe_backup_path(filename: str) -> str | None:
+    """Kullanıcı girdisini BACKUP_DIR içine hapseder, geçersizse None döner."""
+    if not filename or not _BACKUP_FILENAME_RE.match(filename):
+        return None
+    path = os.path.abspath(os.path.join(BACKUP_DIR, filename))
+    if not path.startswith(os.path.abspath(BACKUP_DIR) + os.sep):
+        return None
+    return path
 
 
 @backup_bp.route("", methods=["POST"])
@@ -37,7 +51,7 @@ def create_backup():
     try:
         mongo_uri = current_app.config.get("MONGO_URI", "mongodb://localhost:27017/")
         result = subprocess.run(
-            ["mongodump", "--uri", mongo_uri, "--archive=filepath", "--gzip"],
+            ["mongodump", "--uri", mongo_uri, f"--archive={filepath}", "--gzip"],
             capture_output=True,
             text=True,
             timeout=120,
@@ -106,14 +120,14 @@ def restore_backup():
     if not filename:
         return error_response("filename gerekli", 400)
 
-    filepath = os.path.join(BACKUP_DIR, filename)
-    if not os.path.exists(filepath):
+    filepath = _safe_backup_path(filename)
+    if not filepath or not os.path.isfile(filepath):
         return error_response("Yedek dosyası bulunamadı", 404)
 
     try:
         mongo_uri = current_app.config.get("MONGO_URI", "mongodb://localhost:27017/")
         result = subprocess.run(
-            ["mongorestore", "--uri", mongo_uri, "--archive=filepath", "--gzip", "--drop"],
+            ["mongorestore", "--uri", mongo_uri, f"--archive={filepath}", "--gzip", "--drop"],
             capture_output=True,
             text=True,
             timeout=300,

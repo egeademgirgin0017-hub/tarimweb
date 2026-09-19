@@ -1,0 +1,79 @@
+{% extends "admin_base.html" %}
+
+{% block title %}Denetim Kayıtları{% endblock %}
+{% block page_title %}Denetim Kayıtları{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h3>Aktivite Günlüğü</h3>
+    <div class="filters">
+        <select id="actionFilter" onchange="window.location='/admin/audit?action='+encodeURIComponent(this.value)">
+            <option value="">Tüm Aksiyonlar</option>
+            {% for a in actions %}
+            <option value="{{ a }}" {% if a == action_filter %}selected{% endif %}>{{ a }}</option>
+            {% endfor %}
+        </select>
+        <span class="muted">Toplam: {{ total }} kayıt</span>
+    </div>
+    <div id="tableWrap">
+        {% if logs %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Zaman</th>
+                    <th>Aksiyon</th>
+                    <th>Kullanıcı</th>
+                    <th>IP</th>
+                    <th>Detay</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for lg in logs %}
+                <tr>
+                    <td>{{ lg.get('timestamp', '') }}</td>
+                    <td><span class="badge">{{ lg.get('action', '-') }}</span></td>
+                    <td>{{ lg.get('user_id', '-') }}</td>
+                    <td>{{ lg.get('ip', '-') }}</td>
+                    <td class="muted">{{ lg.get('details', '') | truncate(120) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty">Kayıt bulunamadı.</div>
+        {% endif %}
+    </div>
+    <div class="pagination">
+        {% if page > 1 %}
+        <a class="btn btn-secondary" href="/admin/audit?page={{ page - 1 }}{% if action_filter %}&action={{ action_filter | urlencode }}{% endif %}">← Önceki</a>
+        {% endif %}
+        <span>Sayfa {{ page }} / {{ ((total - 1) // per_page + 1) if total else 1 }}</span>
+        {% if page * per_page < total %}
+        <a class="btn btn-secondary" href="/admin/audit?page={{ page + 1 }}{% if action_filter %}&action={{ action_filter | urlencode }}{% endif %}">Sonraki →</a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card">
+    <h3>Rate Limit Panosu</h3>
+    {% if rl_stats and rl_stats.get('available') %}
+        {% if rl_stats.get('entries') %}
+        <table>
+            <thead><tr><th>Limit Anahtarı</th><th>İstek Sayısı</th></tr></thead>
+            <tbody>
+                {% for e in rl_stats.get('entries') %}
+                <tr>
+                    <td class="muted">{{ e.key }}</td>
+                    <td>{{ e.hits }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty">Aktif rate limit sayacı yok.</div>
+        {% endif %}
+    {% else %}
+    <div class="empty">Rate limit servisi (Redis) şu anda kullanılamıyor.</div>
+    {% endif %}
+</div>
+{% endblock %}

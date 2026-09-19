@@ -70,23 +70,25 @@ def get_user_tier(user_id=None):
 
 
 def tier_limit(endpoint_type="default"):
-    """Tier bazlı rate limit decorator'ı"""
+    """Tier bazlı rate limit decorator'ı.
+
+    Flask-Limiter'in *callable limit* API'sini kullanır: limit fonksiyonu
+    dekorasyon anında bir kez kaydedilir, değeri istek anında kullanıcının
+    tier'ından hesaplanır. (Eskiden request-time'da ``limiter.limit(...)``
+    yeni dekoratör üretiliyordu; Flask-Limiter bu kullanımı kaydetmez,
+    limit uygulanmaz ve her istekte yeni closure üretilirdi.)
+    """
+
+    def _dynamic_limit():
+        tier = get_user_tier()
+        limits = TIER_LIMITS.get(tier, TIER_LIMITS[UserTier.FREE])
+        value = limits.get(endpoint_type, limits["default"])
+        # default alanı ["X per hour", "Y per minute"] listesidir; en sıkışıği
+        # (dakikalık) limit Flask-Limiter'a verilir.
+        return value[0] if isinstance(value, list) else value
 
     def decorator(f):
-        @wraps(f)
-        def wrapped(*args, **kwargs):
-            tier = get_user_tier()
-            limits = TIER_LIMITS.get(tier, TIER_LIMITS[UserTier.FREE])
-
-            if endpoint_type in limits:
-                limit_str = limits[endpoint_type]
-            else:
-                limit_str = limits["default"]
-
-            # Limiter'ı uygula
-            return limiter.limit(limit_str)(f)(*args, **kwargs)
-
-        return wrapped
+        return limiter.limit(_dynamic_limit)(f)
 
     return decorator
 

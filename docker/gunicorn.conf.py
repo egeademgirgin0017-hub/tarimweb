@@ -5,7 +5,8 @@ Gunicorn configuration for production
 import os
 
 # Server socket
-bind = os.getenv("GUNICORN_BIND", "0.0.0.0:8090")
+# Port kontratı: 8000 (nginx upstream api:8000 ile aynı olmalı).
+bind = os.getenv("GUNICORN_BIND", "0.0.0.0:8000")
 backlog = 2048
 
 # Worker processes

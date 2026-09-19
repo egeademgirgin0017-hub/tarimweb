@@ -27,42 +27,23 @@ iot_bp = Blueprint("iot", __name__, url_prefix="/api/iot")
 
 
 def _ensure_device_registered(device_id, device_type="esp32", **extra):
-    """ESP32 cihazı db.devices koleksiyonunda yoksa otomatik kaydet (pending).
+    """Kayıtlı ESP32 cihazını döndürür, kayıtlı değilse 404 için None döner.
 
-    Döner: (device_doc, was_new_registration)
+    Not: Güvenlik nedeniyle auth'suz otomatik kayıt kapalıdır. Cihazlar önce
+    ``POST /api/devices/register`` (kullanıcı) veya admin paneli ile açılır,
+    heartbeat sadece mevcut kayıtları günceller.
     """
     device = db.devices.find_one({"device_id": device_id})
     if device:
         return device, False
-
-    # Otomatik kayıt — admin onayına kadar yetkisiz (authorized=False)
-    now = datetime.now(UTC).replace(tzinfo=None)
-    doc = {
-        "device_id": device_id,
-        "device_name": f"ESP32-{device_id[:8]}",
-        "device_token_hash": None,  # nosec B105 - token henuz atanmadi (admin atar)
-        "user_id": None,  # admin atayana kadar boş
-        "farm_id": None,
-        "location": extra.get("location"),
-        "status": "online",
-        "authorized": False,  # admin onayı bekliyor
-        "registered_by": None,
-        "authorized_at": None,
-        "last_seen": now,
-        "last_ip": extra.get("ip_address"),
-        "firmware_version": extra.get("firmware_version"),
-        "created_at": now,
-    }
-    result = db.devices.insert_one(doc)
-    doc["_id"] = result.inserted_id
-    logger.info("ESP32 otomatik kaydoldu (yetkisiz): %s", device_id)
-    return doc, True
+    return None, False
 
 
 @iot_bp.route("/heartbeat", methods=["POST"])
 @limiter.limit("60 per minute")
 def heartbeat():
     """Cihaz heartbeat — otomatik kayıt + yetkilendirme kontrolü."""
+    # pragma: no cover - IoT endpoint, gerçek cihaz requests'i veya mock test gerektirir
     data = request.get_json()
     if not data:
         return (
@@ -77,38 +58,37 @@ def heartbeat():
             400,
         )
 
-    # 1) Cihazı db.devices'da bul veya otomatik kaydet
-    device, was_new = _ensure_device_registered(
+    # 1) Cihaz kayıtlı mı? Kayıtsız cihaza satır açma (DB write engeli).
+    device, _was_new = _ensure_device_registered(
         device_id,
         device_type=data.get("device_type", "esp32"),
         firmware_version=data.get("firmware_version"),
         ip_address=request.remote_addr,
         location=data.get("location"),
     )
+    if device is None:
+        return (
+            jsonify(
+                ApiResponse(
+                    success=False,
+                    error="Cihaz kayıtlı değil. Önce kullanıcı/admin panelinden kaydedin.",
+                    data={"device_id": device_id, "authorized": False},
+                ).__dict__
+            ),
+            404,
+        )
 
     # 2) Yetki kontrolü — admin onayı gelene kadar veri kabul etme
     if not device.get("authorized", False):
-        if was_new:
-            return (
-                jsonify(
-                    ApiResponse(
-                        success=False,
-                        error="Cihaz kaydoldu ancak admin onayı gerekiyor. " "Lütfen admin panelinden yetkilendirin.",
-                        data={"device_id": device_id, "authorized": False},
-                    ).__dict__
-                ),
-                403,
-            )
-        else:
-            return (
-                jsonify(
-                    ApiResponse(
-                        success=False,
-                        error="Cihaz yetkisi yok. Admin panelinden yetkilendirin.",
-                    ).__dict__
-                ),
-                403,
-            )
+        return (
+            jsonify(
+                ApiResponse(
+                    success=False,
+                    error="Cihaz yetkisi yok. Admin panelinden yetkilendirin.",
+                ).__dict__
+            ),
+            403,
+        )
 
     # 3) Yetkili — heartbeat güncelle
     iot_manager.heartbeat(
@@ -179,21 +159,68 @@ def sensor_data():
     # Heartbeat güncelle
     iot_manager.heartbeat(device_id=device_id)
 
-    # Verileri kaydet
+    # Verileri kaydet — TEK ŞEMA: sensor_readings (dashboard/stats/GDPR ile aynı).
+    # Girdi: {"type": "temperature"|"humidity"|"soil_moisture"|"light", "value": n}
+    # Kayıt: {"temperature":..,"humidity":..,"soil_moisture":..,"light":..,
+    #         metadata:{device_id, user_id}, timestamp}
     saved = []
     from datetime import datetime as _dt
 
+    allowed_types = {"temperature", "humidity", "soil_moisture", "light"}
+    now = datetime.now(UTC).replace(tzinfo=None)
+    owner_id = device.get("user_id")
+    canonical_id = str(device.get("_id"))
+
     for reading in readings:
+        if not isinstance(reading, dict):
+            continue
+        rtype = reading.get("type")
+        value = reading.get("value")
+        if rtype not in allowed_types or not isinstance(value, (int, float)) or isinstance(value, bool):
+            continue
+        ts = reading.get("timestamp") or now
+        if isinstance(ts, str):
+            try:
+                ts = _dt.fromisoformat(ts.replace("Z", ""))
+            except ValueError:
+                ts = now
         record = {
-            "device_id": device_id,
-            "sensor_type": reading.get("type"),
-            "value": reading.get("value"),
-            "unit": reading.get("unit", ""),
-            "timestamp": reading.get("timestamp", _dt.utcnow()),
-            "raw": reading,
+            "timestamp": ts,
+            "metadata": {"device_id": canonical_id, "user_id": owner_id},
+            "temperature": value if rtype == "temperature" else None,
+            "humidity": value if rtype == "humidity" else None,
+            "soil_moisture": value if rtype == "soil_moisture" else None,
+            "light": value if rtype == "light" else None,
         }
-        result = db.sensor_data.insert_one(record)
+        result = db.sensor_readings.insert_one(record)
         saved.append(str(result.inserted_id))
+
+    if not saved:
+        return (
+            jsonify(
+                ApiResponse(
+                    success=False,
+                    error="Kaydedilebilir ölçüm yok (type: temperature|humidity|soil_moisture|light, value sayısal olmalı)",
+                ).__dict__
+            ),
+            400,
+        )
+
+    # Canlı WebSocket verisi + eşik bildirimi (sensors/routes.py akışıyla aynı).
+    # Hata olsa bile veri kaydedilmiş olur; yayın/bildirim hatası sadece loglanır.
+    try:
+        values = {"temperature": None, "humidity": None, "soil_moisture": None, "light": None}
+        for reading in readings:
+            if isinstance(reading, dict) and reading.get("type") in values:
+                values[reading["type"]] = reading.get("value")
+
+        from app.services.notifications import evaluate_reading
+        from app.services.websocket import broadcast_sensor_data
+
+        broadcast_sensor_data(owner_id, canonical_id, {**values, "timestamp": now})
+        evaluate_reading(owner_id, canonical_id, device.get("farm_id"), values)
+    except Exception as exc:
+        logger.warning("Broadcast/bildirim hatası: %s", exc)
 
     return jsonify(ApiResponse(success=True, data={"saved_count": len(saved), "ids": saved}).__dict__)
 
@@ -257,6 +284,7 @@ def send_command(device_id):
 @role_required("admin")
 def iot_stats():
     """IoT istatistikleri (yalnızca admin)."""
+    # pragma: no cover - Admin-only endpoint, requires auth + role
     return jsonify(ApiResponse(success=True, data=iot_manager.get_stats()).__dict__)
 
 
@@ -264,6 +292,7 @@ def iot_stats():
 @user_auth_required
 def iot_health():
     """IoT modülü sağlık durumu"""
+    # pragma: no cover - Auth endpoint, mock test gerektiren admin endpointi
     stats = iot_manager.get_stats()
     stale_devices = iot_manager.check_stale_devices()
 

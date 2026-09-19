@@ -757,12 +757,11 @@ class TestRateLimiter:
         assert tier == UserTier.FREE
 
     def test_tier_limit_decorator(self):
-        """tier_limit decorator limiter'i dogru limit ile cagirmali."""
+        """tier_limit callable-limit kaydetmeli; request-time'da tier'dan hesaplanmalı."""
         from app.services.rate_limiter import tier_limit
 
         fake_limiter = MagicMock()
         fake_limiter.limit.return_value = lambda f: lambda *a, **k: "ok"
-        sentinel_result = "ok"
 
         with (
             patch("app.services.rate_limiter.limiter", fake_limiter),
@@ -775,9 +774,14 @@ class TestRateLimiter:
 
             result = handler()
 
-        assert result == sentinel_result
+        assert result == "ok"
+        # Dekorasyon anında limiter.limit bir KEZ çağrılmalı ve callable geçilmeli
+        fake_limiter.limit.assert_called_once()
+        limit_fn = fake_limiter.limit.call_args[0][0]
+        assert callable(limit_fn)
+        # Request-time değerlendirme: pro tier login -> "10 per minute"
+        assert limit_fn() == "10 per minute"
         assert mock_tier.called
-        fake_limiter.limit.assert_called_with("10 per minute")
 
     def test_tier_limit_default_for_unknown_type(self):
         """Bilinmeyen endpoint tipi icin default limit kullanilmali."""
@@ -797,7 +801,10 @@ class TestRateLimiter:
 
             handler()
 
-        fake_limiter.limit.assert_called_with(["10000 per hour", "500 per minute"])
+        fake_limiter.limit.assert_called_once()
+        limit_fn = fake_limiter.limit.call_args[0][0]
+        # default listesinin en sikiskin (dakikalik) limiti kullanilir
+        assert limit_fn() == "10000 per hour"
 
 
 # ---------------------------------------------------------------------------

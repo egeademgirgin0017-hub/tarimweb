@@ -46,24 +46,42 @@ class OTAManager:
 
     @staticmethod
     def check_update(device_id: str) -> Optional[dict]:
-        """Check if an update is available for a device."""
+        """Check if an update is available for a device (semver karşılaştırma)."""
         device = db.devices.find_one({"device_id": device_id})
         if not device:
             return None
 
-        current_version = device.get("firmware_version", "1.0.0")
+        current_version = str(device.get("firmware_version", "1.0.0"))
         device_type = device.get("device_type", "esp32-s3")
 
-        # Find latest firmware for this device type
-        latest = db.firmware.find_one(
-            {
-                "device_types": device_type,
-                "status": "available",
-                "version": {"$gt": current_version},
-            },
-            sort=[("created_at", -1)],
+        candidates = list(
+            db.firmware.find({"device_types": device_type, "status": "available"}).sort("created_at", -1).limit(20)
         )
 
+        def _parse(v):
+            try:
+                from packaging.version import Version
+
+                return Version(str(v))
+            except Exception:
+                return None
+
+        current_parsed = _parse(current_version)
+        best = None
+        best_parsed = None
+        for fw in candidates:
+            parsed = _parse(fw.get("version", ""))
+            if parsed is None:
+                continue
+            if current_parsed is not None and parsed <= current_parsed:
+                continue
+            if best_parsed is None or parsed > best_parsed:
+                best, best_parsed = fw, parsed
+
+        if best_parsed is None:
+            return {"available": False, "current_version": current_version}
+
+        latest = best
         if latest:
             return {
                 "available": True,

@@ -1,7 +1,9 @@
-// Backend API adresi.
-// Telefon + bilgisayar aynı WiFi ağında olmalı; bilgisayarın IPv4 adresini girin.
-// Örnek: "http://192.168.1.124:5000"
-export const API_URL = 'http://192.168.1.124:5000';
+// Backend API adresi — ortam değişkeninden gelir, koda gömülmez.
+// Geliştirme: EXPO_PUBLIC_API_URL=http://<bilgisayar-ip>:8000
+// Üretim:     EXPO_PUBLIC_API_URL=https://api.senin-domainin.com
+// Port kontratı: backend 8000 dinler (GUNICORN_BIND + nginx upstream).
+export const API_URL =
+  process.env.EXPO_PUBLIC_API_URL || 'http://192.168.1.124:8000';
 
 export const ENDPOINTS = {
   login: '/api/authentication/login',

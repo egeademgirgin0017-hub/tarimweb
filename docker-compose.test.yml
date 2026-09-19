@@ -1,0 +1,68 @@
+# Docker Compose for Testing
+# Kullanım: docker-compose -f docker-compose.test.yml up --build
+
+version: "3.8"
+
+services:
+  mongo:
+    image: mongo:8
+    container_name: test-mongo
+    restart: unless-stopped
+    volumes:
+      - test-mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - test-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: test-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - test-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - test-net
+
+  tests:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.test
+    container_name: test-runner
+    environment:
+      MONGO_URI: mongodb://mongo:27017/
+      MONGO_DB_NAME: tarim_test
+      REDIS_URL: redis://redis:6379/0
+      RATELIMIT_STORAGE_URI: redis://redis:6379/1
+      SECRET_KEY: test-secret-key-for-ci
+      TESTING: "true"
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./tests:/app/tests
+      - ./app:/app/app
+      - ./htmlcov:/app/htmlcov
+    networks:
+      - test-net
+    command: pytest tests/ -v --cov=app --cov=ai --cov-report=html --cov-report=term-missing -x
+
+volumes:
+  test-mongo-data:
+  test-redis-data:
+
+networks:
+  test-net:
+    driver: bridge

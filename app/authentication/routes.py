@@ -368,31 +368,30 @@ def forgot_password():
     if not email:
         return jsonify({"error": "email veya telefon gerekli"}), 400
     user = db.users.find_one({"email": email})
-    if not user:
-        return jsonify({"error": "Kullanıcı bulunamadı"}), 404
-    code = secrets.randbelow(900000) + 100000
-    db.users.update_one(
-        {"_id": user["_id"]},
-        {
-            "$set": {
-                "reset_code_hash": generate_password_hash(str(code)),
-                "reset_code_expires": datetime.now(UTC).replace(tzinfo=None) + timedelta(minutes=15),
-            }
-        },
-    )
-    try:
-        from app.email_templates import send_password_reset as _send
+    # User enumeration engeli: kayıtlı olup olmadığı belli edilmez.
+    if user:
+        code = secrets.randbelow(900000) + 100000
+        db.users.update_one(
+            {"_id": user["_id"]},
+            {
+                "$set": {
+                    "reset_code_hash": generate_password_hash(str(code)),
+                    "reset_code_expires": datetime.now(UTC).replace(tzinfo=None) + timedelta(minutes=15),
+                }
+            },
+        )
+        try:
+            from app.email_templates import send_password_reset as _send
 
-        _send(email, user.get("name", ""), str(code))
-    except Exception:
-        current_app.logger.exception("Şifre sıfırlama e-postası gönderilemedi")
+            _send(email, user.get("name", ""), str(code))
+        except Exception:
+            current_app.logger.exception("Şifre sıfırlama e-postası gönderilemedi")
 
-    resp_payload = {"message": "E-posta kayıtlıysa sıfırlama kodu gönderildi"}
-    # Test ortamında kodu doğrudan yanıta ekle (SMTP yok).
-    # Üretimde asla döndürülmez.
-    if current_app.config.get("TESTING"):
-        resp_payload["reset_code"] = str(code)
-    return jsonify(resp_payload), 200
+        if current_app.config.get("TESTING"):
+            resp_payload = {"message": "E-posta kayıtlıysa sıfırlama kodu gönderildi"}
+            resp_payload["reset_code"] = str(code)
+            return jsonify(resp_payload), 200
+    return jsonify({"message": "E-posta kayıtlıysa sıfırlama kodu gönderildi"}), 200
 
 
 @auth_bp.route("/reset", methods=["POST"])

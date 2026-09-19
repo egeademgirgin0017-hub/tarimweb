@@ -174,3 +174,8 @@ cookies.txt
 *.tar
 *.tar.gz
 seed_cities.py
+
+# Node modules (Frontend + Mobile) - ignored in git but tracked in npm
+frontend/node_modules/
+frontend/package-lock.json
+tarim-mobile/build/

@@ -123,20 +123,31 @@ class TestCheckDeviceHealth:
 
 
 class TestUpdateWeatherCache:
-    def test_deletes_cache_for_known_cities(self, app, monkeypatch):
-        from app.services.cache import cache
+    def test_clears_inprocess_caches(self, app, monkeypatch):
+        """Weather cache process-ici LRU + forecast'tur; Redis weather:{city} kullanilmaz."""
+        import app.services.weather as wsvc
 
-        deleted = []
-        monkeypatch.setattr(cache, "delete", lambda key: deleted.append(key) or 0)
+        cleared = []
+
+        class _FakeLRU:
+            def cache_clear(self):
+                cleared.append("lru")
+
+        class _FakeForecast(list):
+            def clear(self):
+                cleared.append("forecast")
+
+        monkeypatch.setattr(wsvc, "_get_weather_cached", _FakeLRU())
+        monkeypatch.setattr(wsvc, "_forecast_cache", _FakeForecast())
 
         db.users.insert_many([{"city": "Konya"}, {"city": "Ankara"}, {"city": None}])
 
         _update_weather_cache(app)
 
-        assert sorted(deleted) == ["weather:Ankara", "weather:Konya"]  # None sehri atlanir
+        assert sorted(cleared) == ["forecast", "lru"]
 
     def test_no_users(self, app):
-        _update_weather_cache(app)  # bos distinct -> hata vermemeli
+        _update_weather_cache(app)  # kullanici olsa da olmasa da hata vermemeli
 
 
 class TestGenerateDailyReports:

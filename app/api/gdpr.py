@@ -24,12 +24,26 @@ def export_user_data():
 
     user = g.current_user
     user_id = ObjectId(user["_id"])
+    user_id_str = str(user_id)
+    export_limit = int(request.args.get("limit", 5000))
 
-    # Tüm kullanıcı verilerini topla
+    def _dump(coll, query, limit=None, strip_fields=("device_token", "device_token_hash")):
+        out = []
+        cursor = coll.find(query)
+        if limit:
+            cursor = cursor.limit(limit)
+        for doc in cursor:
+            doc["_id"] = str(doc["_id"])
+            for f in strip_fields:
+                doc.pop(f, None)
+            out.append(doc)
+        return out
+
     export_data = {
         "export_info": {
             "exported_at": datetime.now(UTC).isoformat(),
-            "format_version": "1.0",
+            "format_version": "1.1",
+            "truncated": {},
         },
         "user_profile": {
             "name": user.get("name"),
@@ -38,32 +52,19 @@ def export_user_data():
             "created_at": str(user.get("created_at", "")),
             "preferences": user.get("preferences", {}),
         },
-        "farms": [],
-        "devices": [],
-        "sensor_readings": [],
-        "notifications": [],
-        "irrigation_logs": [],
+        "farms": _dump(db.farms, {"user_id": user_id}, export_limit),
+        "devices": _dump(db.devices, {"user_id": user_id}, export_limit),
+        "sensor_readings": _dump(db.sensor_readings, {"metadata.user_id": user_id_str}, export_limit),
+        "sensor_data": _dump(db.sensor_data, {"user_id": user_id_str}, export_limit),
+        "notifications": _dump(db.notifications, {"user_id": user_id}, export_limit),
+        "irrigation_logs": _dump(db.irrigation_logs, {"user_id": user_id}, export_limit),
+        "irrigation_schedules": _dump(db.irrigation_schedules, {"user_id": user_id}, export_limit),
+        "reports": _dump(db.reports, {"user_id": user_id}, export_limit),
+        "images": _dump(db.images, {"user_id": user_id}, export_limit),
     }
-
-    # Çiftlikler
-    for farm in db.farms.find({"user_id": user_id}):
-        farm["_id"] = str(farm["_id"])
-        export_data["farms"].append(farm)
-
-    # Cihazlar
-    for device in db.devices.find({"user_id": user_id}):
-        device["_id"] = str(device["_id"])
-        export_data["devices"].append(device)
-
-    # Sensör verileri (son 1000)
-    for reading in db.sensor_readings.find({"metadata.user_id": str(user_id)}).limit(1000):
-        reading["_id"] = str(reading["_id"])
-        export_data["sensor_readings"].append(reading)
-
-    # Bildirimler
-    for notif in db.notifications.find({"user_id": user_id}).limit(500):
-        notif["_id"] = str(notif["_id"])
-        export_data["notifications"].append(notif)
+    # Kesilme bilgisi: limit dolduysa kullanıcı eksik veri aldığını bilsin
+    for key in ("sensor_readings", "notifications", "reports", "images"):
+        export_data["export_info"]["truncated"][key] = len(export_data[key]) >= export_limit
 
     return jsonify(export_data)
 
@@ -88,22 +89,46 @@ def delete_account():
             400,
         )
 
-    # Tüm verileri sil
+    # Tüm verileri sil (kullanıcıya ait her koleksiyon — artık veri bırakma)
+    user_id_str = str(user_id)
     collections_to_clean = [
-        ("farms", {"user_id": user_id}),
-        ("devices", {"user_id": user_id}),
-        ("fields", {"user_id": user_id}),
-        ("crops", {"user_id": user_id}),
-        ("irrigation", {"user_id": user_id}),
-        ("notifications", {"user_id": user_id}),
-        ("sensor_readings", {"metadata.user_id": str(user_id)}),
-        ("audit_logs", {"user_id": user_id}),
+        ("farms", [{"user_id": user_id}, {"user_id": user_id_str}]),
+        ("devices", [{"user_id": user_id}, {"user_id": user_id_str}]),
+        ("fields", [{"user_id": user_id}, {"user_id": user_id_str}]),
+        ("crops", [{"user_id": user_id}, {"user_id": user_id_str}]),
+        ("irrigation", [{"user_id": user_id}, {"user_id": user_id_str}]),
+        ("irrigation_logs", [{"user_id": user_id}, {"user_id": user_id_str}]),
+        ("irrigation_schedules", [{"user_id": user_id}, {"user_id": user_id_str}]),
+        ("irrigation_commands", [{"user_id": user_id}, {"user_id": user_id_str}]),
+        ("notifications", [{"user_id": user_id}, {"user_id": user_id_str}]),
+        ("sensor_readings", [{"metadata.user_id": user_id_str}]),
+        ("sensor_data", [{"user_id": user_id}, {"user_id": user_id_str}]),
+        ("audit_logs", [{"user_id": user_id}, {"user_id": user_id_str}]),
+        ("api_logs", [{"user_id": user_id}, {"user_id": user_id_str}]),
+        ("device_logs", [{"user_id": user_id}, {"user_id": user_id_str}]),
+        ("device_commands", [{"user_id": user_id}, {"user_id": user_id_str}]),
+        ("push_subscriptions", [{"user_id": user_id}, {"user_id": user_id_str}]),
+        ("images", [{"user_id": user_id}, {"user_id": user_id_str}]),
+        ("reports", [{"user_id": user_id}, {"user_id": user_id_str}]),
+        ("search_history", [{"user_id": user_id}, {"user_id": user_id_str}]),
+        ("weather_cache", [{"user_id": user_id}, {"user_id": user_id_str}]),
+        ("ml_predictions", [{"user_id": user_id}, {"user_id": user_id_str}]),
+        ("ai_predictions", [{"user_id": user_id}, {"user_id": user_id_str}]),
+        ("sessions", [{"user_id": user_id}, {"user_id": user_id_str}]),
+        ("email_tokens", [{"user_id": user_id_str}]),
+        ("heartbeats", [{"user_id": user_id}, {"user_id": user_id_str}]),
     ]
 
     deleted_counts = {}
-    for collection_name, query in collections_to_clean:
-        result = db[collection_name].delete_many(query)
-        deleted_counts[collection_name] = result.deleted_count
+    for collection_name, queries in collections_to_clean:
+        total = 0
+        for query in queries:
+            try:
+                result = db[collection_name].delete_many(query)
+                total += result.deleted_count
+            except Exception:
+                continue
+        deleted_counts[collection_name] = total
 
     # Kullanıcıyı sil
     db.users.delete_one({"_id": user_id})

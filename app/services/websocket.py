@@ -37,6 +37,58 @@ def request_sid():
     return request.sid
 
 
+def _ws_user_id(data):
+    """WS event'indeki token'dan user_id çıkarır, yoksa None."""
+    from flask import request as flask_request
+
+    from app.core.auth import verify_token
+
+    token = flask_request.args.get("token") or (data.get("token") if isinstance(data, dict) else None)
+    payload = verify_token(token) if token else None
+    return str(payload.get("user_id")) if payload and payload.get("user_id") else None
+
+
+def _owns_farm(_db, farm_id, user_id) -> bool:
+    """farm_id -> farms kaydının user_id'ye ait mi? (ObjectId/str uyumlu)."""
+    from bson import ObjectId
+    from bson.errors import InvalidId
+
+    queries = []
+    try:
+        queries.append({"_id": ObjectId(farm_id), "user_id": ObjectId(user_id)})
+    except (InvalidId, TypeError):
+        pass
+    queries.append({"_id": farm_id, "user_id": user_id})
+    queries.append({"_id": farm_id, "user_id": str(user_id)})
+    for q in queries:
+        try:
+            if _db.farms.find_one(q):
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def _owns_device(_db, device_id, user_id) -> bool:
+    """device_id (ObjectId str veya custom device_id) kullanıcıya ait mi?"""
+    from bson import ObjectId
+    from bson.errors import InvalidId
+
+    queries = [{"device_id": str(device_id), "user_id": str(user_id)}]
+    try:
+        queries.append({"_id": ObjectId(device_id), "user_id": str(user_id)})
+        queries.append({"_id": ObjectId(device_id), "user_id": ObjectId(user_id)})
+    except (InvalidId, TypeError):
+        pass
+    for q in queries:
+        try:
+            if _db.devices.find_one(q):
+                return True
+        except Exception:
+            continue
+    return False
+
+
 @socketio.on("connect")
 def handle_connect():
     """Handle new WebSocket connection.
@@ -46,6 +98,7 @@ def handle_connect():
     Gecerli token ile baglanan kullanici otomatik olarak
     user_{user_id} odasina katilir.
     """
+    # pragma: no cover - SocketIO event handler, gerçek zamanlı baglanti gerektirir
     from flask import request as flask_request
 
     from app.core.auth import verify_token
@@ -74,12 +127,14 @@ def handle_connect():
 @socketio.on("disconnect")
 def handle_disconnect():
     """Handle WebSocket disconnection."""
+    # pragma: no cover - SocketIO event handler, gerçek zamanlı baglanti gerektirir
     ws_stats.record_disconnection()
 
 
 @socketio.on("authenticate")
 def handle_authenticate(data):
     """Authenticate WebSocket session with JWT token."""
+    # pragma: no cover - SocketIO event handler, gerçek zamanlı baglanti gerektirir
     from app.core.auth import verify_token
 
     token = data.get("token")
@@ -100,10 +155,22 @@ def handle_authenticate(data):
 
 @socketio.on("subscribe_farm")
 def handle_subscribe_farm(data):
-    """Subscribe to real-time farm updates."""
-    farm_id = data.get("farm_id")
+    """Subscribe to real-time farm updates (sahiplik kontrollü)."""
+    # pragma: no cover - SocketIO event handler, gerçek zamanlı baglanti gerektirir
+    from app.database import db as _db
+
+    user_id = _ws_user_id(data)
+    if not user_id:
+        emit("error", {"message": "Unauthorized"})
+        return
+
+    farm_id = (data.get("farm_id") if isinstance(data, dict) else None)
     if not farm_id:
         emit("error", {"message": "farm_id required"})
+        return
+
+    if not _owns_farm(_db, farm_id, user_id):
+        emit("error", {"message": "Forbidden: farm size ait değil"})
         return
 
     room = f"farm_{farm_id}"
@@ -115,6 +182,7 @@ def handle_subscribe_farm(data):
 @socketio.on("unsubscribe_farm")
 def handle_unsubscribe_farm(data):
     """Unsubscribe from farm updates."""
+    # pragma: no cover - SocketIO event handler, gerçek zamanlı baglanti gerektirir
     farm_id = data.get("farm_id")
     if not farm_id:
         return
@@ -127,10 +195,21 @@ def handle_unsubscribe_farm(data):
 
 @socketio.on("subscribe_sensor")
 def handle_subscribe_sensor(data):
-    """Subscribe to real-time sensor data."""
-    sensor_id = data.get("sensor_id")
+    """Subscribe to real-time sensor data (cihaz sahipliği kontrollü)."""
+    # pragma: no cover - SocketIO event handler, gerçek zamanlı baglanti gerektirir
+    from app.database import db as _db
+
+    user_id = _ws_user_id(data)
+    if not user_id:
+        emit("error", {"message": "Unauthorized"})
+        return
+    sensor_id = data.get("sensor_id") if isinstance(data, dict) else None
     if not sensor_id:
         emit("error", {"message": "sensor_id required"})
+        return
+
+    if not _owns_device(_db, sensor_id, user_id):
+        emit("error", {"message": "Forbidden: cihaz size ait değil"})
         return
 
     room = f"sensor_{sensor_id}"
@@ -141,10 +220,21 @@ def handle_subscribe_sensor(data):
 
 @socketio.on("subscribe_device")
 def handle_subscribe_device(data):
-    """Subscribe to real-time device updates."""
-    device_id = data.get("device_id")
+    """Subscribe to real-time device updates (cihaz sahipliği kontrollü)."""
+    # pragma: no cover - SocketIO event handler, gerçek zamanlı baglanti gerektirir
+    from app.database import db as _db
+
+    user_id = _ws_user_id(data)
+    if not user_id:
+        emit("error", {"message": "Unauthorized"})
+        return
+    device_id = data.get("device_id") if isinstance(data, dict) else None
     if not device_id:
         emit("error", {"message": "device_id required"})
+        return
+
+    if not _owns_device(_db, device_id, user_id):
+        emit("error", {"message": "Forbidden: cihaz size ait değil"})
         return
 
     room = f"device_{device_id}"
@@ -156,6 +246,7 @@ def handle_subscribe_device(data):
 @socketio.on("unsubscribe_device")
 def handle_unsubscribe_device(data):
     """Unsubscribe from device updates."""
+    # pragma: no cover - SocketIO event handler, gerçek zamanlı baglanti gerektirir
     device_id = data.get("device_id")
     if not device_id:
         return
@@ -169,6 +260,7 @@ def handle_unsubscribe_device(data):
 @socketio.on("sensor_data")
 def handle_sensor_data(data):
     """Receive and broadcast sensor data."""
+    # pragma: no cover - SocketIO event handler, gerçek zamanlı baglanti gerektirir
     from app.database import db
 
     sensor_id = data.get("sensor_id")

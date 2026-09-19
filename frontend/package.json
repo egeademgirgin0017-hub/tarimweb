@@ -1,0 +1,21 @@
+{
+  "name": "toprak-frontend",
+  "version": "1.0.0",
+  "description": "TOPRAK Tarım Platformu - Frontend build pipeline",
+  "scripts": {
+    "prebuild": "node scripts/update-sw-cache.js",
+    "build:css": "postcss static/css/style.css -o static/css/style.min.css --env production",
+    "build:js": "esbuild static/js/*.js --bundle --minify --outdir=static/js/dist",
+    "build": "npm run build:css && npm run build:js",
+    "build:bundle": "esbuild static/js/app.js static/js/theme.js --bundle --minify --outdir=static/js/dist --sourcemap=false --filename=[name].bundle.js",
+    "watch:css": "postcss static/css/style.css -o static/css/style.min.css --watch",
+    "watch:js": "esbuild static/js/app.js static/js/theme.js --bundle --minify --outdir=static/js/dist --watch --filename=[name].bundle.js"
+  },
+  "devDependencies": {
+    "autoprefixer": "^10.4.16",
+    "esbuild": "^0.19.5",
+    "postcss": "^8.4.32",
+    "postcss-cli": "^10.1.0",
+    "cssnano": "^6.1.0"
+  }
+}

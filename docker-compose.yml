@@ -12,9 +12,10 @@ services:
     container_name: toprak-api
     restart: unless-stopped
     ports:
-      - "8090:8090"
+      - "8090:8000"
     environment:
-      FLASK_PORT: "8090"
+      FLASK_PORT: "8000"
+      GUNICORN_BIND: "0.0.0.0:8000"
       FLASK_DEBUG: "false"
       MONGO_URI: mongodb://mongo:27017/
       MONGO_DB_NAME: tarim_web
@@ -29,7 +30,7 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8090/health')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 30s
       timeout: 5s
       retries: 3

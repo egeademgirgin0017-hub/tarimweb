@@ -115,9 +115,11 @@ def _cleanup_old_sensor_data(app):
 
 
 def _send_weekly_summaries(app):
+    # Haftalık özet e-postaları henüz implement edilmedi. Sessiz başarı logu
+    # yerine dürüst uyarı basılır, böylece kimse "mail gidiyor" sanmaz.
     with app.app_context():
         try:
-            app.logger.info("Weekly summaries sent")
+            app.logger.warning("Weekly summaries SKIPPED: e-posta özeti implement edilmedi")
         except Exception as exc:
             app.logger.error("Weekly summaries failed: %s", exc)
 
@@ -129,7 +131,7 @@ def _check_device_health(app):
             from app.services.websocket import broadcast
 
             cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=15)
-            stale_devices = db.devices.find({"last_seen": {"$lt": cutoff}, "status": "active"})
+            stale_devices = db.devices.find({"last_seen": {"$lt": cutoff}, "status": "online"})
 
             for device in stale_devices:
                 db.devices.update_one({"_id": device["_id"]}, {"$set": {"status": "offline"}})
@@ -147,17 +149,19 @@ def _check_device_health(app):
 
 
 def _update_weather_cache(app):
+    """Hava durumu cache'ini tazeler.
+
+    weather servisi Redis'te ``weather:{city}`` anahtarı KULLANMAZ; process-içi
+    LRU (``_get_weather_cached``) + ``_forecast_cache`` kullanır. Eski kod Redis'te
+    hiçbir zaman yazılmayan key'leri siliyordu — ölü iş. Doğru temizlik burada.
+    """
     with app.app_context():
         try:
-            from app.database import db
-            from app.services.cache import cache
+            from app.services import weather as wsvc
 
-            cities = db.users.distinct("city")
-            for city in cities:
-                if city:
-                    cache.delete(f"weather:{city}")
-
-            app.logger.info("Weather cache updated for %d cities", len(cities))
+            wsvc._get_weather_cached.cache_clear()
+            wsvc._forecast_cache.clear()
+            app.logger.info("Weather cache refreshed (in-process LRU + forecast)")
         except Exception as exc:
             app.logger.error("Weather cache update failed: %s", exc)
 
@@ -185,10 +189,17 @@ def _generate_daily_reports(app):
 
 
 def _run_nightly_backup(app):
-    """Gecelik otomatik yedek: mongodump benzeri koleksiyon dump'i + 7 gunden eski yedekleri temizler."""
+    """Gecelik yedek: koleksiyonları streaming JSON satırları ile diske yazar.
+
+    Not: Tüm koleksiyonu list() ile RAM'e çekmez (OOM koruması). Her doküman
+    JSON-lines olarak tek tek yazılır. _id string'e çevrilmez, bson tipini
+    korumak için json_util kullanılır.
+    """
     with app.app_context():
         try:
             from datetime import datetime as _dt
+
+            from bson import json_util
 
             from app.database import db_instance
 
@@ -200,20 +211,20 @@ def _run_nightly_backup(app):
             backup_path.mkdir(exist_ok=True)
 
             meta = {"created_at": _dt.utcnow().isoformat(), "collections": {}}
-            # Not: ``db`` (Collections) koleksiyon property'lerini sunar; koleksiyon
-            # listesi ve dinamik erisim icin ham pymongo db'si kullanilir.
             raw_db = db_instance.db
             for name in raw_db.list_collection_names():
                 count = raw_db[name].count_documents({})
                 meta["collections"][name] = count
                 if count == 0:
                     continue
-                docs = list(raw_db[name].find({}))
-                for doc in docs:
-                    doc["_id"] = str(doc["_id"])
-                (backup_path / f"{name}.json").write_text(
-                    json.dumps(docs, default=str, ensure_ascii=False), encoding="utf-8"
-                )
+                out_path = backup_path / f"{name}.jsonl"
+                written = 0
+                with out_path.open("w", encoding="utf-8") as fh:
+                    for doc in raw_db[name].find({}).batch_size(500):
+                        fh.write(json_util.dumps(doc, ensure_ascii=False) + "\n")
+                        written += 1
+                        if written % 5000 == 0:
+                            app.logger.info("Backup %s: %d/%d yazıldı", name, written, count)
 
             (backup_path / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
 

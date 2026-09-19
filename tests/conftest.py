@@ -1,159 +1,221 @@
-"""Pytest yapılandırması.
-
-Testler ayrı bir MongoDB veritabanı (tarim_web_test) kullanır ve her
-test öncesi temizler. Ortam değişkenleri app import'undan önce ayarlanır.
+"""
+Test fixtures and factories for TOPRAK platform.
+Provides reusable test data, mocks, and helper functions.
 """
 
+import pytest
+from datetime import datetime, timedelta
+from bson import ObjectId
+from faker import Faker
+from pymongo import MongoClient
+import redis
 import os
 
-# Test DB'sini app import'undan ÖNCE ayarla (app.database modül import'u okur)
-os.environ["MONGO_DB_NAME"] = "tarim_web_test"
-os.environ["SECRET_KEY"] = "test-secret-key-that-is-32-bytes!"
-# Test makinesinde Redis kurulu olmayabiliyor; cache'i devre disi birak (hizli).
-# Degersiz URL -> redis.from_url hata verir -> cache disabled, health checker hizli down.
-os.environ["REDIS_URL"] = "memory://"
-# Rate-limit sayaçları bellekte tutulsun (Redis'siz de testler calissin)
-os.environ["RATELIMIT_STORAGE_URI"] = "memory://"
-# pytest altinda oldugumuzu isaretle (email _send_email gibi yerlerde kontrol icin)
-os.environ["PYTEST_RUNNING"] = "1"
-# Testlerde gercek SMTP'ye baglanma (yavaslik ve ag hatasi onlemi)
-os.environ["SMTP_USERNAME"] = ""
-os.environ["SMTP_PASSWORD"] = ""
-# Testing modunu app import'undan ONCE ayarla (limiter/email kisilmalari icin)
-os.environ["TESTING"] = "true"
-# Testlerde gercek SMTP sunucusuna baglanma: localhost'a yonlendir (aninda baglanti reddi,
-# mock'lanan testler zaten smtplib.SMTP'yi ezer). Kimlik bilgileri bos kalsin ki
-# _send_email akisi test edilebilsin.
-os.environ["SMTP_SERVER"] = "localhost"
-os.environ["SMTP_PORT"] = "1"
-os.environ["SMTP_USERNAME"] = "test@toprak.local"
-os.environ["SMTP_PASSWORD"] = "dummy"
-# Weather API key - testlerde requests.get mock'landigi icin gercek API çağrısı yapılmaz
-os.environ["WEATHER_API_KEY"] = "test-weather-api-key"
-# Weather API URL - test konfigurasyonu için
-os.environ["WEATHER_API_URL"] = "https://api.openweathermap.org/data/2.5"
-
-import pytest  # noqa: E402
-
-from app import create_app  # noqa: E402
-from app.database import db_instance  # noqa: E402
-
-# Testlerde gercek SMTP'ye baglanma (yavaslik ve ag hatasi onlemi).
-# .env degerleri load_dotenv ile module sabitlerine yazilmis olabilir;
-# import sonrasi dogrudan sifirlıyoruz.
-import app.email_templates as _email_templates  # noqa: E402
-
-_email_templates.SMTP_USERNAME = ""
-_email_templates.SMTP_PASSWORD = ""
-
-# test_esp_workflow.py canlı sunucu gerektiren uçtan uca script'tir;
-# pytest tarafından test olarak toplanmamalıdır (elle çalıştırılır: python tests/test_esp_workflow.py)
-collect_ignore = ["test_esp_workflow.py"]
+fake = Faker()
 
 
-@pytest.fixture(scope="session", autouse=True)
-def _clean_shared_test_db():
-    """Session basinda paylasilan test DB'sini temizle.
+# ===== PYTEST FIXTURES =====
 
-    Yarida kalan/cokmus calismalardan kalan veriler ayri test degerlerine
-    sirzabilir; temiz bir baslangic tam-suit determinizmini saglar.
-    """
-    try:
-        db_instance.client.drop_database(db_instance.db.name)
-    except Exception:  # pragma: no cover - DB bagli degilse sorun yok
-        pass
-    yield
+@pytest.fixture(scope="session")
+def mongodb():
+    """Connect to test MongoDB."""
+    mongo_uri = os.getenv("MONGO_URI", "mongodb://localhost:27017/")
+    client = MongoClient(mongo_uri)
+    db = client["tarim_test"]
+    yield db
+    client.close()
 
 
-@pytest.fixture(autouse=True)
-def _isolate_ai_model_artifacts(tmp_path, monkeypatch):
-    """Egitim yapan testler gercek `ai/models/` dosyalarini ezmesin.
-
-    Aksi halde her test kosusu `ai/models/*.pkl` + `registry.json` dosyalarini
-    yeniden uretip calisma agacini kirletir (surum ve zaman damgasi degisir,
-    commit'lere sahte binary diff girer). Testler kendi gecici dizininde
-    egitir; gercek model dosyalari yalnizca `ai/training/train_models.py`
-    elle calistirildiginda guncellenir.
-    """
-    from ai.services import model_registry as _model_registry
-    from ai.training import train_models as _train_models
-
-    model_dir = tmp_path / "ai_models"
-    model_dir.mkdir(parents=True, exist_ok=True)
-    monkeypatch.setattr(_train_models, "MODEL_DIR", str(model_dir))
-    monkeypatch.setattr(_train_models, "IRRIGATION_MODEL", str(model_dir / "irrigation_model.pkl"))
-    monkeypatch.setattr(_train_models, "DURATION_MODEL", str(model_dir / "duration_model.pkl"))
-    monkeypatch.setattr(_model_registry, "MODEL_DIR", str(model_dir))
-    monkeypatch.setattr(_model_registry, "REGISTRY_PATH", str(model_dir / "registry.json"))
+@pytest.fixture(scope="session")
+def redis_client():
+    """Connect to test Redis."""
+    redis_url = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+    client = redis.from_url(redis_url)
+    yield client
+    client.close()
 
 
-@pytest.fixture()
+@pytest.fixture
 def app():
-    """Test uygulaması ve temiz (boş) test veritabanı."""
-    test_app = create_app()
-    test_app.config.update(TESTING=True)
-
-    # Rate limit sayaçlarını sıfırla (testler arası paylasilan memory storage
-    # birlikli IP limitini tuketip sonraki testleri 429'a dusurebilir)
-    from app import limiter as _limiter
-
-    _limiter.reset()
-
-    # Test DB'sini temizle (drop_database çok daha hızlı)
-    db_instance.client.drop_database(db_instance.db.name)
-
-    yield test_app
-
-    db_instance.client.drop_database(db_instance.db.name)
+    """Create Flask app for testing."""
+    os.environ["TESTING"] = "true"
+    from app import create_app
+    app = create_app()
+    app.config["TESTING"] = True
+    yield app
 
 
-@pytest.fixture()
+@pytest.fixture
 def client(app):
-    """Flask test client'i. Kimlik doğrulama gerektiren uçlara erişim için."""
+    """Flask test client."""
     return app.test_client()
 
 
-def register_user(client, email="test@ciftci.com"):
-    """Yardımcı: eksiksiz bir kullanıcı kaydı."""
-    resp = client.post(
-        "/api/users/register",
-        json={
-            "name": "Test Çiftçi",
-            "email": email,
-            "password": "12345678",
-            "city": "Konya",
-        },
-    )
-    return resp
+@pytest.fixture
+def runner(app):
+    """Flask CLI test runner."""
+    return app.test_cli_runner()
 
 
-def login_and_token(client, email="test@ciftci.com", password="12345678"):
-    """Yardımcı: giriş yapar ve JWT token döndürür."""
-    resp = client.post("/api/authentication/login", json={"email": email, "password": password})
-    return resp.get_json()["token"]
+@pytest.fixture(autouse=True)
+def cleanup_db(mongodb):
+    """Clean up test database before each test."""
+    yield
+    mongodb.users.delete_many({})
+    mongodb.farms.delete_many({})
+    mongodb.devices.delete_many({})
+    mongodb.irrigation_schedules.delete_many({})
+    mongodb.sensor_data.delete_many({})
 
 
-def auth_headers(token):
-    """Build Authorization header dict for the given token."""
+@pytest.fixture(autouse=True)
+def cleanup_redis(redis_client):
+    """Clean up Redis before each test."""
+    yield
+    redis_client.flushdb()
+
+
+# ===== FACTORIES =====
+
+class UserFactory:
+    """Generate test users."""
+    
+    @staticmethod
+    def create(mongodb, **kwargs):
+        """Create a test user."""
+        user = {
+            "email": kwargs.get("email", fake.email()),
+            "username": kwargs.get("username", fake.user_name()),
+            "password_hash": kwargs.get("password_hash", "hashed_password"),
+            "role": kwargs.get("role", "user"),
+            "is_verified": kwargs.get("is_verified", True),
+            "created_at": datetime.utcnow(),
+            **{k: v for k, v in kwargs.items() if k not in ["email", "username", "password_hash", "role", "is_verified"]}
+        }
+        result = mongodb.users.insert_one(user)
+        user["_id"] = result.inserted_id
+        return user
+
+
+class FarmFactory:
+    """Generate test farms."""
+    
+    @staticmethod
+    def create(mongodb, owner_id, **kwargs):
+        """Create a test farm."""
+        farm = {
+            "name": kwargs.get("name", f"{fake.word()} Farm"),
+            "description": kwargs.get("description", fake.sentence()),
+            "owner_id": owner_id,
+            "location": kwargs.get("location", {
+                "type": "Point",
+                "coordinates": [fake.longitude(), fake.latitude()]
+            }),
+            "area_hectares": kwargs.get("area_hectares", fake.random.uniform(10, 100)),
+            "soil_type": kwargs.get("soil_type", "Killi"),
+            "created_at": datetime.utcnow(),
+            **{k: v for k, v in kwargs.items() if k not in ["name", "description", "location", "area_hectares", "soil_type"]}
+        }
+        result = mongodb.farms.insert_one(farm)
+        farm["_id"] = result.inserted_id
+        return farm
+
+
+class DeviceFactory:
+    """Generate test devices."""
+    
+    @staticmethod
+    def create(mongodb, farm_id, **kwargs):
+        """Create a test device."""
+        device = {
+            "name": kwargs.get("name", f"Device {fake.word()}"),
+            "device_type": kwargs.get("device_type", "sensor"),
+            "device_id": kwargs.get("device_id", f"device_{ObjectId()}"),
+            "device_token": kwargs.get("device_token", fake.sha256()[:32]),
+            "farm_id": farm_id,
+            "location": kwargs.get("location", {
+                "type": "Point",
+                "coordinates": [fake.longitude(), fake.latitude()]
+            }),
+            "status": kwargs.get("status", "active"),
+            "battery_level": kwargs.get("battery_level", 85),
+            "last_reading": datetime.utcnow(),
+            "created_at": datetime.utcnow(),
+            **{k: v for k, v in kwargs.items() if k not in ["name", "device_type", "device_id", "device_token", "farm_id", "location", "status", "battery_level"]}
+        }
+        result = mongodb.devices.insert_one(device)
+        device["_id"] = result.inserted_id
+        return device
+
+
+class SensorDataFactory:
+    """Generate test sensor readings."""
+    
+    @staticmethod
+    def create(mongodb, device_id, farm_id, **kwargs):
+        """Create test sensor data."""
+        data = {
+            "device_id": device_id,
+            "farm_id": farm_id,
+            "sensor_type": kwargs.get("sensor_type", "temperature"),
+            "value": kwargs.get("value", fake.random.uniform(15, 35)),
+            "unit": kwargs.get("unit", "°C"),
+            "timestamp": kwargs.get("timestamp", datetime.utcnow()),
+            "location": kwargs.get("location", {
+                "type": "Point",
+                "coordinates": [fake.longitude(), fake.latitude()]
+            }),
+            **{k: v for k, v in kwargs.items() if k not in ["sensor_type", "value", "unit", "timestamp", "location"]}
+        }
+        result = mongodb.sensor_data.insert_one(data)
+        data["_id"] = result.inserted_id
+        return data
+
+
+# ===== HELPERS =====
+
+def create_test_user(mongodb, email="test@test.com", password="password123"):
+    """Quick test user creation."""
+    return UserFactory.create(mongodb, email=email, is_verified=True)
+
+
+def create_test_farm(mongodb, owner_id):
+    """Quick test farm creation."""
+    return FarmFactory.create(mongodb, owner_id=owner_id)
+
+
+def create_test_device(mongodb, farm_id, device_type="sensor"):
+    """Quick test device creation."""
+    return DeviceFactory.create(mongodb, farm_id=farm_id, device_type=device_type)
+
+
+# ===== AUTH HELPERS =====
+
+def auth_headers(token="test-token-123"):
+    """Generate authorization headers with JWT token."""
     return {"Authorization": f"Bearer {token}"}
 
 
-@pytest.fixture()
-def auth_headers_fixture(client):
-    """Fixture providing authenticated headers via a fresh test user."""
-    register_user(client)
-    token = login_and_token(client)
-    return {"Authorization": f"Bearer {token}"}
+def login_and_token(client, email="test@test.com", password="password123"):
+    """Login and return token."""
+    response = client.post('/auth/login', json={
+        'email': email,
+        'password': password
+    })
+    if response.status_code == 200:
+        data = json.loads(response.data)
+        return data.get('token') or data.get('access_token')
+    return None
 
 
-def register_device_and_token(client, token, **overrides):
-    """Yardımcı: cihaz kaydeder ve device_token döndürür."""
-    payload = {"device_name": "Test Sensör", "location": "Tarla 1", **overrides}
-    resp = client.post("/api/devices/register", json=payload, headers=auth_headers(token))
-    return resp.get_json()
+def register_user(client, email="newuser@test.com", password="password123", username="newuser"):
+    """Register new user."""
+    response = client.post('/auth/register', json={
+        'email': email,
+        'password': password,
+        'username': username
+    })
+    return response
 
 
-def uuid_suffix():
-    import uuid
-
-    return uuid.uuid4().hex[:8]
+import json
