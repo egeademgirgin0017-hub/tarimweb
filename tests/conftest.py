@@ -1,16 +1,93 @@
-"""Test fixtures and factories."""
+"""Pytest yapılandırması, fixture'lar ve test fabrikaları.
 
-import json
+Testler AYRI bir MongoDB veritabanı (tarim_web_test) kullanır ve her test
+öncesi temizler. Ortam değişkenleri app import'undan ÖNCE ayarlanır; aksi
+halde .env'deki canlı veritabanı (tarim_web) kullanılır.
+"""
+
 import os
 from datetime import datetime
 
-import pytest
-import redis
-from bson import ObjectId
-from faker import Faker
-from pymongo import MongoClient
+# ── Ortam izolasyonu (app import'undan ÖNCE olmalı) ──
+# .env dosyasında MONGO_DB_NAME=tarim_web tanımlıdır; testler canlı
+# veritabanına ASLA dokunmamalıdır (bazı testler drop_database çağırır).
+os.environ["MONGO_DB_NAME"] = "tarim_web_test"
+os.environ["SECRET_KEY"] = "test-secret-key-that-is-32-bytes!"
+# pytest altında olduğumuzu işaretle (e-posta vb. yerlerde kontrol için)
+os.environ["PYTEST_RUNNING"] = "1"
+os.environ["TESTING"] = "true"
+# Testlerde gerçek SMTP sunucusuna bağlanma: localhost:1'e yönlendir
+# (anında bağlantı reddi; mock'layan testler zaten smtplib.SMTP'yi ezer).
+os.environ["SMTP_SERVER"] = "localhost"
+os.environ["SMTP_PORT"] = "1"
+os.environ["SMTP_USERNAME"] = "test@toprak.local"
+os.environ["SMTP_PASSWORD"] = "dummy"
+# Weather API - testlerde requests.get mock'landığı için gerçek çağrı yapılmaz
+os.environ["WEATHER_API_KEY"] = "test-weather-api-key"
+os.environ["WEATHER_API_URL"] = "https://api.openweathermap.org/data/2.5"
+
+import pytest  # noqa: E402
+import redis  # noqa: E402
+from bson import ObjectId  # noqa: E402
+from faker import Faker  # noqa: E402
+from pymongo import MongoClient  # noqa: E402
+
+from app import create_app  # noqa: E402
+from app.database import db_instance  # noqa: E402
+
+# Testlerde gerçek SMTP'ye bağlanma; .env değerleri load_dotenv ile modül
+# sabitlerine yazılmış olabilir, import sonrası doğrudan sıfırlıyoruz.
+import app.email_templates as _email_templates  # noqa: E402
+
+_email_templates.SMTP_USERNAME = ""
+_email_templates.SMTP_PASSWORD = ""
+
+# test_esp_workflow.py canlı sunucu gerektiren uçtan uca script'tir;
+# pytest tarafından test olarak toplanmamalıdır (elle: python tests/test_esp_workflow.py)
+collect_ignore = ["test_esp_workflow.py"]
+
+# Uygulamanın (ve mongodb fixture'ının) kullandığı ortak test veritabanı
+TEST_DB_NAME = os.environ["MONGO_DB_NAME"]
 
 fake = Faker()
+
+
+# ===== İZOLASYON Fixture'LARI =====
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _clean_shared_test_db():
+    """Session başında paylaşılan test DB'sini temizle.
+
+    Yarida kalmış/çökmüş çalışmalardan kalan veriler ayrı test değerlerine
+    sızabilir; temiz bir başlangıç tam-suit determinizmini sağlar.
+    """
+    try:
+        db_instance.client.drop_database(db_instance.db.name)
+    except Exception:  # pragma: no cover - DB bağlı değilse sorun yok
+        pass
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _isolate_ai_model_artifacts(tmp_path, monkeypatch):
+    """Eğitim yapan testler gerçek `ai/models/` dosyalarını ezmesin.
+
+    Aksi halde her test koşusu `ai/models/*.pkl` + `registry.json` dosyalarını
+    yeniden üretip çalışma ağacını kirletir. Testler kendi geçici dizininde
+    eğitir; gerçek model dosyaları yalnızca `ai/training/train_models.py`
+    elle çalıştırıldığında güncellenir.
+    """
+    from ai.services import model_registry as _model_registry
+    from ai.training import train_models as _train_models
+
+    model_dir = tmp_path / "ai_models"
+    model_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(_train_models, "MODEL_DIR", str(model_dir))
+    monkeypatch.setattr(_train_models, "IRRIGATION_MODEL", str(model_dir / "irrigation_model.pkl"))
+    monkeypatch.setattr(_train_models, "DURATION_MODEL", str(model_dir / "duration_model.pkl"))
+    monkeypatch.setattr(_model_registry, "MODEL_DIR", str(model_dir))
+    monkeypatch.setattr(_model_registry, "REGISTRY_PATH", str(model_dir / "registry.json"))
 
 
 # ===== PYTEST FIXTURES =====
@@ -21,7 +98,9 @@ def mongodb():
     """Connect to test MongoDB."""
     mongo_uri = os.getenv("MONGO_URI", "mongodb://localhost:27017/")
     client = MongoClient(mongo_uri)
-    db = client["tarim_test"]
+    # Uygulamanın kullandığı test DB'siyle AYNI olmalı (tarim_web_test);
+    # aksi halde factory ile eklenen kayıtlar API tarafından görülmez.
+    db = client[TEST_DB_NAME]
     yield db
     client.close()
 
@@ -208,24 +287,48 @@ def create_test_device(mongodb, farm_id, device_type="sensor"):
 # ===== AUTH HELPERS =====
 
 
-def auth_headers(token="test-token-123"):
-    """Generate authorization headers with JWT token."""
+def auth_headers(token):
+    """Build Authorization header dict for the given token."""
     return {"Authorization": f"Bearer {token}"}
 
 
-def login_and_token(client, email="test@test.com", password="password123"):
-    """Login and return token."""
-    response = client.post("/auth/login", json={"email": email, "password": password})
-    if response.status_code == 200:
-        data = json.loads(response.data)
-        return data.get("token") or data.get("access_token")
-    return None
+def register_user(client, email="test@ciftci.com"):
+    """Yardımcı: eksiksiz bir kullanıcı kaydı (/api/users/register)."""
+    resp = client.post(
+        "/api/users/register",
+        json={
+            "name": "Test Çiftçi",
+            "email": email,
+            "password": "12345678",
+            "city": "Konya",
+        },
+    )
+    return resp
 
 
-def register_user(client, email="newuser@test.com", password="password123", username="newuser"):
-    """Register new user."""
-    response = client.post("/auth/register", json={"email": email, "password": password, "username": username})
-    return response
+def login_and_token(client, email="test@ciftci.com", password="12345678"):
+    """Yardımcı: giriş yapar ve JWT token döndürür (/api/authentication/login)."""
+    resp = client.post("/api/authentication/login", json={"email": email, "password": password})
+    return resp.get_json()["token"]
 
 
-import json
+def register_device_and_token(client, token, **overrides):
+    """Yardımcı: cihaz kaydeder ve kayıt yanıtını (device_token dahil) döndürür."""
+    payload = {"device_name": "Test Sensör", "location": "Tarla 1", **overrides}
+    resp = client.post("/api/devices/register", json=payload, headers=auth_headers(token))
+    return resp.get_json()
+
+
+def uuid_suffix():
+    """Benzersiz kısa sonek (e-posta/isim çakışmalarını önler)."""
+    import uuid
+
+    return uuid.uuid4().hex[:8]
+
+
+@pytest.fixture()
+def auth_headers_fixture(client):
+    """Fixture: taze test kullanıcısı oluşturup kimlik doğrulamalı header döndürür."""
+    register_user(client)
+    token = login_and_token(client)
+    return {"Authorization": f"Bearer {token}"}

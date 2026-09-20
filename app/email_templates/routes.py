@@ -4,9 +4,7 @@ from bson import ObjectId
 from flask import Blueprint, jsonify, request
 
 from app.core.security import user_auth_required
-from app.email_templates import (
-    send_weekly_summary_email,
-)
+from app.email_templates import send_weekly_summary_email
 
 email_bp = Blueprint("email", __name__, url_prefix="/api/email")
 
