@@ -17,17 +17,17 @@ scheduler = BackgroundScheduler()
 
 def init_scheduler(app):
     """Scheduler'ı Flask uygulaması ile başlat."""
-    
+
     if app.config.get("TESTING"):
         logger.info("⏭️  Scheduler disabled in TESTING mode")
         return
-    
+
     if scheduler.running:
         logger.warning("⚠️  Scheduler already running")
         return
-    
+
     # ===== BACKUP JOBS =====
-    
+
     # Her gün saat 2:00 UTC'de MongoDB backup
     scheduler.add_job(
         BackupManager.backup_mongodb,
@@ -35,9 +35,9 @@ def init_scheduler(app):
         id="backup_mongodb_daily",
         name="Daily MongoDB Backup",
         replace_existing=True,
-        misfire_grace_time=300
+        misfire_grace_time=300,
     )
-    
+
     # Her gün saat 3:00 UTC'de Redis backup
     scheduler.add_job(
         BackupManager.backup_redis,
@@ -45,11 +45,11 @@ def init_scheduler(app):
         id="backup_redis_daily",
         name="Daily Redis Backup",
         replace_existing=True,
-        misfire_grace_time=300
+        misfire_grace_time=300,
     )
-    
+
     # ===== MAINTENANCE JOBS =====
-    
+
     # Her saat eski yedekleri temizle
     scheduler.add_job(
         BackupManager._cleanup_old_backups,
@@ -58,9 +58,9 @@ def init_scheduler(app):
         id="cleanup_old_backups_hourly",
         name="Hourly Backup Cleanup",
         replace_existing=True,
-        misfire_grace_time=300
+        misfire_grace_time=300,
     )
-    
+
     # ===== START SCHEDULER =====
     try:
         scheduler.start()

@@ -93,10 +93,7 @@ def admin_required(f):
             except (jwt.ExpiredSignatureError, jwt.InvalidTokenError):
                 return jsonify({"error": "Geçersiz token"}), 401
 
-        if not (
-            g.current_user.get("is_admin", False)
-            or g.current_user.get("role") == "admin"
-        ):
+        if not (g.current_user.get("is_admin", False) or g.current_user.get("role") == "admin"):
             return jsonify({"error": "Bu işlem için admin yetkisi gerekli"}), 403
 
         return f(*args, **kwargs)
