@@ -10,7 +10,9 @@ class SearchService:
     def __init__(self):
         self.index = {}
 
-    def search(self, query: str, search_type: str = "all", limit: int = 20, offset: int = 0) -> dict:
+    def search(
+        self, query: str, search_type: str = "all", limit: int = 20, offset: int = 0
+    ) -> dict:
         """
         Arama gerçekleştir.
 
@@ -23,16 +25,33 @@ class SearchService:
         Returns:
             Arama sonuçları
         """
-        return {"query": query, "results": [], "total": 0, "limit": limit, "offset": offset, "took_ms": 0}
+        return {
+            "query": query,
+            "results": [],
+            "total": 0,
+            "limit": limit,
+            "offset": offset,
+            "took_ms": 0,
+        }
 
     def suggest(self, query: str) -> list:
         """Arama önerileri getir."""
         if not query or len(query) < 2:
             return []
 
-        return [{"text": f"{query} cihazları", "type": "device"}, {"text": f"{query} çiftlikleri", "type": "farm"}]
+        return [
+            {"text": f"{query} cihazları", "type": "device"},
+            {"text": f"{query} çiftlikleri", "type": "farm"},
+        ]
 
-    def index_item(self, item_id: str, item_type: str, title: str, description: str = "", metadata: dict = None):
+    def index_item(
+        self,
+        item_id: str,
+        item_type: str,
+        title: str,
+        description: str = "",
+        metadata: dict = None,
+    ):
         """Öğeyi indekse ekle."""
         self.index[item_id] = {
             "type": item_type,

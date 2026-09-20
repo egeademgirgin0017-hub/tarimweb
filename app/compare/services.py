@@ -12,7 +12,9 @@ class CompareService:
     def __init__(self):
         self.cache = {}
 
-    def compare_devices(self, device_ids: List[str], metrics: List[str], period: str) -> Dict[str, Any]:
+    def compare_devices(
+        self, device_ids: List[str], metrics: List[str], period: str
+    ) -> Dict[str, Any]:
         """
         Cihazları karşılaştır.
 
@@ -39,15 +41,28 @@ class CompareService:
             }
             results.append(result)
 
-        return {"results": results, "period": period, "generated_at": "2024-01-01T00:00:00Z"}
+        return {
+            "results": results,
+            "period": period,
+            "generated_at": "2024-01-01T00:00:00Z",
+        }
 
-    def compare_fields(self, field_ids: List[str], metrics: List[str], period: str) -> Dict[str, Any]:
+    def compare_fields(
+        self, field_ids: List[str], metrics: List[str], period: str
+    ) -> Dict[str, Any]:
         """Alanları karşılaştır."""
         return {"results": [], "period": period, "generated_at": "2024-01-01T00:00:00Z"}
 
-    def compare_time_periods(self, device_id: str, period1: str, period2: str) -> Dict[str, Any]:
+    def compare_time_periods(
+        self, device_id: str, period1: str, period2: str
+    ) -> Dict[str, Any]:
         """Zaman dönemlerini karşılaştır."""
-        return {"device_id": device_id, "period1": period1, "period2": period2, "comparison": {}}
+        return {
+            "device_id": device_id,
+            "period1": period1,
+            "period2": period2,
+            "comparison": {},
+        }
 
 
 compare_service = CompareService()

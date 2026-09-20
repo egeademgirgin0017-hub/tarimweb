@@ -58,7 +58,11 @@ def _send_one(sub_doc: dict, payload: str | None) -> bool:
             },
             data=payload or "{}",
             vapid_private_key=current_app.config.get("VAPID_PRIVATE_KEY", ""),
-            vapid_claims={"sub": current_app.config.get("VAPID_SUBJECT", "mailto:info@toprak.example")},
+            vapid_claims={
+                "sub": current_app.config.get(
+                    "VAPID_SUBJECT", "mailto:info@toprak.example"
+                )
+            },
         )
         return True
     except WebPushException as exc:

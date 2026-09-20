@@ -88,7 +88,9 @@ def recommendations():
                     }
                 )
 
-    return jsonify({"recommendations": all_recommendations, "count": len(all_recommendations)})
+    return jsonify(
+        {"recommendations": all_recommendations, "count": len(all_recommendations)}
+    )
 
 
 @dashboard_bp.route("/crops", methods=["POST"])
@@ -171,7 +173,12 @@ def irrigation_command():
     try:
         from app.services.audit import log as audit_log
 
-        audit_log(None, f"ai_irrigation_{command_doc['action']}", device_id, {"minutes": minutes})
+        audit_log(
+            None,
+            f"ai_irrigation_{command_doc['action']}",
+            device_id,
+            {"minutes": minutes},
+        )
     except Exception:
         pass
 

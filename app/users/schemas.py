@@ -15,7 +15,10 @@ class UserSchema(Schema):
     first_name = fields.Str(validate=validate.Length(max=50))
     last_name = fields.Str(validate=validate.Length(max=50))
     phone = fields.Str()
-    role = fields.Str(validate=validate.OneOf(["admin", "farm_manager", "technician", "viewer"]), dump_default="viewer")
+    role = fields.Str(
+        validate=validate.OneOf(["admin", "farm_manager", "technician", "viewer"]),
+        dump_default="viewer",
+    )
     avatar_url = fields.Str()
     bio = fields.Str()
     location = fields.Str()
@@ -33,7 +36,9 @@ class UserCreateSchema(Schema):
 
     username = fields.Str(required=True, validate=validate.Length(min=3, max=50))
     email = fields.Email(required=True)
-    password = fields.Str(required=True, validate=validate.Length(min=8, max=128), load_only=True)
+    password = fields.Str(
+        required=True, validate=validate.Length(min=8, max=128), load_only=True
+    )
     first_name = fields.Str()
     last_name = fields.Str()
     phone = fields.Str()

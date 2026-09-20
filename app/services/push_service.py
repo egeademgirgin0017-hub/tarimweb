@@ -60,7 +60,9 @@ class PushService:
     }
 
     @staticmethod
-    def register_subscription(user_id: str, subscription: Dict[str, Any]) -> Dict[str, Any]:
+    def register_subscription(
+        user_id: str, subscription: Dict[str, Any]
+    ) -> Dict[str, Any]:
         """
         Push bildirim aboneliği kaydet
 
@@ -92,14 +94,18 @@ class PushService:
             return {
                 "success": True,
                 "message": "Abonelik kaydedildi",
-                "subscription_id": (str(result.upserted_id) if result.upserted_id else None),
+                "subscription_id": (
+                    str(result.upserted_id) if result.upserted_id else None
+                ),
             }
 
         except Exception as e:
             return {"success": False, "error": str(e)}
 
     @staticmethod
-    def send_notification(user_id: str, template_name: str, data: Dict[str, Any]) -> Dict[str, Any]:
+    def send_notification(
+        user_id: str, template_name: str, data: Dict[str, Any]
+    ) -> Dict[str, Any]:
         """
         Bildirim gönder
 
@@ -118,7 +124,9 @@ class PushService:
                 return {"success": False, "error": "Geçersiz şablon"}
 
             # Abonelikleri getir
-            subscriptions = db.push_subscriptions.find({"user_id": user_id, "active": True})
+            subscriptions = db.push_subscriptions.find(
+                {"user_id": user_id, "active": True}
+            )
 
             # Bildirim içeriğini oluştur
             title = template["title"]
@@ -130,7 +138,11 @@ class PushService:
                 "title": title,
                 "body": body,
                 "icon": template.get("icon"),
-                "action": (template.get("action", "").format(**data) if template.get("action") else None),
+                "action": (
+                    template.get("action", "").format(**data)
+                    if template.get("action")
+                    else None
+                ),
                 "data": data,
                 "sent_at": datetime.now(UTC).replace(tzinfo=None),
                 "read": False,
@@ -158,7 +170,9 @@ class PushService:
             return {"success": False, "error": str(e)}
 
     @staticmethod
-    def send_bulk_notification(user_ids: List[str], template_name: str, data: Dict[str, Any]) -> Dict[str, Any]:
+    def send_bulk_notification(
+        user_ids: List[str], template_name: str, data: Dict[str, Any]
+    ) -> Dict[str, Any]:
         """Toplu bildirim gönder"""
         results = []
         for user_id in user_ids:
@@ -179,7 +193,11 @@ class PushService:
     def get_user_notifications(user_id: str, limit: int = 50) -> List[Dict[str, Any]]:
         """Kullanıcı bildirimlerini getir"""
         try:
-            notifications = db.notifications.find({"user_id": user_id}).sort("sent_at", -1).limit(limit)
+            notifications = (
+                db.notifications.find({"user_id": user_id})
+                .sort("sent_at", -1)
+                .limit(limit)
+            )
 
             result = []
             for notif in notifications:
@@ -208,7 +226,12 @@ class PushService:
 
             result = db.notifications.update_one(
                 {"_id": ObjectId(notification_id)},
-                {"$set": {"read": True, "read_at": datetime.now(UTC).replace(tzinfo=None)}},
+                {
+                    "$set": {
+                        "read": True,
+                        "read_at": datetime.now(UTC).replace(tzinfo=None),
+                    }
+                },
             )
 
             return {
@@ -233,7 +256,12 @@ class PushService:
         try:
             result = db.push_subscriptions.update_one(
                 {"endpoint": endpoint},
-                {"$set": {"active": False, "updated_at": datetime.now(UTC).replace(tzinfo=None)}},
+                {
+                    "$set": {
+                        "active": False,
+                        "updated_at": datetime.now(UTC).replace(tzinfo=None),
+                    }
+                },
             )
 
             return {

@@ -15,7 +15,9 @@ from app.schemas.response import error_response, success_response
 
 backup_bp = Blueprint("backup", __name__, url_prefix="/api/backup")
 
-BACKUP_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "backups")
+BACKUP_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "backups"
+)
 
 # Sadece bizim ürettiğimiz dosya adlarına izin ver (path traversal engeli)
 _BACKUP_FILENAME_RE = re.compile(r"^backup_\d{8}_\d{6}\.archive$")
@@ -65,7 +67,9 @@ def create_backup():
         for old in backups[:-7]:
             os.remove(os.path.join(BACKUP_DIR, old))
 
-        return success_response(message="Yedek oluşturuldu", data={"filename": filename, "path": filepath})
+        return success_response(
+            message="Yedek oluşturuldu", data={"filename": filename, "path": filepath}
+        )
     except subprocess.TimeoutExpired:
         return error_response("Yedekleme zaman aşımına uğradı", 504)
     except FileNotFoundError:
@@ -127,7 +131,14 @@ def restore_backup():
     try:
         mongo_uri = current_app.config.get("MONGO_URI", "mongodb://localhost:27017/")
         result = subprocess.run(
-            ["mongorestore", "--uri", mongo_uri, f"--archive={filepath}", "--gzip", "--drop"],
+            [
+                "mongorestore",
+                "--uri",
+                mongo_uri,
+                f"--archive={filepath}",
+                "--gzip",
+                "--drop",
+            ],
             capture_output=True,
             text=True,
             timeout=300,

@@ -119,7 +119,11 @@ class AnomalyDetector:
         if n == 0:
             return {"status": "unknown", "detail": "Sensör verisi yok", "samples": 0}
         if n < 3:
-            return {"status": "insufficient_data", "detail": "En az 3 okuma gerekli", "samples": n}
+            return {
+                "status": "insufficient_data",
+                "detail": "En az 3 okuma gerekli",
+                "samples": n,
+            }
 
         mean = sum(values) / n
         all_same = all(abs(v - values[0]) < 1e-9 for v in values)

@@ -47,13 +47,17 @@ class EnergyOptimizer:
             optimal_start = optimal_start.replace(hour=1, minute=0, second=0)
         else:
             # Wait until off-peak
-            optimal_start = (now + timedelta(days=1)).replace(hour=1, minute=0, second=0, microsecond=0)
+            optimal_start = (now + timedelta(days=1)).replace(
+                hour=1, minute=0, second=0, microsecond=0
+            )
 
         return {
             "optimal_start": optimal_start,
             "estimated_rate": cls.OFF_PEAK_RATE,
             "reason": "Off-peak hours (00:00-06:00) have lowest electricity rates",
-            "savings_vs_peak": round((cls.PEAK_RATE - cls.OFF_PEAK_RATE) / cls.PEAK_RATE * 100, 1),
+            "savings_vs_peak": round(
+                (cls.PEAK_RATE - cls.OFF_PEAK_RATE) / cls.PEAK_RATE * 100, 1
+            ),
         }
 
     @classmethod
@@ -177,7 +181,10 @@ class EnergyOptimizer:
             "total_kwh": round(total_kwh, 2),
             "estimated_cost_tl": round(total_cost, 2),
             "device_count": len(device_consumption),
-            "devices": [{"device_id": d["_id"], "kwh": round(d["total_kwh"], 2)} for d in device_consumption],
+            "devices": [
+                {"device_id": d["_id"], "kwh": round(d["total_kwh"], 2)}
+                for d in device_consumption
+            ],
         }
 
     @classmethod
@@ -190,12 +197,17 @@ class EnergyOptimizer:
             db.irrigation_logs.find(
                 {
                     "farm_id": farm_id,
-                    "timestamp": {"$gte": datetime.now(UTC).replace(tzinfo=None) - timedelta(days=7)},
+                    "timestamp": {
+                        "$gte": datetime.now(UTC).replace(tzinfo=None)
+                        - timedelta(days=7)
+                    },
                 }
             )
         )
 
-        peak_hour_irrigation = sum(1 for log in irrigation_logs if 17 <= log["timestamp"].hour < 22)
+        peak_hour_irrigation = sum(
+            1 for log in irrigation_logs if 17 <= log["timestamp"].hour < 22
+        )
 
         if peak_hour_irrigation > 0:
             suggestions.append(
@@ -214,7 +226,10 @@ class EnergyOptimizer:
                 {
                     "farm_id": farm_id,
                     "status": "online",
-                    "last_seen": {"$gte": datetime.now(UTC).replace(tzinfo=None) - timedelta(days=7)},
+                    "last_seen": {
+                        "$gte": datetime.now(UTC).replace(tzinfo=None)
+                        - timedelta(days=7)
+                    },
                 }
             )
         )
@@ -236,7 +251,10 @@ class EnergyOptimizer:
                 "$match": {
                     "farm_id": farm_id,
                     "energy_kwh": {"$exists": True},
-                    "timestamp": {"$gte": datetime.now(UTC).replace(tzinfo=None) - timedelta(days=30)},
+                    "timestamp": {
+                        "$gte": datetime.now(UTC).replace(tzinfo=None)
+                        - timedelta(days=30)
+                    },
                 }
             },
             {"$group": {"_id": "$device_id", "total_kwh": {"$sum": "$energy_kwh"}}},

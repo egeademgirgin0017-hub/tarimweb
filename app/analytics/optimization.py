@@ -30,13 +30,17 @@ def get_irrigation_recommendation(field_id):
         device_id = field.get("device_id")
         latest_reading = None
         if device_id:
-            latest_reading = db.sensor_readings.find_one({"device_id": device_id}, sort=[("timestamp", -1)])
+            latest_reading = db.sensor_readings.find_one(
+                {"device_id": device_id}, sort=[("timestamp", -1)]
+            )
 
         # Hava durumu tahmini
         weather = get_weather_forecast(field.get("location", {}).get("city"))
 
         # Optimizasyon hesapla
-        recommendation = calculate_irrigation(field=field, sensor_data=latest_reading, weather=weather)
+        recommendation = calculate_irrigation(
+            field=field, sensor_data=latest_reading, weather=weather
+        )
 
         return jsonify(recommendation), 200
     except Exception as e:
@@ -63,7 +67,10 @@ def schedule_irrigation(field_id):
         result = db.irrigation_schedules.insert_one(schedule)
         schedule["_id"] = str(result.inserted_id)
 
-        return jsonify({"message": "Sulama programı oluşturuldu", "schedule": schedule}), 201
+        return (
+            jsonify({"message": "Sulama programı oluşturuldu", "schedule": schedule}),
+            201,
+        )
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -74,7 +81,12 @@ def get_weather_forecast(city):
         return {"temperature": 25, "humidity": 50, "rain_probability": 0}
 
     # Basit tahmin (gerçek API entegrasyonu için genişletilebilir)
-    return {"temperature": 28, "humidity": 45, "rain_probability": 20, "forecast": "Güneşli"}
+    return {
+        "temperature": 28,
+        "humidity": 45,
+        "rain_probability": 20,
+        "forecast": "Güneşli",
+    }
 
 
 def calculate_irrigation(field, sensor_data, weather):

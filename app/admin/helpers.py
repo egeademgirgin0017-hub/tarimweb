@@ -38,8 +38,12 @@ def _serialize_device(d):
         "status": d.get("status", "offline"),
         "authorized": d.get("authorized", True),
         "registered_by": d.get("registered_by"),
-        "authorized_at": (auth_at.isoformat() + "Z" if isinstance(auth_at, datetime) else None),
-        "last_seen": (last_seen.isoformat() + "Z" if isinstance(last_seen, datetime) else None),
+        "authorized_at": (
+            auth_at.isoformat() + "Z" if isinstance(auth_at, datetime) else None
+        ),
+        "last_seen": (
+            last_seen.isoformat() + "Z" if isinstance(last_seen, datetime) else None
+        ),
         "created_at": dt.isoformat() + "Z" if isinstance(dt, datetime) else None,
     }
 
@@ -52,6 +56,14 @@ def _serialize_user(u):
         "email": u.get("email"),
         "city": u.get("city"),
         "role": u.get("role", "user"),
-        "created_at": (u.get("created_at").isoformat() + "Z" if isinstance(u.get("created_at"), datetime) else None),
-        "last_login": (u.get("last_login").isoformat() + "Z" if isinstance(u.get("last_login"), datetime) else None),
+        "created_at": (
+            u.get("created_at").isoformat() + "Z"
+            if isinstance(u.get("created_at"), datetime)
+            else None
+        ),
+        "last_login": (
+            u.get("last_login").isoformat() + "Z"
+            if isinstance(u.get("last_login"), datetime)
+            else None
+        ),
     }

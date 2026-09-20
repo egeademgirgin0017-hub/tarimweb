@@ -49,12 +49,16 @@ class TestStartScheduler:
             def add_job(self, *args, **kwargs):
                 raise RuntimeError("patla")
 
-        monkeypatch.setattr("apscheduler.schedulers.background.BackgroundScheduler", _Boom)
+        monkeypatch.setattr(
+            "apscheduler.schedulers.background.BackgroundScheduler", _Boom
+        )
 
         start_scheduler(app)  # exception loglanip yutulmali
 
         assert app.extensions.get("scheduler") is None
-        assert any("Scheduler baslatilamadi" in rec.getMessage() for rec in caplog.records)
+        assert any(
+            "Scheduler baslatilamadi" in rec.getMessage() for rec in caplog.records
+        )
 
 
 class TestCleanupExpiredTokens:
@@ -108,9 +112,17 @@ class TestCheckDeviceHealth:
         now = datetime.now(UTC).replace(tzinfo=None)
         db.devices.insert_many(
             [
-                {"device_id": "dev-stale", "status": "active", "last_seen": now - timedelta(hours=2)},
+                {
+                    "device_id": "dev-stale",
+                    "status": "active",
+                    "last_seen": now - timedelta(hours=2),
+                },
                 {"device_id": "dev-fresh", "status": "active", "last_seen": now},
-                {"device_id": "dev-off", "status": "offline", "last_seen": now - timedelta(hours=5)},
+                {
+                    "device_id": "dev-off",
+                    "status": "offline",
+                    "last_seen": now - timedelta(hours=5),
+                },
             ]
         )
 
@@ -119,7 +131,10 @@ class TestCheckDeviceHealth:
         assert db.devices.find_one({"device_id": "dev-stale"})["status"] == "offline"
         assert db.devices.find_one({"device_id": "dev-fresh"})["status"] == "active"
         assert db.devices.find_one({"device_id": "dev-off"})["status"] == "offline"
-        assert any("Device health check completed" in rec.getMessage() for rec in caplog.records)
+        assert any(
+            "Device health check completed" in rec.getMessage()
+            for rec in caplog.records
+        )
 
 
 class TestUpdateWeatherCache:
@@ -157,7 +172,9 @@ class TestGenerateDailyReports:
         # Fonksiyon kendi "dun" degerini hesaplar; pencereye kesin dusen bir
         # zaman (son 23 saat) kullanarak karsilastirma yarisi onlenir.
         inside_window = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=23)
-        db.users.insert_one({"email": "a@b.c", "created_at": inside_window, "last_login": inside_window})
+        db.users.insert_one(
+            {"email": "a@b.c", "created_at": inside_window, "last_login": inside_window}
+        )
         db.sensor_readings.insert_one({"timestamp": inside_window, "device_id": "d1"})
         db.alerts.insert_one({"created_at": inside_window})
 
@@ -213,8 +230,12 @@ class TestRunNightlyBackup:
         assert meta["collections"]["users"] == 1
         assert meta["collections"]["devices"] == 1
         assert meta["collections"]["bos_koleksiyon"] == 0
-        assert not (backup_path / "bos_koleksiyon.json").exists()  # bos koleksiyon dump edilmez
-        users_backup = json.loads((backup_path / "users.json").read_text(encoding="utf-8"))
+        assert not (
+            backup_path / "bos_koleksiyon.json"
+        ).exists()  # bos koleksiyon dump edilmez
+        users_backup = json.loads(
+            (backup_path / "users.json").read_text(encoding="utf-8")
+        )
         assert users_backup[0]["email"] == "backup@test.local"
         assert not old_dir.exists()  # retansiyon sildi
 
@@ -227,4 +248,6 @@ class TestRunNightlyBackup:
         result = _run_nightly_backup(app)
 
         assert result is None
-        assert any("Nightly backup failed" in rec.getMessage() for rec in caplog.records)
+        assert any(
+            "Nightly backup failed" in rec.getMessage() for rec in caplog.records
+        )

@@ -9,9 +9,15 @@ from marshmallow import Schema, fields, validate
 class CompareRequestSchema(Schema):
     """Karşılaştırma istek şeması."""
 
-    device_ids = fields.List(fields.Str(), required=True, validate=validate.Length(min=2, max=10))
-    metrics = fields.List(fields.Str(), dump_default=["soil_moisture", "temperature", "humidity"])
-    period = fields.Str(validate=validate.OneOf(["1h", "6h", "24h", "7d", "30d"]), dump_default="24h")
+    device_ids = fields.List(
+        fields.Str(), required=True, validate=validate.Length(min=2, max=10)
+    )
+    metrics = fields.List(
+        fields.Str(), dump_default=["soil_moisture", "temperature", "humidity"]
+    )
+    period = fields.Str(
+        validate=validate.OneOf(["1h", "6h", "24h", "7d", "30d"]), dump_default="24h"
+    )
 
 
 class CompareResultSchema(Schema):

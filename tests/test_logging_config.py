@@ -48,7 +48,11 @@ class TestHandlerWiring:
 
         assert len(handlers) == 3
         kinds = {type(h) for h in handlers}
-        assert kinds == {TimedRotatingFileHandler, RotatingFileHandler, logging.StreamHandler}
+        assert kinds == {
+            TimedRotatingFileHandler,
+            RotatingFileHandler,
+            logging.StreamHandler,
+        }
 
     def test_every_handler_has_correlation_filter(self, tmp_path, restore_root_logger):
         """Regresyon: filtre yalnızca eski handler'lara ekleniyordu, yeniler eksikti."""
@@ -96,7 +100,11 @@ class TestIdempotency:
     def test_previous_file_handles_are_released(self, tmp_path, restore_root_logger):
         """Dosya handler'lari kapaninca dosya taniticisi bırakılmalı (sızıntı yok)."""
         init_logging(log_dir=str(tmp_path))
-        file_handlers = [h for h in _managed(restore_root_logger) if isinstance(h, logging.FileHandler)]
+        file_handlers = [
+            h
+            for h in _managed(restore_root_logger)
+            if isinstance(h, logging.FileHandler)
+        ]
 
         init_logging(log_dir=str(tmp_path))
 
@@ -109,7 +117,11 @@ class TestIdempotency:
         stderr kapatılırsa sonraki tüm çıktı ve test raporlaması bozulur.
         """
         init_logging(log_dir=str(tmp_path))
-        console = [h for h in _managed(restore_root_logger) if not isinstance(h, logging.FileHandler)]
+        console = [
+            h
+            for h in _managed(restore_root_logger)
+            if not isinstance(h, logging.FileHandler)
+        ]
         assert len(console) == 1
 
         init_logging(log_dir=str(tmp_path))
@@ -134,7 +146,13 @@ class TestFormatting:
     def test_build_formatter_includes_all_fields(self):
         fmt = _build_formatter()
 
-        for field in ("%(asctime)s", "%(levelname)", "%(name)s", "%(correlation_id)s", "%(message)s"):
+        for field in (
+            "%(asctime)s",
+            "%(levelname)",
+            "%(name)s",
+            "%(correlation_id)s",
+            "%(message)s",
+        ):
             assert field in fmt._fmt
 
     def test_record_reaches_log_file(self, tmp_path, restore_root_logger):
@@ -149,7 +167,9 @@ class TestFormatting:
         # correlation yokken alan bos olmali ama kolon düzeni korunmali
         assert re.search(r"\|\s+\|\s+merhaba dunya", content)
 
-    def test_no_logging_error_on_formatting(self, tmp_path, restore_root_logger, capsys):
+    def test_no_logging_error_on_formatting(
+        self, tmp_path, restore_root_logger, capsys
+    ):
         """Regresyon: eksik filtre yuzunden her kayitta 'Logging error' basiliyordu."""
         init_logging(log_dir=str(tmp_path))
 
@@ -161,7 +181,9 @@ class TestFormatting:
         assert "Logging error" not in captured.err
         assert "Formatting field not found" not in captured.err
 
-    def test_correlation_id_from_context_is_written(self, tmp_path, restore_root_logger):
+    def test_correlation_id_from_context_is_written(
+        self, tmp_path, restore_root_logger
+    ):
         from app.core.middleware import correlation_context
 
         init_logging(log_dir=str(tmp_path))
@@ -182,7 +204,9 @@ class TestFormatting:
         for handler in _managed(restore_root_logger):
             handler.flush()
 
-        assert "boyut dosyasi" in (tmp_path / "app_size.log").read_text(encoding="utf-8")
+        assert "boyut dosyasi" in (tmp_path / "app_size.log").read_text(
+            encoding="utf-8"
+        )
 
 
 class TestLogDir:

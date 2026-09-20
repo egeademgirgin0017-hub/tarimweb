@@ -56,10 +56,13 @@ def bandit_report():
 class TestBanditAudit:
     def test_no_high_severity(self, bandit_report):
         highs = [
-            r for r in bandit_report.get("results", []) if SEVERITY_ORDER.get(r.get("issue_severity", "LOW"), 0) >= 2
+            r
+            for r in bandit_report.get("results", [])
+            if SEVERITY_ORDER.get(r.get("issue_severity", "LOW"), 0) >= 2
         ]
         details = "\n".join(
-            f"{h['filename']}:{h['line_number']} [{h['test_id']}] {h['issue_text'][:120]}" for h in highs[:20]
+            f"{h['filename']}:{h['line_number']} [{h['test_id']}] {h['issue_text'][:120]}"
+            for h in highs[:20]
         )
         assert not highs, f"{len(highs)} HIGH siddette bulgu:\n{details}"
 
@@ -71,16 +74,21 @@ class TestBanditAudit:
             and CONFIDENCE_ORDER.get(r.get("issue_confidence", "LOW"), 0) >= 2
         ]
         details = "\n".join(
-            f"{h['filename']}:{h['line_number']} [{h['test_id']}] {h['issue_text'][:120]}" for h in risky[:20]
+            f"{h['filename']}:{h['line_number']} [{h['test_id']}] {h['issue_text'][:120]}"
+            for h in risky[:20]
         )
-        assert len(risky) <= 10, f"{len(risky)} yuksek guvenli MEDIUM+ bulgu:\n{details}"
+        assert (
+            len(risky) <= 10
+        ), f"{len(risky)} yuksek guvenli MEDIUM+ bulgu:\n{details}"
 
     def test_no_hardcoded_password_string(self, bandit_report):
         pw = [r for r in bandit_report.get("results", []) if r.get("test_id") == "B105"]
         assert not pw, f"Hardcoded password string: {len(pw)} bulgu"
 
     def test_no_exec_used(self, bandit_report):
-        execut = [r for r in bandit_report.get("results", []) if r.get("test_id") == "B102"]
+        execut = [
+            r for r in bandit_report.get("results", []) if r.get("test_id") == "B102"
+        ]
         assert not execut, f"exec() kullanimi: {len(execut)} bulgu"
 
     def test_report_summary(self, bandit_report):

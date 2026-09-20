@@ -29,8 +29,12 @@ def get_profile():
         "name": user.get("name"),
         "email": user.get("email"),
         "role": user.get("role", "user"),
-        "created_at": user.get("created_at").isoformat() if user.get("created_at") else None,
-        "last_login": user.get("last_login").isoformat() if user.get("last_login") else None,
+        "created_at": (
+            user.get("created_at").isoformat() if user.get("created_at") else None
+        ),
+        "last_login": (
+            user.get("last_login").isoformat() if user.get("last_login") else None
+        ),
     }
 
     return jsonify(profile), 200
@@ -80,7 +84,12 @@ def update_preferences():
 
     db.users.update_one(
         {"_id": ObjectId(request.user_id)},
-        {"$set": {"preferences": data, "updated_at": datetime.now(UTC).replace(tzinfo=None)}},
+        {
+            "$set": {
+                "preferences": data,
+                "updated_at": datetime.now(UTC).replace(tzinfo=None),
+            }
+        },
     )
 
     return jsonify({"message": "Tercihler güncellendi"}), 200

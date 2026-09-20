@@ -16,7 +16,12 @@ class TestWeatherService:
                 mock_response.status_code = 200
                 mock_response.json.return_value = {
                     "name": "Istanbul",
-                    "main": {"temp": 25.5, "feels_like": 24.0, "humidity": 65, "pressure": 1013},
+                    "main": {
+                        "temp": 25.5,
+                        "feels_like": 24.0,
+                        "humidity": 65,
+                        "pressure": 1013,
+                    },
                     "wind": {"speed": 3.5},
                     "weather": [{"description": "acik", "icon": "01d"}],
                     "pop": 0.1,
@@ -61,7 +66,13 @@ class TestWeatherService:
         with app.app_context():
             from app.services.weather import get_irrigation_advice
 
-            weather = {"success": True, "temperature": 35, "humidity": 30, "rain_probability": 0, "description": "acik"}
+            weather = {
+                "success": True,
+                "temperature": 35,
+                "humidity": 30,
+                "rain_probability": 0,
+                "description": "acik",
+            }
             advice = get_irrigation_advice(weather, soil_moisture=20)
             assert advice["irrigate"] is True
 

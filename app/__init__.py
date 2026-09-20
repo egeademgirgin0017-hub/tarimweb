@@ -71,7 +71,11 @@ def create_app():
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 
     # CORS: CORS_ORIGINS verilmişse kısıtlı, yoksa geliştirme için açık
-    cors_origins = [o.strip() for o in Config.CORS_ORIGINS.split(",") if o.strip()] if Config.CORS_ORIGINS else "*"
+    cors_origins = (
+        [o.strip() for o in Config.CORS_ORIGINS.split(",") if o.strip()]
+        if Config.CORS_ORIGINS
+        else "*"
+    )
     CORS(app, supports_credentials=True, origins=cors_origins)
     # init_app'ten ONCE etkinlestir: flask-limiter 3.x, init aninda devre disiysa
     # after_request header hook'larini hic kaydetmiyor (test suite'te sirali
@@ -105,10 +109,17 @@ def create_app():
     def enforce_security_headers(response):
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
-        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-        response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        response.headers.setdefault(
+            "Referrer-Policy", "strict-origin-when-cross-origin"
+        )
+        response.headers.setdefault(
+            "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+        )
         # Content-Security-Policy sadece HTML response'lara
-        if "text/html" in response.content_type or "application/xhtml" in response.content_type:
+        if (
+            "text/html" in response.content_type
+            or "application/xhtml" in response.content_type
+        ):
             csp = (
                 "default-src 'self'; "
                 "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net; "
@@ -123,7 +134,9 @@ def create_app():
             response.headers.setdefault("Content-Security-Policy", csp)
         # HSTS sadece HTTPS environment'da
         if app.config.get("FORCE_HTTPS") or app.config.get("FLASK_ENV") == "production":
-            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
         return response
 
     # ── Veritabanı index'lerini otomatik oluştur (eksik olursa) ──
@@ -167,7 +180,10 @@ def create_app():
 
     @app.before_request
     def force_https():
-        if app.config.get("FORCE_HTTPS") and request.headers.get("X-Forwarded-Proto", request.scheme) == "http":
+        if (
+            app.config.get("FORCE_HTTPS")
+            and request.headers.get("X-Forwarded-Proto", request.scheme) == "http"
+        ):
             url = request.url.replace("http://", "https://", 1)
             return redirect(url, code=301)
         return None
@@ -178,7 +194,9 @@ def create_app():
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
         if app.config.get("FORCE_HTTPS"):
-            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
         response.headers.setdefault(
             "Content-Security-Policy",
             "default-src 'self' data: blob:; "
@@ -350,13 +368,21 @@ def create_app():
                 "manifest.json",
                 mimetype="application/manifest+json",
             )
-        return send_from_directory(MOBILE_DIR, "manifest.json", mimetype="application/manifest+json")
+        return send_from_directory(
+            MOBILE_DIR, "manifest.json", mimetype="application/manifest+json"
+        )
 
     @app.route("/sw.js")
     def service_worker():
         web_sw = os.path.join(BASE_DIR, "frontend", "static", "sw.js")
-        directory = os.path.join(BASE_DIR, "frontend", "static") if os.path.isfile(web_sw) else MOBILE_DIR
-        resp = send_from_directory(directory, "sw.js", mimetype="application/javascript")
+        directory = (
+            os.path.join(BASE_DIR, "frontend", "static")
+            if os.path.isfile(web_sw)
+            else MOBILE_DIR
+        )
+        resp = send_from_directory(
+            directory, "sw.js", mimetype="application/javascript"
+        )
         # SW kok scope'ta calisabilsin
         resp.headers["Service-Worker-Allowed"] = "/"
         resp.headers["Cache-Control"] = "no-cache"
@@ -365,11 +391,15 @@ def create_app():
     # ── Mobil PWA (mobile/) ayri alt yollarla servis edilir ──
     @app.route("/mobile/manifest.json")
     def mobile_manifest():
-        return send_from_directory(MOBILE_DIR, "manifest.json", mimetype="application/manifest+json")
+        return send_from_directory(
+            MOBILE_DIR, "manifest.json", mimetype="application/manifest+json"
+        )
 
     @app.route("/mobile/sw.js")
     def mobile_service_worker():
-        resp = send_from_directory(MOBILE_DIR, "sw.js", mimetype="application/javascript")
+        resp = send_from_directory(
+            MOBILE_DIR, "sw.js", mimetype="application/javascript"
+        )
         resp.headers["Service-Worker-Allowed"] = "/mobile"
         resp.headers["Cache-Control"] = "no-cache"
         return resp

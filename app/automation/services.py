@@ -38,13 +38,23 @@ class AutomationService:
         """Kural getir."""
         return self.rules.get(rule_id)
 
-    def update_rule(self, rule_id: str, data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    def update_rule(
+        self, rule_id: str, data: Dict[str, Any]
+    ) -> Optional[Dict[str, Any]]:
         """Kural güncelle."""
         rule = self.rules.get(rule_id)
         if not rule:
             return None
 
-        for key in ["name", "description", "trigger_type", "trigger_config", "action_type", "action_config", "enabled"]:
+        for key in [
+            "name",
+            "description",
+            "trigger_type",
+            "trigger_config",
+            "action_type",
+            "action_config",
+            "enabled",
+        ]:
             if key in data:
                 rule[key] = data[key]
 
@@ -58,7 +68,9 @@ class AutomationService:
             return True
         return False
 
-    def list_rules(self, farm_id: str = None, enabled: bool = None) -> List[Dict[str, Any]]:
+    def list_rules(
+        self, farm_id: str = None, enabled: bool = None
+    ) -> List[Dict[str, Any]]:
         """Kuralları listele."""
         rules = list(self.rules.values())
 

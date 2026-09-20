@@ -135,23 +135,33 @@ class CropPredictor:
         # Temperature check
         if temp < conditions["temp_min"]:
             score -= 20
-            issues.append(f"Sicaklik cok dusuk ({temp}C, min: {conditions['temp_min']}C)")
+            issues.append(
+                f"Sicaklik cok dusuk ({temp}C, min: {conditions['temp_min']}C)"
+            )
         elif temp > conditions["temp_max"]:
             score -= 20
-            issues.append(f"Sicaklik cok yuksek ({temp}C, max: {conditions['temp_max']}C)")
+            issues.append(
+                f"Sicaklik cok yuksek ({temp}C, max: {conditions['temp_max']}C)"
+            )
 
         # Humidity check
         if humidity < conditions["humidity_min"]:
             score -= 15
-            issues.append(f"Nem cok dusuk ({humidity}%, min: {conditions['humidity_min']}%)")
+            issues.append(
+                f"Nem cok dusuk ({humidity}%, min: {conditions['humidity_min']}%)"
+            )
         elif humidity > conditions["humidity_max"]:
             score -= 15
-            issues.append(f"Nem cok yuksek ({humidity}%, max: {conditions['humidity_max']}%)")
+            issues.append(
+                f"Nem cok yuksek ({humidity}%, max: {conditions['humidity_max']}%)"
+            )
 
         # Soil moisture check
         if soil_moisture < conditions["soil_moisture_min"]:
             score -= 25
-            issues.append(f"Toprak nemi cok dusuk ({soil_moisture}%, min: {conditions['soil_moisture_min']}%)")
+            issues.append(
+                f"Toprak nemi cok dusuk ({soil_moisture}%, min: {conditions['soil_moisture_min']}%)"
+            )
 
         # Determine status
         if score >= 80:
@@ -226,7 +236,9 @@ class CropPredictor:
         }
 
     @classmethod
-    def irrigation_recommendation(cls, sensor_data: dict, crop_type: str, forecast_rain: bool = False) -> dict:
+    def irrigation_recommendation(
+        cls, sensor_data: dict, crop_type: str, forecast_rain: bool = False
+    ) -> dict:
         """Recommend irrigation based on soil and weather data."""
         soil_moisture = sensor_data.get("soil_moisture", 0)
         temp = sensor_data.get("temperature", 0)

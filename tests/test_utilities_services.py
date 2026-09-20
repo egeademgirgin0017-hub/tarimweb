@@ -69,7 +69,9 @@ def mock_db(monkeypatch):
 
 def test_create_notification(mock_db):
     user_id = ObjectId("6161c31c66b0c98abcf4c0f0")
-    nid = notifications.create_notification(user_id, "Düşük Toprak Nemi Uyarısı", "Toprak nemi %10'a düştü", "warning")
+    nid = notifications.create_notification(
+        user_id, "Düşük Toprak Nemi Uyarısı", "Toprak nemi %10'a düştü", "warning"
+    )
     doc = mock_db.notifications.find_one({"user_id": user_id})
     assert doc is not None
     assert doc["type"] == "warning"

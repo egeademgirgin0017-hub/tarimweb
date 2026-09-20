@@ -72,12 +72,20 @@ def start_ota_update(device_id):
         return jsonify({"error": "Cihaz bulunamadi"}), 404
 
     data = request.get_json(silent=True) or {}
-    version = data.get("version") or (OTAManager.check_update(device_id) or {}).get("version")
+    version = data.get("version") or (OTAManager.check_update(device_id) or {}).get(
+        "version"
+    )
     if not version:
-        return jsonify({"error": "Guncelleme bulunamadi veya version belirtilmedi"}), 400
+        return (
+            jsonify({"error": "Guncelleme bulunamadi veya version belirtilmedi"}),
+            400,
+        )
 
     result = OTAManager.start_update(device_id, version)
-    return jsonify({"message": f"OTA guncellemesi baslatildi (v{version})", **result}), 202
+    return (
+        jsonify({"message": f"OTA guncellemesi baslatildi (v{version})", **result}),
+        202,
+    )
 
 
 @admin_bp.route("/ota/devices/<device_id>/history", methods=["GET"])

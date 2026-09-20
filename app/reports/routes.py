@@ -34,7 +34,9 @@ def _build_pdf(title, rows, headers):
     )
 
     buf = BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=A4, rightMargin=15, leftMargin=15, topMargin=15, bottomMargin=15)
+    doc = SimpleDocTemplate(
+        buf, pagesize=A4, rightMargin=15, leftMargin=15, topMargin=15, bottomMargin=15
+    )
     styles = getSampleStyleSheet()
     story = [Paragraph(title, styles["Title"]), Spacer(1, 8)]
 
@@ -79,7 +81,9 @@ def weekly_report():
     week_ago = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=7)
 
     sensor_rows = list(
-        db.sensor_data.find({"owner_id": uid, "timestamp": {"$gte": week_ago}}).sort("timestamp", -1).limit(500)
+        db.sensor_data.find({"owner_id": uid, "timestamp": {"$gte": week_ago}})
+        .sort("timestamp", -1)
+        .limit(500)
     )
 
     rows = [
@@ -91,11 +95,15 @@ def weekly_report():
         for r in sensor_rows
     ]
 
-    pdf = _build_pdf("Haftalik Veri Raporu (TOPRAK)", rows, ["timestamp", "sensor_type", "value"])
+    pdf = _build_pdf(
+        "Haftalik Veri Raporu (TOPRAK)", rows, ["timestamp", "sensor_type", "value"]
+    )
     return Response(
         pdf,
         mimetype="application/pdf",
-        headers={"Content-Disposition": f"attachment; filename=weekly_report_{int(datetime.now(UTC).timestamp())}.pdf"},
+        headers={
+            "Content-Disposition": f"attachment; filename=weekly_report_{int(datetime.now(UTC).timestamp())}.pdf"
+        },
     )
 
 
@@ -115,7 +123,9 @@ def monthly_report():
         for f in farms
     ]
 
-    pdf = _build_pdf("Aylik Çiftlik Raporu (TOPRAK)", rows, ["name", "city", "field_count"])
+    pdf = _build_pdf(
+        "Aylik Çiftlik Raporu (TOPRAK)", rows, ["name", "city", "field_count"]
+    )
     return Response(
         pdf,
         mimetype="application/pdf",
@@ -136,7 +146,9 @@ def get_farm_summary_report():
     if not farm_id:
         return jsonify({"error": "farm_id gerekli"}), 400
 
-    farm = db.farms.find_one({"_id": ObjectId(farm_id), "owner_id": ObjectId(user["_id"])})
+    farm = db.farms.find_one(
+        {"_id": ObjectId(farm_id), "owner_id": ObjectId(user["_id"])}
+    )
 
     if not farm:
         return jsonify({"error": "Çiftlik bulunamadı"}), 404
@@ -172,11 +184,19 @@ def get_farm_summary_report():
             "field_count": len(fields),
             "device_count": len(devices),
             "crop_count": len(crops),
-            "total_water_liters": (irrigation_stats[0]["total_water"] if irrigation_stats else 0),
-            "total_irrigation_sessions": (irrigation_stats[0]["total_sessions"] if irrigation_stats else 0),
+            "total_water_liters": (
+                irrigation_stats[0]["total_water"] if irrigation_stats else 0
+            ),
+            "total_irrigation_sessions": (
+                irrigation_stats[0]["total_sessions"] if irrigation_stats else 0
+            ),
         },
-        "fields": [{"name": f.get("name"), "area": f.get("area_hectare")} for f in fields],
-        "devices": [{"name": d.get("name"), "status": d.get("status")} for d in devices],
+        "fields": [
+            {"name": f.get("name"), "area": f.get("area_hectare")} for f in fields
+        ],
+        "devices": [
+            {"name": d.get("name"), "status": d.get("status")} for d in devices
+        ],
         "crops": [{"type": c.get("type"), "status": c.get("status")} for c in crops],
         "generated_at": datetime.now(UTC).replace(tzinfo=None).isoformat(),
     }

@@ -53,7 +53,9 @@ class APIAnalytics:
                     },
                     "count": {"$sum": 1},
                     "avg_duration_ms": {"$avg": "$duration_ms"},
-                    "error_count": {"$sum": {"$cond": [{"$gte": ["$status_code", 400]}, 1, 0]}},
+                    "error_count": {
+                        "$sum": {"$cond": [{"$gte": ["$status_code", 400]}, 1, 0]}
+                    },
                 }
             },
         ]
@@ -69,7 +71,11 @@ class APIAnalytics:
                     "requests": s["count"],
                     "avg_duration_ms": round(s["avg_duration_ms"], 2),
                     "error_count": s["error_count"],
-                    "error_rate": (round(s["error_count"] / s["count"] * 100, 2) if s["count"] > 0 else 0),
+                    "error_rate": (
+                        round(s["error_count"] / s["count"] * 100, 2)
+                        if s["count"] > 0
+                        else 0
+                    ),
                 }
                 for s in stats
             ],
@@ -126,7 +132,11 @@ class APIAnalytics:
             "period_hours": hours,
             "total_requests": total_requests,
             "total_errors": total_errors,
-            "error_rate": (round(total_errors / total_requests * 100, 2) if total_requests > 0 else 0),
+            "error_rate": (
+                round(total_errors / total_requests * 100, 2)
+                if total_requests > 0
+                else 0
+            ),
             "by_status_code": {
                 str(e["_id"]): {
                     "count": e["count"],
@@ -141,7 +151,9 @@ class APIAnalytics:
         """Remove API logs older than specified days."""
         cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=days)
         result = db.api_logs.delete_many({"timestamp": {"$lt": cutoff}})
-        logger.info(f"Trimmed {result.deleted_count} API analytics logs (older than {days} days)")
+        logger.info(
+            f"Trimmed {result.deleted_count} API analytics logs (older than {days} days)"
+        )
         return result.deleted_count
 
 
@@ -170,10 +182,17 @@ class APIMiddleware:
                 duration_ms = (time.time() - g._start_time) * 1000
 
                 # Skip static files and health checks
-                if not request.path.startswith("/static/") and request.path != "/health":
+                if (
+                    not request.path.startswith("/static/")
+                    and request.path != "/health"
+                ):
                     from flask_login import current_user
 
-                    user_id = str(current_user.get("_id")) if hasattr(current_user, "get") else None
+                    user_id = (
+                        str(current_user.get("_id"))
+                        if hasattr(current_user, "get")
+                        else None
+                    )
 
                     APIAnalytics.record_request(
                         endpoint=request.endpoint or request.path,

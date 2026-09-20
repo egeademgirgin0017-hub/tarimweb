@@ -18,7 +18,15 @@ utilities_bp = Blueprint("utilities", __name__, url_prefix="/api/utilities")
 @utilities_bp.route("/health", methods=["GET"])
 def health_check():
     """Sağlık kontrolü."""
-    return jsonify({"status": "ok", "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat()}), 200
+    return (
+        jsonify(
+            {
+                "status": "ok",
+                "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
+            }
+        ),
+        200,
+    )
 
 
 @utilities_bp.route("/health/detailed", methods=["GET"])
@@ -69,7 +77,9 @@ def get_version():
 def echo():
     """Test endpoint'i - gelen veriyi geri döndür."""
     data = request.get_json()
-    return jsonify({"echo": data, "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat()})
+    return jsonify(
+        {"echo": data, "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat()}
+    )
 
 
 @utilities_bp.route("/feedback", methods=["POST"])

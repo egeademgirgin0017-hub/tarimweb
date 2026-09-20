@@ -35,7 +35,9 @@ def _build_formatter() -> logging.Formatter:
     )
 
 
-def _configure_handler(handler: logging.Handler, fmt: logging.Formatter, level: str) -> logging.Handler:
+def _configure_handler(
+    handler: logging.Handler, fmt: logging.Formatter, level: str
+) -> logging.Handler:
     """Handler'a format + seviye + correlation filtresi uygular.
 
     Filtre handler bazında eklenir: logger bazında eklenen filtreler başka
@@ -117,4 +119,6 @@ def init_logging(
     # 4) SQL/verbose kütüphaneleri gürültüyü azalt
     for noisy in ("urllib3", "requests", "werkzeug", "socketio", "engineio"):
         noisy_logger = logging.getLogger(noisy)
-        noisy_logger.setLevel(getattr(logging, os.getenv("LOG_LEVEL_NOISY", "WARNING").upper()))
+        noisy_logger.setLevel(
+            getattr(logging, os.getenv("LOG_LEVEL_NOISY", "WARNING").upper())
+        )

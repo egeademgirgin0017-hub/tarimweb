@@ -132,7 +132,11 @@ def sensor_data():
 
     if not device_id or not readings:
         return (
-            jsonify(ApiResponse(success=False, error="device_id ve readings gerekli").__dict__),
+            jsonify(
+                ApiResponse(
+                    success=False, error="device_id ve readings gerekli"
+                ).__dict__
+            ),
             400,
         )
 
@@ -141,7 +145,11 @@ def sensor_data():
     device = request.device
     if device.get("device_id") != device_id:
         return (
-            jsonify(ApiResponse(success=False, error="device_id, token sahibiyle eşleşmiyor").__dict__),
+            jsonify(
+                ApiResponse(
+                    success=False, error="device_id, token sahibiyle eşleşmiyor"
+                ).__dict__
+            ),
             403,
         )
 
@@ -176,7 +184,11 @@ def sensor_data():
             continue
         rtype = reading.get("type")
         value = reading.get("value")
-        if rtype not in allowed_types or not isinstance(value, (int, float)) or isinstance(value, bool):
+        if (
+            rtype not in allowed_types
+            or not isinstance(value, (int, float))
+            or isinstance(value, bool)
+        ):
             continue
         ts = reading.get("timestamp") or now
         if isinstance(ts, str):
@@ -209,7 +221,12 @@ def sensor_data():
     # Canlı WebSocket verisi + eşik bildirimi (sensors/routes.py akışıyla aynı).
     # Hata olsa bile veri kaydedilmiş olur; yayın/bildirim hatası sadece loglanır.
     try:
-        values = {"temperature": None, "humidity": None, "soil_moisture": None, "light": None}
+        values = {
+            "temperature": None,
+            "humidity": None,
+            "soil_moisture": None,
+            "light": None,
+        }
         for reading in readings:
             if isinstance(reading, dict) and reading.get("type") in values:
                 values[reading["type"]] = reading.get("value")
@@ -222,7 +239,11 @@ def sensor_data():
     except Exception as exc:
         logger.warning("Broadcast/bildirim hatası: %s", exc)
 
-    return jsonify(ApiResponse(success=True, data={"saved_count": len(saved), "ids": saved}).__dict__)
+    return jsonify(
+        ApiResponse(
+            success=True, data={"saved_count": len(saved), "ids": saved}
+        ).__dict__
+    )
 
 
 @iot_bp.route("/devices", methods=["GET"])
@@ -276,7 +297,9 @@ def send_command(device_id):
             404,
         )
 
-    return jsonify(ApiResponse(success=True, message=f"Komut kuyruğa eklendi: {command}").__dict__)
+    return jsonify(
+        ApiResponse(success=True, message=f"Komut kuyruğa eklendi: {command}").__dict__
+    )
 
 
 @iot_bp.route("/stats", methods=["GET"])
@@ -319,11 +342,17 @@ def ota_check():
     data = request.get_json(silent=True) or {}
     device_id = data.get("device_id")
     if not device_id:
-        return (jsonify(ApiResponse(success=False, error="device_id gerekli").__dict__), 400)
+        return (
+            jsonify(ApiResponse(success=False, error="device_id gerekli").__dict__),
+            400,
+        )
 
     update = OTAManager.check_update(device_id)
     if update is None:
-        return (jsonify(ApiResponse(success=False, error="Cihaz bulunamadi").__dict__), 404)
+        return (
+            jsonify(ApiResponse(success=False, error="Cihaz bulunamadi").__dict__),
+            404,
+        )
 
     return jsonify(ApiResponse(success=True, data=update).__dict__)
 
@@ -338,12 +367,18 @@ def ota_report():
     version = data.get("firmware_version")
     if not device_id or not version:
         return (
-            jsonify(ApiResponse(success=False, error="device_id ve firmware_version gerekli").__dict__),
+            jsonify(
+                ApiResponse(
+                    success=False, error="device_id ve firmware_version gerekli"
+                ).__dict__
+            ),
             400,
         )
 
     success = bool(data.get("success", False))
-    result = OTAManager.complete_update(device_id, version, success, data.get("error", ""))
+    result = OTAManager.complete_update(
+        device_id, version, success, data.get("error", "")
+    )
     return jsonify(ApiResponse(success=True, data=result).__dict__)
 
 
@@ -354,12 +389,22 @@ def firmware_download(firmware_id):
     """Firmware binary indirme (ESP32 bootloader, token zorunlu)."""
     info = OTAManager.get_firmware_binary(firmware_id)
     if not info:
-        return (jsonify(ApiResponse(success=False, error="Firmware bulunamadi").__dict__), 404)
+        return (
+            jsonify(ApiResponse(success=False, error="Firmware bulunamadi").__dict__),
+            404,
+        )
 
     binary_path = info["path"]
     if not os.path.isfile(binary_path):
         logger.error("Firmware dosyasi diskte yok: %s", binary_path)
-        return (jsonify(ApiResponse(success=False, error="Firmware dosyasi mevcut degil").__dict__), 404)
+        return (
+            jsonify(
+                ApiResponse(
+                    success=False, error="Firmware dosyasi mevcut degil"
+                ).__dict__
+            ),
+            404,
+        )
 
     return send_file(
         binary_path,

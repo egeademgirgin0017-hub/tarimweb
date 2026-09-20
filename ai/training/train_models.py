@@ -51,7 +51,8 @@ class SimpleDecisionTree:
                 if not left or not right:
                     continue
                 gini = (
-                    len(left) * self._gini([d[1] for d in left]) + len(right) * self._gini([d[1] for d in right])
+                    len(left) * self._gini([d[1] for d in left])
+                    + len(right) * self._gini([d[1] for d in right])
                 ) / len(data)
                 if gini < best_gini:
                     best_gini = gini
@@ -69,14 +70,22 @@ class SimpleDecisionTree:
             counts = {}
             for l in labels:
                 counts[l] = counts.get(l, 0) + 1
-            return {"leaf": True, "class": max(counts, key=counts.get), "prob": max(counts.values()) / len(labels)}
+            return {
+                "leaf": True,
+                "class": max(counts, key=counts.get),
+                "prob": max(counts.values()) / len(labels),
+            }
         feature_idx, threshold = self._best_split(data)
         left, right = self._split(data, feature_idx, threshold)
         if not left or not right:
             counts = {}
             for l in labels:
                 counts[l] = counts.get(l, 0) + 1
-            return {"leaf": True, "class": max(counts, key=counts.get), "prob": max(counts.values()) / len(labels)}
+            return {
+                "leaf": True,
+                "class": max(counts, key=counts.get),
+                "prob": max(counts.values()) / len(labels),
+            }
         return {
             "leaf": False,
             "feature_idx": feature_idx,
@@ -120,7 +129,10 @@ class SimpleLinearRegression:
     def fit(self, X, y):
         X_b = [[1] + list(x) for x in X]
         Xt = list(zip(*X_b))
-        XtX = [[sum(a * b for a, b in zip(Xt_row, X_b_col)) for X_b_col in zip(*X_b)] for Xt_row in Xt]
+        XtX = [
+            [sum(a * b for a, b in zip(Xt_row, X_b_col)) for X_b_col in zip(*X_b)]
+            for Xt_row in Xt
+        ]
         Xty = [sum(a * b for a, b in zip(Xt_row, y)) for Xt_row in Xt]
         n = len(XtX)
         for i in range(n):
@@ -134,7 +146,9 @@ class SimpleLinearRegression:
                 Xty[j] -= factor * Xty[i]
         weights = [0] * n
         for i in range(n - 1, -1, -1):
-            weights[i] = (Xty[i] - sum(XtX[i][j] * weights[j] for j in range(i + 1, n))) / XtX[i][i]
+            weights[i] = (
+                Xty[i] - sum(XtX[i][j] * weights[j] for j in range(i + 1, n))
+            ) / XtX[i][i]
         self.bias = weights[0]
         self.weights = weights[1:]
 
@@ -162,7 +176,9 @@ def generate_training_data(n_samples=1000):
         needs = 1 if (soil_moisture < 40 or temperature > 30 or humidity < 35) else 0
         y_needs.append(needs)
         if needs:
-            duration = max(10, min(60, 20 + (50 - soil_moisture) * 0.5 + (temperature - 25) * 0.3))
+            duration = max(
+                10, min(60, 20 + (50 - soil_moisture) * 0.5 + (temperature - 25) * 0.3)
+            )
         else:
             duration = 0
         y_duration.append(duration)
@@ -218,7 +234,15 @@ def _register_training(model_name: str, metrics: dict) -> None:
             model_name,
             version,
             metrics,
-            extra={"features": ["soil_moisture", "temperature", "humidity", "light", "wind_speed"]},
+            extra={
+                "features": [
+                    "soil_moisture",
+                    "temperature",
+                    "humidity",
+                    "light",
+                    "wind_speed",
+                ]
+            },
         )
     except Exception:
         pass  # registry yazilamazsa egitim durmaz

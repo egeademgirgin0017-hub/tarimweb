@@ -29,4 +29,6 @@ if __name__ == "__main__":
     logger.info("TOPRAK sunucu baslatiliyor: http://0.0.0.0:%s", port)
     # Debug modu yalnızca FLASK_DEBUG ile acilir (uretimde asla aktif olmamali).
     debug = os.getenv("FLASK_DEBUG", "false").lower() == "true"
-    socketio.run(app, debug=debug, host="0.0.0.0", port=port, allow_unsafe_werkzeug=debug)
+    socketio.run(
+        app, debug=debug, host="0.0.0.0", port=port, allow_unsafe_werkzeug=debug
+    )

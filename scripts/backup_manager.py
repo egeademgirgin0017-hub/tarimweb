@@ -43,7 +43,12 @@ class BackupManager:
             archive_path = cls.MONGO_BACKUP_DIR / f"mongo_{timestamp}.tar.gz"
 
             # MongoDB dump yap
-            cmd = ["mongodump", f"--uri={mongo_uri}", f"--db={db_name}", f"--out={dump_dir}"]
+            cmd = [
+                "mongodump",
+                f"--uri={mongo_uri}",
+                f"--db={db_name}",
+                f"--out={dump_dir}",
+            ]
 
             logger.info(f"🔄 Starting MongoDB backup: {timestamp}")
             subprocess.run(cmd, check=True, capture_output=True)
@@ -57,7 +62,9 @@ class BackupManager:
             shutil.rmtree(dump_dir, ignore_errors=True)
 
             size_mb = archive_path.stat().st_size / (1024 * 1024)
-            logger.info(f"✅ MongoDB backup completed: {archive_path} ({size_mb:.2f} MB)")
+            logger.info(
+                f"✅ MongoDB backup completed: {archive_path} ({size_mb:.2f} MB)"
+            )
 
             # Eski yedekleri sil
             cls._cleanup_old_backups(cls.MONGO_BACKUP_DIR)
@@ -105,7 +112,9 @@ class BackupManager:
                 shutil.copy2(redis_dump, backup_file)
                 logger.info(f"✅ Redis backup completed: {backup_file}")
             else:
-                logger.warning("⚠️  Redis dump file not found (normal if using Docker volume)")
+                logger.warning(
+                    "⚠️  Redis dump file not found (normal if using Docker volume)"
+                )
 
             # Eski yedekleri sil
             cls._cleanup_old_backups(cls.REDIS_BACKUP_DIR)
@@ -187,6 +196,9 @@ class BackupManager:
 
 if __name__ == "__main__":
     # Test: python scripts/backup.py
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s")
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
+    )
 
     BackupManager.backup_all()

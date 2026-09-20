@@ -37,12 +37,16 @@ class TestProductionFailFast:
             "tarim-platform-secret-key-256-bit-prod-CHANGE-ME-IN-PRODUCTION-32bytes",
         ],
     )
-    def test_weak_secret_key_fails_fast_in_production(self, production_config, monkeypatch, weak_key):
+    def test_weak_secret_key_fails_fast_in_production(
+        self, production_config, monkeypatch, weak_key
+    ):
         monkeypatch.setattr(Config, "SECRET_KEY", weak_key)
         with pytest.raises(RuntimeError, match="SECRET_KEY"):
             validate_config()
 
-    def test_empty_cors_origins_fails_fast_in_production(self, production_config, monkeypatch):
+    def test_empty_cors_origins_fails_fast_in_production(
+        self, production_config, monkeypatch
+    ):
         monkeypatch.setattr(Config, "CORS_ORIGINS", "")
         with pytest.raises(RuntimeError, match="CORS_ORIGINS"):
             validate_config()

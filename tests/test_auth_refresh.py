@@ -90,11 +90,13 @@ def test_refresh_rotation_blocks_reuse(client):
 def test_refreshed_token_works_after_rotation(client):
     """Rotation sonrası verilen yeni refresh token geçerlidir."""
     refresh = _login(client).get_json()["refresh_token"]
-    new_refresh = client.post("/api/authentication/refresh", json={"refresh_token": refresh}).get_json()[
-        "refresh_token"
-    ]
+    new_refresh = client.post(
+        "/api/authentication/refresh", json={"refresh_token": refresh}
+    ).get_json()["refresh_token"]
 
-    second = client.post("/api/authentication/refresh", json={"refresh_token": new_refresh})
+    second = client.post(
+        "/api/authentication/refresh", json={"refresh_token": new_refresh}
+    )
     assert second.status_code == 200
     assert second.get_json()["token"]
 
@@ -119,7 +121,9 @@ def test_forgot_password_unknown_email_404(client):
 def test_reset_password_full_flow(client):
     """Kod ile şifre sıfırlama çalışır ve yeni şifreyle giriş yapılabilir."""
     register_user(client, email="reset2@test.com")
-    code = client.post("/api/authentication/forgot", json={"email": "reset2@test.com"}).get_json()["reset_code"]
+    code = client.post(
+        "/api/authentication/forgot", json={"email": "reset2@test.com"}
+    ).get_json()["reset_code"]
 
     resp = client.post(
         "/api/authentication/reset",
@@ -156,7 +160,9 @@ def test_reset_password_wrong_code_rejected(client):
 def test_reset_password_code_single_use(client):
     """Kod tek kullanımlıktır; ikinci kullanım reddedilir."""
     register_user(client, email="reset4@test.com")
-    code = client.post("/api/authentication/forgot", json={"email": "reset4@test.com"}).get_json()["reset_code"]
+    code = client.post(
+        "/api/authentication/forgot", json={"email": "reset4@test.com"}
+    ).get_json()["reset_code"]
 
     first = client.post(
         "/api/authentication/reset",
@@ -181,7 +187,9 @@ def test_reset_password_code_single_use(client):
 
 def test_reset_password_short_password_rejected(client):
     register_user(client, email="reset5@test.com")
-    code = client.post("/api/authentication/forgot", json={"email": "reset5@test.com"}).get_json()["reset_code"]
+    code = client.post(
+        "/api/authentication/forgot", json={"email": "reset5@test.com"}
+    ).get_json()["reset_code"]
 
     resp = client.post(
         "/api/authentication/reset",

@@ -46,7 +46,9 @@ class IoTDeviceManager:
             result = db.iot_devices.insert_one(device)
             device["_id"] = result.inserted_id
 
-        logger.info("IoT device registered: %s (%s)", device["device_id"], device["name"])
+        logger.info(
+            "IoT device registered: %s (%s)", device["device_id"], device["name"]
+        )
         return device
 
     @staticmethod
@@ -92,7 +94,9 @@ class IoTDeviceManager:
                 # record_heartbeat UTC offset'li ISO string yazar; esik ise
                 # naive oldugu icin karsilastirma oncesi normalize et.
                 hb_time = hb_time.replace(tzinfo=None)
-            stale_threshold = datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=5)
+            stale_threshold = datetime.now(UTC).replace(tzinfo=None) - timedelta(
+                minutes=5
+            )
             if hb_time < stale_threshold:
                 device["status"] = "offline"
                 db.iot_devices.update_one(
@@ -181,7 +185,9 @@ class IoTDeviceManager:
     @staticmethod
     def check_offline_devices():
         """Check and mark offline devices."""
-        stale_threshold = (datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=5)).isoformat()
+        stale_threshold = (
+            datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=5)
+        ).isoformat()
 
         result = db.iot_devices.update_many(
             {
@@ -266,7 +272,9 @@ class IoTDeviceManager:
     @staticmethod
     def get_device_uptime(device_id, hours=24):
         """Get device uptime statistics."""
-        since = (datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=hours)).isoformat()
+        since = (
+            datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=hours)
+        ).isoformat()
 
         heartbeats = list(
             db.iot_devices.find(

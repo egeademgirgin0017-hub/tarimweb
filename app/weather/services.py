@@ -137,7 +137,9 @@ def get_irrigation_advice_by_city(city: str, api_key: str) -> dict:
             "city": weather["city"],
             "irrigate": True,
             "advice": "Sulama yapilmali",
-            "reason": "; ".join(reasons) if reasons else "Normal kosullar, planli sulama",
+            "reason": (
+                "; ".join(reasons) if reasons else "Normal kosullar, planli sulama"
+            ),
             "priority": "high" if temp > 32 else "medium",
             "details": {
                 "temperature": temp,

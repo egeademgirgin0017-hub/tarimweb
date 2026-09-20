@@ -46,7 +46,9 @@ class SessionManager:
     def create_session(user_id: str, token: str) -> Session:
         """Yeni oturum oluştur"""
         # Maksimum oturum sayısını kontrol et
-        active_count = db.sessions.count_documents({"user_id": ObjectId(user_id), "is_active": True})
+        active_count = db.sessions.count_documents(
+            {"user_id": ObjectId(user_id), "is_active": True}
+        )
 
         # Eski oturumları kapat
         if active_count >= SessionManager.MAX_SESSIONS_PER_USER:
@@ -81,7 +83,9 @@ class SessionManager:
             return None
 
         # Son aktif zamanını güncelle
-        db.sessions.update_one({"_id": session["_id"]}, {"$set": {"last_active": datetime.now()}})
+        db.sessions.update_one(
+            {"_id": session["_id"]}, {"$set": {"last_active": datetime.now()}}
+        )
 
         return session
 
@@ -101,12 +105,18 @@ class SessionManager:
         if except_token:
             query["token"] = {"$ne": except_token}
 
-        db.sessions.update_many(query, {"$set": {"is_active": False, "closed_at": datetime.now()}})
+        db.sessions.update_many(
+            query, {"$set": {"is_active": False, "closed_at": datetime.now()}}
+        )
 
     @staticmethod
     def get_active_sessions(user_id: str) -> List[dict]:
         """Kullanıcının aktif oturumlarını getir"""
-        sessions = list(db.sessions.find({"user_id": ObjectId(user_id), "is_active": True}).sort("last_active", -1))
+        sessions = list(
+            db.sessions.find({"user_id": ObjectId(user_id), "is_active": True}).sort(
+                "last_active", -1
+            )
+        )
 
         # Hassas bilgileri çıkar
         for session in sessions:
@@ -119,7 +129,9 @@ class SessionManager:
     @staticmethod
     def _close_oldest_session(user_id: str):
         """En eski oturumu kapat"""
-        oldest = db.sessions.find_one({"user_id": ObjectId(user_id), "is_active": True}, sort=[("created_at", 1)])
+        oldest = db.sessions.find_one(
+            {"user_id": ObjectId(user_id), "is_active": True}, sort=[("created_at", 1)]
+        )
 
         if oldest:
             SessionManager.close_session(oldest["token"])
@@ -145,7 +157,9 @@ class TokenBlacklist:
     @staticmethod
     def add(token: str, expires_at: datetime):
         """Token'ı karalisteye ekle"""
-        db.token_blacklist.insert_one({"token": token, "expires_at": expires_at, "created_at": datetime.now()})
+        db.token_blacklist.insert_one(
+            {"token": token, "expires_at": expires_at, "created_at": datetime.now()}
+        )
 
     @staticmethod
     def is_blacklisted(token: str) -> bool:
@@ -180,4 +194,9 @@ class DeviceFingerprint:
     @staticmethod
     def is_known_device(user_id: str, device_id: str) -> bool:
         """Tanınan device mı?"""
-        return db.sessions.find_one({"user_id": ObjectId(user_id), "device_info.device_id": device_id}) is not None
+        return (
+            db.sessions.find_one(
+                {"user_id": ObjectId(user_id), "device_info.device_id": device_id}
+            )
+            is not None
+        )

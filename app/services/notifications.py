@@ -82,7 +82,11 @@ def _user_thresholds(user_id):
     for ntype, template in ALERT_TYPES.items():
         value = stored.get(ntype)
         lo, hi = THRESHOLD_LIMITS.get(ntype, (0, 10000))
-        if isinstance(value, (int, float)) and not isinstance(value, bool) and lo <= value <= hi:
+        if (
+            isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and lo <= value <= hi
+        ):
             out[ntype] = value
         else:
             out[ntype] = template["threshold"]
@@ -135,7 +139,9 @@ def send_push_notification(user_id, title, body, data=None):
     try:
         from app.services.push_service import PushService
 
-        result = PushService.send_notification(user_id=str(user_id), title=title, body=body, data=data or {})
+        result = PushService.send_notification(
+            user_id=str(user_id), title=title, body=body, data=data or {}
+        )
         return result.get("success", False)
     except Exception as e:
         logger.error("Push notification error: %s", str(e))
@@ -261,15 +267,23 @@ def create_notification(
                     user_email,
                     ntype,
                     dev_name or "Cihaz",
-                    (value if value is not None else threshold or template.get("threshold", 0)),
+                    (
+                        value
+                        if value is not None
+                        else threshold or template.get("threshold", 0)
+                    ),
                     threshold or template.get("threshold", 0),
                 )
             except Exception as exc:
                 logger.warning("Uyarı e-postası gönderme hatası: %s", exc)
         elif os.environ.get("ALERT_EMAIL"):
-            send_email_notification(os.environ.get("ALERT_EMAIL"), doc["title"], doc["message"])
+            send_email_notification(
+                os.environ.get("ALERT_EMAIL"), doc["title"], doc["message"]
+            )
     elif doc["severity"] == "warning" and os.environ.get("ALERT_EMAIL"):
-        send_email_notification(os.environ.get("ALERT_EMAIL"), doc["title"], doc["message"])
+        send_email_notification(
+            os.environ.get("ALERT_EMAIL"), doc["title"], doc["message"]
+        )
 
     return result
 
@@ -322,7 +336,9 @@ def check_threshold_alerts(readings):
 
 
 def _cooldown_passed(user_id, ntype, device_id):
-    cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=COOLDOWN_MINUTES)
+    cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(
+        minutes=COOLDOWN_MINUTES
+    )
     query = {
         "user_id": user_id,
         "type": ntype,
@@ -349,10 +365,16 @@ def evaluate_reading(user_id, device_id, farm_id, reading):
         template = ALERT_TYPES[ntype]
         if value is None:
             continue
-        if template.get("setting") and not _setting_enabled(settings, template["setting"]):
+        if template.get("setting") and not _setting_enabled(
+            settings, template["setting"]
+        ):
             continue
         threshold = thresholds[ntype]
-        triggered = value < threshold if ntype in ("soil_low", "low_light") else value > threshold
+        triggered = (
+            value < threshold
+            if ntype in ("soil_low", "low_light")
+            else value > threshold
+        )
         if not triggered:
             continue
         if not _cooldown_passed(user_id, ntype, device_id):

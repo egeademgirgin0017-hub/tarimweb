@@ -22,7 +22,9 @@ class WebSocketManager:
 
     def __init__(self):
         self._user_rooms: Dict[str, Set[str]] = defaultdict(set)  # user_id -> room'lar
-        self._device_subscribers: Dict[str, Set[str]] = defaultdict(set)  # device_id -> user_id'ler
+        self._device_subscribers: Dict[str, Set[str]] = defaultdict(
+            set
+        )  # device_id -> user_id'ler
         self._online_users: Dict[str, dict] = {}  # user_id -> {sid, connected_at}
         self._lock = Lock()
 
@@ -122,11 +124,16 @@ class WebSocketManager:
         room = f"user:{user_id}"
         socketio.emit(
             "notification",
-            {**notification, "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat()},
+            {
+                **notification,
+                "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
+            },
             room=room,
         )
 
-    def broadcast_irrigation_alert(self, socketio, farm_id: str, field_id: str, alert_type: str, value: float):
+    def broadcast_irrigation_alert(
+        self, socketio, farm_id: str, field_id: str, alert_type: str, value: float
+    ):
         """Sulama uyarısı yayınla"""
         event_data = {
             "farm_id": farm_id,
@@ -143,8 +150,13 @@ class WebSocketManager:
         """WebSocket istatistikleri"""
         return {
             "online_users": len(self._online_users),
-            "device_subscriptions": {device_id: len(subs) for device_id, subs in self._device_subscribers.items()},
-            "total_subscriptions": sum(len(subs) for subs in self._device_subscribers.values()),
+            "device_subscriptions": {
+                device_id: len(subs)
+                for device_id, subs in self._device_subscribers.items()
+            },
+            "total_subscriptions": sum(
+                len(subs) for subs in self._device_subscribers.values()
+            ),
         }
 
 

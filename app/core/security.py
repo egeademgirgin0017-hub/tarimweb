@@ -7,7 +7,9 @@ from flask import current_app, jsonify, request
 from app.database import db
 
 
-def create_token(payload, token_type="access"):  # nosec B107 - JWT token tipi sabiti, kimlik bilgisi degil
+def create_token(
+    payload, token_type="access"
+):  # nosec B107 - JWT token tipi sabiti, kimlik bilgisi degil
     """JWT token oluştur."""
     from datetime import UTC, datetime, timedelta
 
@@ -17,10 +19,14 @@ def create_token(payload, token_type="access"):  # nosec B107 - JWT token tipi s
     # Süreler config'den gelir — /api/authentication/_make_token ile aynı kontrat.
     # Böylece tek token süresi kaynağı olur (JWT_ACCESS_HOURS / JWT_REFRESH_DAYS).
     if token_type == "access":  # nosec B105 - JWT token tipi sabiti, sifre degil
-        payload["exp"] = now + timedelta(hours=current_app.config.get("JWT_ACCESS_HOURS", 2))
+        payload["exp"] = now + timedelta(
+            hours=current_app.config.get("JWT_ACCESS_HOURS", 2)
+        )
         payload["type"] = "access"
     else:
-        payload["exp"] = now + timedelta(days=current_app.config.get("JWT_REFRESH_DAYS", 30))
+        payload["exp"] = now + timedelta(
+            days=current_app.config.get("JWT_REFRESH_DAYS", 30)
+        )
         payload["type"] = "refresh"
 
     payload["iat"] = now
@@ -110,14 +116,18 @@ def user_auth_required(f):
         auth_header = request.headers.get("Authorization", "")
 
         if not auth_header.startswith("Bearer "):
-            token = request.cookies.get(current_app.config.get("JWT_COOKIE_NAME", "token"))
+            token = request.cookies.get(
+                current_app.config.get("JWT_COOKIE_NAME", "token")
+            )
             if not token:
                 return jsonify({"error": "Yetkilendirme token'ı eksik"}), 401
         else:
             token = auth_header.split(" ", 1)[1]
 
         try:
-            payload = jwt.decode(token, current_app.config["SECRET_KEY"], algorithms=["HS256"])
+            payload = jwt.decode(
+                token, current_app.config["SECRET_KEY"], algorithms=["HS256"]
+            )
         except jwt.ExpiredSignatureError:
             return jsonify({"error": "Token süresi doldu"}), 401
         except jwt.InvalidTokenError:

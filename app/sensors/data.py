@@ -51,7 +51,9 @@ def get_readings(device_id):
         since = datetime.now(UTC) - timedelta(hours=hours)
 
         readings = list(
-            db.sensor_readings.find({"device_id": device_id, "timestamp": {"$gte": since}})
+            db.sensor_readings.find(
+                {"device_id": device_id, "timestamp": {"$gte": since}}
+            )
             .sort("timestamp", -1)
             .limit(limit)
         )
@@ -71,7 +73,9 @@ def get_readings(device_id):
 def get_latest_reading(device_id):
     """Son sensör okumasını getir."""
     try:
-        reading = db.sensor_readings.find_one({"device_id": device_id}, sort=[("timestamp", -1)])
+        reading = db.sensor_readings.find_one(
+            {"device_id": device_id}, sort=[("timestamp", -1)]
+        )
 
         if not reading:
             return jsonify({"error": "Veri bulunamadı"}), 404

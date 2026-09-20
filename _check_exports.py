@@ -4,11 +4,17 @@ import ast
 import pathlib
 import re
 
-needed = {}          # isim -> dosyalar
-fixtures_used = {}   # fixture adi -> dosyalar
+needed = {}  # isim -> dosyalar
+fixtures_used = {}  # fixture adi -> dosyalar
 FIXTURE_CANDIDATES = {
-    "app", "client", "runner", "mongodb", "redis_client",
-    "auth_headers_fixture", "cleanup_db", "cleanup_redis",
+    "app",
+    "client",
+    "runner",
+    "mongodb",
+    "redis_client",
+    "auth_headers_fixture",
+    "cleanup_db",
+    "cleanup_redis",
 }
 
 for p in sorted(pathlib.Path("tests").glob("*.py")):
@@ -21,7 +27,10 @@ for p in sorted(pathlib.Path("tests").glob("*.py")):
         print(f"SYNTAX ERROR in {p.name}: {exc}")
         continue
     for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module in ("tests.conftest", "conftest"):
+        if isinstance(node, ast.ImportFrom) and node.module in (
+            "tests.conftest",
+            "conftest",
+        ):
             for a in node.names:
                 needed.setdefault(a.name, []).append(p.name)
     for node in ast.walk(tree):

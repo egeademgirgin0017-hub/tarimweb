@@ -66,7 +66,11 @@ def openapi_spec():
         "paths": _get_paths(),
         "components": {
             "securitySchemes": {
-                "bearerAuth": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+                "bearerAuth": {
+                    "type": "http",
+                    "scheme": "bearer",
+                    "bearerFormat": "JWT",
+                },
                 "cookieAuth": {"type": "apiKey", "in": "cookie", "name": "token"},
             }
         },

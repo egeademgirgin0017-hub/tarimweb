@@ -62,7 +62,9 @@ def register_device_admin():
 
     if not device_unique_id:
         return (
-            jsonify({"error": "device_id zorunludur (ESP32 tarafından rapor edilen kimlik)"}),
+            jsonify(
+                {"error": "device_id zorunludur (ESP32 tarafından rapor edilen kimlik)"}
+            ),
             400,
         )
     if not device_name:
@@ -197,7 +199,9 @@ def list_pending_devices():
     if not _require_admin(request.user_id):
         return jsonify({"error": "Yetkisiz erişim"}), 403
 
-    devices = list(db.devices.find({"authorized": {"$ne": True}}).sort("created_at", -1))
+    devices = list(
+        db.devices.find({"authorized": {"$ne": True}}).sort("created_at", -1)
+    )
     results = [_serialize_device(d) for d in devices]
     return jsonify({"count": len(results), "devices": results}), 200
 
@@ -212,7 +216,9 @@ def device_stats_admin():
     stats = {
         "total_devices": db.devices.count_documents({}),
         "authorized_devices": db.devices.count_documents({"authorized": True}),
-        "unauthorized_devices": db.devices.count_documents({"authorized": {"$ne": True}}),
+        "unauthorized_devices": db.devices.count_documents(
+            {"authorized": {"$ne": True}}
+        ),
         "online_devices": db.devices.count_documents({"status": "online"}),
         "offline_devices": db.devices.count_documents({"status": {"$ne": "online"}}),
     }

@@ -62,29 +62,43 @@ class CropYieldPredictor:
             dict: Tahmini verim, güven aralığı ve öneriler
         """
         # Geçmiş verileri al
-        historical = list(db.harvests.find({"field_id": field_id, "crop_type": crop_type}).sort("year", -1).limit(5))
+        historical = list(
+            db.harvests.find({"field_id": field_id, "crop_type": crop_type})
+            .sort("year", -1)
+            .limit(5)
+        )
 
         if not historical:
             return {
                 "predicted_yield": None,
                 "confidence": 0,
-                "recommendations": ["Yeterli geçmiş veri yok. En az 2 yıl hasat verisi gerekli."],
+                "recommendations": [
+                    "Yeterli geçmiş veri yok. En az 2 yıl hasat verisi gerekli."
+                ],
             }
 
         # Mevcut sensör verileri
-        latest_sensor = db.sensors.find_one({"field_id": field_id}, sort=[("timestamp", -1)])
+        latest_sensor = db.sensors.find_one(
+            {"field_id": field_id}, sort=[("timestamp", -1)]
+        )
 
         # Hava durumu tahmini
         weather_forecast = CropYieldPredictor._get_weather_forecast(field_id)
 
         # Tahmin hesapla
         if HAS_SKLEARN and len(historical) >= 3:
-            prediction = CropYieldPredictor._ml_predict(historical, latest_sensor, weather_forecast)
+            prediction = CropYieldPredictor._ml_predict(
+                historical, latest_sensor, weather_forecast
+            )
         else:
-            prediction = CropYieldPredictor._heuristic_predict(historical, latest_sensor, weather_forecast)
+            prediction = CropYieldPredictor._heuristic_predict(
+                historical, latest_sensor, weather_forecast
+            )
 
         # Öneriler
-        recommendations = CropYieldPredictor._generate_recommendations(prediction, latest_sensor, weather_forecast)
+        recommendations = CropYieldPredictor._generate_recommendations(
+            prediction, latest_sensor, weather_forecast
+        )
 
         return {
             "field_id": field_id,
@@ -106,7 +120,11 @@ class CropYieldPredictor:
 
         # Son 7 günlük hava durumu ortalaması
         seven_days_ago = datetime.now(UTC) - timedelta(days=7)
-        weather_data = list(db.weather_data.find({"field_id": field_id, "date": {"$gte": seven_days_ago}}))
+        weather_data = list(
+            db.weather_data.find(
+                {"field_id": field_id, "date": {"$gte": seven_days_ago}}
+            )
+        )
 
         if not weather_data:
             return {}
@@ -168,10 +186,16 @@ class CropYieldPredictor:
         }
 
     @staticmethod
-    def _heuristic_predict(historical: list, sensor: Optional[dict], weather: dict) -> dict:
+    def _heuristic_predict(
+        historical: list, sensor: Optional[dict], weather: dict
+    ) -> dict:
         """Sezgisel tahmin (scikit-learn yoksa)."""
         # Geçmiş verilerin ortalaması
-        yields = [h.get("yield_per_hectare", 0) for h in historical if h.get("yield_per_hectare")]
+        yields = [
+            h.get("yield_per_hectare", 0)
+            for h in historical
+            if h.get("yield_per_hectare")
+        ]
         avg_yield = sum(yields) / len(yields) if yields else 0
 
         # Hava durumu düzeltme faktörü
@@ -204,7 +228,9 @@ class CropYieldPredictor:
         }
 
     @staticmethod
-    def _generate_recommendations(prediction: dict, sensor: Optional[dict], weather: dict) -> list:
+    def _generate_recommendations(
+        prediction: dict, sensor: Optional[dict], weather: dict
+    ) -> list:
         """Tahmin sonucuna göre öneriler oluştur."""
         recommendations = []
 
@@ -218,16 +244,22 @@ class CropYieldPredictor:
             if soil_moisture < 30:
                 recommendations.append("💧 Toprak nem düşük. Sulama önerilir.")
             elif soil_moisture > 80:
-                recommendations.append("💧 Toprak nem yüksek. Sulamayı azaltın, kök çürümesi riski var.")
+                recommendations.append(
+                    "💧 Toprak nem yüksek. Sulamayı azaltın, kök çürümesi riski var."
+                )
 
         if weather and weather.get("total_rainfall", 0) < 10:
             recommendations.append("🌧️ Yağış düşük. Sulama ihtiyacı artabilir.")
 
         if prediction["confidence"] < 0.5:
-            recommendations.append("📊 Güven düzeyi düşük. Daha fazla veri toplandıkça tahmin iyileşecek.")
+            recommendations.append(
+                "📊 Güven düzeyi düşük. Daha fazla veri toplandıkça tahmin iyileşecek."
+            )
 
         if not recommendations:
-            recommendations.append("✅ Koşullar normal. Mevcut planınızı sürdürebilirsiniz.")
+            recommendations.append(
+                "✅ Koşullar normal. Mevcut planınızı sürdürebilirsiniz."
+            )
 
         return recommendations
 
@@ -330,16 +362,26 @@ class DiseaseDetector:
         disease_names = [d["name"].lower() for d in diseases]
 
         if any("mantar" in name or "blight" in name for name in disease_names):
-            precautions.append("🍄 Mantar hastalığı riski! Havalandırma sağlayın, yaprakları ılatmayın.")
-            precautions.append("💊 Gerekirse bakirli fungisit uygulayın (demir sülfat veya bakır oksiklorür).")
+            precautions.append(
+                "🍄 Mantar hastalığı riski! Havalandırma sağlayın, yaprakları ılatmayın."
+            )
+            precautions.append(
+                "💊 Gerekirse bakirli fungisit uygulayın (demir sülfat veya bakır oksiklorür)."
+            )
 
         if any("fusarium" in name for name in disease_names):
-            precautions.append("🦠 Fusarium riski! Sulama suyu köklere direkt temas etmesin.")
+            precautions.append(
+                "🦠 Fusarium riski! Sulama suyu köklere direkt temas etmesin."
+            )
 
         if soil_moisture > 70:
-            precautions.append("💧 Toprak nem yüksek. Hastalık riskini azaltmak için sulamayı azaltın.")
+            precautions.append(
+                "💧 Toprak nem yüksek. Hastalık riskini azaltmak için sulamayı azaltın."
+            )
 
-        precautions.append("🌱 Düzenli bitki kontrolü yapın. Erken müdahale en etkili çözümdür.")
+        precautions.append(
+            "🌱 Düzenli bitki kontrolü yapın. Erken müdahale en etkili çözümdür."
+        )
 
         return precautions
 
@@ -414,7 +456,11 @@ class IrrigationOptimizer:
         return {
             "field_id": field_id,
             "should_irrigate": should_irrigate,
-            "urgency": ("critical" if soil_moisture < 25 else ("medium" if soil_moisture < 40 else "low")),
+            "urgency": (
+                "critical"
+                if soil_moisture < 25
+                else ("medium" if soil_moisture < 40 else "low")
+            ),
             "recommended_duration_minutes": duration_minutes,
             "reason": reason,
             "optimal_time": optimal_time,

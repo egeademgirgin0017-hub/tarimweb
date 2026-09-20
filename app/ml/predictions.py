@@ -28,7 +28,9 @@ def predict_irrigation():
 
         # Basit tahmin (gerçek model entegrasyonu için genişletilebilir)
         needs_irrigation = soil_moisture < 40 or temperature > 30
-        duration = max(15, min(60, int((50 - soil_moisture) * 1.5))) if needs_irrigation else 0
+        duration = (
+            max(15, min(60, int((50 - soil_moisture) * 1.5))) if needs_irrigation else 0
+        )
 
         prediction = {
             "needs_irrigation": needs_irrigation,
@@ -70,7 +72,9 @@ def predict_crop_yield():
         soil_type = data.get("soil_type", "loam")
 
         # Basit tahmin
-        base_yield = {"wheat": 4, "corn": 6, "barley": 3, "sunflower": 2}.get(crop_type, 3)
+        base_yield = {"wheat": 4, "corn": 6, "barley": 3, "sunflower": 2}.get(
+            crop_type, 3
+        )
         estimated_yield = base_yield * area_hectares
 
         prediction = {
@@ -93,7 +97,11 @@ def get_prediction_history():
     try:
         limit = min(int(request.args.get("limit", 50)), 100)
 
-        predictions = list(db.ml_predictions.find({"user_id": request.user_id}).sort("timestamp", -1).limit(limit))
+        predictions = list(
+            db.ml_predictions.find({"user_id": request.user_id})
+            .sort("timestamp", -1)
+            .limit(limit)
+        )
 
         for p in predictions:
             p["_id"] = str(p["_id"])

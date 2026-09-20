@@ -53,7 +53,11 @@ def check_anomaly():
         {
             "anomalies": anomalies,
             "count": len(anomalies),
-            "status": "critical" if any(a["severity"] == "critical" for a in anomalies) else "ok",
+            "status": (
+                "critical"
+                if any(a["severity"] == "critical" for a in anomalies)
+                else "ok"
+            ),
         }
     )
 
@@ -61,4 +65,13 @@ def check_anomaly():
 @ai_bp.route("/health", methods=["GET"])
 def health():
     """AI servis durumu."""
-    return jsonify({"status": "healthy", "services": {"irrigation": "active", "crops": "active", "anomaly": "active"}})
+    return jsonify(
+        {
+            "status": "healthy",
+            "services": {
+                "irrigation": "active",
+                "crops": "active",
+                "anomaly": "active",
+            },
+        }
+    )

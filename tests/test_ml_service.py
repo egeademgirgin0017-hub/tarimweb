@@ -105,7 +105,9 @@ class TestPhImpact:
 class TestPredictYield:
     def test_with_explicit_sensor_data(self, app):
         result = YieldPredictor.predict_yield(
-            "field-1", "buğday", sensor_data={"soil_moisture": 50, "temperature": 20, "ph": 6.5}
+            "field-1",
+            "buğday",
+            sensor_data={"soil_moisture": 50, "temperature": 20, "ph": 6.5},
         )
         assert result["crop_type"] == "buğday"
         assert result["predicted_yield_tons_per_hectare"] == 4.5
@@ -142,7 +144,9 @@ class TestPredictYield:
 # ---------------------------------------------------------------------------
 class TestDiseaseRiskAnalyzer:
     def test_without_devices_returns_error(self, app):
-        assert DiseaseRiskAnalyzer.analyze_risk("yok", "buğday") == {"error": "Cihaz verisi yok"}
+        assert DiseaseRiskAnalyzer.analyze_risk("yok", "buğday") == {
+            "error": "Cihaz verisi yok"
+        }
 
     def test_high_humidity_and_temp_yields_high_fungal_risk(self, app):
         device_id = _add_device("field-4")
@@ -152,7 +156,10 @@ class TestDiseaseRiskAnalyzer:
         result = DiseaseRiskAnalyzer.analyze_risk("field-4", "buğday")
         assert result["risk_score"] == 100.0
         assert result["risk_level"] == "yüksek"
-        assert any(r["disease"] == "mantar" and r["risk_level"] == "yüksek" for r in result["risks"])
+        assert any(
+            r["disease"] == "mantar" and r["risk_level"] == "yüksek"
+            for r in result["risks"]
+        )
 
     def test_moderate_conditions_give_medium_risk(self, app):
         device_id = _add_device("field-5")
@@ -190,7 +197,9 @@ class TestDiseaseRiskAnalyzer:
 # ---------------------------------------------------------------------------
 class TestIrrigationOptimizer:
     def test_without_devices_returns_error(self, app):
-        assert IrrigationOptimizer.get_irrigation_advice("yok", "buğday") == {"error": "Cihaz verisi yok"}
+        assert IrrigationOptimizer.get_irrigation_advice("yok", "buğday") == {
+            "error": "Cihaz verisi yok"
+        }
 
     def test_low_moisture_requests_irrigation(self, app):
         device_id = _add_device("field-8")

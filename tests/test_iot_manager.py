@@ -12,7 +12,9 @@ from app.iot.manager import IoTDeviceManager
 TIMEOUT = IoTDeviceManager.HEARTBEAT_TIMEOUT  # 300 saniye
 
 
-def _insert_device(device_id, status="online", last_seen=None, battery_level=None, device_type="esp32"):
+def _insert_device(
+    device_id, status="online", last_seen=None, battery_level=None, device_type="esp32"
+):
     doc = {
         "device_id": device_id,
         "name": device_id,
@@ -42,7 +44,9 @@ class TestCheckHeartbeat:
         assert result["last_seen"] == last_seen.isoformat()
 
     def test_old_naive_heartbeat_is_offline(self, app):
-        last_seen = datetime.now(UTC).replace(tzinfo=None) - timedelta(seconds=TIMEOUT + 10)
+        last_seen = datetime.now(UTC).replace(tzinfo=None) - timedelta(
+            seconds=TIMEOUT + 10
+        )
 
         result = IoTDeviceManager.check_heartbeat("dev-2", last_seen)
 
@@ -65,7 +69,10 @@ class TestDetectAnomaly:
 
     def test_too_few_readings_returns_none(self, app):
         assert IoTDeviceManager.detect_anomaly("dev-a", [{"value": 5}]) is None
-        assert IoTDeviceManager.detect_anomaly("dev-a", [{"value": 5}, {"value": 6}]) is None
+        assert (
+            IoTDeviceManager.detect_anomaly("dev-a", [{"value": 5}, {"value": 6}])
+            is None
+        )
 
     def test_readings_without_value_key_returns_none(self, app):
         readings = [{"v": 1}, {"v": 2}, {"v": 3}]
@@ -100,8 +107,17 @@ class TestDetectAnomaly:
 # ---------------------------------------------------------------------------
 class TestValidateSensorData:
     def test_valid_payload(self, app):
-        data = {"device_id": "dev-v", "temperature": 25, "humidity": 60, "soil_moisture": 40, "battery": 90}
-        assert IoTDeviceManager.validate_sensor_data(data) == {"valid": True, "errors": []}
+        data = {
+            "device_id": "dev-v",
+            "temperature": 25,
+            "humidity": 60,
+            "soil_moisture": 40,
+            "battery": 90,
+        }
+        assert IoTDeviceManager.validate_sensor_data(data) == {
+            "valid": True,
+            "errors": [],
+        }
 
     def test_missing_device_id(self, app):
         result = IoTDeviceManager.validate_sensor_data({})
@@ -109,23 +125,75 @@ class TestValidateSensorData:
         assert "device_id gerekli" in result["errors"]
 
     def test_temperature_bounds(self, app):
-        assert IoTDeviceManager.validate_sensor_data({"device_id": "d", "temperature": -51})["valid"] is False
-        assert IoTDeviceManager.validate_sensor_data({"device_id": "d", "temperature": 81})["valid"] is False
-        assert IoTDeviceManager.validate_sensor_data({"device_id": "d", "temperature": -50})["valid"] is True
-        assert IoTDeviceManager.validate_sensor_data({"device_id": "d", "temperature": 80})["valid"] is True
+        assert (
+            IoTDeviceManager.validate_sensor_data(
+                {"device_id": "d", "temperature": -51}
+            )["valid"]
+            is False
+        )
+        assert (
+            IoTDeviceManager.validate_sensor_data(
+                {"device_id": "d", "temperature": 81}
+            )["valid"]
+            is False
+        )
+        assert (
+            IoTDeviceManager.validate_sensor_data(
+                {"device_id": "d", "temperature": -50}
+            )["valid"]
+            is True
+        )
+        assert (
+            IoTDeviceManager.validate_sensor_data(
+                {"device_id": "d", "temperature": 80}
+            )["valid"]
+            is True
+        )
 
     def test_humidity_and_soil_bounds(self, app):
-        assert IoTDeviceManager.validate_sensor_data({"device_id": "d", "humidity": 101})["valid"] is False
-        assert IoTDeviceManager.validate_sensor_data({"device_id": "d", "humidity": -1})["valid"] is False
-        assert IoTDeviceManager.validate_sensor_data({"device_id": "d", "soil_moisture": 101})["valid"] is False
-        assert IoTDeviceManager.validate_sensor_data({"device_id": "d", "soil_moisture": -1})["valid"] is False
+        assert (
+            IoTDeviceManager.validate_sensor_data({"device_id": "d", "humidity": 101})[
+                "valid"
+            ]
+            is False
+        )
+        assert (
+            IoTDeviceManager.validate_sensor_data({"device_id": "d", "humidity": -1})[
+                "valid"
+            ]
+            is False
+        )
+        assert (
+            IoTDeviceManager.validate_sensor_data(
+                {"device_id": "d", "soil_moisture": 101}
+            )["valid"]
+            is False
+        )
+        assert (
+            IoTDeviceManager.validate_sensor_data(
+                {"device_id": "d", "soil_moisture": -1}
+            )["valid"]
+            is False
+        )
 
     def test_battery_bounds(self, app):
-        assert IoTDeviceManager.validate_sensor_data({"device_id": "d", "battery": 101})["valid"] is False
-        assert IoTDeviceManager.validate_sensor_data({"device_id": "d", "battery": -1})["valid"] is False
+        assert (
+            IoTDeviceManager.validate_sensor_data({"device_id": "d", "battery": 101})[
+                "valid"
+            ]
+            is False
+        )
+        assert (
+            IoTDeviceManager.validate_sensor_data({"device_id": "d", "battery": -1})[
+                "valid"
+            ]
+            is False
+        )
 
     def test_none_values_are_not_validated(self, app):
-        result = IoTDeviceManager.validate_sensor_data({"device_id": "d", "temperature": None, "humidity": None})
+        result = IoTDeviceManager.validate_sensor_data(
+            {"device_id": "d", "temperature": None, "humidity": None}
+        )
         assert result["valid"] is True
 
 
@@ -142,8 +210,12 @@ class TestCalculateBatteryLife:
         assert IoTDeviceManager.calculate_battery_life(5, 80)["status"] == "kritik"
 
     def test_invalid_current_returns_error(self, app):
-        assert IoTDeviceManager.calculate_battery_life(50, 0) == {"error": "Gecersiz akim degeri"}
-        assert IoTDeviceManager.calculate_battery_life(50, -5) == {"error": "Gecersiz akim degeri"}
+        assert IoTDeviceManager.calculate_battery_life(50, 0) == {
+            "error": "Gecersiz akim degeri"
+        }
+        assert IoTDeviceManager.calculate_battery_life(50, -5) == {
+            "error": "Gecersiz akim degeri"
+        }
 
 
 class TestGetDeviceSummary:
@@ -225,7 +297,10 @@ class TestSendAndFetchCommands:
     def test_send_command_queues_payload(self, app):
         _insert_device("dev-cmd")
 
-        assert IoTDeviceManager.send_command("dev-cmd", "irrigate", {"minutes": 12}) is True
+        assert (
+            IoTDeviceManager.send_command("dev-cmd", "irrigate", {"minutes": 12})
+            is True
+        )
 
         doc = db.device_commands.find_one({"device_id": "dev-cmd"})
         assert doc["command"] == "irrigate"
@@ -243,7 +318,10 @@ class TestSendAndFetchCommands:
         assert [c["command"] for c in commands] == ["on", "off"]
         assert all(c["command_id"] for c in commands)
         assert all(c["payload"] == {} for c in commands)
-        assert db.device_commands.count_documents({"device_id": "dev-p", "status": "sent"}) == 2
+        assert (
+            db.device_commands.count_documents({"device_id": "dev-p", "status": "sent"})
+            == 2
+        )
 
 
 class TestDeviceQueries:

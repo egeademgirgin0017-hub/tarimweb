@@ -122,9 +122,15 @@ def simulate_sensor_data():
     now = datetime.now(UTC).replace(tzinfo=None)
     docs = []
     for i in range(count):
-        soil = max(0, min(100, round(DEMO_BASE["soil_moisture"] + random.uniform(-8, 8), 1)))
-        humidity = max(0, min(100, round(DEMO_BASE["humidity"] + random.uniform(-5, 5), 1)))
-        temperature = max(-40, min(60, round(DEMO_BASE["temperature"] + random.uniform(-2, 2), 1)))
+        soil = max(
+            0, min(100, round(DEMO_BASE["soil_moisture"] + random.uniform(-8, 8), 1))
+        )
+        humidity = max(
+            0, min(100, round(DEMO_BASE["humidity"] + random.uniform(-5, 5), 1))
+        )
+        temperature = max(
+            -40, min(60, round(DEMO_BASE["temperature"] + random.uniform(-2, 2), 1))
+        )
         light = max(0, min(100000, round(DEMO_BASE["light"] + random.uniform(-80, 80))))
         docs.append(
             {
@@ -167,7 +173,11 @@ def get_sensor_data(device_id):
         limit = 50
     limit = max(1, min(limit, 200))
 
-    readings = list(db.sensor_readings.find({"metadata.device_id": device_id}).sort("timestamp", -1).limit(limit))
+    readings = list(
+        db.sensor_readings.find({"metadata.device_id": device_id})
+        .sort("timestamp", -1)
+        .limit(limit)
+    )
 
     for r in readings:
         r["_id"] = str(r["_id"])

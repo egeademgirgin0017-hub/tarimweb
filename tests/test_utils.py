@@ -10,14 +10,20 @@ class TestDataValidators:
         """Test email validation."""
         response = client.post(
             "/auth/register",
-            json={"email": "valid.email+tag@example.com", "password": "securepass123", "username": "validuser"},
+            json={
+                "email": "valid.email+tag@example.com",
+                "password": "securepass123",
+                "username": "validuser",
+            },
         )
         assert response.status_code in [200, 201]
 
     def test_validate_phone_number(self, client, mongodb):
         """Test phone number validation."""
         user = create_test_user(mongodb)
-        response = client.patch(f'/api/users/{user["_id"]}', json={"phone": "+905551234567"})
+        response = client.patch(
+            f'/api/users/{user["_id"]}', json={"phone": "+905551234567"}
+        )
         # Should validate or reject invalid format
         assert response.status_code in [200, 400, 401]
 
@@ -26,7 +32,10 @@ class TestDataValidators:
         user = create_test_user(mongodb)
         farm = create_test_farm(mongodb, user["_id"])
 
-        response = client.patch(f'/api/farms/{farm["_id"]}/location', json={"latitude": 39.9334, "longitude": 32.8597})
+        response = client.patch(
+            f'/api/farms/{farm["_id"]}/location',
+            json={"latitude": 39.9334, "longitude": 32.8597},
+        )
         assert response.status_code in [200, 400, 401]
 
     def test_reject_invalid_gps(self, client, mongodb):
@@ -34,7 +43,10 @@ class TestDataValidators:
         user = create_test_user(mongodb)
         farm = create_test_farm(mongodb, user["_id"])
 
-        response = client.patch(f'/api/farms/{farm["_id"]}/location', json={"latitude": 999, "longitude": 999})
+        response = client.patch(
+            f'/api/farms/{farm["_id"]}/location',
+            json={"latitude": 999, "longitude": 999},
+        )
         assert response.status_code == 400
 
 
@@ -43,21 +55,33 @@ class TestDateTimeHandling:
 
     def test_datetime_parsing(self, client):
         """Test datetime field parsing."""
-        response = client.post("/api/events", json={"name": "Test Event", "start_time": "2026-12-31T10:00:00Z"})
+        response = client.post(
+            "/api/events",
+            json={"name": "Test Event", "start_time": "2026-12-31T10:00:00Z"},
+        )
         assert response.status_code in [200, 201, 401, 404]
 
     def test_datetime_format_variations(self, client):
         """Test different datetime formats."""
-        formats = ["2026-12-31T10:00:00Z", "2026-12-31T10:00:00+00:00", "2026-12-31 10:00:00", "12/31/2026 10:00:00"]
+        formats = [
+            "2026-12-31T10:00:00Z",
+            "2026-12-31T10:00:00+00:00",
+            "2026-12-31 10:00:00",
+            "12/31/2026 10:00:00",
+        ]
         for dt_format in formats:
-            response = client.post("/api/events", json={"name": "Test", "start_time": dt_format})
+            response = client.post(
+                "/api/events", json={"name": "Test", "start_time": dt_format}
+            )
             # Should accept or reject gracefully
             assert response.status_code in [200, 201, 400, 401, 404]
 
     def test_timezone_conversion(self, client, mongodb):
         """Test timezone handling."""
         user = create_test_user(mongodb)
-        response = client.patch(f'/api/users/{user["_id"]}', json={"timezone": "Europe/Istanbul"})
+        response = client.patch(
+            f'/api/users/{user["_id"]}', json={"timezone": "Europe/Istanbul"}
+        )
         assert response.status_code in [200, 400, 401]
 
 
@@ -66,7 +90,9 @@ class TestNumberHandling:
 
     def test_integer_boundaries(self, client):
         """Test integer boundary values."""
-        response = client.post("/api/test", json={"count": 2147483647})  # Max 32-bit int
+        response = client.post(
+            "/api/test", json={"count": 2147483647}
+        )  # Max 32-bit int
         assert response.status_code in [200, 201, 400, 401, 404]
 
     def test_floating_point_precision(self, client):
@@ -77,12 +103,16 @@ class TestNumberHandling:
 
     def test_negative_numbers(self, client):
         """Test negative number handling."""
-        response = client.post("/api/farms", json={"name": "Farm", "area_hectares": -10})  # Invalid
+        response = client.post(
+            "/api/farms", json={"name": "Farm", "area_hectares": -10}
+        )  # Invalid
         assert response.status_code == 400
 
     def test_zero_values(self, client):
         """Test zero value handling."""
-        response = client.post("/api/farms", json={"name": "Farm", "area_hectares": 0})  # May be invalid
+        response = client.post(
+            "/api/farms", json={"name": "Farm", "area_hectares": 0}
+        )  # May be invalid
         assert response.status_code in [200, 201, 400]
 
 
@@ -92,7 +122,12 @@ class TestStringHandling:
     def test_empty_string(self, client):
         """Test empty string validation."""
         response = client.post(
-            "/auth/register", json={"email": "user@test.com", "password": "password123", "username": ""}  # Empty
+            "/auth/register",
+            json={
+                "email": "user@test.com",
+                "password": "password123",
+                "username": "",
+            },  # Empty
         )
         assert response.status_code == 400
 
@@ -106,14 +141,20 @@ class TestStringHandling:
     def test_special_characters(self, client):
         """Test special characters in strings."""
         response = client.post(
-            "/api/farms", json={"name": 'Farm <script>alert("xss")</script>', "description": "Test\n\r\t\\%$"}
+            "/api/farms",
+            json={
+                "name": 'Farm <script>alert("xss")</script>',
+                "description": "Test\n\r\t\\%$",
+            },
         )
         # Should sanitize or reject
         assert response.status_code in [200, 201, 400, 401]
 
     def test_unicode_characters(self, client):
         """Test Unicode character handling."""
-        response = client.post("/api/farms", json={"name": "Çiftlik 🌾 農場", "description": "Фарма"})
+        response = client.post(
+            "/api/farms", json={"name": "Çiftlik 🌾 農場", "description": "Фарма"}
+        )
         # Should handle Unicode
         assert response.status_code in [200, 201, 400, 401]
 
@@ -125,7 +166,10 @@ class TestStringHandling:
 
     def test_html_tags_in_input(self, client):
         """Test HTML tag handling."""
-        response = client.post("/api/comments", json={"text": "<h1>Heading</h1><img src=x onerror=alert(1)>"})
+        response = client.post(
+            "/api/comments",
+            json={"text": "<h1>Heading</h1><img src=x onerror=alert(1)>"},
+        )
         # Should sanitize or reject
         assert response.status_code in [200, 201, 400, 401]
 
@@ -147,7 +191,9 @@ class TestNullAndEmptyValues:
 
     def test_null_in_array(self, client):
         """Test null values in arrays."""
-        response = client.post("/api/devices/assign", json={"device_ids": ["device1", None, "device2"]})
+        response = client.post(
+            "/api/devices/assign", json={"device_ids": ["device1", None, "device2"]}
+        )
         # Should reject or sanitize
         assert response.status_code in [400, 401, 404]
 
@@ -177,7 +223,9 @@ class TestConcurrency:
         # Simulate concurrent updates
         responses = []
         for i in range(3):
-            response = client.patch(f'/api/farms/{farm["_id"]}', json={"name": f"Farm {i}"})
+            response = client.patch(
+                f'/api/farms/{farm["_id"]}', json={"name": f"Farm {i}"}
+            )
             responses.append(response.status_code)
 
         # Should handle conflicts gracefully

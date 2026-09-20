@@ -25,13 +25,19 @@ def test_2fa_full_flow(client):
     secret = body["secret"]
 
     # 2) enable
-    r = client.post("/api/authentication/2fa/enable", json={"code": pyotp.TOTP(secret).now()}, headers=headers)
+    r = client.post(
+        "/api/authentication/2fa/enable",
+        json={"code": pyotp.TOTP(secret).now()},
+        headers=headers,
+    )
     assert r.status_code == 200, r.get_json()
     assert len(r.get_json()["recovery_codes"]) == 8
     recovery = r.get_json()["recovery_codes"][0]
 
     # 3) login kod olmadan -> 401 requires_2fa
-    r = client.post("/api/authentication/login", json={"email": email, "password": "12345678"})
+    r = client.post(
+        "/api/authentication/login", json={"email": email, "password": "12345678"}
+    )
     assert r.status_code == 401
     assert r.get_json()["requires_2fa"] is True
 
@@ -45,24 +51,39 @@ def test_2fa_full_flow(client):
     # 4) login TOTP ile
     r = client.post(
         "/api/authentication/login",
-        json={"email": email, "password": "12345678", "totp_code": pyotp.TOTP(secret).now()},
+        json={
+            "email": email,
+            "password": "12345678",
+            "totp_code": pyotp.TOTP(secret).now(),
+        },
     )
     assert r.status_code == 200, r.get_json()
 
     # 5) login recovery kodu ile (hatali totp + gecerli recovery)
     r = client.post(
         "/api/authentication/login",
-        json={"email": email, "password": "12345678", "totp_code": "000000", "recovery_code": recovery},
+        json={
+            "email": email,
+            "password": "12345678",
+            "totp_code": "000000",
+            "recovery_code": recovery,
+        },
     )
     assert r.status_code == 200, r.get_json()
 
     # 6) disable
     headers2 = auth_headers(r.get_json()["token"])
-    r = client.post("/api/authentication/2fa/disable", json={"code": pyotp.TOTP(secret).now()}, headers=headers2)
+    r = client.post(
+        "/api/authentication/2fa/disable",
+        json={"code": pyotp.TOTP(secret).now()},
+        headers=headers2,
+    )
     assert r.status_code == 200, r.get_json()
 
     # 7) 2FA kapali — normal giris
-    r = client.post("/api/authentication/login", json={"email": email, "password": "12345678"})
+    r = client.post(
+        "/api/authentication/login", json={"email": email, "password": "12345678"}
+    )
     assert r.status_code == 200
 
 
@@ -91,7 +112,9 @@ def test_ota_check_download_report(client):
     OTAManager.upload_firmware(version="2.0.0", binary_path=tmp, changelog="test fw")
 
     # 1) check
-    r = client.post("/api/iot/ota/check", json={"device_id": did}, headers=device_headers)
+    r = client.post(
+        "/api/iot/ota/check", json={"device_id": did}, headers=device_headers
+    )
     assert r.status_code == 200, r.get_json()
     data = r.get_json()["data"]
     assert data["available"] is True
@@ -123,12 +146,20 @@ def test_iot_endpoints_reject_unauthenticated(client):
     istemci cihaz listesini görebilir ve cihazlara komut gönderebiliyordu.
     """
     assert client.get("/api/iot/devices").status_code == 401
-    assert client.post("/api/iot/devices/D1/command", json={"command": "pump_on"}).status_code == 401
+    assert (
+        client.post(
+            "/api/iot/devices/D1/command", json={"command": "pump_on"}
+        ).status_code
+        == 401
+    )
     assert client.get("/api/iot/stats").status_code == 401
     assert client.get("/api/iot/health").status_code == 401
     assert client.post("/api/iot/ota/check", json={"device_id": "X"}).status_code == 401
     assert (
-        client.post("/api/iot/data", json={"device_id": "X", "readings": [{"type": "temp", "value": 1}]}).status_code
+        client.post(
+            "/api/iot/data",
+            json={"device_id": "X", "readings": [{"type": "temp", "value": 1}]},
+        ).status_code
         == 401
     )
 
@@ -170,10 +201,17 @@ def test_admin_audit_endpoint(client, app):
     headers = auth_headers(token)
 
     db.audit_logs.insert_one(
-        {"action": "audit_test_action", "user_id": "u1", "resource_type": "device", "timestamp": datetime.utcnow()}
+        {
+            "action": "audit_test_action",
+            "user_id": "u1",
+            "resource_type": "device",
+            "timestamp": datetime.utcnow(),
+        }
     )
 
-    r = client.get("/api/admin/audit?limit=10&action=audit_test_action", headers=headers)
+    r = client.get(
+        "/api/admin/audit?limit=10&action=audit_test_action", headers=headers
+    )
     assert r.status_code == 200, r.get_json()
     body = r.get_json()
     assert body["total"] >= 1

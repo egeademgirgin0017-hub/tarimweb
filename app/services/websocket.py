@@ -18,7 +18,9 @@ _sensor_last_reading: dict[str, dict] = {}
 def init_socketio(app):
     """Initialize SocketIO with the Flask app."""
     # Test ortaminda message queue kullanma (flask-socketio test client queue ile calisamaz)
-    message_queue = None if app.config.get("TESTING") else app.config.get("SOCKETIO_MESSAGE_QUEUE")
+    message_queue = (
+        None if app.config.get("TESTING") else app.config.get("SOCKETIO_MESSAGE_QUEUE")
+    )
     socketio.init_app(
         app,
         cors_allowed_origins="*",
@@ -43,7 +45,9 @@ def _ws_user_id(data):
 
     from app.core.auth import verify_token
 
-    token = flask_request.args.get("token") or (data.get("token") if isinstance(data, dict) else None)
+    token = flask_request.args.get("token") or (
+        data.get("token") if isinstance(data, dict) else None
+    )
     payload = verify_token(token) if token else None
     return str(payload.get("user_id")) if payload and payload.get("user_id") else None
 

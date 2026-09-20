@@ -74,16 +74,22 @@ def run(write: bool) -> int:
             fresh, fresh_gz = render(source)
             out_bytes = len(fresh.encode("utf-8"))
             if not dest.exists():
-                print(f"[BULUNAMADI] {dest.name} uretilmemis; 'python scripts/minify_css.py' calistirin.")
+                print(
+                    f"[BULUNAMADI] {dest.name} uretilmemis; 'python scripts/minify_css.py' calistirin."
+                )
                 failures += 1
                 continue
             if dest.read_text(encoding="utf-8") != fresh:
-                print(f"[BAYAT] {dest.name} kaynak ile senkron degil; 'python scripts/minify_css.py' calistirin.")
+                print(
+                    f"[BAYAT] {dest.name} kaynak ile senkron degil; 'python scripts/minify_css.py' calistirin."
+                )
                 failures += 1
                 continue
             gz_path = gz_path_for(dest)
             if not gz_path.exists():
-                print(f"[BULUNAMADI] {gz_path.name} uretilmemis; 'python scripts/minify_css.py' calistirin.")
+                print(
+                    f"[BULUNAMADI] {gz_path.name} uretilmemis; 'python scripts/minify_css.py' calistirin."
+                )
                 failures += 1
                 continue
             # gzip Python surumune gore byte farki gosterebilir (zlib varyasyonu);
@@ -94,11 +100,15 @@ def run(write: bool) -> int:
             except Exception:
                 decompressed = b""
             if decompressed != fresh.encode("utf-8"):
-                print(f"[BAYAT] {gz_path.name} kaynak ile senkron degil; 'python scripts/minify_css.py' calistirin.")
+                print(
+                    f"[BAYAT] {gz_path.name} kaynak ile senkron degil; 'python scripts/minify_css.py' calistirin."
+                )
                 failures += 1
                 continue
         ratio = 100 * (1 - out_bytes / src_bytes) if src_bytes else 0
-        print(f"[OK] {source.name}: {src_bytes:,} -> {out_bytes:,} bayt ({ratio:.1f}% kucuk)")
+        print(
+            f"[OK] {source.name}: {src_bytes:,} -> {out_bytes:,} bayt ({ratio:.1f}% kucuk)"
+        )
     return failures
 
 

@@ -32,7 +32,11 @@ class APIVersion:
                     version = v
                     break
 
-        return version if version in APIVersion.SUPPORTED_VERSIONS else APIVersion.DEFAULT_VERSION
+        return (
+            version
+            if version in APIVersion.SUPPORTED_VERSIONS
+            else APIVersion.DEFAULT_VERSION
+        )
 
     @staticmethod
     def versioned(f):

@@ -36,7 +36,9 @@ class CircuitBreakerOpen(Exception):
         self.name = name
         self.state = state
         self.retry_after = retry_after
-        super().__init__(f"CircuitBreaker '{name}' {state.value} — {retry_after:.1f}s sonra tekrar dene")
+        super().__init__(
+            f"CircuitBreaker '{name}' {state.value} — {retry_after:.1f}s sonra tekrar dene"
+        )
 
 
 class CircuitBreaker:
@@ -90,14 +92,19 @@ class CircuitBreaker:
                 self._failure_count = 0
                 self._success_count = 0
                 self._half_open_calls = 0
-                logger.info("CircuitBreaker %s: HALF_OPEN → CLOSED (test başarılı)", self.name)
+                logger.info(
+                    "CircuitBreaker %s: HALF_OPEN → CLOSED (test başarılı)", self.name
+                )
         elif self._state == CircuitState.CLOSED:
             self._failure_count = 0
 
     def _record_failure(self):
         self._failure_count += 1
         self._last_failure_time = time.monotonic()
-        if self._state == CircuitState.CLOSED and self._failure_count >= self.failure_threshold:
+        if (
+            self._state == CircuitState.CLOSED
+            and self._failure_count >= self.failure_threshold
+        ):
             self._state = CircuitState.OPEN
             logger.warning(
                 "CircuitBreaker %s: CLOSED → OPEN (%d hata, %ds sonra yeniden dene)",
@@ -107,7 +114,9 @@ class CircuitBreaker:
             )
         elif self._state == CircuitState.HALF_OPEN:
             self._state = CircuitState.OPEN
-            logger.warning("CircuitBreaker %s: HALF_OPEN → OPEN (test başarısız)", self.name)
+            logger.warning(
+                "CircuitBreaker %s: HALF_OPEN → OPEN (test başarısız)", self.name
+            )
 
     def _can_call(self) -> bool:
         state = self.state  # property okur, OPEN→HALF_OPEN transition yapar

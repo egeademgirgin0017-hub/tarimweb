@@ -34,12 +34,17 @@ def list_farms_admin():
 
     user_oids = _valid_object_ids({f["user_id"] for f in farms if f.get("user_id")})
     users_by_id = (
-        {str(u["_id"]): u.get("name") for u in db.users.find({"_id": {"$in": user_oids}}, {"name": 1})}
+        {
+            str(u["_id"]): u.get("name")
+            for u in db.users.find({"_id": {"$in": user_oids}}, {"name": 1})
+        }
         if user_oids
         else {}
     )
 
-    device_oids = _valid_object_ids({f["device_id"] for f in farms if f.get("device_id")})
+    device_oids = _valid_object_ids(
+        {f["device_id"] for f in farms if f.get("device_id")}
+    )
     devices_by_id = (
         {
             str(d["_id"]): d.get("device_name")
@@ -62,7 +67,9 @@ def list_farms_admin():
                 "owner_name": users_by_id.get(f.get("user_id")),
                 "device_id": f.get("device_id"),
                 "device_name": devices_by_id.get(f.get("device_id")),
-                "created_at": (created.isoformat() + "Z" if isinstance(created, datetime) else None),
+                "created_at": (
+                    created.isoformat() + "Z" if isinstance(created, datetime) else None
+                ),
             }
         )
 
@@ -172,7 +179,9 @@ def delete_farm_admin(farm_id):
 
     farm_id_str = str(oid)
     # Tarlaya bağlı cihazların bağlantısını kaldır
-    db.devices.update_many({"farm_id": farm_id_str}, {"$unset": {"farm_id": "", "user_id": ""}})
+    db.devices.update_many(
+        {"farm_id": farm_id_str}, {"$unset": {"farm_id": "", "user_id": ""}}
+    )
 
     db.farms.delete_one({"_id": oid})
     return jsonify({"message": "Tarla silindi"}), 200

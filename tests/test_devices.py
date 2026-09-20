@@ -22,7 +22,11 @@ class TestDeviceCRUD:
 
         response = client.post(
             f'/api/farms/{farm["_id"]}/devices',
-            json={"name": "Temperature Sensor", "device_type": "temperature_sensor", "device_id": "device_001"},
+            json={
+                "name": "Temperature Sensor",
+                "device_type": "temperature_sensor",
+                "device_id": "device_001",
+            },
         )
         assert response.status_code in [200, 201]
 
@@ -102,7 +106,9 @@ class TestDeviceHealthCheck:
         farm = create_test_farm(mongodb, user["_id"])
         device = create_test_device(mongodb, farm["_id"], status="active")
 
-        response = client.get(f'/api/farms/{farm["_id"]}/devices/{device["_id"]}/health')
+        response = client.get(
+            f'/api/farms/{farm["_id"]}/devices/{device["_id"]}/health'
+        )
         assert response.status_code in [200, 401]
         if response.status_code == 200:
             data = json.loads(response.data)
@@ -114,7 +120,9 @@ class TestDeviceHealthCheck:
         farm = create_test_farm(mongodb, user["_id"])
         device = create_test_device(mongodb, farm["_id"], status="inactive")
 
-        response = client.get(f'/api/farms/{farm["_id"]}/devices/{device["_id"]}/health')
+        response = client.get(
+            f'/api/farms/{farm["_id"]}/devices/{device["_id"]}/health'
+        )
         assert response.status_code in [200, 401, 404]
 
     def test_device_battery_level(self, client, mongodb):
@@ -149,7 +157,10 @@ class TestDeviceStatus:
         farm = create_test_farm(mongodb, user["_id"])
         device = create_test_device(mongodb, farm["_id"])
 
-        response = client.patch(f'/api/farms/{farm["_id"]}/devices/{device["_id"]}/status', json={"status": "active"})
+        response = client.patch(
+            f'/api/farms/{farm["_id"]}/devices/{device["_id"]}/status',
+            json={"status": "active"},
+        )
         assert response.status_code in [200, 401]
 
     def test_update_device_status_inactive(self, client, mongodb):
@@ -158,7 +169,10 @@ class TestDeviceStatus:
         farm = create_test_farm(mongodb, user["_id"])
         device = create_test_device(mongodb, farm["_id"])
 
-        response = client.patch(f'/api/farms/{farm["_id"]}/devices/{device["_id"]}/status', json={"status": "inactive"})
+        response = client.patch(
+            f'/api/farms/{farm["_id"]}/devices/{device["_id"]}/status',
+            json={"status": "inactive"},
+        )
         assert response.status_code in [200, 401]
 
     def test_update_device_status_invalid(self, client, mongodb):
@@ -168,7 +182,8 @@ class TestDeviceStatus:
         device = create_test_device(mongodb, farm["_id"])
 
         response = client.patch(
-            f'/api/farms/{farm["_id"]}/devices/{device["_id"]}/status', json={"status": "invalid_status"}
+            f'/api/farms/{farm["_id"]}/devices/{device["_id"]}/status',
+            json={"status": "invalid_status"},
         )
         assert response.status_code == 400
 
@@ -178,7 +193,9 @@ class TestDeviceStatus:
         farm = create_test_farm(mongodb, user["_id"])
         device = create_test_device(mongodb, farm["_id"])
 
-        response = client.get(f'/api/farms/{farm["_id"]}/devices/{device["_id"]}/status-history')
+        response = client.get(
+            f'/api/farms/{farm["_id"]}/devices/{device["_id"]}/status-history'
+        )
         assert response.status_code in [200, 401]
 
 
@@ -192,7 +209,8 @@ class TestDeviceLocations:
         device = create_test_device(mongodb, farm["_id"])
 
         response = client.patch(
-            f'/api/farms/{farm["_id"]}/devices/{device["_id"]}/location', json={"latitude": 39.95, "longitude": 32.86}
+            f'/api/farms/{farm["_id"]}/devices/{device["_id"]}/location',
+            json={"latitude": 39.95, "longitude": 32.86},
         )
         assert response.status_code in [200, 401]
 
@@ -216,7 +234,8 @@ class TestDeviceLocations:
         device2 = create_test_device(mongodb, farm["_id"])
 
         response = client.get(
-            f'/api/farms/{farm["_id"]}/devices/nearby', json={"latitude": 39.9, "longitude": 32.8, "radius_km": 5}
+            f'/api/farms/{farm["_id"]}/devices/nearby',
+            json={"latitude": 39.9, "longitude": 32.8, "radius_km": 5},
         )
         assert response.status_code in [200, 401]
 
@@ -239,7 +258,9 @@ class TestDeviceAssignment:
         farm2 = create_test_farm(mongodb, user["_id"])
         device = create_test_device(mongodb, farm1["_id"])
 
-        response = client.patch(f'/api/devices/{device["_id"]}/farm', json={"farm_id": str(farm2["_id"])})
+        response = client.patch(
+            f'/api/devices/{device["_id"]}/farm', json={"farm_id": str(farm2["_id"])}
+        )
         assert response.status_code in [200, 401]
 
     def test_unassign_device(self, client, mongodb):

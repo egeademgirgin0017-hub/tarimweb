@@ -36,7 +36,10 @@ class TestRateLimiting:
             json={"email": "test@example.com", "password": "wrongpassword"},
         )
         # Should have rate limit headers
-        assert "X-RateLimit-Limit" in response.headers or "RateLimit-Limit" in response.headers
+        assert (
+            "X-RateLimit-Limit" in response.headers
+            or "RateLimit-Limit" in response.headers
+        )
 
     def test_login_rate_limit_429_response(self, client):
         """Login endpoint should return 429 after too many requests."""
@@ -60,7 +63,9 @@ class TestRateLimiting:
     def test_forgot_password_rate_limit(self, client):
         """Forgot password endpoint should have rate limiting."""
         for _ in range(15):
-            response = client.post("/api/authentication/forgot", json={"email": "test@example.com"})
+            response = client.post(
+                "/api/authentication/forgot", json={"email": "test@example.com"}
+            )
 
         # Should eventually get 429 or still 200 (if rate limit not exceeded)
         assert response.status_code in [200, 429]
@@ -88,7 +93,9 @@ class TestDDoSProtection:
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
             futures = [executor.submit(make_request) for _ in range(20)]
-            results = [f.result().status_code for f in concurrent.futures.as_completed(futures)]
+            results = [
+                f.result().status_code for f in concurrent.futures.as_completed(futures)
+            ]
 
         # All should succeed
         assert all(status == 200 for status in results)

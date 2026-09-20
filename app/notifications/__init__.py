@@ -35,8 +35,12 @@ def list_notifications():
     if request.args.get("unread_only") in ("1", "true", "True"):
         query["read"] = False
 
-    notifications = list(db.notifications.find(query).sort("created_at", -1).limit(limit))
-    unread = db.notifications.count_documents({"user_id": request.user_id, "read": False})
+    notifications = list(
+        db.notifications.find(query).sort("created_at", -1).limit(limit)
+    )
+    unread = db.notifications.count_documents(
+        {"user_id": request.user_id, "read": False}
+    )
 
     return (
         jsonify(
@@ -64,7 +68,9 @@ def update_notification(notification_id):
 
     data = request.get_json(silent=True) or {}
     if "read" in data:
-        db.notifications.update_one({"_id": oid}, {"$set": {"read": bool(data["read"])}})
+        db.notifications.update_one(
+            {"_id": oid}, {"$set": {"read": bool(data["read"])}}
+        )
         notification["read"] = bool(data["read"])
 
     return jsonify(_as_json(notification)), 200

@@ -293,7 +293,11 @@ class DiseaseRiskAnalyzer:
             "field_id": field_id,
             "crop_type": crop_type,
             "risk_score": round(risk_score, 1),
-            "risk_level": ("yüksek" if risk_score > 60 else ("orta" if risk_score > 30 else "düşük")),
+            "risk_level": (
+                "yüksek"
+                if risk_score > 60
+                else ("orta" if risk_score > 30 else "düşük")
+            ),
             "risks": risks,
             "conditions": {k: v.get("avg") for k, v in conditions.items()},
             "analyzed_at": datetime.now(UTC).replace(tzinfo=None).isoformat(),

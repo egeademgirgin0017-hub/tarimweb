@@ -46,9 +46,9 @@ class DataCollector:
 
         since = datetime.now(UTC) - timedelta(hours=hours)
 
-        readings = self.db.sensor_readings.find({"device_id": device_id, "timestamp": {"$gte": since}}).sort(
-            "timestamp", -1
-        )
+        readings = self.db.sensor_readings.find(
+            {"device_id": device_id, "timestamp": {"$gte": since}}
+        ).sort("timestamp", -1)
 
         return list(readings)
 
@@ -89,14 +89,22 @@ class DataCollector:
 
         results = list(self.db.sensor_readings.aggregate(pipeline))
 
-        return {"device_count": len(results), "total_readings": sum(r["readings"] for r in results), "data": results}
+        return {
+            "device_count": len(results),
+            "total_readings": sum(r["readings"] for r in results),
+            "data": results,
+        }
 
     def save_prediction(self, device_id: str, prediction: dict):
         """Tahmin sonucunu kaydet."""
         if self.db is None:
             return
 
-        record = {"device_id": device_id, "prediction": prediction, "timestamp": datetime.now(UTC)}
+        record = {
+            "device_id": device_id,
+            "prediction": prediction,
+            "timestamp": datetime.now(UTC),
+        }
 
         self.db.ai_predictions.insert_one(record)
 
@@ -105,6 +113,10 @@ class DataCollector:
         if self.db is None:
             return []
 
-        predictions = self.db.ai_predictions.find({"device_id": device_id}).sort("timestamp", -1).limit(limit)
+        predictions = (
+            self.db.ai_predictions.find({"device_id": device_id})
+            .sort("timestamp", -1)
+            .limit(limit)
+        )
 
         return list(predictions)

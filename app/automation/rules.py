@@ -13,7 +13,9 @@ from flask import Blueprint, jsonify, request
 from app.core.security import user_auth_required
 from app.database import db
 
-automation_rules_bp = Blueprint("automation_rules", __name__, url_prefix="/api/automation-rules")
+automation_rules_bp = Blueprint(
+    "automation_rules", __name__, url_prefix="/api/automation-rules"
+)
 
 
 @automation_rules_bp.route("", methods=["GET"])
@@ -21,7 +23,11 @@ automation_rules_bp = Blueprint("automation_rules", __name__, url_prefix="/api/a
 def list_rules():
     """Otomasyon kurallarını listele."""
     try:
-        rules = list(db.automation_rules.find({"user_id": request.user_id}).sort("created_at", -1))
+        rules = list(
+            db.automation_rules.find({"user_id": request.user_id}).sort(
+                "created_at", -1
+            )
+        )
 
         for rule in rules:
             rule["_id"] = str(rule["_id"])
@@ -73,7 +79,9 @@ def update_rule(rule_id):
 
         update_data["updated_at"] = datetime.now(UTC).replace(tzinfo=None)
 
-        result = db.automation_rules.update_one({"_id": oid, "user_id": request.user_id}, {"$set": update_data})
+        result = db.automation_rules.update_one(
+            {"_id": oid, "user_id": request.user_id}, {"$set": update_data}
+        )
 
         if result.matched_count == 0:
             return jsonify({"error": "Kural bulunamadı"}), 404
@@ -89,7 +97,9 @@ def delete_rule(rule_id):
     """Otomasyon kuralını sil."""
     try:
         oid = ObjectId(rule_id)
-        result = db.automation_rules.delete_one({"_id": oid, "user_id": request.user_id})
+        result = db.automation_rules.delete_one(
+            {"_id": oid, "user_id": request.user_id}
+        )
 
         if result.deleted_count == 0:
             return jsonify({"error": "Kural bulunamadı"}), 404
@@ -113,9 +123,23 @@ def toggle_rule(rule_id):
         new_enabled = not rule.get("enabled", True)
 
         db.automation_rules.update_one(
-            {"_id": oid}, {"$set": {"enabled": new_enabled, "updated_at": datetime.now(UTC).replace(tzinfo=None)}}
+            {"_id": oid},
+            {
+                "$set": {
+                    "enabled": new_enabled,
+                    "updated_at": datetime.now(UTC).replace(tzinfo=None),
+                }
+            },
         )
 
-        return jsonify({"message": f"Kural {'açıldı' if new_enabled else 'kapatıldı'}", "enabled": new_enabled}), 200
+        return (
+            jsonify(
+                {
+                    "message": f"Kural {'açıldı' if new_enabled else 'kapatıldı'}",
+                    "enabled": new_enabled,
+                }
+            ),
+            200,
+        )
     except (InvalidId, Exception) as e:
         return jsonify({"error": str(e)}), 500

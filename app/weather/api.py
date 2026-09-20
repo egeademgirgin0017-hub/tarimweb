@@ -60,8 +60,13 @@ def _check_response(response, label: str) -> None:
 
     suffix = f": {detail}" if detail else ""
     if status >= 500:
-        raise WeatherAPIError(f"{label} servisi gecici olarak kullanilamiyor ({status}){suffix}", status_code=502)
-    raise WeatherAPIError(f"{label} istegi basarisiz ({status}){suffix}", status_code=400)
+        raise WeatherAPIError(
+            f"{label} servisi gecici olarak kullanilamiyor ({status}){suffix}",
+            status_code=502,
+        )
+    raise WeatherAPIError(
+        f"{label} istegi basarisiz ({status}){suffix}", status_code=400
+    )
 
 
 def _fetch_weather(url, params, timeout=5):
@@ -143,7 +148,10 @@ def get_forecast():
             forecast.append(
                 {
                     "date": (
-                        datetime.now(UTC).replace(tzinfo=None).replace(hour=12, minute=0) + timedelta(days=i)
+                        datetime.now(UTC)
+                        .replace(tzinfo=None)
+                        .replace(hour=12, minute=0)
+                        + timedelta(days=i)
                     ).isoformat(),
                     "temperature": 25 + i,
                     "humidity": 60 - i * 2,
@@ -193,7 +201,11 @@ def get_weather_history():
 
     since = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=days)
 
-    history = list(db.weather_history.find({"city": city, "timestamp": {"$gte": since}}).sort("timestamp", -1))
+    history = list(
+        db.weather_history.find({"city": city, "timestamp": {"$gte": since}}).sort(
+            "timestamp", -1
+        )
+    )
 
     for h in history:
         h["_id"] = str(h["_id"])

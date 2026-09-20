@@ -199,10 +199,17 @@ def init_db_indexes():
             if legacy_name in existing_indexes:
                 try:
                     collection.drop_index(legacy_name)
-                    logger.info("Dropped legacy index %s on %s", legacy_name, collection_name)
+                    logger.info(
+                        "Dropped legacy index %s on %s", legacy_name, collection_name
+                    )
                     existing_indexes.pop(legacy_name, None)
                 except Exception as e:
-                    logger.warning("Failed to drop legacy index %s on %s: %s", legacy_name, collection_name, e)
+                    logger.warning(
+                        "Failed to drop legacy index %s on %s: %s",
+                        legacy_name,
+                        collection_name,
+                        e,
+                    )
 
         # Mevcut index'lerin key'lerini hesapla (comparison icin)
         existing_key_map = {}

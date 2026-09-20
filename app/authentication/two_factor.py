@@ -52,7 +52,10 @@ def _hash_recovery(code: str) -> str:
 
 def generate_recovery_codes() -> tuple[list[str], list[str]]:
     """Recovery kodları üretir; (açık liste, hash'li liste) döner."""
-    plain = ["-".join(secrets.token_hex(2) for _ in range(2)) for _ in range(RECOVERY_CODE_COUNT)]
+    plain = [
+        "-".join(secrets.token_hex(2) for _ in range(2))
+        for _ in range(RECOVERY_CODE_COUNT)
+    ]
     return plain, [_hash_recovery(c) for c in plain]
 
 

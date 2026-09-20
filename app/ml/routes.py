@@ -36,7 +36,11 @@ def check_anomaly():
 
     if not device_id or not sensor_type or value is None:
         return (
-            jsonify(ApiResponse(success=False, error="device_id, sensor_type ve value gerekli").__dict__),
+            jsonify(
+                ApiResponse(
+                    success=False, error="device_id, sensor_type ve value gerekli"
+                ).__dict__
+            ),
             400,
         )
 
@@ -84,7 +88,11 @@ def anomaly_history():
         if hasattr(a.get("timestamp"), "isoformat"):
             a["timestamp"] = a["timestamp"].isoformat()
 
-    return jsonify(ApiResponse(success=True, data={"anomalies": anomalies, "count": len(anomalies)}).__dict__)
+    return jsonify(
+        ApiResponse(
+            success=True, data={"anomalies": anomalies, "count": len(anomalies)}
+        ).__dict__
+    )
 
 
 @ml_bp.route("/predict/yield", methods=["POST"])
@@ -104,7 +112,11 @@ def predict_yield():
 
     if not isinstance(weather_data, dict) or not isinstance(soil_data, dict):
         return (
-            jsonify(ApiResponse(success=False, error="weather_data ve soil_data nesne (dict) olmalı").__dict__),
+            jsonify(
+                ApiResponse(
+                    success=False, error="weather_data ve soil_data nesne (dict) olmalı"
+                ).__dict__
+            ),
             400,
         )
 
@@ -131,7 +143,11 @@ def optimize_irrigation():
 
     if not field_id or not crop_name:
         return (
-            jsonify(ApiResponse(success=False, error="field_id ve crop_name gerekli").__dict__),
+            jsonify(
+                ApiResponse(
+                    success=False, error="field_id ve crop_name gerekli"
+                ).__dict__
+            ),
             400,
         )
 

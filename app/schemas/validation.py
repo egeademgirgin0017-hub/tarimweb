@@ -24,7 +24,9 @@ class LoginSchema(Schema):
 class RegisterSchema(Schema):
     """Register request validation."""
 
-    email = fields.Email(required=True, error_messages={"required": "Geçerli bir e-posta gerekli"})
+    email = fields.Email(
+        required=True, error_messages={"required": "Geçerli bir e-posta gerekli"}
+    )
     password = fields.Str(
         required=True,
         validate=validate.Length(min=8, max=128, error="Şifre 8-128 karakter olmalı"),
@@ -35,8 +37,12 @@ class RegisterSchema(Schema):
         validate=validate.Length(min=2, max=100, error="İsim 2-100 karakter olmalı"),
         error_messages={"required": "İsim gerekli"},
     )
-    phone = fields.Str(validate=validate.Length(max=20, error="Telefon çok uzun"), load_default="")
-    city = fields.Str(validate=validate.Length(max=100, error="Şehir adı çok uzun"), load_default="")
+    phone = fields.Str(
+        validate=validate.Length(max=20, error="Telefon çok uzun"), load_default=""
+    )
+    city = fields.Str(
+        validate=validate.Length(max=100, error="Şehir adı çok uzun"), load_default=""
+    )
 
 
 class FarmSchema(Schema):
@@ -44,14 +50,18 @@ class FarmSchema(Schema):
 
     name = fields.Str(
         required=True,
-        validate=validate.Length(min=2, max=200, error="Çiftlik adı 2-200 karakter olmalı"),
+        validate=validate.Length(
+            min=2, max=200, error="Çiftlik adı 2-200 karakter olmalı"
+        ),
         error_messages={"required": "Çiftlik adı gerekli"},
     )
     area_hectare = fields.Float(
         validate=validate.Range(min=0, max=100000, error="Alan 0-100000 hektar olmalı"),
         load_default=None,
     )
-    description = fields.Str(validate=validate.Length(max=1000, error="Açıklama çok uzun"), load_default="")
+    description = fields.Str(
+        validate=validate.Length(max=1000, error="Açıklama çok uzun"), load_default=""
+    )
 
 
 class FieldSchema(Schema):
@@ -59,10 +69,14 @@ class FieldSchema(Schema):
 
     name = fields.Str(
         required=True,
-        validate=validate.Length(min=2, max=200, error="Alan adı 2-200 karakter olmalı"),
+        validate=validate.Length(
+            min=2, max=200, error="Alan adı 2-200 karakter olmalı"
+        ),
         error_messages={"required": "Alan adı gerekli"},
     )
-    farm_id = fields.Str(required=True, error_messages={"required": "Çiftlik ID gerekli"})
+    farm_id = fields.Str(
+        required=True, error_messages={"required": "Çiftlik ID gerekli"}
+    )
     area_hectare = fields.Float(
         validate=validate.Range(min=0, max=100000, error="Alan 0-100000 hektar olmalı"),
         load_default=None,
@@ -78,11 +92,15 @@ class CropSchema(Schema):
 
     type = fields.Str(
         required=True,
-        validate=validate.Length(min=2, max=100, error="Ürün tipi 2-100 karakter olmalı"),
+        validate=validate.Length(
+            min=2, max=100, error="Ürün tipi 2-100 karakter olmalı"
+        ),
         error_messages={"required": "Ürün tipi gerekli"},
     )
     field_id = fields.Str(required=True, error_messages={"required": "Alan ID gerekli"})
-    variety = fields.Str(validate=validate.Length(max=200, error="Çeşit adı çok uzun"), load_default=None)
+    variety = fields.Str(
+        validate=validate.Length(max=200, error="Çeşit adı çok uzun"), load_default=None
+    )
     area_hectare = fields.Float(
         validate=validate.Range(min=0, max=100000, error="Alan 0-100000 hektar olmalı"),
         load_default=None,
@@ -92,7 +110,9 @@ class CropSchema(Schema):
 class SensorDataSchema(Schema):
     """Sensor data ingestion validation."""
 
-    device_id = fields.Str(required=True, error_messages={"required": "Cihaz ID gerekli"})
+    device_id = fields.Str(
+        required=True, error_messages={"required": "Cihaz ID gerekli"}
+    )
     sensor_type = fields.Str(
         required=True,
         validate=validate.OneOf(
@@ -110,7 +130,9 @@ class SensorDataSchema(Schema):
         error_messages={"required": "Sensör tipi gerekli"},
     )
     value = fields.Float(required=True, error_messages={"required": "Değer gerekli"})
-    unit = fields.Str(validate=validate.Length(max=20, error="Birim çok uzun"), load_default="")
+    unit = fields.Str(
+        validate=validate.Length(max=20, error="Birim çok uzun"), load_default=""
+    )
 
 
 class IrrigationRecordSchema(Schema):
@@ -126,7 +148,9 @@ class IrrigationRecordSchema(Schema):
         load_default=None,
     )
     method = fields.Str(
-        validate=validate.OneOf(["drip", "sprinkler", "flood", "manual"], error="Geçersiz sulama yöntemi"),
+        validate=validate.OneOf(
+            ["drip", "sprinkler", "flood", "manual"], error="Geçersiz sulama yöntemi"
+        ),
         load_default="drip",
     )
     status = fields.Str(

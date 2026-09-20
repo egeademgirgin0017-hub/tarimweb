@@ -112,7 +112,11 @@ class IoTDeviceManager:
             "battery_percent": battery_pct,
             "estimated_hours": round(hours_remaining, 1),
             "estimated_days": round(days_remaining, 1),
-            "status": ("kritik" if battery_pct < 10 else ("dusuk" if battery_pct < 25 else "iyi")),
+            "status": (
+                "kritik"
+                if battery_pct < 10
+                else ("dusuk" if battery_pct < 25 else "iyi")
+            ),
         }
 
     @staticmethod
@@ -191,7 +195,9 @@ class IoTDeviceManager:
     def get_pending_commands(device_id: str) -> list:
         """Cihaz icin bekleyen komutlari al."""
         commands = (
-            db.device_commands.find({"device_id": device_id, "status": "pending"}).sort("created_at", 1).limit(10)
+            db.device_commands.find({"device_id": device_id, "status": "pending"})
+            .sort("created_at", 1)
+            .limit(10)
         )
 
         result = []
@@ -205,7 +211,12 @@ class IoTDeviceManager:
             )
             db.device_commands.update_one(
                 {"_id": cmd["_id"]},
-                {"$set": {"status": "sent", "sent_at": datetime.now(UTC).replace(tzinfo=None)}},
+                {
+                    "$set": {
+                        "status": "sent",
+                        "sent_at": datetime.now(UTC).replace(tzinfo=None),
+                    }
+                },
             )
 
         return result
@@ -265,10 +276,14 @@ class IoTDeviceManager:
     def check_stale_devices() -> list:
         """Guncellemeyen cihazlari kontrol et."""
         cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=15)
-        stale = list(db.devices.find({"last_seen": {"$lt": cutoff}, "status": "online"}))
+        stale = list(
+            db.devices.find({"last_seen": {"$lt": cutoff}, "status": "online"})
+        )
 
         for device in stale:
-            db.devices.update_one({"_id": device["_id"]}, {"$set": {"status": "offline"}})
+            db.devices.update_one(
+                {"_id": device["_id"]}, {"$set": {"status": "offline"}}
+            )
             device["_id"] = str(device["_id"])
 
         return stale

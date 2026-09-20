@@ -7,7 +7,9 @@ from datetime import datetime
 from typing import Any, List, Optional
 
 
-def coerce_float(data: dict, key: str, default: Optional[float] = None) -> Optional[float]:
+def coerce_float(
+    data: dict, key: str, default: Optional[float] = None
+) -> Optional[float]:
     """Dictionary'den float değer al, geçersizse default döndür.
 
     Args:

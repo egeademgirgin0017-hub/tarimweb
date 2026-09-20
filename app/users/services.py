@@ -52,14 +52,23 @@ class UserService:
                 return user
         return None
 
-    def update_user(self, user_id: str, data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    def update_user(
+        self, user_id: str, data: Dict[str, Any]
+    ) -> Optional[Dict[str, Any]]:
         """Kullanıcı güncelle."""
         user = self.users.get(user_id)
         if not user:
             return None
 
         for key, value in data.items():
-            if key in ["first_name", "last_name", "phone", "bio", "location", "avatar_url"]:
+            if key in [
+                "first_name",
+                "last_name",
+                "phone",
+                "bio",
+                "location",
+                "avatar_url",
+            ]:
                 user[key] = value
 
         user["updated_at"] = datetime.now(UTC).replace(tzinfo=None).isoformat()
@@ -72,7 +81,9 @@ class UserService:
             return True
         return False
 
-    def list_users(self, role: str = None, is_active: bool = None, limit: int = 20, offset: int = 0) -> Dict[str, Any]:
+    def list_users(
+        self, role: str = None, is_active: bool = None, limit: int = 20, offset: int = 0
+    ) -> Dict[str, Any]:
         """Kullanıcı listele."""
         users = list(self.users.values())
 

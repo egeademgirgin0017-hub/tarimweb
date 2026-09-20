@@ -37,7 +37,9 @@ try:
 except ImportError:
     _PLAYWRIGHT_AVAILABLE = False
 
-needs_playwright = pytest.mark.skipif(not _PLAYWRIGHT_AVAILABLE, reason="playwright kurulu degil")
+needs_playwright = pytest.mark.skipif(
+    not _PLAYWRIGHT_AVAILABLE, reason="playwright kurulu degil"
+)
 
 
 @pytest.mark.e2e
@@ -144,5 +146,7 @@ class TestWeatherAPI:
     def test_weather_city_requires_auth(self):
         if not _server_up():
             pytest.skip(f"Sunucu erisilebilir degil: {BASE_URL}")
-        r = requests.get(f"{BASE_URL}/api/weather/current-by-city?city=Istanbul", timeout=10)
+        r = requests.get(
+            f"{BASE_URL}/api/weather/current-by-city?city=Istanbul", timeout=10
+        )
         assert r.status_code in (401, 400)

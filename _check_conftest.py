@@ -13,7 +13,10 @@ for p in sorted(pathlib.Path("tests").glob("*.py")):
         continue
     tree = ast.parse(p.read_text(encoding="utf-8"))
     for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module in ("tests.conftest", "conftest"):
+        if isinstance(node, ast.ImportFrom) and node.module in (
+            "tests.conftest",
+            "conftest",
+        ):
             for a in node.names:
                 if a.name not in names_in_conftest:
                     missing.setdefault(a.name, []).append(p.name)

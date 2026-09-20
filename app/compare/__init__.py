@@ -59,9 +59,13 @@ def _build_stats(device, since, prev_cutoff):
     }
 
     for field in ("temperature", "humidity", "soil_moisture", "light"):
-        stats[field] = _agg([r.get(field) for r in readings if r.get(field) is not None])
+        stats[field] = _agg(
+            [r.get(field) for r in readings if r.get(field) is not None]
+        )
 
-    prev_temps = [r.get("temperature") for r in prev if r.get("temperature") is not None]
+    prev_temps = [
+        r.get("temperature") for r in prev if r.get("temperature") is not None
+    ]
     stats["previous_period"] = {
         "readings": len(prev),
         "avg_temp": round(sum(prev_temps) / len(prev_temps), 1) if prev_temps else None,
@@ -113,7 +117,9 @@ def compare_devices():
             winner = "A"
         else:
             winner = "B"
-        summary.append({"metric": label, "device_a": val_a, "device_b": val_b, "better": winner})
+        summary.append(
+            {"metric": label, "device_a": val_a, "device_b": val_b, "better": winner}
+        )
 
     return (
         jsonify(
@@ -150,10 +156,14 @@ def compare_chart():
     id_b = str(dev_b["_id"])
 
     readings_a = list(
-        db.sensor_readings.find({"metadata.device_id": id_a, "timestamp": {"$gte": since}}).sort("timestamp", 1)
+        db.sensor_readings.find(
+            {"metadata.device_id": id_a, "timestamp": {"$gte": since}}
+        ).sort("timestamp", 1)
     )
     readings_b = list(
-        db.sensor_readings.find({"metadata.device_id": id_b, "timestamp": {"$gte": since}}).sort("timestamp", 1)
+        db.sensor_readings.find(
+            {"metadata.device_id": id_b, "timestamp": {"$gte": since}}
+        ).sort("timestamp", 1)
     )
 
     def _series(readings, key):
@@ -164,7 +174,9 @@ def compare_chart():
             ts = r.get("timestamp")
             result.append(
                 {
-                    "timestamp": (ts.isoformat() + "Z" if isinstance(ts, datetime) else None),
+                    "timestamp": (
+                        ts.isoformat() + "Z" if isinstance(ts, datetime) else None
+                    ),
                     "value": r.get(key),
                 }
             )

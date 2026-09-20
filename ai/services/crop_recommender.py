@@ -129,7 +129,9 @@ class CropRecommender:
 
         return scored_crops[:top_n]
 
-    def _calculate_score(self, crop: dict, moisture: float, temp: float, humidity: float) -> float:
+    def _calculate_score(
+        self, crop: dict, moisture: float, temp: float, humidity: float
+    ) -> float:
         """Uyumluluk skoru hesapla (0-100)."""
         score = 0
 
@@ -165,4 +167,7 @@ class CropRecommender:
 
     def get_all_crops(self) -> list:
         """Tüm mahsulleri getir."""
-        return [{"id": k, "name": v["name"], "icon": v["icon"], "season": v["season"]} for k, v in CROPS.items()]
+        return [
+            {"id": k, "name": v["name"], "icon": v["icon"], "season": v["season"]}
+            for k, v in CROPS.items()
+        ]

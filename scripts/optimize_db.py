@@ -12,7 +12,9 @@ from datetime import datetime, timedelta
 # Add project root to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
+)
 logger = logging.getLogger(__name__)
 
 
@@ -83,7 +85,9 @@ def cleanup_expired_data():
 
     # Clean expired revoked tokens
     result = db.revoked_tokens.delete_many({"expires_at": {"$lt": now}})
-    logger.info("Suresi dolmus iptal edilmis tokenler: %d silindi", result.deleted_count)
+    logger.info(
+        "Suresi dolmus iptal edilmis tokenler: %d silindi", result.deleted_count
+    )
 
     # Clean old notifications (older than 90 days)
     cutoff = now - timedelta(days=90)

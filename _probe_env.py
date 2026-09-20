@@ -19,7 +19,9 @@ from app.database import db_instance  # noqa: E402
 
 app = create_app()
 print("app.config MONGO_DB_NAME =", app.config.get("MONGO_DB_NAME"))
-print("db_instance.db.name =", db_instance.db.name if db_instance.db is not None else None)
+print(
+    "db_instance.db.name =", db_instance.db.name if db_instance.db is not None else None
+)
 
 if db_instance.db is not None and db_instance.db.name.startswith("tarim_probe"):
     db_instance.client.drop_database(db_instance.db.name)

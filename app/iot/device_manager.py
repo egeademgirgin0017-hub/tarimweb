@@ -63,7 +63,9 @@ class DeviceManager:
         return db.devices.find_one({"device_id": device_id})
 
     @staticmethod
-    def update_status(device_id: str, status: str, metadata: Optional[dict] = None) -> Optional[dict]:
+    def update_status(
+        device_id: str, status: str, metadata: Optional[dict] = None
+    ) -> Optional[dict]:
         """Update device status (online/offline/sleeping/error)."""
         update = {
             "status": status,
@@ -79,7 +81,9 @@ class DeviceManager:
         )
 
     @staticmethod
-    def send_command(device_id: str, command: str, payload: Optional[dict] = None) -> Optional[dict]:
+    def send_command(
+        device_id: str, command: str, payload: Optional[dict] = None
+    ) -> Optional[dict]:
         """Queue a command for a device to pick up."""
         cmd_doc = {
             "device_id": device_id,
@@ -112,13 +116,20 @@ class DeviceManager:
             ids = [c["_id"] for c in commands]
             db.device_commands.update_many(
                 {"_id": {"$in": ids}},
-                {"$set": {"status": "delivered", "delivered_at": datetime.now(UTC).replace(tzinfo=None)}},
+                {
+                    "$set": {
+                        "status": "delivered",
+                        "delivered_at": datetime.now(UTC).replace(tzinfo=None),
+                    }
+                },
             )
 
         return commands
 
     @staticmethod
-    def acknowledge_command(command_id: str, result: Optional[dict] = None) -> Optional[dict]:
+    def acknowledge_command(
+        command_id: str, result: Optional[dict] = None
+    ) -> Optional[dict]:
         """Acknowledge command execution by device."""
         return db.device_commands.find_one_and_update(
             {"_id": ObjectId(command_id)},
@@ -135,7 +146,9 @@ class DeviceManager:
     @staticmethod
     def get_offline_devices(threshold_minutes: int = 60) -> list:
         """Get devices that haven't been seen recently."""
-        cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=threshold_minutes)
+        cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(
+            minutes=threshold_minutes
+        )
         return list(db.devices.find({"last_seen": {"$lt": cutoff}, "status": "online"}))
 
     @staticmethod

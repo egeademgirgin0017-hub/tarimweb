@@ -31,8 +31,12 @@ def test_search_finds_device_and_farm(client):
     token = setup_user(client)
     headers = auth_headers(token)
 
-    register_device_and_token(client, token, device_name="Sera Sensörü", location="Sera 1")
-    client.post("/api/farms", json={"name": "Buğday Tarlası", "city": "Konya"}, headers=headers)
+    register_device_and_token(
+        client, token, device_name="Sera Sensörü", location="Sera 1"
+    )
+    client.post(
+        "/api/farms", json={"name": "Buğday Tarlası", "city": "Konya"}, headers=headers
+    )
 
     # Cihaz adına göre
     resp = client.get("/api/search?q=sera", headers=headers)

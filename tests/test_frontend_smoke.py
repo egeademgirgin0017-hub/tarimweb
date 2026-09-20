@@ -127,7 +127,9 @@ def test_esp_data_tool_admin_only():
 
     admin = _read("admin.html")
     assert "/api/admin/esp/generate" in admin or "esp/generate" in admin
-    assert "/api/admin/devices/register" in admin, "admin'de cihaz kayıt endpoint'i olmalı"
+    assert (
+        "/api/admin/devices/register" in admin
+    ), "admin'de cihaz kayıt endpoint'i olmalı"
 
 
 def test_new_pages_served(client):

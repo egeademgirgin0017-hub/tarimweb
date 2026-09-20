@@ -193,7 +193,9 @@ class AnalyticsService:
             {"$match": match_stage},
             {
                 "$group": {
-                    "_id": {"$dateToString": {"format": date_format, "date": "$timestamp"}},
+                    "_id": {
+                        "$dateToString": {"format": date_format, "date": "$timestamp"}
+                    },
                     "value": {"$avg": f"${field}"},
                     "count": {"$sum": 1},
                 }

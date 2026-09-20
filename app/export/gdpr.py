@@ -30,7 +30,9 @@ def export_user_data():
         "user": {
             "name": user.get("name"),
             "email": user.get("email"),
-            "created_at": user.get("created_at").isoformat() if user.get("created_at") else None,
+            "created_at": (
+                user.get("created_at").isoformat() if user.get("created_at") else None
+            ),
         },
         "farms": [],
         "devices": [],
@@ -43,7 +45,11 @@ def export_user_data():
             {
                 "name": farm.get("name"),
                 "location": farm.get("location"),
-                "created_at": farm.get("created_at").isoformat() if farm.get("created_at") else None,
+                "created_at": (
+                    farm.get("created_at").isoformat()
+                    if farm.get("created_at")
+                    else None
+                ),
             }
         )
 
@@ -63,13 +69,19 @@ def export_user_data():
             {
                 "title": notification.get("title"),
                 "message": notification.get("message"),
-                "timestamp": notification.get("timestamp").isoformat() if notification.get("timestamp") else None,
+                "timestamp": (
+                    notification.get("timestamp").isoformat()
+                    if notification.get("timestamp")
+                    else None
+                ),
             }
         )
 
     response = make_response(json.dumps(export_data, indent=2, ensure_ascii=False))
     response.headers["Content-Type"] = "application/json; charset=utf-8"
-    response.headers["Content-Disposition"] = f"attachment; filename=user_data_{user_id}.json"
+    response.headers["Content-Disposition"] = (
+        f"attachment; filename=user_data_{user_id}.json"
+    )
 
     return response
 

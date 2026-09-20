@@ -40,7 +40,9 @@ def _make_token(user, expires_at, token_type):
 
 def _revoke_refresh_token(token):
     try:
-        payload = jwt.decode(token, current_app.config["SECRET_KEY"], algorithms=["HS256"])
+        payload = jwt.decode(
+            token, current_app.config["SECRET_KEY"], algorithms=["HS256"]
+        )
     except (jwt.ExpiredSignatureError, jwt.InvalidTokenError):
         return
     jti = payload.get("jti")
@@ -52,7 +54,9 @@ def _revoke_refresh_token(token):
         {
             "$set": {
                 "jti": jti,
-                "expires_at": datetime.fromtimestamp(payload["exp"], tz=UTC).replace(tzinfo=None),
+                "expires_at": datetime.fromtimestamp(payload["exp"], tz=UTC).replace(
+                    tzinfo=None
+                ),
             }
         },
         upsert=True,
@@ -103,9 +107,20 @@ def login():
                 remaining = (lock_info["locked_until"] - now).seconds
                 AuditLogger.log(
                     action="login_blocked_locked",
-                    details={"email": email, "remaining_seconds": remaining, "ip": request.remote_addr},
+                    details={
+                        "email": email,
+                        "remaining_seconds": remaining,
+                        "ip": request.remote_addr,
+                    },
                 )
-                return jsonify({"error": "Hesap geçici olarak kilitlenmiştir. Lütfen bekleyin."}), 429
+                return (
+                    jsonify(
+                        {
+                            "error": "Hesap geçici olarak kilitlenmiştir. Lütfen bekleyin."
+                        }
+                    ),
+                    429,
+                )
             else:
                 # Kilit süresi doldu — temizle
                 del _lockouts[email]
@@ -113,7 +128,9 @@ def login():
 
         # Failed attempt'ları temizle (30 dakika eski olanlar)
         cutoff = now - timedelta(minutes=30)
-        _failed_attempts[email] = [t for t in _failed_attempts.get(email, []) if t > cutoff]
+        _failed_attempts[email] = [
+            t for t in _failed_attempts.get(email, []) if t > cutoff
+        ]
 
     # 2FA kodları şema dışıdır — doğrulamadan AYIKLA
     totp_code = (data.pop("totp_code", "") or "").strip()
@@ -123,7 +140,9 @@ def login():
     errors = login_schema.validate(data)
     if errors:
         return (
-            jsonify({"success": False, "error": "Dogrulama hatasi", "messages": errors}),
+            jsonify(
+                {"success": False, "error": "Dogrulama hatasi", "messages": errors}
+            ),
             400,
         )
 
@@ -138,7 +157,11 @@ def login():
         now = datetime.utcnow()
         _failed_attempts.setdefault(email, []).append(now)
         # Son 15 dakikadaki failed sayısını say
-        recent = [t for t in _failed_attempts.get(email, []) if t > now - timedelta(minutes=15)]
+        recent = [
+            t
+            for t in _failed_attempts.get(email, [])
+            if t > now - timedelta(minutes=15)
+        ]
         if len(recent) >= 5:
             # Hesap kilitlen (15 dakika)
             _lockouts[email] = {"locked_until": now + timedelta(minutes=15)}
@@ -146,14 +169,29 @@ def login():
             current_app._locked_accounts = _lockouts
             AuditLogger.log(
                 action="login_account_locked",
-                details={"email": email, "failed_attempts": len(recent), "ip": request.remote_addr},
+                details={
+                    "email": email,
+                    "failed_attempts": len(recent),
+                    "ip": request.remote_addr,
+                },
             )
-            return jsonify({"error": "Hesap güvenlik nedeniyle kilitlenmiştir. 15 dakika bekleyin."}), 429
+            return (
+                jsonify(
+                    {
+                        "error": "Hesap güvenlik nedeniyle kilitlenmiştir. 15 dakika bekleyin."
+                    }
+                ),
+                429,
+            )
 
         current_app._failed_login_attempts = _failed_attempts
         AuditLogger.log(
             action="user_login_failed",
-            details={"email": email, "ip": request.remote_addr, "reason": "invalid_credentials"},
+            details={
+                "email": email,
+                "ip": request.remote_addr,
+                "reason": "invalid_credentials",
+            },
         )
         return jsonify({"error": "Geçersiz email veya şifre"}), 401
 
@@ -236,7 +274,9 @@ def refresh():
     if not token:
         return jsonify({"error": "refresh_token gerekli"}), 400
     try:
-        payload = jwt.decode(token, current_app.config["SECRET_KEY"], algorithms=["HS256"])
+        payload = jwt.decode(
+            token, current_app.config["SECRET_KEY"], algorithms=["HS256"]
+        )
     except jwt.ExpiredSignatureError:
         return jsonify({"error": "Refresh token süresi dolmuş"}), 401
     except jwt.InvalidTokenError:
@@ -287,14 +327,18 @@ def refresh():
 def logout():
     """Çıkış yap — access + refresh token'ları iptal et (blacklist'e ekle)."""
     # Refresh token (cookie veya body)
-    refresh_token = request.cookies.get("refresh_token") or (request.get_json(silent=True) or {}).get("refresh_token")
+    refresh_token = request.cookies.get("refresh_token") or (
+        request.get_json(silent=True) or {}
+    ).get("refresh_token")
     # Access token (header veya cookie)
     auth_header = request.headers.get("Authorization", "")
     access_token = None
     if auth_header.startswith("Bearer "):
         access_token = auth_header[7:]
     if not access_token:
-        access_token = request.cookies.get(current_app.config.get("JWT_COOKIE_NAME", "token"))
+        access_token = request.cookies.get(
+            current_app.config.get("JWT_COOKIE_NAME", "token")
+        )
 
     user_id = None
 
@@ -302,11 +346,16 @@ def logout():
     if access_token:
         try:
             payload = jwt.decode(
-                access_token, current_app.config["SECRET_KEY"], algorithms=["HS256"], options={"verify_exp": False}
+                access_token,
+                current_app.config["SECRET_KEY"],
+                algorithms=["HS256"],
+                options={"verify_exp": False},
             )
             jti = payload.get("jti")
             if jti:
-                expires_at = datetime.fromtimestamp(payload.get("exp", 0), tz=UTC).replace(tzinfo=None)
+                expires_at = datetime.fromtimestamp(
+                    payload.get("exp", 0), tz=UTC
+                ).replace(tzinfo=None)
                 db.revoked_tokens.update_one(
                     {"jti": jti},
                     {"$set": {"jti": jti, "expires_at": expires_at}},
@@ -322,7 +371,10 @@ def logout():
         # Refresh token payload'ından da user_id al (opsiyonel)
         try:
             payload = jwt.decode(
-                refresh_token, current_app.config["SECRET_KEY"], algorithms=["HS256"], options={"verify_exp": False}
+                refresh_token,
+                current_app.config["SECRET_KEY"],
+                algorithms=["HS256"],
+                options={"verify_exp": False},
             )
             rid = payload.get("user_id")
             if rid and not user_id:
@@ -376,7 +428,8 @@ def forgot_password():
             {
                 "$set": {
                     "reset_code_hash": generate_password_hash(str(code)),
-                    "reset_code_expires": datetime.now(UTC).replace(tzinfo=None) + timedelta(minutes=15),
+                    "reset_code_expires": datetime.now(UTC).replace(tzinfo=None)
+                    + timedelta(minutes=15),
                 }
             },
         )
@@ -477,7 +530,9 @@ def resend_verification():
     if user and not user.get("email_verified"):
         _issue_email_verification(user)
     return (
-        jsonify({"message": "Eger hesap dogrulanmadiysa dogrulama e-postasi gonderildi"}),
+        jsonify(
+            {"message": "Eger hesap dogrulanmadiysa dogrulama e-postasi gonderildi"}
+        ),
         200,
     )
 
@@ -563,7 +618,9 @@ def twofa_enable():
                 "twofa_enabled": True,
                 "twofa_recovery": hashed_codes,
             },
-            "$unset": {"pending_2fa_secret": ""},  # nosec B105 - alan adi "secret", deger bos string
+            "$unset": {
+                "pending_2fa_secret": ""
+            },  # nosec B105 - alan adi "secret", deger bos string
         },
     )
     return (
@@ -596,5 +653,7 @@ def twofa_disable():
         return jsonify({"error": "Geçersiz kod"}), 401
 
     twofa_fields = ("twofa_secret", "twofa_enabled", "twofa_recovery")
-    db.users.update_one({"_id": user["_id"]}, {"$unset": dict.fromkeys(twofa_fields, "")})
+    db.users.update_one(
+        {"_id": user["_id"]}, {"$unset": dict.fromkeys(twofa_fields, "")}
+    )
     return jsonify({"message": "2FA devre dışı bırakıldı."}), 200

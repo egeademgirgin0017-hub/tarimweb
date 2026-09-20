@@ -22,7 +22,14 @@ def _now():
     return datetime.now(UTC).replace(tzinfo=None)
 
 
-def _add_harvest(field_id, crop_type="misir", year=2024, yield_per_hectare=900, temperature_avg=22, rainfall=60):
+def _add_harvest(
+    field_id,
+    crop_type="misir",
+    year=2024,
+    yield_per_hectare=900,
+    temperature_avg=22,
+    rainfall=60,
+):
     db.harvests.insert_one(
         {
             "field_id": field_id,
@@ -152,20 +159,26 @@ class TestWeatherForecast:
 
 class TestHeuristicPredict:
     def test_without_weather_uses_raw_average(self, app):
-        result = CropYieldPredictor._heuristic_predict([{"yield_per_hectare": 1000}], None, {})
+        result = CropYieldPredictor._heuristic_predict(
+            [{"yield_per_hectare": 1000}], None, {}
+        )
         assert result["yield"] == 1000
         assert result["confidence"] == 0.4
 
     def test_low_rainfall_penalised(self, app):
         result = CropYieldPredictor._heuristic_predict(
-            [{"yield_per_hectare": 1000}] * 3, None, {"avg_temp": 22, "total_rainfall": 10}
+            [{"yield_per_hectare": 1000}] * 3,
+            None,
+            {"avg_temp": 22, "total_rainfall": 10},
         )
         assert result["yield"] == 800.0  # 0.8 yağış faktörü
         assert result["confidence"] == 0.6
 
     def test_excess_rainfall_penalised(self, app):
         result = CropYieldPredictor._heuristic_predict(
-            [{"yield_per_hectare": 1000}] * 3, None, {"avg_temp": 22, "total_rainfall": 150}
+            [{"yield_per_hectare": 1000}] * 3,
+            None,
+            {"avg_temp": 22, "total_rainfall": 150},
         )
         assert result["yield"] == 900.0  # 0.9 yağış faktörü
 
@@ -198,7 +211,9 @@ class TestMlPredict:
             {"yield_per_hectare": 900, "temperature_avg": 22, "rainfall": 55},
             {"yield_per_hectare": 1000, "temperature_avg": 24, "rainfall": 60},
         ]
-        result = CropYieldPredictor._ml_predict(historical, None, {"avg_temp": 23, "total_rainfall": 50})
+        result = CropYieldPredictor._ml_predict(
+            historical, None, {"avg_temp": 23, "total_rainfall": 50}
+        )
         assert result["yield"] >= 0
         assert 0.5 <= result["confidence"] <= 1.0
         assert result["historical_avg"] == 900.0
@@ -207,26 +222,40 @@ class TestMlPredict:
 class TestGenerateRecommendations:
     @staticmethod
     def _prediction(yield_value=1000, historical_avg=1000, confidence=0.9):
-        return {"yield": yield_value, "historical_avg": historical_avg, "confidence": confidence}
+        return {
+            "yield": yield_value,
+            "historical_avg": historical_avg,
+            "confidence": confidence,
+        }
 
     def test_low_yield_warning(self, app):
-        recs = CropYieldPredictor._generate_recommendations(self._prediction(500, 1000), None, {})
+        recs = CropYieldPredictor._generate_recommendations(
+            self._prediction(500, 1000), None, {}
+        )
         assert any("geçmiş ortalamadan düşük" in r for r in recs)
 
     def test_dry_soil_recommends_irrigation(self, app):
-        recs = CropYieldPredictor._generate_recommendations(self._prediction(), {"soil_moisture": 10}, {})
+        recs = CropYieldPredictor._generate_recommendations(
+            self._prediction(), {"soil_moisture": 10}, {}
+        )
         assert any("Sulama önerilir" in r for r in recs)
 
     def test_wet_soil_warns_about_rot(self, app):
-        recs = CropYieldPredictor._generate_recommendations(self._prediction(), {"soil_moisture": 95}, {})
+        recs = CropYieldPredictor._generate_recommendations(
+            self._prediction(), {"soil_moisture": 95}, {}
+        )
         assert any("kök çürümesi" in r for r in recs)
 
     def test_low_rainfall_warning(self, app):
-        recs = CropYieldPredictor._generate_recommendations(self._prediction(), None, {"total_rainfall": 2})
+        recs = CropYieldPredictor._generate_recommendations(
+            self._prediction(), None, {"total_rainfall": 2}
+        )
         assert any("Yağış düşük" in r for r in recs)
 
     def test_low_confidence_note(self, app):
-        recs = CropYieldPredictor._generate_recommendations(self._prediction(confidence=0.2), None, {})
+        recs = CropYieldPredictor._generate_recommendations(
+            self._prediction(confidence=0.2), None, {}
+        )
         assert any("Güven düzeyi düşük" in r for r in recs)
 
     def test_all_good_returns_positive_default(self, app):
@@ -264,11 +293,18 @@ class TestDiseaseRisk:
 
         assert result["risk_level"] == "low"
         assert result["diseases"] == []
-        assert result["precautions"] == ["✅ Hastalık riski düşük. Mevcut bakımınızı sürdürün."]
+        assert result["precautions"] == [
+            "✅ Hastalık riski düşük. Mevcut bakımınızı sürdürün."
+        ]
 
     def test_latest_reading_wins(self, app):
         db.sensors.insert_one(
-            {"field_id": "coklu-alan", "timestamp": _now() - timedelta(hours=5), "temperature": 10, "humidity": 20}
+            {
+                "field_id": "coklu-alan",
+                "timestamp": _now() - timedelta(hours=5),
+                "temperature": 10,
+                "humidity": 20,
+            }
         )
         _add_sensor("coklu-alan", temperature=35, humidity=95)
 
@@ -288,19 +324,27 @@ class TestDiseaseRisk:
 
 class TestPrecautions:
     def test_empty_disease_list(self, app):
-        assert DiseaseDetector._get_precautions([], 50) == ["✅ Hastalık riski düşük. Mevcut bakımınızı sürdürün."]
+        assert DiseaseDetector._get_precautions([], 50) == [
+            "✅ Hastalık riski düşük. Mevcut bakımınızı sürdürün."
+        ]
 
     def test_fungal_disease_precautions(self, app):
-        precautions = DiseaseDetector._get_precautions([{"name": "Yaprak yanığı (Early Blight)"}], 50)
+        precautions = DiseaseDetector._get_precautions(
+            [{"name": "Yaprak yanığı (Early Blight)"}], 50
+        )
         assert any("Mantar hastalığı" in p for p in precautions)
         assert any("fungisit" in p for p in precautions)
 
     def test_fusarium_precaution(self, app):
-        precautions = DiseaseDetector._get_precautions([{"name": "Fusarium solgunluğu"}], 50)
+        precautions = DiseaseDetector._get_precautions(
+            [{"name": "Fusarium solgunluğu"}], 50
+        )
         assert any("Fusarium" in p for p in precautions)
 
     def test_high_soil_moisture_precaution(self, app):
-        precautions = DiseaseDetector._get_precautions([{"name": "Kuruluğa dayanıklı stres"}], 90)
+        precautions = DiseaseDetector._get_precautions(
+            [{"name": "Kuruluğa dayanıklı stres"}], 90
+        )
         assert any("Toprak nem yüksek" in p for p in precautions)
         assert any("Düzenli bitki kontrolü" in p for p in precautions)
 
@@ -320,7 +364,9 @@ class _FixedDatetime(datetime):
 
 class TestOptimizeSchedule:
     def test_unknown_field(self, app):
-        assert IrrigationOptimizer.optimize_schedule("olmayan-alan") == {"error": "Alan bulunamadı"}
+        assert IrrigationOptimizer.optimize_schedule("olmayan-alan") == {
+            "error": "Alan bulunamadı"
+        }
 
     def test_field_without_sensor(self, app):
         _add_field(field_id="kuru-alan")

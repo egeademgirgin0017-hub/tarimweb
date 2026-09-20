@@ -37,7 +37,9 @@ class TestBroadcastFunctions:
         }
         with patch.object(socketio, "emit") as mock_emit:
             broadcast_notification("user123", notification)
-            mock_emit.assert_called_once_with("notification", notification, room="user_user123")
+            mock_emit.assert_called_once_with(
+                "notification", notification, room="user_user123"
+            )
 
     def test_broadcast_sensor_data_structure(self):
         """Gönderilen sensör verisi yapısı doğru olmalı."""

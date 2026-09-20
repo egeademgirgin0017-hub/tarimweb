@@ -24,7 +24,9 @@ class TestLoginFlow:
 
         # Form elementleri kontrol
         assert page.locator("input[type='email'], input[name='email']").count() > 0
-        assert page.locator("input[type='password'], input[name='password']").count() > 0
+        assert (
+            page.locator("input[type='password'], input[name='password']").count() > 0
+        )
         assert page.locator("button[type='submit'], input[type='submit']").count() > 0
 
     @pytest.mark.skip(reason="E2E test - requires running server and Playwright")

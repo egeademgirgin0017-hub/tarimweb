@@ -87,15 +87,21 @@ class TestUserThresholds:
         assert thresholds["low_light"] == 50
 
     def test_valid_stored_value_is_used(self, user):
-        db.users.update_one({"_id": user["_id"]}, {"$set": {"thresholds": {"soil_low": 30}}})
+        db.users.update_one(
+            {"_id": user["_id"]}, {"$set": {"thresholds": {"soil_low": 30}}}
+        )
         assert notif._user_thresholds(str(user["_id"]))["soil_low"] == 30
 
     def test_out_of_range_value_falls_back(self, user):
-        db.users.update_one({"_id": user["_id"]}, {"$set": {"thresholds": {"soil_low": 999}}})
+        db.users.update_one(
+            {"_id": user["_id"]}, {"$set": {"thresholds": {"soil_low": 999}}}
+        )
         assert notif._user_thresholds(str(user["_id"]))["soil_low"] == 25
 
     def test_boolean_is_rejected(self, user):
-        db.users.update_one({"_id": user["_id"]}, {"$set": {"thresholds": {"soil_low": True}}})
+        db.users.update_one(
+            {"_id": user["_id"]}, {"$set": {"thresholds": {"soil_low": True}}}
+        )
         assert notif._user_thresholds(str(user["_id"]))["soil_low"] == 25
 
     def test_invalid_user_id_uses_defaults(self, user):
@@ -172,7 +178,9 @@ class TestSendPushNotification:
         def _boom(**kwargs):
             raise RuntimeError("push down")
 
-        monkeypatch.setattr(push_service.PushService, "send_notification", staticmethod(_boom))
+        monkeypatch.setattr(
+            push_service.PushService, "send_notification", staticmethod(_boom)
+        )
         assert notif.send_push_notification("u1", "Başlık", "Gövde") is False
 
 
@@ -219,7 +227,10 @@ class TestHelpers:
         assert notif._setting_enabled({}, "x") is False
 
     def test_legacy_signature_detected(self):
-        assert notif._is_legacy_title_call("Başlık", "mesaj", "warning", None, None) is True
+        assert (
+            notif._is_legacy_title_call("Başlık", "mesaj", "warning", None, None)
+            is True
+        )
 
     def test_new_signature_not_legacy(self):
         assert notif._is_legacy_title_call("soil_low", None, None, None, None) is False
@@ -233,10 +244,18 @@ class TestCreateNotification:
         from app.services import websocket
 
         broadcast = []
-        monkeypatch.setattr(websocket, "broadcast_notification", lambda uid, payload: broadcast.append(uid))
-        monkeypatch.setattr("app.email_templates.send_alert_email", lambda *a, **k: True)
+        monkeypatch.setattr(
+            websocket,
+            "broadcast_notification",
+            lambda uid, payload: broadcast.append(uid),
+        )
+        monkeypatch.setattr(
+            "app.email_templates.send_alert_email", lambda *a, **k: True
+        )
 
-        result = notif.create_notification(str(user["_id"]), "soil_low", value=10.0, threshold=25)
+        result = notif.create_notification(
+            str(user["_id"]), "soil_low", value=10.0, threshold=25
+        )
         doc = db.notifications.find_one({"_id": result.inserted_id})
         assert doc["type"] == "soil_low"
         assert doc["title"] == "Toprak nemi düşük"
@@ -249,7 +268,9 @@ class TestCreateNotification:
 
         monkeypatch.setattr(websocket, "broadcast_notification", lambda *a, **k: None)
 
-        result = notif.create_notification(str(user["_id"]), "Eski Başlık", "Eski mesaj", "warning")
+        result = notif.create_notification(
+            str(user["_id"]), "Eski Başlık", "Eski mesaj", "warning"
+        )
         doc = db.notifications.find_one({"_id": result.inserted_id})
         assert doc["title"] == "Eski Başlık"
         assert doc["message"] == "Eski mesaj"
@@ -262,10 +283,17 @@ class TestCreateNotification:
             raise RuntimeError("ws down")
 
         monkeypatch.setattr(websocket, "broadcast_notification", _boom)
-        monkeypatch.setattr("app.email_templates.send_alert_email", lambda *a, **k: True)
+        monkeypatch.setattr(
+            "app.email_templates.send_alert_email", lambda *a, **k: True
+        )
 
-        result = notif.create_notification(str(user["_id"]), "high_temp", value=45.0, threshold=40)
-        assert db.notifications.find_one({"_id": result.inserted_id})["type"] == "high_temp"
+        result = notif.create_notification(
+            str(user["_id"]), "high_temp", value=45.0, threshold=40
+        )
+        assert (
+            db.notifications.find_one({"_id": result.inserted_id})["type"]
+            == "high_temp"
+        )
 
     def test_warning_without_user_email_uses_alert_email(self, app, monkeypatch):
         from app.services import websocket
@@ -273,9 +301,13 @@ class TestCreateNotification:
         sent = []
         monkeypatch.setenv("ALERT_EMAIL", "ops@toprak.local")
         monkeypatch.setattr(websocket, "broadcast_notification", lambda *a, **k: None)
-        monkeypatch.setattr(notif, "send_email_notification", lambda to, s, m: sent.append(to) or True)
+        monkeypatch.setattr(
+            notif, "send_email_notification", lambda to, s, m: sent.append(to) or True
+        )
 
-        notif.create_notification(str(ObjectId()), "soil_low", severity="warning", value=5.0, threshold=25)
+        notif.create_notification(
+            str(ObjectId()), "soil_low", severity="warning", value=5.0, threshold=25
+        )
         assert sent == ["ops@toprak.local"]
 
     def test_info_severity_does_not_send_email(self, user, monkeypatch):
@@ -283,9 +315,13 @@ class TestCreateNotification:
 
         sent = []
         monkeypatch.setattr(websocket, "broadcast_notification", lambda *a, **k: None)
-        monkeypatch.setattr(notif, "send_email_notification", lambda to, s, m: sent.append(to) or True)
+        monkeypatch.setattr(
+            notif, "send_email_notification", lambda to, s, m: sent.append(to) or True
+        )
 
-        notif.create_notification(str(user["_id"]), "bilgi", title="Selam", message="Merhaba")
+        notif.create_notification(
+            str(user["_id"]), "bilgi", title="Selam", message="Merhaba"
+        )
         assert sent == []
 
 
@@ -295,7 +331,13 @@ class TestCreateNotification:
 class TestCheckThresholdAlerts:
     def test_creates_for_triggered_reading(self, user):
         created = notif.check_threshold_alerts(
-            [{"sensor_type": "soil_moisture", "value": 10.0, "owner_id": str(user["_id"])}]
+            [
+                {
+                    "sensor_type": "soil_moisture",
+                    "value": 10.0,
+                    "owner_id": str(user["_id"]),
+                }
+            ]
         )
         assert len(created) == 1
         assert created[0]["type"] == "warning"
@@ -308,7 +350,12 @@ class TestCheckThresholdAlerts:
         assert len(created) == 1
 
     def test_skips_unknown_sensor_type(self, user):
-        assert notif.check_threshold_alerts([{"sensor_type": "bilinmeyen", "value": 1, "user_id": "u"}]) == []
+        assert (
+            notif.check_threshold_alerts(
+                [{"sensor_type": "bilinmeyen", "value": 1, "user_id": "u"}]
+            )
+            == []
+        )
 
     def test_skips_non_numeric_value(self, user):
         readings = [{"sensor_type": "soil_moisture", "value": "cok", "user_id": "u"}]
@@ -319,7 +366,12 @@ class TestCheckThresholdAlerts:
         assert notif.check_threshold_alerts(readings) == []
 
     def test_skips_without_user_id(self, user):
-        assert notif.check_threshold_alerts([{"sensor_type": "soil_moisture", "value": 5.0}]) == []
+        assert (
+            notif.check_threshold_alerts(
+                [{"sensor_type": "soil_moisture", "value": 5.0}]
+            )
+            == []
+        )
 
     def test_not_triggered_returns_empty(self, user):
         readings = [{"sensor_type": "soil_moisture", "value": 80.0, "user_id": "u"}]
@@ -338,12 +390,19 @@ class TestEvaluateReading:
         from app.services import websocket
 
         monkeypatch.setattr(websocket, "broadcast_notification", lambda *a, **k: None)
-        monkeypatch.setattr("app.email_templates.send_alert_email", lambda *a, **k: True)
+        monkeypatch.setattr(
+            "app.email_templates.send_alert_email", lambda *a, **k: True
+        )
 
     def test_disabled_setting_skips(self, user, monkeypatch):
         self._silence(monkeypatch)
-        db.users.update_one({"_id": user["_id"]}, {"$set": {"settings": {"alert_soil_low": False}}})
-        assert notif.evaluate_reading(str(user["_id"]), None, None, {"soil_moisture": 5}) == []
+        db.users.update_one(
+            {"_id": user["_id"]}, {"$set": {"settings": {"alert_soil_low": False}}}
+        )
+        assert (
+            notif.evaluate_reading(str(user["_id"]), None, None, {"soil_moisture": 5})
+            == []
+        )
 
     def test_creates_when_soil_low_triggered(self, user, monkeypatch):
         self._silence(monkeypatch)
@@ -358,19 +417,30 @@ class TestEvaluateReading:
 
     def test_cooldown_blocks_duplicate(self, user, monkeypatch):
         self._silence(monkeypatch)
-        first = notif.evaluate_reading(str(user["_id"]), None, None, {"temperature": 45})
-        second = notif.evaluate_reading(str(user["_id"]), None, None, {"temperature": 46})
+        first = notif.evaluate_reading(
+            str(user["_id"]), None, None, {"temperature": 45}
+        )
+        second = notif.evaluate_reading(
+            str(user["_id"]), None, None, {"temperature": 46}
+        )
         assert len(first) == 1
         assert second == []
 
     def test_none_values_are_skipped(self, user, monkeypatch):
         self._silence(monkeypatch)
-        assert notif.evaluate_reading(str(user["_id"]), None, None, {"soil_moisture": None}) == []
+        assert (
+            notif.evaluate_reading(
+                str(user["_id"]), None, None, {"soil_moisture": None}
+            )
+            == []
+        )
 
     def test_with_device_id_looks_up_name(self, user, monkeypatch):
         self._silence(monkeypatch)
         device = _make_device(name="Vana Sensörü")
-        ids = notif.evaluate_reading(str(user["_id"]), str(device["_id"]), None, {"temperature": 50})
+        ids = notif.evaluate_reading(
+            str(user["_id"]), str(device["_id"]), None, {"temperature": 50}
+        )
         assert len(ids) == 1
 
 
@@ -388,16 +458,23 @@ class TestRecordIrrigationEvent:
 
     def test_closed_event(self, user):
         valve = {"_id": ObjectId(), "name": "Vana 2", "farm_id": "f1"}
-        notification_id = notif.record_irrigation_event(str(user["_id"]), valve, "kapalı")
+        notification_id = notif.record_irrigation_event(
+            str(user["_id"]), valve, "kapalı"
+        )
         doc = db.notifications.find_one({"_id": ObjectId(notification_id)})
         assert doc["title"] == "Sulama tamamlandı"
         assert doc["type"] == "irrigation_done"
 
     def test_unknown_status_returns_none(self, user):
         valve = {"_id": ObjectId(), "name": "Vana 3"}
-        assert notif.record_irrigation_event(str(user["_id"]), valve, "yarı-açık") is None
+        assert (
+            notif.record_irrigation_event(str(user["_id"]), valve, "yarı-açık") is None
+        )
 
     def test_disabled_setting_returns_none(self, user):
-        db.users.update_one({"_id": user["_id"]}, {"$set": {"settings": {"alert_irrigation_done": False}}})
+        db.users.update_one(
+            {"_id": user["_id"]},
+            {"$set": {"settings": {"alert_irrigation_done": False}}},
+        )
         valve = {"_id": ObjectId(), "name": "Vana 4"}
         assert notif.record_irrigation_event(str(user["_id"]), valve, "açık") is None

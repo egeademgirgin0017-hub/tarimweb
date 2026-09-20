@@ -14,7 +14,9 @@ class TestIrrigationSchedule:
         """Test creating irrigation schedule."""
         user = create_test_user(mongodb)
         farm = create_test_farm(mongodb, user["_id"])
-        device = create_test_device(mongodb, farm["_id"], device_type="watering_controller")
+        device = create_test_device(
+            mongodb, farm["_id"], device_type="watering_controller"
+        )
 
         response = client.post(
             f'/api/farms/{farm["_id"]}/irrigation-schedules',
@@ -46,11 +48,15 @@ class TestIrrigationSchedule:
         """Test retrieving irrigation schedule."""
         user = create_test_user(mongodb)
         farm = create_test_farm(mongodb, user["_id"])
-        device = create_test_device(mongodb, farm["_id"], device_type="watering_controller")
+        device = create_test_device(
+            mongodb, farm["_id"], device_type="watering_controller"
+        )
 
         # Assuming schedule is created via API
         schedule_id = ObjectId()
-        response = client.get(f'/api/farms/{farm["_id"]}/irrigation-schedules/{schedule_id}')
+        response = client.get(
+            f'/api/farms/{farm["_id"]}/irrigation-schedules/{schedule_id}'
+        )
         assert response.status_code in [200, 404, 401]
 
     def test_get_schedules_list(self, client, mongodb):
@@ -83,7 +89,9 @@ class TestIrrigationSchedule:
         farm = create_test_farm(mongodb, user["_id"])
 
         schedule_id = ObjectId()
-        response = client.delete(f'/api/farms/{farm["_id"]}/irrigation-schedules/{schedule_id}')
+        response = client.delete(
+            f'/api/farms/{farm["_id"]}/irrigation-schedules/{schedule_id}'
+        )
         assert response.status_code in [200, 204, 404, 401]
 
 
@@ -233,7 +241,9 @@ class TestScheduleExecution:
         device = create_test_device(mongodb, farm["_id"])
         schedule_id = ObjectId()
 
-        response = client.post(f'/api/farms/{farm["_id"]}/irrigation-schedules/{schedule_id}/start')
+        response = client.post(
+            f'/api/farms/{farm["_id"]}/irrigation-schedules/{schedule_id}/start'
+        )
         assert response.status_code in [200, 404, 401]
 
     def test_schedule_stop_watering(self, client, mongodb):
@@ -243,7 +253,9 @@ class TestScheduleExecution:
         device = create_test_device(mongodb, farm["_id"])
         schedule_id = ObjectId()
 
-        response = client.post(f'/api/farms/{farm["_id"]}/irrigation-schedules/{schedule_id}/stop')
+        response = client.post(
+            f'/api/farms/{farm["_id"]}/irrigation-schedules/{schedule_id}/stop'
+        )
         assert response.status_code in [200, 404, 401]
 
     def test_schedule_pause(self, client, mongodb):
@@ -252,7 +264,9 @@ class TestScheduleExecution:
         farm = create_test_farm(mongodb, user["_id"])
         schedule_id = ObjectId()
 
-        response = client.patch(f'/api/farms/{farm["_id"]}/irrigation-schedules/{schedule_id}/pause')
+        response = client.patch(
+            f'/api/farms/{farm["_id"]}/irrigation-schedules/{schedule_id}/pause'
+        )
         assert response.status_code in [200, 404, 401]
 
     def test_schedule_resume(self, client, mongodb):
@@ -261,7 +275,9 @@ class TestScheduleExecution:
         farm = create_test_farm(mongodb, user["_id"])
         schedule_id = ObjectId()
 
-        response = client.patch(f'/api/farms/{farm["_id"]}/irrigation-schedules/{schedule_id}/resume')
+        response = client.patch(
+            f'/api/farms/{farm["_id"]}/irrigation-schedules/{schedule_id}/resume'
+        )
         assert response.status_code in [200, 404, 401]
 
     def test_schedule_execution_history(self, client, mongodb):
@@ -270,7 +286,9 @@ class TestScheduleExecution:
         farm = create_test_farm(mongodb, user["_id"])
         schedule_id = ObjectId()
 
-        response = client.get(f'/api/farms/{farm["_id"]}/irrigation-schedules/{schedule_id}/history')
+        response = client.get(
+            f'/api/farms/{farm["_id"]}/irrigation-schedules/{schedule_id}/history'
+        )
         assert response.status_code in [200, 404, 401]
 
 
@@ -314,5 +332,7 @@ class TestWateringLogic:
         farm = create_test_farm(mongodb, user["_id"])
         schedule_id = ObjectId()
 
-        response = client.get(f'/api/farms/{farm["_id"]}/irrigation-schedules/{schedule_id}/status')
+        response = client.get(
+            f'/api/farms/{farm["_id"]}/irrigation-schedules/{schedule_id}/status'
+        )
         assert response.status_code in [200, 404, 401]

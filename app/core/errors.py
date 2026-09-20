@@ -23,7 +23,9 @@ def register_error_handlers(app):
                 {
                     "success": False,
                     "error": "Geçersiz istek",
-                    "message": (str(e.description) if hasattr(e, "description") else str(e)),
+                    "message": (
+                        str(e.description) if hasattr(e, "description") else str(e)
+                    ),
                 }
             ),
             400,
@@ -90,7 +92,9 @@ def register_error_handlers(app):
     @app.errorhandler(ValidationError)
     def validation_error(e):
         return (
-            jsonify({"success": False, "error": "Doğrulama hatası", "messages": e.messages}),
+            jsonify(
+                {"success": False, "error": "Doğrulama hatası", "messages": e.messages}
+            ),
             400,
         )
 

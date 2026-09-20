@@ -82,10 +82,16 @@ def _isolate_ai_model_artifacts(tmp_path, monkeypatch):
     model_dir = tmp_path / "ai_models"
     model_dir.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(_train_models, "MODEL_DIR", str(model_dir))
-    monkeypatch.setattr(_train_models, "IRRIGATION_MODEL", str(model_dir / "irrigation_model.pkl"))
-    monkeypatch.setattr(_train_models, "DURATION_MODEL", str(model_dir / "duration_model.pkl"))
+    monkeypatch.setattr(
+        _train_models, "IRRIGATION_MODEL", str(model_dir / "irrigation_model.pkl")
+    )
+    monkeypatch.setattr(
+        _train_models, "DURATION_MODEL", str(model_dir / "duration_model.pkl")
+    )
     monkeypatch.setattr(_model_registry, "MODEL_DIR", str(model_dir))
-    monkeypatch.setattr(_model_registry, "REGISTRY_PATH", str(model_dir / "registry.json"))
+    monkeypatch.setattr(
+        _model_registry, "REGISTRY_PATH", str(model_dir / "registry.json")
+    )
 
 
 # ===== PYTEST FIXTURES =====
@@ -172,7 +178,8 @@ class UserFactory:
             **{
                 k: v
                 for k, v in kwargs.items()
-                if k not in ["email", "username", "password_hash", "role", "is_verified"]
+                if k
+                not in ["email", "username", "password_hash", "role", "is_verified"]
             },
         }
         result = mongodb.users.insert_one(user)
@@ -190,14 +197,18 @@ class FarmFactory:
             "name": kwargs.get("name", f"{fake.word()} Farm"),
             "description": kwargs.get("description", fake.sentence()),
             "owner_id": owner_id,
-            "location": kwargs.get("location", {"type": "Point", "coordinates": [fake.longitude(), fake.latitude()]}),
+            "location": kwargs.get(
+                "location",
+                {"type": "Point", "coordinates": [fake.longitude(), fake.latitude()]},
+            ),
             "area_hectares": kwargs.get("area_hectares", fake.random.uniform(10, 100)),
             "soil_type": kwargs.get("soil_type", "Killi"),
             "created_at": datetime.utcnow(),
             **{
                 k: v
                 for k, v in kwargs.items()
-                if k not in ["name", "description", "location", "area_hectares", "soil_type"]
+                if k
+                not in ["name", "description", "location", "area_hectares", "soil_type"]
             },
         }
         result = mongodb.farms.insert_one(farm)
@@ -217,7 +228,10 @@ class DeviceFactory:
             "device_id": kwargs.get("device_id", f"device_{ObjectId()}"),
             "device_token": kwargs.get("device_token", fake.sha256()[:32]),
             "farm_id": farm_id,
-            "location": kwargs.get("location", {"type": "Point", "coordinates": [fake.longitude(), fake.latitude()]}),
+            "location": kwargs.get(
+                "location",
+                {"type": "Point", "coordinates": [fake.longitude(), fake.latitude()]},
+            ),
             "status": kwargs.get("status", "active"),
             "battery_level": kwargs.get("battery_level", 85),
             "last_reading": datetime.utcnow(),
@@ -256,8 +270,15 @@ class SensorDataFactory:
             "value": kwargs.get("value", fake.random.uniform(15, 35)),
             "unit": kwargs.get("unit", "°C"),
             "timestamp": kwargs.get("timestamp", datetime.utcnow()),
-            "location": kwargs.get("location", {"type": "Point", "coordinates": [fake.longitude(), fake.latitude()]}),
-            **{k: v for k, v in kwargs.items() if k not in ["sensor_type", "value", "unit", "timestamp", "location"]},
+            "location": kwargs.get(
+                "location",
+                {"type": "Point", "coordinates": [fake.longitude(), fake.latitude()]},
+            ),
+            **{
+                k: v
+                for k, v in kwargs.items()
+                if k not in ["sensor_type", "value", "unit", "timestamp", "location"]
+            },
         }
         result = mongodb.sensor_data.insert_one(data)
         data["_id"] = result.inserted_id
@@ -306,14 +327,18 @@ def register_user(client, email="test@ciftci.com"):
 
 def login_and_token(client, email="test@ciftci.com", password="12345678"):
     """Yardımcı: giriş yapar ve JWT token döndürür (/api/authentication/login)."""
-    resp = client.post("/api/authentication/login", json={"email": email, "password": password})
+    resp = client.post(
+        "/api/authentication/login", json={"email": email, "password": password}
+    )
     return resp.get_json()["token"]
 
 
 def register_device_and_token(client, token, **overrides):
     """Yardımcı: cihaz kaydeder ve kayıt yanıtını (device_token dahil) döndürür."""
     payload = {"device_name": "Test Sensör", "location": "Tarla 1", **overrides}
-    resp = client.post("/api/devices/register", json=payload, headers=auth_headers(token))
+    resp = client.post(
+        "/api/devices/register", json=payload, headers=auth_headers(token)
+    )
     return resp.get_json()
 
 

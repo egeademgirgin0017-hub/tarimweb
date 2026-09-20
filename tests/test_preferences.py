@@ -69,7 +69,9 @@ def test_preferences_partial_merge(client):
     headers = auth_headers(token)
 
     client.put("/api/users/preferences", json={"weekly_email": False}, headers=headers)
-    client.put("/api/users/preferences", json={"irrigation_alerts": False}, headers=headers)
+    client.put(
+        "/api/users/preferences", json={"irrigation_alerts": False}, headers=headers
+    )
 
     resp = client.get("/api/users/preferences", headers=headers)
     prefs = resp.get_json()["preferences"]

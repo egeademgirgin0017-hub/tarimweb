@@ -25,7 +25,9 @@ class TestAPIVersionDetection:
     def test_version_from_query_param(self):
         """Version should be read from api_version query param."""
         app = Flask(__name__)
-        with app.test_request_context("/", query_string={"api_version": "v2"}, headers={}):
+        with app.test_request_context(
+            "/", query_string={"api_version": "v2"}, headers={}
+        ):
             version = APIVersion.get_version()
             assert version == "v2"
 
@@ -39,7 +41,9 @@ class TestAPIVersionDetection:
     def test_unsupported_version_falls_back(self):
         """Unsupported version should fall back to default."""
         app = Flask(__name__)
-        with app.test_request_context("/", headers={"X-API-Version": "v3"}, query_string={}):
+        with app.test_request_context(
+            "/", headers={"X-API-Version": "v3"}, query_string={}
+        ):
             version = APIVersion.get_version()
             assert version == "v1"
 
@@ -53,7 +57,9 @@ class TestAPIVersionDetection:
     def test_header_tallback_to_query(self):
         """When header empty, query param should be used."""
         app = Flask(__name__)
-        with app.test_request_context("/", headers={"X-API-Version": ""}, query_string={"api_version": "v2"}):
+        with app.test_request_context(
+            "/", headers={"X-API-Version": ""}, query_string={"api_version": "v2"}
+        ):
             version = APIVersion.get_version()
             assert version == "v2"
 
@@ -140,7 +146,9 @@ class TestVersionResponse:
     def test_v2_wraps_data_with_meta(self):
         """v2 should wrap data with metadata."""
         app = Flask(__name__)
-        with app.test_request_context("/", headers={"X-API-Version": "v2"}, query_string={}):
+        with app.test_request_context(
+            "/", headers={"X-API-Version": "v2"}, query_string={}
+        ):
             data = {"key": "value"}
             result = version_response(data)
             assert isinstance(result, dict)
@@ -153,7 +161,9 @@ class TestVersionResponse:
     def test_v2_includes_request_id(self):
         """v2 should include X-Request-ID if present."""
         app = Flask(__name__)
-        with app.test_request_context("/", headers={"X-API-Version": "v2", "X-Request-ID": "req-123"}):
+        with app.test_request_context(
+            "/", headers={"X-API-Version": "v2", "X-Request-ID": "req-123"}
+        ):
             result = version_response({"a": 1})
             assert result["meta"]["request_id"] == "req-123"
 

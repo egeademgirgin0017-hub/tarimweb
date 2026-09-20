@@ -27,7 +27,9 @@ def export_user_data():
     user_id_str = str(user_id)
     export_limit = int(request.args.get("limit", 5000))
 
-    def _dump(coll, query, limit=None, strip_fields=("device_token", "device_token_hash")):
+    def _dump(
+        coll, query, limit=None, strip_fields=("device_token", "device_token_hash")
+    ):
         out = []
         cursor = coll.find(query)
         if limit:
@@ -54,17 +56,25 @@ def export_user_data():
         },
         "farms": _dump(db.farms, {"user_id": user_id}, export_limit),
         "devices": _dump(db.devices, {"user_id": user_id}, export_limit),
-        "sensor_readings": _dump(db.sensor_readings, {"metadata.user_id": user_id_str}, export_limit),
+        "sensor_readings": _dump(
+            db.sensor_readings, {"metadata.user_id": user_id_str}, export_limit
+        ),
         "sensor_data": _dump(db.sensor_data, {"user_id": user_id_str}, export_limit),
         "notifications": _dump(db.notifications, {"user_id": user_id}, export_limit),
-        "irrigation_logs": _dump(db.irrigation_logs, {"user_id": user_id}, export_limit),
-        "irrigation_schedules": _dump(db.irrigation_schedules, {"user_id": user_id}, export_limit),
+        "irrigation_logs": _dump(
+            db.irrigation_logs, {"user_id": user_id}, export_limit
+        ),
+        "irrigation_schedules": _dump(
+            db.irrigation_schedules, {"user_id": user_id}, export_limit
+        ),
         "reports": _dump(db.reports, {"user_id": user_id}, export_limit),
         "images": _dump(db.images, {"user_id": user_id}, export_limit),
     }
     # Kesilme bilgisi: limit dolduysa kullanıcı eksik veri aldığını bilsin
     for key in ("sensor_readings", "notifications", "reports", "images"):
-        export_data["export_info"]["truncated"][key] = len(export_data[key]) >= export_limit
+        export_data["export_info"]["truncated"][key] = (
+            len(export_data[key]) >= export_limit
+        )
 
     return jsonify(export_data)
 

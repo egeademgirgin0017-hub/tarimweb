@@ -146,7 +146,9 @@ API_SPEC = {
                                         "properties": {
                                             "alert_soil_low": {"type": "boolean"},
                                             "alert_device_offline": {"type": "boolean"},
-                                            "alert_irrigation_done": {"type": "boolean"},
+                                            "alert_irrigation_done": {
+                                                "type": "boolean"
+                                            },
                                             "weekly_email": {"type": "boolean"},
                                         },
                                     },

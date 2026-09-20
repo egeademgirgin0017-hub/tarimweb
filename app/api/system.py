@@ -38,7 +38,10 @@ def external_health():
                     "status_code": resp.status,
                 }
         except Exception as e:
-            results["services"]["weather_api"] = {"status": "unhealthy", "error": str(e)[:100]}
+            results["services"]["weather_api"] = {
+                "status": "unhealthy",
+                "error": str(e)[:100],
+            }
     else:
         results["services"]["weather_api"] = {"status": "not_configured"}
 
@@ -69,11 +72,15 @@ def external_health():
             "status": "healthy" if socketio.server else "inactive",
         }
     except Exception as e:
-        results["services"]["websocket"] = {"status": "unhealthy", "error": str(e)[:100]}
+        results["services"]["websocket"] = {
+            "status": "unhealthy",
+            "error": str(e)[:100],
+        }
 
     # Genel durum
     all_healthy = all(
-        s.get("status") in ("healthy", "not_configured", "disabled") for s in results["services"].values()
+        s.get("status") in ("healthy", "not_configured", "disabled")
+        for s in results["services"].values()
     )
     results["overall"] = "healthy" if all_healthy else "degraded"
 
@@ -104,7 +111,10 @@ def get_settings():
             "cors_origins": current_app.config.get("CORS_ORIGINS", "*"),
         },
         "limits": {
-            "max_content_length_mb": current_app.config.get("MAX_CONTENT_LENGTH", 16 * 1024 * 1024) // (1024 * 1024),
+            "max_content_length_mb": current_app.config.get(
+                "MAX_CONTENT_LENGTH", 16 * 1024 * 1024
+            )
+            // (1024 * 1024),
             "jwt_access_hours": current_app.config.get("JWT_ACCESS_HOURS", 2),
             "jwt_refresh_days": current_app.config.get("JWT_REFRESH_DAYS", 30),
         },

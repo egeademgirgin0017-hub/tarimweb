@@ -20,7 +20,13 @@ class IrrigationPredictor:
     def __init__(self):
         self.irrigation_model = None
         self.duration_model = None
-        self.features = ["soil_moisture", "temperature", "humidity", "light", "wind_speed"]
+        self.features = [
+            "soil_moisture",
+            "temperature",
+            "humidity",
+            "light",
+            "wind_speed",
+        ]
         self._load_models()
 
     def _load_models(self):

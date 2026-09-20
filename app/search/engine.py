@@ -30,7 +30,9 @@ def global_search():
     }
 
     # Çiftliklerde ara
-    for farm in db.farms.find({"user_id": user_id, "name": {"$regex": query, "$options": "i"}}):
+    for farm in db.farms.find(
+        {"user_id": user_id, "name": {"$regex": query, "$options": "i"}}
+    ):
         results["farms"].append(
             {
                 "id": str(farm["_id"]),
@@ -40,7 +42,9 @@ def global_search():
         )
 
     # Tarlalarda ara
-    for field in db.fields.find({"user_id": user_id, "name": {"$regex": query, "$options": "i"}}):
+    for field in db.fields.find(
+        {"user_id": user_id, "name": {"$regex": query, "$options": "i"}}
+    ):
         results["fields"].append(
             {
                 "id": str(field["_id"]),
@@ -50,7 +54,9 @@ def global_search():
         )
 
     # Cihazlarda ara
-    for device in db.devices.find({"user_id": user_id, "device_name": {"$regex": query, "$options": "i"}}):
+    for device in db.devices.find(
+        {"user_id": user_id, "device_name": {"$regex": query, "$options": "i"}}
+    ):
         results["devices"].append(
             {
                 "id": str(device["_id"]),
@@ -60,7 +66,9 @@ def global_search():
         )
 
     # Mahsullerde ara
-    for crop in db.crops.find({"user_id": user_id, "name": {"$regex": query, "$options": "i"}}):
+    for crop in db.crops.find(
+        {"user_id": user_id, "name": {"$regex": query, "$options": "i"}}
+    ):
         results["crops"].append(
             {
                 "id": str(crop["_id"]),
@@ -69,7 +77,12 @@ def global_search():
             }
         )
 
-    total = len(results["farms"]) + len(results["fields"]) + len(results["devices"]) + len(results["crops"])
+    total = (
+        len(results["farms"])
+        + len(results["fields"])
+        + len(results["devices"])
+        + len(results["crops"])
+    )
 
     return jsonify({"query": query, "results": results, "total": total}), 200
 
@@ -81,7 +94,11 @@ def search_farms():
     query = request.args.get("q", "")
     user_id = request.user_id
 
-    farms = list(db.farms.find({"user_id": user_id, "name": {"$regex": query, "$options": "i"}}).limit(20))
+    farms = list(
+        db.farms.find(
+            {"user_id": user_id, "name": {"$regex": query, "$options": "i"}}
+        ).limit(20)
+    )
 
     for farm in farms:
         farm["_id"] = str(farm["_id"])
@@ -96,7 +113,11 @@ def search_devices():
     query = request.args.get("q", "")
     user_id = request.user_id
 
-    devices = list(db.devices.find({"user_id": user_id, "device_name": {"$regex": query, "$options": "i"}}).limit(20))
+    devices = list(
+        db.devices.find(
+            {"user_id": user_id, "device_name": {"$regex": query, "$options": "i"}}
+        ).limit(20)
+    )
 
     for device in devices:
         device["_id"] = str(device["_id"])

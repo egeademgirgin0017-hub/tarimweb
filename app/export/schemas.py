@@ -11,9 +11,13 @@ class ExportRequestSchema(Schema):
 
     data_type = fields.Str(
         required=True,
-        validate=validate.OneOf(["sensors", "devices", "farms", "fields", "irrigation", "crops", "reports"]),
+        validate=validate.OneOf(
+            ["sensors", "devices", "farms", "fields", "irrigation", "crops", "reports"]
+        ),
     )
-    format = fields.Str(validate=validate.OneOf(["json", "csv", "xlsx", "pdf"]), dump_default="json")
+    format = fields.Str(
+        validate=validate.OneOf(["json", "csv", "xlsx", "pdf"]), dump_default="json"
+    )
     date_from = fields.DateTime()
     date_to = fields.DateTime()
     device_ids = fields.List(fields.Str())
@@ -44,6 +48,8 @@ class ExportHistorySchema(Schema):
     format = fields.Str()
     record_count = fields.Int()
     file_size = fields.Int()
-    status = fields.Str(validate=validate.OneOf(["pending", "processing", "completed", "failed"]))
+    status = fields.Str(
+        validate=validate.OneOf(["pending", "processing", "completed", "failed"])
+    )
     created_at = fields.DateTime(dump_only=True)
     completed_at = fields.DateTime()

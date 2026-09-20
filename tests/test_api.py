@@ -57,7 +57,12 @@ class TestAPIValidation:
     def test_validate_email_format(self, client):
         """Test email format validation."""
         response = client.post(
-            "/auth/register", json={"email": "invalid-email", "password": "password123", "username": "user"}
+            "/auth/register",
+            json={
+                "email": "invalid-email",
+                "password": "password123",
+                "username": "user",
+            },
         )
         assert response.status_code == 400
 
@@ -69,13 +74,20 @@ class TestAPIValidation:
     def test_validate_data_types(self, client, mongodb):
         """Test data type validation."""
         user = create_test_user(mongodb)
-        response = client.post("/api/farms", json={"name": 123, "area_hectares": "not_a_number"})  # Should be string
+        response = client.post(
+            "/api/farms", json={"name": 123, "area_hectares": "not_a_number"}
+        )  # Should be string
         assert response.status_code == 400
 
     def test_validate_string_length(self, client):
         """Test string length validation."""
         response = client.post(
-            "/auth/register", json={"email": "user@test.com", "password": "a", "username": "a"}  # Too short
+            "/auth/register",
+            json={
+                "email": "user@test.com",
+                "password": "a",
+                "username": "a",
+            },  # Too short
         )
         assert response.status_code == 400
 
@@ -156,7 +168,9 @@ class TestAPICORSHeaders:
 
     def test_cors_allow_origin(self, client):
         """Test CORS Allow-Origin header."""
-        response = client.get("/api/health", headers={"Origin": "http://localhost:3000"})
+        response = client.get(
+            "/api/health", headers={"Origin": "http://localhost:3000"}
+        )
         # Should have CORS headers or no headers if CORS not enabled
         assert response.status_code == 200
 
@@ -184,7 +198,12 @@ class TestAPIContentNegotiation:
 
     def test_unsupported_content_type(self, client):
         """Test unsupported content type."""
-        response = client.post("/api/farms", data="invalid", headers={"Content-Type": "text/plain"}, json=None)
+        response = client.post(
+            "/api/farms",
+            data="invalid",
+            headers={"Content-Type": "text/plain"},
+            json=None,
+        )
         # Should reject or parse as best effort
         assert response.status_code in [400, 415, 422]
 

@@ -26,7 +26,9 @@ def compare_farms():
 
         farms = []
         for farm_id in farm_ids:
-            farm = db.farms.find_one({"_id": ObjectId(farm_id), "user_id": request.user_id})
+            farm = db.farms.find_one(
+                {"_id": ObjectId(farm_id), "user_id": request.user_id}
+            )
             if farm:
                 farm["_id"] = str(farm["_id"])
                 farms.append(farm)
@@ -49,7 +51,9 @@ def compare_crops():
 
         crops = []
         for crop_id in crop_ids:
-            crop = db.crops.find_one({"_id": ObjectId(crop_id), "user_id": request.user_id})
+            crop = db.crops.find_one(
+                {"_id": ObjectId(crop_id), "user_id": request.user_id}
+            )
             if crop:
                 crop["_id"] = str(crop["_id"])
                 crops.append(crop)

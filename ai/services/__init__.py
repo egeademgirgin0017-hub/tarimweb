@@ -9,7 +9,9 @@ import os
 import pickle
 from datetime import UTC, datetime, timedelta
 
-MODEL_PATH = os.path.join(os.path.dirname(__file__), "..", "models", "irrigation_model.pkl")
+MODEL_PATH = os.path.join(
+    os.path.dirname(__file__), "..", "models", "irrigation_model.pkl"
+)
 
 
 class IrrigationPredictor:
@@ -17,7 +19,13 @@ class IrrigationPredictor:
 
     def __init__(self):
         self.model = None
-        self.features = ["soil_moisture", "temperature", "humidity", "light", "wind_speed"]
+        self.features = [
+            "soil_moisture",
+            "temperature",
+            "humidity",
+            "light",
+            "wind_speed",
+        ]
         self._load_model()
 
     def _load_model(self):

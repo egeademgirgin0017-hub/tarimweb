@@ -172,7 +172,9 @@ def esp_status():
     last_24h = db.sensor_data.count_documents(
         {
             "device_id": device_id,
-            "timestamp": {"$gte": datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=24)},
+            "timestamp": {
+                "$gte": datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=24)
+            },
         }
     )
 

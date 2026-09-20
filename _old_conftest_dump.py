@@ -80,10 +80,16 @@ def _isolate_ai_model_artifacts(tmp_path, monkeypatch):
     model_dir = tmp_path / "ai_models"
     model_dir.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(_train_models, "MODEL_DIR", str(model_dir))
-    monkeypatch.setattr(_train_models, "IRRIGATION_MODEL", str(model_dir / "irrigation_model.pkl"))
-    monkeypatch.setattr(_train_models, "DURATION_MODEL", str(model_dir / "duration_model.pkl"))
+    monkeypatch.setattr(
+        _train_models, "IRRIGATION_MODEL", str(model_dir / "irrigation_model.pkl")
+    )
+    monkeypatch.setattr(
+        _train_models, "DURATION_MODEL", str(model_dir / "duration_model.pkl")
+    )
     monkeypatch.setattr(_model_registry, "MODEL_DIR", str(model_dir))
-    monkeypatch.setattr(_model_registry, "REGISTRY_PATH", str(model_dir / "registry.json"))
+    monkeypatch.setattr(
+        _model_registry, "REGISTRY_PATH", str(model_dir / "registry.json")
+    )
 
 
 @pytest.fixture()
@@ -128,7 +134,9 @@ def register_user(client, email="test@ciftci.com"):
 
 def login_and_token(client, email="test@ciftci.com", password="12345678"):
     """Yardımcı: giriş yapar ve JWT token döndürür."""
-    resp = client.post("/api/authentication/login", json={"email": email, "password": password})
+    resp = client.post(
+        "/api/authentication/login", json={"email": email, "password": password}
+    )
     return resp.get_json()["token"]
 
 
@@ -148,7 +156,9 @@ def auth_headers_fixture(client):
 def register_device_and_token(client, token, **overrides):
     """Yardımcı: cihaz kaydeder ve device_token döndürür."""
     payload = {"device_name": "Test Sensör", "location": "Tarla 1", **overrides}
-    resp = client.post("/api/devices/register", json=payload, headers=auth_headers(token))
+    resp = client.post(
+        "/api/devices/register", json=payload, headers=auth_headers(token)
+    )
     return resp.get_json()
 
 

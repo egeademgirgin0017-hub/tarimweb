@@ -29,13 +29,17 @@ def token_required(f):
 
         # Cookie'den token al (fallback)
         if not token:
-            token = request.cookies.get(current_app.config.get("JWT_COOKIE_NAME", "token"))
+            token = request.cookies.get(
+                current_app.config.get("JWT_COOKIE_NAME", "token")
+            )
 
         if not token:
             return jsonify({"error": "Yetkilendirme token'ı eksik"}), 401
 
         try:
-            payload = jwt.decode(token, current_app.config["SECRET_KEY"], algorithms=["HS256"])
+            payload = jwt.decode(
+                token, current_app.config["SECRET_KEY"], algorithms=["HS256"]
+            )
 
             if payload.get("type") != "access":
                 return jsonify({"error": "Geçersiz token tipi"}), 401
@@ -77,13 +81,17 @@ def admin_required(f):
             if auth_header.startswith("Bearer "):
                 token = auth_header[7:]
             if not token:
-                token = request.cookies.get(current_app.config.get("JWT_COOKIE_NAME", "token"))
+                token = request.cookies.get(
+                    current_app.config.get("JWT_COOKIE_NAME", "token")
+                )
 
             if not token:
                 return jsonify({"error": "Yetkilendirme token'ı eksik"}), 401
 
             try:
-                payload = jwt.decode(token, current_app.config["SECRET_KEY"], algorithms=["HS256"])
+                payload = jwt.decode(
+                    token, current_app.config["SECRET_KEY"], algorithms=["HS256"]
+                )
                 if payload.get("type") != "access":
                     return jsonify({"error": "Geçersiz token tipi"}), 401
                 user = db.users.find_one({"_id": ObjectId(payload["user_id"])})
@@ -93,7 +101,10 @@ def admin_required(f):
             except (jwt.ExpiredSignatureError, jwt.InvalidTokenError):
                 return jsonify({"error": "Geçersiz token"}), 401
 
-        if not (g.current_user.get("is_admin", False) or g.current_user.get("role") == "admin"):
+        if not (
+            g.current_user.get("is_admin", False)
+            or g.current_user.get("role") == "admin"
+        ):
             return jsonify({"error": "Bu işlem için admin yetkisi gerekli"}), 403
 
         return f(*args, **kwargs)
@@ -111,7 +122,9 @@ def verify_token(token):
         dict: Token payload veya None (geçersizse)
     """
     try:
-        payload = jwt.decode(token, current_app.config["SECRET_KEY"], algorithms=["HS256"])
+        payload = jwt.decode(
+            token, current_app.config["SECRET_KEY"], algorithms=["HS256"]
+        )
 
         if payload.get("type") != "access":
             return None
@@ -164,6 +177,11 @@ def _get_token_payload(token, verify_exp=True):
     """
     try:
         options = {"verify_exp": verify_exp} if verify_exp is not None else {}
-        return jwt.decode(token, current_app.config["SECRET_KEY"], algorithms=["HS256"], options=options)
+        return jwt.decode(
+            token,
+            current_app.config["SECRET_KEY"],
+            algorithms=["HS256"],
+            options=options,
+        )
     except jwt.InvalidTokenError:
         return None

@@ -57,7 +57,9 @@ class ExportService:
 
         return export
 
-    def list_exports(self, data_type: str = None, status: str = None) -> List[Dict[str, Any]]:
+    def list_exports(
+        self, data_type: str = None, status: str = None
+    ) -> List[Dict[str, Any]]:
         """Exportları listele."""
         exports = list(self.exports.values())
 

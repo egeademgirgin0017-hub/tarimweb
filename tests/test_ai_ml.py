@@ -153,7 +153,13 @@ class TestAIPredictor:
 
         predictor = IrrigationPredictor()
         result = predictor.predict(
-            {"soil_moisture": 25, "temperature": 35, "humidity": 30, "light": 50000, "wind_speed": 5}
+            {
+                "soil_moisture": 25,
+                "temperature": 35,
+                "humidity": 30,
+                "light": 50000,
+                "wind_speed": 5,
+            }
         )
         assert "needs_irrigation" in result
         assert "duration_minutes" in result
@@ -164,7 +170,13 @@ class TestAIPredictor:
 
         predictor = IrrigationPredictor()
         result = predictor.predict(
-            {"soil_moisture": 80, "temperature": 15, "humidity": 70, "light": 10000, "wind_speed": 5}
+            {
+                "soil_moisture": 80,
+                "temperature": 15,
+                "humidity": 70,
+                "light": 10000,
+                "wind_speed": 5,
+            }
         )
         assert result["needs_irrigation"] is False
 
@@ -172,7 +184,9 @@ class TestAIPredictor:
         from ai.services.crop_recommender import CropRecommender
 
         recommender = CropRecommender()
-        result = recommender.recommend({"soil_type": "clay", "ph": 6.5, "temperature": 25}, top_n=3)
+        result = recommender.recommend(
+            {"soil_type": "clay", "ph": 6.5, "temperature": 25}, top_n=3
+        )
         assert isinstance(result, list)
         assert len(result) <= 3
 
@@ -180,5 +194,7 @@ class TestAIPredictor:
         from ai.services.anomaly_detector import AnomalyDetector
 
         detector = AnomalyDetector()
-        result = detector.check({"soil_moisture": 200, "temperature": 30, "humidity": 50})
+        result = detector.check(
+            {"soil_moisture": 200, "temperature": 30, "humidity": 50}
+        )
         assert isinstance(result, list)

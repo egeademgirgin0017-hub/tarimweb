@@ -102,7 +102,10 @@ def seed_data():
         device = {
             **dev_data,
             "farm_id": farm_id,
-            "location": {"type": "Point", "coordinates": [32.8597 + (i * 0.003), 39.9334 + (i * 0.001)]},
+            "location": {
+                "type": "Point",
+                "coordinates": [32.8597 + (i * 0.003), 39.9334 + (i * 0.001)],
+            },
             "status": "active",
             "battery_level": 85 + (i * 5),
             "last_reading": datetime.utcnow(),

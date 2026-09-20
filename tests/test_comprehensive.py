@@ -311,7 +311,11 @@ class TestFrontend:
         """Base template'de theme toggle var mı?"""
         with open("frontend/templates/base.html", "r", encoding="utf-8") as f:
             content = f.read()
-        assert "theme-toggle" in content or "theme.js" in content or "data-theme" in content
+        assert (
+            "theme-toggle" in content
+            or "theme.js" in content
+            or "data-theme" in content
+        )
 
 
 class TestDocker:

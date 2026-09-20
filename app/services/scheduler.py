@@ -119,7 +119,9 @@ def _send_weekly_summaries(app):
     # yerine dürüst uyarı basılır, böylece kimse "mail gidiyor" sanmaz.
     with app.app_context():
         try:
-            app.logger.warning("Weekly summaries SKIPPED: e-posta özeti implement edilmedi")
+            app.logger.warning(
+                "Weekly summaries SKIPPED: e-posta özeti implement edilmedi"
+            )
         except Exception as exc:
             app.logger.error("Weekly summaries failed: %s", exc)
 
@@ -131,15 +133,23 @@ def _check_device_health(app):
             from app.services.websocket import broadcast
 
             cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=15)
-            stale_devices = db.devices.find({"last_seen": {"$lt": cutoff}, "status": "online"})
+            stale_devices = db.devices.find(
+                {"last_seen": {"$lt": cutoff}, "status": "online"}
+            )
 
             for device in stale_devices:
-                db.devices.update_one({"_id": device["_id"]}, {"$set": {"status": "offline"}})
+                db.devices.update_one(
+                    {"_id": device["_id"]}, {"$set": {"status": "offline"}}
+                )
                 broadcast(
                     "device_offline",
                     {
                         "device_id": str(device["_id"]),
-                        "last_seen": (device.get("last_seen", "").isoformat() if device.get("last_seen") else None),
+                        "last_seen": (
+                            device.get("last_seen", "").isoformat()
+                            if device.get("last_seen")
+                            else None
+                        ),
                     },
                 )
 
@@ -175,13 +185,23 @@ def _generate_daily_reports(app):
 
             stats = {
                 "date": yesterday.date().isoformat(),
-                "new_users": db.users.count_documents({"created_at": {"$gte": yesterday}}),
-                "active_users": db.users.count_documents({"last_login": {"$gte": yesterday}}),
-                "sensor_readings": db.sensor_readings.count_documents({"timestamp": {"$gte": yesterday}}),
-                "alerts_triggered": db.alerts.count_documents({"created_at": {"$gte": yesterday}}),
+                "new_users": db.users.count_documents(
+                    {"created_at": {"$gte": yesterday}}
+                ),
+                "active_users": db.users.count_documents(
+                    {"last_login": {"$gte": yesterday}}
+                ),
+                "sensor_readings": db.sensor_readings.count_documents(
+                    {"timestamp": {"$gte": yesterday}}
+                ),
+                "alerts_triggered": db.alerts.count_documents(
+                    {"created_at": {"$gte": yesterday}}
+                ),
             }
 
-            db.daily_reports.update_one({"date": stats["date"]}, {"$set": stats}, upsert=True)
+            db.daily_reports.update_one(
+                {"date": stats["date"]}, {"$set": stats}, upsert=True
+            )
 
             app.logger.info("Daily report generated: %s", stats["date"])
         except Exception as exc:
@@ -224,9 +244,13 @@ def _run_nightly_backup(app):
                         fh.write(json_util.dumps(doc, ensure_ascii=False) + "\n")
                         written += 1
                         if written % 5000 == 0:
-                            app.logger.info("Backup %s: %d/%d yazıldı", name, written, count)
+                            app.logger.info(
+                                "Backup %s: %d/%d yazıldı", name, written, count
+                            )
 
-            (backup_path / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+            (backup_path / "meta.json").write_text(
+                json.dumps(meta, indent=2), encoding="utf-8"
+            )
 
             # Retansiyon: 7 gunden eski gecelik yedekleri sil
             cutoff = _dt.utcnow() - timedelta(days=7)
@@ -234,7 +258,9 @@ def _run_nightly_backup(app):
                 if old.is_dir():
                     try:
                         created = _dt.fromisoformat(
-                            json.loads((old / "meta.json").read_text(encoding="utf-8"))["created_at"]
+                            json.loads((old / "meta.json").read_text(encoding="utf-8"))[
+                                "created_at"
+                            ]
                         )
                     except Exception:
                         created = None
@@ -245,7 +271,11 @@ def _run_nightly_backup(app):
                     if created and created < cutoff:
                         shutil.rmtree(old, ignore_errors=True)
 
-            app.logger.info("Nightly backup OK: %s (%d koleksiyon)", backup_path, len(meta["collections"]))
+            app.logger.info(
+                "Nightly backup OK: %s (%d koleksiyon)",
+                backup_path,
+                len(meta["collections"]),
+            )
             return str(backup_path)
         except Exception as exc:
             app.logger.error("Nightly backup failed: %s", exc)

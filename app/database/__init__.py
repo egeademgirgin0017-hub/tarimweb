@@ -20,7 +20,9 @@ class Database:
     def init_app(self, app):
         """Flask uygulaması ile başlat (idempotent - çift init'e dayanıklı)."""
         if self.client is not None and self._db is not None:
-            app.logger.info("MongoDB zaten bagli (%s) - yeniden init atlandi", self._db.name)
+            app.logger.info(
+                "MongoDB zaten bagli (%s) - yeniden init atlandi", self._db.name
+            )
             return
 
         mongo_uri = app.config.get("MONGO_URI", "mongodb://localhost:27017/")
@@ -72,7 +74,11 @@ class Database:
 
         # ── Cihazlar ──
         indexes = [
-            ("devices", [("device_id", 1)], {"unique": True, "name": "idx_devices_device_id"}),
+            (
+                "devices",
+                [("device_id", 1)],
+                {"unique": True, "name": "idx_devices_device_id"},
+            ),
             ("devices", [("farm_id", 1)], {"name": "idx_devices_farm_id"}),
             ("devices", [("user_id", 1)], {"name": "idx_devices_user_id"}),
             ("devices", [("status", 1)], {"name": "idx_devices_status"}),
@@ -80,16 +86,31 @@ class Database:
 
         # ── Sensör okumaları ──
         indexes += [
-            ("sensor_readings", [("device_id", 1), ("timestamp", -1)], {"name": "idx_sensor_readings_device_time"}),
-            ("sensor_readings", [("timestamp", -1)], {"name": "idx_sensor_readings_time"}),
-            ("sensor_readings", [("sensor_type", 1), ("device_id", 1)], {"name": "idx_sensor_type_device"}),
+            (
+                "sensor_readings",
+                [("device_id", 1), ("timestamp", -1)],
+                {"name": "idx_sensor_readings_device_time"},
+            ),
+            (
+                "sensor_readings",
+                [("timestamp", -1)],
+                {"name": "idx_sensor_readings_time"},
+            ),
+            (
+                "sensor_readings",
+                [("sensor_type", 1), ("device_id", 1)],
+                {"name": "idx_sensor_type_device"},
+            ),
         ]
         # TTL index sensör verisi otomatik temizliği için (14 gün)
         indexes.append(
             (
                 "sensor_readings",
                 [("timestamp", 1)],
-                {"expireAfterSeconds": 14 * 24 * 3600, "name": "idx_sensor_readings_ttl"},
+                {
+                    "expireAfterSeconds": 14 * 24 * 3600,
+                    "name": "idx_sensor_readings_ttl",
+                },
             )
         )
 
@@ -100,60 +121,120 @@ class Database:
                 [("field_id", 1), ("created_at", -1)],
                 {"name": "idx_irrigation_records_field_time"},
             ),
-            ("irrigation_records", [("status", 1)], {"name": "idx_irrigation_records_status"}),
-            ("irrigation_events", [("field_id", 1), ("created_at", -1)], {"name": "idx_irrigation_events_field_time"}),
+            (
+                "irrigation_records",
+                [("status", 1)],
+                {"name": "idx_irrigation_records_status"},
+            ),
+            (
+                "irrigation_events",
+                [("field_id", 1), ("created_at", -1)],
+                {"name": "idx_irrigation_events_field_time"},
+            ),
         ]
 
         # ── Bildirimler ──
         indexes += [
-            ("notifications", [("user_id", 1), ("created_at", -1)], {"name": "idx_notifications_user_time"}),
-            ("notifications", [("user_id", 1), ("is_read", 1)], {"name": "idx_notifications_user_read"}),
+            (
+                "notifications",
+                [("user_id", 1), ("created_at", -1)],
+                {"name": "idx_notifications_user_time"},
+            ),
+            (
+                "notifications",
+                [("user_id", 1), ("is_read", 1)],
+                {"name": "idx_notifications_user_read"},
+            ),
         ]
 
         # ── Raporlar ──
         indexes += [
-            ("reports", [("user_id", 1), ("created_at", -1)], {"name": "idx_reports_user_time"}),
-            ("reports", [("farm_id", 1), ("crop_type", 1)], {"name": "idx_reports_farm_crop"}),
+            (
+                "reports",
+                [("user_id", 1), ("created_at", -1)],
+                {"name": "idx_reports_user_time"},
+            ),
+            (
+                "reports",
+                [("farm_id", 1), ("crop_type", 1)],
+                {"name": "idx_reports_farm_crop"},
+            ),
         ]
 
         # ── Token revoke (TTL ile otomatik temizleme) ──
         indexes.append(
-            ("revoked_tokens", [("expires_at", 1)], {"expireAfterSeconds": 0, "name": "idx_revoked_tokens_ttl"})
+            (
+                "revoked_tokens",
+                [("expires_at", 1)],
+                {"expireAfterSeconds": 0, "name": "idx_revoked_tokens_ttl"},
+            )
         )
 
         # ── Haritalar ──
         indexes += [
             ("fields", [("farm_id", 1)], {"name": "idx_fields_farm_id"}),
-            ("fields", [("center.lat", 1), ("center.lon", 1)], {"name": "idx_fields_location"}),
+            (
+                "fields",
+                [("center.lat", 1), ("center.lon", 1)],
+                {"name": "idx_fields_location"},
+            ),
         ]
 
         # ── Arama ──
         indexes += [
-            ("search_history", [("user_id", 1), ("created_at", -1)], {"name": "idx_search_history_user_time"}),
+            (
+                "search_history",
+                [("user_id", 1), ("created_at", -1)],
+                {"name": "idx_search_history_user_time"},
+            ),
         ]
 
         # ── Anomaliler ──
         indexes += [
-            ("anomalies", [("device_id", 1), ("detected_at", -1)], {"name": "idx_anomalies_device_time"}),
+            (
+                "anomalies",
+                [("device_id", 1), ("detected_at", -1)],
+                {"name": "idx_anomalies_device_time"},
+            ),
             ("anomalies", [("status", 1)], {"name": "idx_anomalies_status"}),
         ]
 
         # ── IoT cihaz logları ──
         indexes += [
-            ("device_logs", [("device_id", 1), ("timestamp", -1)], {"name": "idx_device_logs_device_time"}),
+            (
+                "device_logs",
+                [("device_id", 1), ("timestamp", -1)],
+                {"name": "idx_device_logs_device_time"},
+            ),
             ("device_logs", [("timestamp", -1)], {"name": "idx_device_logs_time"}),
         ]
 
         # ── Otomasyon kuralları ──
         indexes += [
-            ("automation_rules", [("user_id", 1), ("is_active", 1)], {"name": "idx_automation_rules_user_active"}),
-            ("automation_rules", [("trigger_type", 1)], {"name": "idx_automation_rules_trigger"}),
+            (
+                "automation_rules",
+                [("user_id", 1), ("is_active", 1)],
+                {"name": "idx_automation_rules_user_active"},
+            ),
+            (
+                "automation_rules",
+                [("trigger_type", 1)],
+                {"name": "idx_automation_rules_trigger"},
+            ),
         ]
 
         # ── Oturumlar ──
         indexes += [
-            ("sessions", [("user_id", 1), ("created_at", -1)], {"name": "idx_sessions_user_time"}),
-            ("sessions", [("expires_at", 1)], {"expireAfterSeconds": 0, "name": "idx_sessions_ttl"}),
+            (
+                "sessions",
+                [("user_id", 1), ("created_at", -1)],
+                {"name": "idx_sessions_user_time"},
+            ),
+            (
+                "sessions",
+                [("expires_at", 1)],
+                {"expireAfterSeconds": 0, "name": "idx_sessions_ttl"},
+            ),
         ]
 
         # ── Bildirimler push ──
@@ -163,7 +244,11 @@ class Database:
 
         # ── Mahsuller ──
         indexes += [
-            ("crops", [("user_id", 1), ("season", 1)], {"name": "idx_crops_user_season"}),
+            (
+                "crops",
+                [("user_id", 1), ("season", 1)],
+                {"name": "idx_crops_user_season"},
+            ),
         ]
 
         # ── Yedekleme ──
@@ -177,20 +262,30 @@ class Database:
                 coll = self._db[collection_name]
                 existing = {idx["name"]: idx for idx in coll.list_indexes()}
                 idx_name = (
-                    options.get("name") if options else f"idx_{collection_name}_{'_'.join(str(k[0]) for k in keys)}"
+                    options.get("name")
+                    if options
+                    else f"idx_{collection_name}_{'_'.join(str(k[0]) for k in keys)}"
                 )
                 if idx_name in existing:
                     skipped += 1
                     return
-                coll.create_index(keys, **options) if options else coll.create_index(keys)
+                (
+                    coll.create_index(keys, **options)
+                    if options
+                    else coll.create_index(keys)
+                )
                 created += 1
                 if app:
-                    app.logger.info("Index olusturuldu: %s.%s (%s)", collection_name, idx_name, keys)
+                    app.logger.info(
+                        "Index olusturuldu: %s.%s (%s)", collection_name, idx_name, keys
+                    )
                 else:
                     print(f"Index olusturuldu: {collection_name}.{idx_name} ({keys})")
             except Exception as e:
                 if app:
-                    app.logger.warning("Index olusturulamadi %s.%s: %s", collection_name, idx_name, e)
+                    app.logger.warning(
+                        "Index olusturulamadi %s.%s: %s", collection_name, idx_name, e
+                    )
                 else:
                     print(f"Index olusturulamadi {collection_name}.{idx_name}: {e}")
 
@@ -198,9 +293,15 @@ class Database:
             _ensure(coll_name, keys, opts)
 
         if app:
-            log("Index yonetimi tamamlandi: %d olusturuldu, %d atlandi (zaten var)", created, skipped)
+            log(
+                "Index yonetimi tamamlandi: %d olusturuldu, %d atlandi (zaten var)",
+                created,
+                skipped,
+            )
         else:
-            print(f"Index yonetimi tamamlandi: {created} olusturuldu, {skipped} atlandi (zaten var)")
+            print(
+                f"Index yonetimi tamamlandi: {created} olusturuldu, {skipped} atlandi (zaten var)"
+            )
 
     def close(self):
         """Bağlantıyı kapat."""

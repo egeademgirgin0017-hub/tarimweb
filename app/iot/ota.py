@@ -55,7 +55,9 @@ class OTAManager:
         device_type = device.get("device_type", "esp32-s3")
 
         candidates = list(
-            db.firmware.find({"device_types": device_type, "status": "available"}).sort("created_at", -1).limit(20)
+            db.firmware.find({"device_types": device_type, "status": "available"})
+            .sort("created_at", -1)
+            .limit(20)
         )
 
         def _parse(v):
@@ -108,7 +110,9 @@ class OTAManager:
         return {"update_id": str(result.inserted_id), "status": "in_progress"}
 
     @staticmethod
-    def complete_update(device_id: str, firmware_version: str, success: bool, error_msg: str = "") -> Optional[dict]:
+    def complete_update(
+        device_id: str, firmware_version: str, success: bool, error_msg: str = ""
+    ) -> Optional[dict]:
         """Mark an OTA update as completed or failed."""
         status = "completed" if success else "failed"
 
@@ -141,7 +145,9 @@ class OTAManager:
     @staticmethod
     def get_update_history(device_id: str) -> list:
         """Get OTA update history for a device."""
-        return list(db.ota_updates.find({"device_id": device_id}).sort("started_at", -1))
+        return list(
+            db.ota_updates.find({"device_id": device_id}).sort("started_at", -1)
+        )
 
     @staticmethod
     def get_firmware_binary(firmware_id: str) -> Optional[dict]:
@@ -163,14 +169,21 @@ def verify_firmware_checksum(binary_path: str, expected_sha256: str) -> dict:
     """
     import hashlib
 
-    result = {"path": binary_path, "ok": False, "computed": None, "expected": expected_sha256}
+    result = {
+        "path": binary_path,
+        "ok": False,
+        "computed": None,
+        "expected": expected_sha256,
+    }
     try:
         h = hashlib.sha256()
         with open(binary_path, "rb") as fh:
             for chunk in iter(lambda: fh.read(65536), b""):
                 h.update(chunk)
         result["computed"] = h.hexdigest()
-        result["ok"] = str(result["computed"]).lower() == (expected_sha256 or "").lower()
+        result["ok"] = (
+            str(result["computed"]).lower() == (expected_sha256 or "").lower()
+        )
     except OSError as exc:
         result["error"] = str(exc)
     return result

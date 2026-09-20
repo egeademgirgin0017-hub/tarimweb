@@ -46,12 +46,19 @@ def fake_db(monkeypatch):
 
 def test_notify_push_without_app_context_is_noop():
     """Uygulama bağlamı yoksa bildirim zinciri sessizce atlanmalı."""
-    assert ad._notify_push({"device_id": "d1", "sensor_type": "temperature", "reason": "r"}) is None
+    assert (
+        ad._notify_push(
+            {"device_id": "d1", "sensor_type": "temperature", "reason": "r"}
+        )
+        is None
+    )
 
 
 def test_record_anomaly_triggers_push(app_ctx, fake_db, monkeypatch):
     """Kritik anomali kaydedildiğinde push abonelerine bildirim gitmeli."""
-    fake_db.push_subscriptions = _FakeCollection([{"_id": 1, "endpoint": "https://push.example/1", "keys": {}}])
+    fake_db.push_subscriptions = _FakeCollection(
+        [{"_id": 1, "endpoint": "https://push.example/1", "keys": {}}]
+    )
     sent = []
     monkeypatch.setattr(
         push_mod,
@@ -59,7 +66,9 @@ def test_record_anomaly_triggers_push(app_ctx, fake_db, monkeypatch):
         lambda sub, payload: (sent.append(payload), True)[1],
     )
 
-    anomaly = ad.AnomalyDetector.record_anomaly("dev-1", "temperature", 999, "critical", "out of range")
+    anomaly = ad.AnomalyDetector.record_anomaly(
+        "dev-1", "temperature", 999, "critical", "out of range"
+    )
 
     assert anomaly["severity"] == "critical"
     assert len(sent) == 1
@@ -70,16 +79,22 @@ def test_record_anomaly_warning_does_not_push(app_ctx, fake_db, monkeypatch):
     """Yalnızca kritik seviye push tetiklemeli."""
     fake_db.push_subscriptions = _FakeCollection([{"_id": 1}])
     sent = []
-    monkeypatch.setattr(push_mod, "_send_one", lambda sub, payload: (sent.append(payload), True)[1])
+    monkeypatch.setattr(
+        push_mod, "_send_one", lambda sub, payload: (sent.append(payload), True)[1]
+    )
 
-    ad.AnomalyDetector.record_anomaly("dev-1", "temperature", 25, "warning", "slightly high")
+    ad.AnomalyDetector.record_anomaly(
+        "dev-1", "temperature", 25, "warning", "slightly high"
+    )
 
     assert sent == []
 
 
 def test_record_anomaly_no_subscribers(app_ctx, fake_db):
     """Abone yoksa zincir sessizce tamamlanmalı."""
-    anomaly = ad.AnomalyDetector.record_anomaly("dev-1", "ph", 15, "critical", "out of range")
+    anomaly = ad.AnomalyDetector.record_anomaly(
+        "dev-1", "ph", 15, "critical", "out of range"
+    )
 
     assert anomaly["severity"] == "critical"
 

@@ -59,9 +59,13 @@ def test_weather_current_success(client, user_token, monkeypatch):
     import app.services.weather as wsvc
 
     wsvc._get_weather_cached.cache_clear()
-    monkeypatch.setattr(wsvc.requests, "get", lambda *a, **k: _FakeResponse(_current_payload()))
+    monkeypatch.setattr(
+        wsvc.requests, "get", lambda *a, **k: _FakeResponse(_current_payload())
+    )
 
-    resp = client.get("/api/weather/current?lat=37.8&lon=32.5", headers=auth_headers(user_token))
+    resp = client.get(
+        "/api/weather/current?lat=37.8&lon=32.5", headers=auth_headers(user_token)
+    )
     assert resp.status_code == 200
     body = resp.get_json()
     assert body["success"] is True
@@ -82,14 +86,18 @@ def test_weather_current_api_error_maps_to_400(client, user_token, monkeypatch):
 
     monkeypatch.setattr(wsvc.requests, "get", boom)
 
-    resp = client.get("/api/weather/current?lat=37.8&lon=32.5", headers=auth_headers(user_token))
+    resp = client.get(
+        "/api/weather/current?lat=37.8&lon=32.5", headers=auth_headers(user_token)
+    )
     assert resp.status_code == 400
     assert resp.get_json()["success"] is False
 
 
 def test_weather_current_without_api_key(client, user_token):
     client.application.config["WEATHER_API_KEY"] = ""
-    resp = client.get("/api/weather/current?lat=37.8&lon=32.5", headers=auth_headers(user_token))
+    resp = client.get(
+        "/api/weather/current?lat=37.8&lon=32.5", headers=auth_headers(user_token)
+    )
     assert resp.status_code == 400
     assert "WEATHER_API_KEY" in resp.get_json()["error"]
 
@@ -135,7 +143,9 @@ def test_irrigation_advice_endpoint(client, user_token, monkeypatch):
     import app.services.weather as wsvc
 
     wsvc._get_weather_cached.cache_clear()
-    monkeypatch.setattr(wsvc.requests, "get", lambda *a, **k: _FakeResponse(_current_payload()))
+    monkeypatch.setattr(
+        wsvc.requests, "get", lambda *a, **k: _FakeResponse(_current_payload())
+    )
 
     resp = client.get(
         "/api/weather/irrigation-advice?lat=37.8&lon=32.5&soil_moisture=15",
@@ -225,7 +235,9 @@ def test_image_download_other_user_forbidden(client, user_token):
 
 
 def test_image_download_not_found(client, user_token):
-    resp = client.get("/api/images/6161c31c66b0c98abcf4c0f0", headers=auth_headers(user_token))
+    resp = client.get(
+        "/api/images/6161c31c66b0c98abcf4c0f0", headers=auth_headers(user_token)
+    )
     assert resp.status_code == 404
     resp = client.get("/api/images/gecersiz", headers=auth_headers(user_token))
     assert resp.status_code == 404
@@ -268,7 +280,10 @@ def test_ws_subscribe_device(app, client, user_token):
     sio.get_received()  # connected olayini bosalt
     sio.emit("subscribe_device", {"device_id": device_id})
     received = sio.get_received()
-    assert any(e["name"] == "subscribed" and e["args"][0]["device_id"] == device_id for e in received)
+    assert any(
+        e["name"] == "subscribed" and e["args"][0]["device_id"] == device_id
+        for e in received
+    )
     sio.emit("unsubscribe_device", {"device_id": device_id})
     received = sio.get_received()
     assert any(e["name"] == "unsubscribed" for e in received)

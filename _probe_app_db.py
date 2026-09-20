@@ -16,6 +16,8 @@ print("app.config MONGO_DB_NAME :", app.config.get("MONGO_DB_NAME"))
 print("db_instance.db.name      :", db_instance.db.name)
 print()
 if db_instance.db.name == "tarim_web":
-    print(">>> TEHLIKE: Testler CANLI DB'ye bagli! drop_database cagrilirsa veri kaybi olur.")
+    print(
+        ">>> TEHLIKE: Testler CANLI DB'ye bagli! drop_database cagrilirsa veri kaybi olur."
+    )
 else:
     print(">>> GUVENLI: Testler ayri test DB'sine bagli.")

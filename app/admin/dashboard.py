@@ -63,9 +63,15 @@ def admin_overview():
                     "name": d.get("device_name"),
                     "status": d.get("status"),
                     "location": d.get("location"),
-                    "farm": (farm_name_by_id.get(str(d.get("farm_id"))) if d.get("farm_id") else None),
+                    "farm": (
+                        farm_name_by_id.get(str(d.get("farm_id")))
+                        if d.get("farm_id")
+                        else None
+                    ),
                     "last_seen": (
-                        d.get("last_seen").isoformat() + "Z" if isinstance(d.get("last_seen"), datetime) else None
+                        d.get("last_seen").isoformat() + "Z"
+                        if isinstance(d.get("last_seen"), datetime)
+                        else None
                     ),
                 }
             )

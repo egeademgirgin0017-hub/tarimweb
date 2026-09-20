@@ -152,7 +152,9 @@ def _rate_limit_stats():
     try:
         import redis as redis_lib
 
-        url = current_app.config.get("RATELIMIT_STORAGE_URI") or current_app.config.get("REDIS_URL")
+        url = current_app.config.get("RATELIMIT_STORAGE_URI") or current_app.config.get(
+            "REDIS_URL"
+        )
         if not url:
             return {"available": False, "entries": []}
         client = redis_lib.Redis.from_url(url, decode_responses=True)
@@ -191,7 +193,12 @@ def admin_audit_page(user):
     if action:
         query["action"] = action
     total = db.audit_logs.count_documents(query)
-    logs = list(db.audit_logs.find(query).sort("timestamp", -1).skip((page - 1) * per_page).limit(per_page))
+    logs = list(
+        db.audit_logs.find(query)
+        .sort("timestamp", -1)
+        .skip((page - 1) * per_page)
+        .limit(per_page)
+    )
     # ObjectId -> str (şablonda güvenli gösterim için)
     for lg in logs:
         if lg.get("user_id"):
@@ -226,7 +233,12 @@ def _health_payload():
 
     from app.database import db
 
-    status = {"checked_at": _dt.utcnow().isoformat(), "mongo": "down", "redis": "down", "devices": []}
+    status = {
+        "checked_at": _dt.utcnow().isoformat(),
+        "mongo": "down",
+        "redis": "down",
+        "devices": [],
+    }
     try:
         db.client.admin.command("ping")
         status["mongo"] = "ok"
@@ -243,7 +255,11 @@ def _health_payload():
         cutoff = _dt.utcnow() - timedelta(minutes=15)
         recent = db.devices.count_documents({"last_seen": {"$gte": cutoff}})
         total = db.devices.count_documents({})
-        status["devices"] = {"total": total, "online_15m": recent, "offline": max(total - recent, 0)}
+        status["devices"] = {
+            "total": total,
+            "online_15m": recent,
+            "offline": max(total - recent, 0),
+        }
     except Exception:
         status["devices"] = {"total": 0, "online_15m": 0, "offline": 0}
     return status

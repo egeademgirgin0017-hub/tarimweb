@@ -12,9 +12,15 @@ class AutomationRuleSchema(Schema):
     id = fields.Str(dump_only=True)
     name = fields.Str(required=True, validate=validate.Length(min=1, max=100))
     description = fields.Str()
-    trigger_type = fields.Str(required=True, validate=validate.OneOf(["schedule", "sensor", "weather", "manual"]))
+    trigger_type = fields.Str(
+        required=True,
+        validate=validate.OneOf(["schedule", "sensor", "weather", "manual"]),
+    )
     trigger_config = fields.Dict()
-    action_type = fields.Str(required=True, validate=validate.OneOf(["irrigation", "notification", "relay", "camera"]))
+    action_type = fields.Str(
+        required=True,
+        validate=validate.OneOf(["irrigation", "notification", "relay", "camera"]),
+    )
     action_config = fields.Dict()
     enabled = fields.Bool(default=True)
     farm_id = fields.Str()

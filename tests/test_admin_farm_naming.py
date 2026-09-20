@@ -52,7 +52,9 @@ def test_admin_create_farm_with_name(client):
 def test_admin_create_farm_requires_city(client):
     """İl verilmeden tarla eklenemez."""
     admin = _admin_token(client)
-    resp = client.post("/api/admin/farms", json={"name": "X"}, headers=auth_headers(admin))
+    resp = client.post(
+        "/api/admin/farms", json={"name": "X"}, headers=auth_headers(admin)
+    )
     assert resp.status_code == 400
 
 
@@ -104,7 +106,9 @@ def test_admin_create_farm_in_pool_and_user_claims_by_naming(client):
 
     # Artık sahipli — başka kullanıcı güncelleyemez
     other = _user_token(client, email="diger@test.com")
-    patch2 = client.patch(f"/api/farms/{farm_id}", json={"name": "Çalma"}, headers=auth_headers(other))
+    patch2 = client.patch(
+        f"/api/farms/{farm_id}", json={"name": "Çalma"}, headers=auth_headers(other)
+    )
     assert patch2.status_code == 404
 
     # Admin listesinde sahibi görünsün
@@ -120,13 +124,17 @@ def test_pool_farm_naming_requires_name(client):
     admin = _admin_token(client)
     user = _user_token(client, email="ciftci3@test.com")
 
-    resp = client.post("/api/admin/farms", json={"city": "Konya"}, headers=auth_headers(admin))
+    resp = client.post(
+        "/api/admin/farms", json={"city": "Konya"}, headers=auth_headers(admin)
+    )
     farm_id = resp.get_json()["farm_id"]
 
     patch = client.patch(f"/api/farms/{farm_id}", json={}, headers=auth_headers(user))
     assert patch.status_code == 400
 
-    patch2 = client.patch(f"/api/farms/{farm_id}", json={"name": "   "}, headers=auth_headers(user))
+    patch2 = client.patch(
+        f"/api/farms/{farm_id}", json={"name": "   "}, headers=auth_headers(user)
+    )
     assert patch2.status_code == 400
 
 
@@ -226,5 +234,7 @@ def test_admin_delete_farm_unbinds_device(client):
 def test_admin_delete_farm_requires_admin(client):
     """Normal kullanıcı tarla silemez (admin endpoint)."""
     user = _user_token(client, email="ciftci4@test.com")
-    resp = client.delete("/api/admin/farms/600000000000000000000000", headers=auth_headers(user))
+    resp = client.delete(
+        "/api/admin/farms/600000000000000000000000", headers=auth_headers(user)
+    )
     assert resp.status_code == 403

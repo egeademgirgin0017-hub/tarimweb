@@ -85,7 +85,9 @@ class TestWeatherApi:
 
         with (
             patch("app.weather.api.Config") as fake_config,
-            patch("app.weather.api.requests.get", return_value=fake_response) as mock_get,
+            patch(
+                "app.weather.api.requests.get", return_value=fake_response
+            ) as mock_get,
         ):
             fake_config.WEATHER_API_KEY = "test-key"
             fake_config.WEATHER_API_URL = "https://api.openweathermap.org/data/2.5"
@@ -112,7 +114,9 @@ class TestWeatherApi:
         ):
             fake_config.WEATHER_API_KEY = "test-key"
             fake_config.WEATHER_API_URL = "https://api.openweathermap.org/data/2.5"
-            resp = client.get("/api/weather-api/current?city=YokBoyleBirSehir", headers=headers)
+            resp = client.get(
+                "/api/weather-api/current?city=YokBoyleBirSehir", headers=headers
+            )
 
         assert resp.status_code == 400
         assert "Hava durumu" in resp.get_json()["error"]
@@ -174,7 +178,9 @@ class TestWeatherApi:
         fake_db.weather_history.find.return_value.sort.return_value = []
 
         with patch("app.weather.api.db", fake_db):
-            resp = client.get("/api/weather-api/history?city=Varolmayan", headers=headers)
+            resp = client.get(
+                "/api/weather-api/history?city=Varolmayan", headers=headers
+            )
 
         assert resp.status_code == 200
         body = resp.get_json()
@@ -188,7 +194,9 @@ class TestWeatherApi:
 
         with (
             patch("app.weather.api.Config") as fake_config,
-            patch("app.weather.api.requests.get", side_effect=Exception("network down")),
+            patch(
+                "app.weather.api.requests.get", side_effect=Exception("network down")
+            ),
         ):
             fake_config.WEATHER_API_KEY = "test-key"
             fake_config.WEATHER_API_URL = "https://api.openweathermap.org/data/2.5"
@@ -261,7 +269,10 @@ class TestWeatherApi:
         body = resp.get_json()
         assert body["count"] == 1
         assert isinstance(body["history"][0]["_id"], str)
-        assert body["history"][0]["timestamp"].endswith("Z") or "T" in body["history"][0]["timestamp"]
+        assert (
+            body["history"][0]["timestamp"].endswith("Z")
+            or "T" in body["history"][0]["timestamp"]
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -336,7 +347,9 @@ class TestUtilitiesRoutes:
         fake_db.feedback.insert_one.side_effect = Exception("mongo down")
 
         with patch("app.utilities.routes.db", fake_db):
-            resp = client.post("/api/utilities/feedback", json={"message": "selam"}, headers=headers)
+            resp = client.post(
+                "/api/utilities/feedback", json={"message": "selam"}, headers=headers
+            )
 
         assert resp.status_code == 500
         assert "mongo down" in resp.get_json()["error"]
@@ -384,7 +397,13 @@ class TestMapService:
         # Konumlu bir çiftlik oluştur
         resp = client.post(
             "/api/farms",
-            json={"name": "Map Tarlası", "city": "Konya", "district": "Selçuklu", "latitude": 37.9, "longitude": 32.5},
+            json={
+                "name": "Map Tarlası",
+                "city": "Konya",
+                "district": "Selçuklu",
+                "latitude": 37.9,
+                "longitude": 32.5,
+            },
             headers=headers,
         )
         assert resp.status_code == 201
@@ -409,7 +428,9 @@ class TestMapService:
 
     def test_fields_with_farm_filter(self, client):
         headers = self._auth_for(client)
-        resp = client.get("/api/map/fields?farm_id=600000000000000000000000", headers=headers)
+        resp = client.get(
+            "/api/map/fields?farm_id=600000000000000000000000", headers=headers
+        )
         assert resp.status_code == 200
         assert resp.get_json()["count"] == 0
 
@@ -534,8 +555,12 @@ class TestSessionService:
         """Session oluştur ve doğrula."""
         from app.services.session import SessionManager
 
-        with app.test_request_context(headers={"User-Agent": "pytest/1.0", "X-Device-ID": "dev-42"}):
-            session = SessionManager.create_session("507f1f77bcf86cd799439011", "token-abc")
+        with app.test_request_context(
+            headers={"User-Agent": "pytest/1.0", "X-Device-ID": "dev-42"}
+        ):
+            session = SessionManager.create_session(
+                "507f1f77bcf86cd799439011", "token-abc"
+            )
 
         assert session.token == "token-abc"
         assert session.is_active is True
@@ -616,7 +641,8 @@ class TestSessionService:
         assert SessionManager.validate_session("tok-0") is None  # en eski kapatildi
         assert SessionManager.validate_session("tok-yeni") is not None
         assert (
-            len(SessionManager.get_active_sessions("507f1f77bcf86cd799439011")) == SessionManager.MAX_SESSIONS_PER_USER
+            len(SessionManager.get_active_sessions("507f1f77bcf86cd799439011"))
+            == SessionManager.MAX_SESSIONS_PER_USER
         )
 
     def test_validate_expired_session(self, app):
@@ -630,10 +656,14 @@ class TestSessionService:
             SessionManager.create_session("507f1f77bcf86cd799439011", "expired-token")
 
         old = datetime.now() - timedelta(hours=SessionManager.SESSION_TIMEOUT_HOURS + 1)
-        db.sessions.update_one({"token": "expired-token"}, {"$set": {"created_at": old}})
+        db.sessions.update_one(
+            {"token": "expired-token"}, {"$set": {"created_at": old}}
+        )
 
         assert SessionManager.validate_session("expired-token") is None
-        assert SessionManager.validate_session("expired-token") is None  # kapatilmis -> artik bulunamaz
+        assert (
+            SessionManager.validate_session("expired-token") is None
+        )  # kapatilmis -> artik bulunamaz
 
     def test_cleanup_expired_sessions(self, app):
         """Suresi gecmis oturumlar temizlenmeli."""
@@ -670,11 +700,19 @@ class TestSessionService:
         """Taninmis cihaz eslesmesi bulunmali."""
         from app.services.session import DeviceFingerprint, SessionManager
 
-        with app.test_request_context(headers={"User-Agent": "pytest/1.0", "X-Device-ID": "known-dev"}):
+        with app.test_request_context(
+            headers={"User-Agent": "pytest/1.0", "X-Device-ID": "known-dev"}
+        ):
             SessionManager.create_session("507f1f77bcf86cd799439011", "dev-token")
 
-        assert DeviceFingerprint.is_known_device("507f1f77bcf86cd799439011", "known-dev") is True
-        assert DeviceFingerprint.is_known_device("507f1f77bcf86cd799439011", "unknown-dev") is False
+        assert (
+            DeviceFingerprint.is_known_device("507f1f77bcf86cd799439011", "known-dev")
+            is True
+        )
+        assert (
+            DeviceFingerprint.is_known_device("507f1f77bcf86cd799439011", "unknown-dev")
+            is False
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -732,7 +770,9 @@ class TestRateLimiter:
         fake_db.users.find_one.return_value = {"_id": "x", "tier": UserTier.ENTERPRISE}
 
         with patch("app.database.db", fake_db):
-            result = check_tier_limit("507f1f77bcf86cd799439011", endpoint_type="export")
+            result = check_tier_limit(
+                "507f1f77bcf86cd799439011", endpoint_type="export"
+            )
 
         assert result["tier"] == UserTier.ENTERPRISE
         assert result["can_proceed"] is True
@@ -742,7 +782,9 @@ class TestRateLimiter:
         """user_id yokken JWT'den tier okunmali."""
         from app.services.rate_limiter import UserTier, get_user_tier
 
-        with patch("app.core.auth.get_current_user", return_value={"tier": UserTier.ADMIN}):
+        with patch(
+            "app.core.auth.get_current_user", return_value={"tier": UserTier.ADMIN}
+        ):
             tier = get_user_tier()
 
         assert tier == UserTier.ADMIN
@@ -765,7 +807,9 @@ class TestRateLimiter:
 
         with (
             patch("app.services.rate_limiter.limiter", fake_limiter),
-            patch("app.services.rate_limiter.get_user_tier", return_value="pro") as mock_tier,
+            patch(
+                "app.services.rate_limiter.get_user_tier", return_value="pro"
+            ) as mock_tier,
         ):
 
             @tier_limit("login")
@@ -817,7 +861,11 @@ class TestEnergyOptimizer:
         from app.services.energy_optimizer import EnergyOptimizer
 
         rate = EnergyOptimizer.get_current_rate()
-        assert rate in (EnergyOptimizer.OFF_PEAK_RATE, EnergyOptimizer.NORMAL_RATE, EnergyOptimizer.PEAK_RATE)
+        assert rate in (
+            EnergyOptimizer.OFF_PEAK_RATE,
+            EnergyOptimizer.NORMAL_RATE,
+            EnergyOptimizer.PEAK_RATE,
+        )
 
     def test_get_optimal_irrigation_time_structure(self):
         from datetime import datetime
@@ -833,7 +881,9 @@ class TestEnergyOptimizer:
     def test_estimate_irrigation_cost(self):
         from app.services.energy_optimizer import EnergyOptimizer
 
-        result = EnergyOptimizer.estimate_irrigation_cost(pump_power_kw=5, duration_hours=2)
+        result = EnergyOptimizer.estimate_irrigation_cost(
+            pump_power_kw=5, duration_hours=2
+        )
         assert result["energy_kwh"] == 10.0
         assert result["current_rate_tl"] == EnergyOptimizer.get_current_rate()
         assert result["estimated_cost_tl"] == round(10 * result["current_rate_tl"], 2)
@@ -843,7 +893,11 @@ class TestEnergyOptimizer:
         from app.services.energy_optimizer import EnergyOptimizer
 
         result = EnergyOptimizer.get_device_energy_report("yok-boyle-cihaz")
-        assert result == {"device_id": "yok-boyle-cihaz", "total_kwh": 0, "estimated_cost_tl": 0}
+        assert result == {
+            "device_id": "yok-boyle-cihaz",
+            "total_kwh": 0,
+            "estimated_cost_tl": 0,
+        }
 
     def test_device_energy_report_with_data(self, app):
         from datetime import datetime
@@ -851,11 +905,15 @@ class TestEnergyOptimizer:
         from app.database import db
         from app.services.energy_optimizer import EnergyOptimizer
 
-        db.device_logs.insert_one({"device_id": "D-ENER", "timestamp": datetime.utcnow(), "energy_kwh": 3.5})
+        db.device_logs.insert_one(
+            {"device_id": "D-ENER", "timestamp": datetime.utcnow(), "energy_kwh": 3.5}
+        )
 
         result = EnergyOptimizer.get_device_energy_report("D-ENER")
         assert result["total_kwh"] == 3.5
-        assert result["estimated_cost_tl"] == round(3.5 * EnergyOptimizer.NORMAL_RATE, 2)
+        assert result["estimated_cost_tl"] == round(
+            3.5 * EnergyOptimizer.NORMAL_RATE, 2
+        )
         assert result["days_with_data"] == 1
 
     def test_farm_energy_summary_no_devices(self):
@@ -872,7 +930,9 @@ class TestEnergyOptimizer:
         from app.services.energy_optimizer import EnergyOptimizer
 
         db.devices.insert_one({"farm_id": "F-ENER", "device_id": "D1"})
-        db.device_logs.insert_one({"device_id": "D1", "timestamp": datetime.utcnow(), "energy_kwh": 2.0})
+        db.device_logs.insert_one(
+            {"device_id": "D1", "timestamp": datetime.utcnow(), "energy_kwh": 2.0}
+        )
 
         result = EnergyOptimizer.get_farm_energy_summary("F-ENER")
         assert result["total_kwh"] == 2.0
@@ -897,12 +957,22 @@ class TestEnergyOptimizer:
         # 4 sürekli online cihaz -> device_sleep önerisi
         for i in range(4):
             db.devices.insert_one(
-                {"farm_id": "F-ENER2", "device_id": f"D{i}", "status": "online", "last_seen": datetime.utcnow()}
+                {
+                    "farm_id": "F-ENER2",
+                    "device_id": f"D{i}",
+                    "status": "online",
+                    "last_seen": datetime.utcnow(),
+                }
             )
 
         # Yüksek tüketim (60 kWh > 50) -> high_consumption önerisi
         db.device_logs.insert_one(
-            {"farm_id": "F-ENER2", "device_id": "D0", "timestamp": datetime.utcnow(), "energy_kwh": 60.0}
+            {
+                "farm_id": "F-ENER2",
+                "device_id": "D0",
+                "timestamp": datetime.utcnow(),
+                "energy_kwh": 60.0,
+            }
         )
 
         suggestions = EnergyOptimizer.suggest_optimizations("F-ENER2")
@@ -923,9 +993,13 @@ class TestQueryOptimizer:
         from app.services.optimization import QueryOptimizer
 
         for i in range(5):
-            db.farms.insert_one({"name": f"farm{i}", "user_id": "u1", "created_at": f"2026-01-0{i + 1}"})
+            db.farms.insert_one(
+                {"name": f"farm{i}", "user_id": "u1", "created_at": f"2026-01-0{i + 1}"}
+            )
 
-        result = QueryOptimizer.paginate(db.farms, {"user_id": "u1"}, page=2, per_page=2)
+        result = QueryOptimizer.paginate(
+            db.farms, {"user_id": "u1"}, page=2, per_page=2
+        )
         assert len(result["items"]) == 2
         p = result["pagination"]
         assert p["total"] == 5
@@ -944,7 +1018,9 @@ class TestQueryOptimizer:
         from app.database import db
         from app.services.optimization import QueryOptimizer
 
-        result = QueryOptimizer.bulk_upsert(db.farms, [{"name": "anahtarsiz"}], key_field="device_id")
+        result = QueryOptimizer.bulk_upsert(
+            db.farms, [{"name": "anahtarsiz"}], key_field="device_id"
+        )
         assert result == {"matched": 0, "modified": 0, "upserted": 0}
 
     def test_bulk_upsert_roundtrip(self, app):
@@ -955,7 +1031,9 @@ class TestQueryOptimizer:
         result = QueryOptimizer.bulk_upsert(db.farms, docs, key_field="device_id")
         assert result["upserted"] == 2
 
-        result2 = QueryOptimizer.bulk_upsert(db.farms, [{"device_id": "A", "value": 99}], key_field="device_id")
+        result2 = QueryOptimizer.bulk_upsert(
+            db.farms, [{"device_id": "A", "value": 99}], key_field="device_id"
+        )
         assert result2["matched"] == 1
         assert result2["modified"] == 1
         assert result2["upserted"] == 0
@@ -965,9 +1043,15 @@ class TestQueryOptimizer:
         from app.database import db
         from app.services.optimization import QueryOptimizer
 
-        db.farms.insert_one({"name": "A", "user_id": "u1", "type": "greenhouse", "created_at": "x"})
-        db.farms.insert_one({"name": "B", "user_id": "u1", "type": "field", "created_at": "y"})
-        db.farms.insert_one({"name": "C", "user_id": "u2", "type": "field", "created_at": "z"})
+        db.farms.insert_one(
+            {"name": "A", "user_id": "u1", "type": "greenhouse", "created_at": "x"}
+        )
+        db.farms.insert_one(
+            {"name": "B", "user_id": "u1", "type": "field", "created_at": "y"}
+        )
+        db.farms.insert_one(
+            {"name": "C", "user_id": "u2", "type": "field", "created_at": "z"}
+        )
 
         result = QueryOptimizer.get_user_entities(
             db.farms, "u1", entity_type="field", additional_query={"active": True}
@@ -975,7 +1059,9 @@ class TestQueryOptimizer:
         # active alanı hiçbir dokümanda yok -> sadece u1'in field'ları eşleşmez
         assert result["pagination"]["total"] == 0
 
-        result2 = QueryOptimizer.get_user_entities(db.farms, "u1", entity_type="greenhouse")
+        result2 = QueryOptimizer.get_user_entities(
+            db.farms, "u1", entity_type="greenhouse"
+        )
         assert result2["pagination"]["total"] == 1
         assert result2["items"][0]["name"] == "A"
 
@@ -984,8 +1070,12 @@ class TestQueryOptimizer:
         from app.services.optimization import QueryOptimizer
 
         db.farms.create_index([("name", "text"), ("description", "text")])
-        db.farms.insert_one({"name": "Domates Tarlası", "description": "Sera", "user_id": "u1"})
-        db.farms.insert_one({"name": "Mısır Bahçesi", "description": "Açık alan", "user_id": "u1"})
+        db.farms.insert_one(
+            {"name": "Domates Tarlası", "description": "Sera", "user_id": "u1"}
+        )
+        db.farms.insert_one(
+            {"name": "Mısır Bahçesi", "description": "Açık alan", "user_id": "u1"}
+        )
 
         hits = QueryOptimizer.search_text(db.farms, "Domates", user_id="u1")
         assert len(hits) == 1
@@ -999,10 +1089,16 @@ class TestQueryOptimizer:
 
         now = datetime.utcnow()
         for v in (10.0, 20.0):
-            db.sensor_readings.insert_one({"field_id": "f1", "metric": "temp", "timestamp": now, "value": v})
+            db.sensor_readings.insert_one(
+                {"field_id": "f1", "metric": "temp", "timestamp": now, "value": v}
+            )
 
         buckets = QueryOptimizer.aggregate_time_series(
-            db.sensor_readings, "f1", "temp", now - timedelta(hours=1), now + timedelta(hours=1)
+            db.sensor_readings,
+            "f1",
+            "temp",
+            now - timedelta(hours=1),
+            now + timedelta(hours=1),
         )
         assert len(buckets) == 1
         assert buckets[0]["avg_value"] == 15.0
@@ -1062,7 +1158,9 @@ class TestCropAdvice:
         from app.crops.advice import evaluate_against_ranges, get_product_advice
 
         advice = get_product_advice("buğday")
-        result = evaluate_against_ranges(advice, {"soil_moisture": 30, "temperature": 20, "humidity": 80})
+        result = evaluate_against_ranges(
+            advice, {"soil_moisture": 30, "temperature": 20, "humidity": 80}
+        )
         assert result["soil_moisture"]["status"] == "düşük"
         assert result["temperature"]["status"] == "uygun"
         assert result["humidity"]["status"] == "yüksek"
@@ -1071,7 +1169,9 @@ class TestCropAdvice:
     def test_evaluate_skips_missing_metrics(self):
         from app.crops.advice import evaluate_against_ranges, get_product_advice
 
-        result = evaluate_against_ranges(get_product_advice("buğday"), {"soil_moisture": 50})
+        result = evaluate_against_ranges(
+            get_product_advice("buğday"), {"soil_moisture": 50}
+        )
         assert list(result.keys()) == ["soil_moisture"]
 
     def test_build_advice_response_without_reading(self):
@@ -1110,7 +1210,11 @@ class TestAnalyticsOptimizationHelpers:
     def test_get_weather_forecast_default(self):
         from app.analytics.optimization import get_weather_forecast
 
-        assert get_weather_forecast(None) == {"temperature": 25, "humidity": 50, "rain_probability": 0}
+        assert get_weather_forecast(None) == {
+            "temperature": 25,
+            "humidity": 50,
+            "rain_probability": 0,
+        }
         assert get_weather_forecast("")["rain_probability"] == 0
 
     def test_get_weather_forecast_city(self):
@@ -1139,7 +1243,9 @@ class TestAnalyticsOptimizationHelpers:
         from app.analytics.optimization import calculate_irrigation
 
         rec = calculate_irrigation(
-            {"_id": ObjectId(), "name": "B"}, {"soil_moisture": 20, "temperature": 25}, {"rain_probability": 0}
+            {"_id": ObjectId(), "name": "B"},
+            {"soil_moisture": 20, "temperature": 25},
+            {"rain_probability": 0},
         )
         assert rec["needs_irrigation"] is True
         assert rec["recommended_duration_minutes"] == 45  # int((50-20)*1.5)
@@ -1150,7 +1256,9 @@ class TestAnalyticsOptimizationHelpers:
         from app.analytics.optimization import calculate_irrigation
 
         rec = calculate_irrigation(
-            {"_id": ObjectId(), "name": "C"}, {"soil_moisture": 50, "temperature": 35}, {"rain_probability": 0}
+            {"_id": ObjectId(), "name": "C"},
+            {"soil_moisture": 50, "temperature": 35},
+            {"rain_probability": 0},
         )
         assert rec["needs_irrigation"] is True
 
@@ -1160,7 +1268,9 @@ class TestAnalyticsOptimizationHelpers:
         from app.analytics.optimization import calculate_irrigation
 
         rec = calculate_irrigation(
-            {"_id": ObjectId(), "name": "D"}, {"soil_moisture": 20, "temperature": 25}, {"rain_probability": 80}
+            {"_id": ObjectId(), "name": "D"},
+            {"soil_moisture": 20, "temperature": 25},
+            {"rain_probability": 80},
         )
         # 45 dk hesaplanir, yagmur yuzunden yariya iner
         assert rec["recommended_duration_minutes"] == 22  # int(45 * 0.5)
@@ -1172,7 +1282,9 @@ class TestAnalyticsOptimizationHelpers:
         from app.analytics.optimization import calculate_irrigation
 
         rec = calculate_irrigation(
-            {"_id": ObjectId(), "name": "E"}, {"soil_moisture": 0, "temperature": 25}, {"rain_probability": 0}
+            {"_id": ObjectId(), "name": "E"},
+            {"soil_moisture": 0, "temperature": 25},
+            {"rain_probability": 0},
         )
         assert rec["recommended_duration_minutes"] == 60  # min(60, 75) -> 60
 
@@ -1196,7 +1308,9 @@ class TestApiSchemas:
     def test_search_query_schema_valid(self):
         from app.search.schemas import SearchQuerySchema
 
-        data = SearchQuerySchema().load({"q": "domates", "type": "farms", "limit": 50, "sort_by": "date"})
+        data = SearchQuerySchema().load(
+            {"q": "domates", "type": "farms", "limit": 50, "sort_by": "date"}
+        )
         assert data["q"] == "domates"
         assert data["type"] == "farms"
         assert data["limit"] == 50
@@ -1231,7 +1345,11 @@ class TestApiSchemas:
         from app.search.schemas import SearchResponseSchema
 
         data = SearchResponseSchema().dump(
-            {"query": "mısır", "total": 1, "results": [{"id": "1", "title": "Mısır", "score": 0.9}]}
+            {
+                "query": "mısır",
+                "total": 1,
+                "results": [{"id": "1", "title": "Mısır", "score": 0.9}],
+            }
         )
         assert data["total"] == 1
         assert data["results"][0]["title"] == "Mısır"
@@ -1270,7 +1388,9 @@ class TestApiSchemas:
 
         from app.export.schemas import ExportHistorySchema
 
-        ok = ExportHistorySchema().load({"status": "completed", "data_type": "sensors", "format": "csv"})
+        ok = ExportHistorySchema().load(
+            {"status": "completed", "data_type": "sensors", "format": "csv"}
+        )
         assert ok["status"] == "completed"
         with pytest.raises(ValidationError):
             ExportHistorySchema().load({"status": "cancelled"})

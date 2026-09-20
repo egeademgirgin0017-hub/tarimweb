@@ -34,7 +34,10 @@ def _read(path: Path) -> str:
 
 def _copied_sources(dockerfile: str):
     """Dockerfile'daki gerçek COPY kaynakları (--from=... hariç), sondaki / atılır."""
-    return [m.group(1).rstrip("/") for m in re.finditer(r"^COPY\s+(?!--)(\S+)", dockerfile, flags=re.M)]
+    return [
+        m.group(1).rstrip("/")
+        for m in re.finditer(r"^COPY\s+(?!--)(\S+)", dockerfile, flags=re.M)
+    ]
 
 
 class TestImageContents:
@@ -61,9 +64,14 @@ class TestImageContents:
         from app import BASE_DIR, MOBILE_DIR, STATIC_DIR, TEMPLATE_DIR
 
         sources = set(_copied_sources(_read(DOCKERFILE)))
-        needed = {os.path.relpath(p, BASE_DIR).split(os.sep)[0] for p in (STATIC_DIR, TEMPLATE_DIR, MOBILE_DIR)}
+        needed = {
+            os.path.relpath(p, BASE_DIR).split(os.sep)[0]
+            for p in (STATIC_DIR, TEMPLATE_DIR, MOBILE_DIR)
+        }
 
-        assert needed <= sources, f"Imaja girmeyen calisma zamani dizini: {sorted(needed - sources)}"
+        assert (
+            needed <= sources
+        ), f"Imaja girmeyen calisma zamani dizini: {sorted(needed - sources)}"
 
     def test_templates_really_exist_in_repo(self):
         from app import TEMPLATE_DIR
@@ -80,7 +88,9 @@ class TestPortAlignment:
         compose = _read(COMPOSE_PROD)
 
         exposed = re.search(r"^EXPOSE\s+(\d+)", dockerfile, flags=re.M)
-        healthcheck = re.search(r"urlopen\('http://localhost:(\d+)/health'\)", dockerfile)
+        healthcheck = re.search(
+            r"urlopen\('http://localhost:(\d+)/health'\)", dockerfile
+        )
         upstream = re.search(r"server\s+api:(\d+)", nginx)
         bind = re.search(r"GUNICORN_BIND=0\.0\.0\.0:(\d+)", compose)
 
@@ -92,7 +102,12 @@ class TestPortAlignment:
             "8090'a baglanir ve nginx'in 8000 upstream'ine ulasamaz."
         )
 
-        ports = {exposed.group(1), healthcheck.group(1), upstream.group(1), bind.group(1)}
+        ports = {
+            exposed.group(1),
+            healthcheck.group(1),
+            upstream.group(1),
+            bind.group(1),
+        }
         assert len(ports) == 1, (
             f"Portlar tutarsiz: EXPOSE={exposed.group(1)}, HC={healthcheck.group(1)}, "
             f"nginx={upstream.group(1)}, gunicorn={bind.group(1)}"
@@ -103,7 +118,9 @@ class TestPortAlignment:
         conf = _read(GUNICORN_CONF)
 
         assert 'os.getenv("GUNICORN_BIND"' in conf
-        assert "8090" in conf, "Yerel gelistirme portu (8090) gunicorn.conf.py'de belgelenmeli."
+        assert (
+            "8090" in conf
+        ), "Yerel gelistirme portu (8090) gunicorn.conf.py'de belgelenmeli."
 
 
 class TestNginxRouting:
@@ -113,8 +130,12 @@ class TestNginxRouting:
         """Regresyon: `location /` yoktu → HTML sayfalari uretimde 404'tu."""
         nginx = _read(NGINX_CONF)
 
-        root_block = re.search(r"location\s+/\s*\{(?P<body>.*?)\n\s*\}", nginx, flags=re.S)
-        assert root_block, "nginx.conf icinde 'location /' blogu yok — HTML sayfalari proxy'lenmiyor."
+        root_block = re.search(
+            r"location\s+/\s*\{(?P<body>.*?)\n\s*\}", nginx, flags=re.S
+        )
+        assert (
+            root_block
+        ), "nginx.conf icinde 'location /' blogu yok — HTML sayfalari proxy'lenmiyor."
         assert "proxy_pass http://api;" in root_block.group("body")
 
     def test_upstream_host_matches_compose_service_name(self):
@@ -139,7 +160,9 @@ class TestNginxRouting:
         """style.min.css.gz commit edilir; nginx onu anlik gzip maliyeti olmadan sunmali."""
         nginx = _read(NGINX_CONF)
 
-        static_block = re.search(r"location /static/\s*\{(?P<body>.*?)\n\s*\}", nginx, flags=re.S).group("body")
+        static_block = re.search(
+            r"location /static/\s*\{(?P<body>.*?)\n\s*\}", nginx, flags=re.S
+        ).group("body")
         assert "gzip_static on;" in static_block
 
     def test_pwa_routes_are_not_shadowed_by_alias(self):
@@ -167,11 +190,15 @@ class TestNginxRouting:
     def test_socketio_and_health_are_proxied(self):
         nginx = _read(NGINX_CONF)
 
-        socket_block = re.search(r"location /socket\.io/\s*\{(?P<body>.*?)\n\s*\}", nginx, flags=re.S).group("body")
+        socket_block = re.search(
+            r"location /socket\.io/\s*\{(?P<body>.*?)\n\s*\}", nginx, flags=re.S
+        ).group("body")
         assert "proxy_pass http://api;" in socket_block
         assert 'proxy_set_header Connection "upgrade";' in socket_block
 
-        health_block = re.search(r"location /health\s*\{(?P<body>.*?)\n\s*\}", nginx, flags=re.S).group("body")
+        health_block = re.search(
+            r"location /health\s*\{(?P<body>.*?)\n\s*\}", nginx, flags=re.S
+        ).group("body")
         assert "proxy_pass http://api;" in health_block
 
 
@@ -182,12 +209,16 @@ class TestComposeWiring:
     def test_service_is_defined(self, service):
         compose = _read(COMPOSE_PROD)
 
-        assert re.search(rf"^  {service}:", compose, flags=re.M), f"'{service}' servisi compose'da yok."
+        assert re.search(
+            rf"^  {service}:", compose, flags=re.M
+        ), f"'{service}' servisi compose'da yok."
 
     def test_api_container_does_not_need_host_frontend_mount(self):
         """frontend imaja gömülüdür; api servisi host'a bağımlı olmamalı."""
         compose = _read(COMPOSE_PROD)
-        api_block = re.search(r"^  api:\n(?P<body>(?:.*\n)*?)(?=^  \w+:)", compose, flags=re.M).group("body")
+        api_block = re.search(
+            r"^  api:\n(?P<body>(?:.*\n)*?)(?=^  \w+:)", compose, flags=re.M
+        ).group("body")
 
         assert (
             "./frontend" not in api_block
@@ -219,7 +250,9 @@ class TestRateLimitConfig:
 
     def test_api_depends_on_redis(self):
         compose = _read(COMPOSE_PROD)
-        api_block = re.search(r"^  api:\n(?P<body>(?:.*\n)*?)(?=^  \w+:)", compose, flags=re.M).group("body")
+        api_block = re.search(
+            r"^  api:\n(?P<body>(?:.*\n)*?)(?=^  \w+:)", compose, flags=re.M
+        ).group("body")
 
         assert (
             "redis" in api_block

@@ -193,7 +193,9 @@ class TestCli:
         assert mcss.main() == 0
         assert "[OK]" in capsys.readouterr().out
 
-    def test_main_check_returns_one_when_stale(self, mcss, css_dir, monkeypatch, capsys):
+    def test_main_check_returns_one_when_stale(
+        self, mcss, css_dir, monkeypatch, capsys
+    ):
         _write_sample(css_dir)
         monkeypatch.setattr("sys.argv", ["minify_css.py", "--check"])
 
@@ -235,5 +237,7 @@ class TestCommittedAssets:
         for template in sorted(TEMPLATES_DIR.glob("*.html")):
             for href in pattern.findall(template.read_text(encoding="utf-8")):
                 referenced.add(href)
-                assert href == "style.min.css", f"{template.name} minify edilmemis CSS'e isaret ediyor: {href}"
+                assert (
+                    href == "style.min.css"
+                ), f"{template.name} minify edilmemis CSS'e isaret ediyor: {href}"
         assert referenced == {"style.min.css"}

@@ -72,7 +72,9 @@ class AuditLogger:
             if end_date:
                 query["timestamp"]["$lte"] = end_date
 
-        logs = list(db.audit_logs.find(query).sort("timestamp", -1).skip(offset).limit(limit))
+        logs = list(
+            db.audit_logs.find(query).sort("timestamp", -1).skip(offset).limit(limit)
+        )
 
         # ObjectId'leri string'e çevir
         for log in logs:
@@ -83,7 +85,9 @@ class AuditLogger:
         return logs
 
     @staticmethod
-    def get_resource_logs(resource_type: str, resource_id: str, limit: int = 50) -> list:
+    def get_resource_logs(
+        resource_type: str, resource_id: str, limit: int = 50
+    ) -> list:
         """Kaynak denetim kayıtlarını getir"""
         query = {"resource_type": resource_type, "resource_id": resource_id}
 
@@ -132,7 +136,9 @@ def audit_log(action: str, resource_type: str = None, resource_id: str = None):
                 user_id = str(g.current_user.get("_id"))
 
             # Kaynak ID'sini al
-            res_id = resource_id or kwargs.get("id") or kwargs.get(f"{resource_type}_id")
+            res_id = (
+                resource_id or kwargs.get("id") or kwargs.get(f"{resource_type}_id")
+            )
 
             # Kaydet
             AuditLogger.log(
@@ -153,7 +159,9 @@ def audit_log(action: str, resource_type: str = None, resource_id: str = None):
 # Otomatik audit log için helper fonksiyonlar
 def log_login(user_id: str):
     """Giriş kaydı"""
-    AuditLogger.log(action="user_login", user_id=user_id, details={"ip": request.remote_addr})
+    AuditLogger.log(
+        action="user_login", user_id=user_id, details={"ip": request.remote_addr}
+    )
 
 
 def log_logout(user_id: str):
@@ -161,7 +169,9 @@ def log_logout(user_id: str):
     AuditLogger.log(action="user_logout", user_id=user_id)
 
 
-def log_create(resource_type: str, resource_id: str, user_id: str = None, details: dict = None):
+def log_create(
+    resource_type: str, resource_id: str, user_id: str = None, details: dict = None
+):
     """Oluşturma kaydı"""
     AuditLogger.log(
         action=f"{resource_type}_created",
@@ -172,7 +182,9 @@ def log_create(resource_type: str, resource_id: str, user_id: str = None, detail
     )
 
 
-def log_update(resource_type: str, resource_id: str, user_id: str = None, details: dict = None):
+def log_update(
+    resource_type: str, resource_id: str, user_id: str = None, details: dict = None
+):
     """Güncelleme kaydı"""
     AuditLogger.log(
         action=f"{resource_type}_updated",

@@ -30,6 +30,9 @@ def test_debug(client):
     print("code2:", code2)
     print("direct verify:", pyotp.TOTP(u["twofa_secret"]).verify(code2, valid_window=1))
 
-    lr = client.post("/api/authentication/login", json={"email": email, "password": "12345678", "totp_code": code2})
+    lr = client.post(
+        "/api/authentication/login",
+        json={"email": email, "password": "12345678", "totp_code": code2},
+    )
     print("LOGIN:", lr.status_code, lr.get_json())
     assert lr.status_code == 200

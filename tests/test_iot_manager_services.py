@@ -12,7 +12,13 @@ from app.database import db
 from app.services.iot_manager import IoTDeviceManager
 
 
-def _insert_device(device_id, status="online", minutes_ago_heartbeat=None, device_type="esp32", farm_id="farm-1"):
+def _insert_device(
+    device_id,
+    status="online",
+    minutes_ago_heartbeat=None,
+    device_type="esp32",
+    farm_id="farm-1",
+):
     doc = {
         "device_id": device_id,
         "name": f"Cihaz {device_id}",
@@ -21,7 +27,9 @@ def _insert_device(device_id, status="online", minutes_ago_heartbeat=None, devic
         "status": status,
     }
     if minutes_ago_heartbeat is not None:
-        doc["last_heartbeat"] = (datetime.now(UTC) - timedelta(minutes=minutes_ago_heartbeat)).isoformat()
+        doc["last_heartbeat"] = (
+            datetime.now(UTC) - timedelta(minutes=minutes_ago_heartbeat)
+        ).isoformat()
     db.iot_devices.insert_one(doc)
     return doc
 
@@ -63,8 +71,12 @@ class TestRegisterDevice:
         assert device["metadata"] == {}
 
     def test_existing_device_is_updated_not_duplicated(self, app):
-        first = IoTDeviceManager.register_device({"device_id": "esp-3", "name": "Eski Ad"})
-        second = IoTDeviceManager.register_device({"device_id": "esp-3", "name": "Yeni Ad"})
+        first = IoTDeviceManager.register_device(
+            {"device_id": "esp-3", "name": "Eski Ad"}
+        )
+        second = IoTDeviceManager.register_device(
+            {"device_id": "esp-3", "name": "Yeni Ad"}
+        )
 
         assert first["_id"] == second["_id"]
         assert db.iot_devices.count_documents({"device_id": "esp-3"}) == 1
@@ -140,7 +152,9 @@ class TestGetDeviceStatus:
         device = IoTDeviceManager.get_device_status("esp-stale")
 
         assert device["status"] == "offline"
-        assert db.iot_devices.find_one({"device_id": "esp-stale"})["status"] == "offline"
+        assert (
+            db.iot_devices.find_one({"device_id": "esp-stale"})["status"] == "offline"
+        )
 
     def test_device_without_heartbeat_is_returned_unchanged(self, app):
         _insert_device("esp-nohb")
@@ -163,7 +177,10 @@ class TestListFarmDevices:
         _insert_device("esp-old", farm_id="farm-C", minutes_ago_heartbeat=60)
         _insert_device("esp-new", farm_id="farm-C", minutes_ago_heartbeat=1)
 
-        devices = {d["device_id"]: d["status"] for d in IoTDeviceManager.list_farm_devices("farm-C")}
+        devices = {
+            d["device_id"]: d["status"]
+            for d in IoTDeviceManager.list_farm_devices("farm-C")
+        }
 
         assert devices["esp-old"] == "offline"
         assert devices["esp-new"] == "online"
@@ -204,8 +221,15 @@ class TestGetPendingCommands:
         # Donen liste, guncellemeden onceki anlik goruntulerdir (status: pending);
         # kalici durum DB'de "fetched" olur.
         assert all(c["status"] == "pending" for c in commands)
-        assert db.device_commands.count_documents({"device_id": "esp-p", "status": "fetched"}) == 2
-        fetched = db.device_commands.find_one({"device_id": "esp-p", "status": "fetched"})
+        assert (
+            db.device_commands.count_documents(
+                {"device_id": "esp-p", "status": "fetched"}
+            )
+            == 2
+        )
+        fetched = db.device_commands.find_one(
+            {"device_id": "esp-p", "status": "fetched"}
+        )
         assert fetched["fetched_at"]
 
         # Ikinci cagri artik bos donmeli
@@ -292,12 +316,16 @@ class TestGetDeviceStats:
 # ---------------------------------------------------------------------------
 class TestOtaUpdate:
     def test_unknown_device_returns_error(self, app):
-        assert IoTDeviceManager.initiate_ota_update("yok", "http://fw/bin") == {"error": "Device not found"}
+        assert IoTDeviceManager.initiate_ota_update("yok", "http://fw/bin") == {
+            "error": "Device not found"
+        }
 
     def test_initiate_creates_ota_record_and_command(self, app):
         _insert_device("esp-ota")
 
-        result = IoTDeviceManager.initiate_ota_update("esp-ota", "https://fw.example/v3.bin")
+        result = IoTDeviceManager.initiate_ota_update(
+            "esp-ota", "https://fw.example/v3.bin"
+        )
 
         assert result["status"] == "initiated"
         assert result["ota_id"]
@@ -315,7 +343,9 @@ class TestOtaUpdate:
 
     def test_complete_marks_success(self, app):
         _insert_device("esp-ota2")
-        result = IoTDeviceManager.initiate_ota_update("esp-ota2", "https://fw.example/v3.bin")
+        result = IoTDeviceManager.initiate_ota_update(
+            "esp-ota2", "https://fw.example/v3.bin"
+        )
 
         IoTDeviceManager.complete_ota_update(result["ota_id"], success=True)
 
@@ -325,7 +355,9 @@ class TestOtaUpdate:
 
     def test_complete_marks_failure(self, app):
         _insert_device("esp-ota3")
-        result = IoTDeviceManager.initiate_ota_update("esp-ota3", "https://fw.example/v3.bin")
+        result = IoTDeviceManager.initiate_ota_update(
+            "esp-ota3", "https://fw.example/v3.bin"
+        )
 
         IoTDeviceManager.complete_ota_update(result["ota_id"], success=False)
 
@@ -340,7 +372,11 @@ class TestGetDeviceUptime:
     def test_no_heartbeats_returns_zero(self, app):
         result = IoTDeviceManager.get_device_uptime("esp-up-none")
 
-        assert result == {"device_id": "esp-up-none", "uptime_percent": 0, "period_hours": 24}
+        assert result == {
+            "device_id": "esp-up-none",
+            "uptime_percent": 0,
+            "period_hours": 24,
+        }
 
     def test_recent_heartbeat_returns_high_uptime(self, app):
         _insert_device("esp-up", minutes_ago_heartbeat=2)
