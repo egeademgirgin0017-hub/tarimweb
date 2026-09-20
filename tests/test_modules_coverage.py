@@ -202,7 +202,9 @@ def test_export_json_sensors(client):
             "timestamp": datetime.now(UTC).replace(tzinfo=None),
         }
     )
-    resp = client.get("/api/export/data?format=json&type=sensors", headers=auth_headers(token))
+    resp = client.get(
+        "/api/export/data?format=json&type=sensors", headers=auth_headers(token)
+    )
     assert resp.status_code == 200
     body = resp.get_json()
     # JSON export düz liste döndürür
@@ -214,7 +216,9 @@ def test_export_json_sensors(client):
 def test_export_csv_farms(client):
     token, _ = _make_user(client)
     _make_farm(client, token)
-    resp = client.get("/api/export/data?format=csv&type=farms", headers=auth_headers(token))
+    resp = client.get(
+        "/api/export/data?format=csv&type=farms", headers=auth_headers(token)
+    )
     assert resp.status_code == 200
     text = resp.data.decode("utf-8")
     assert len(text.splitlines()) >= 2  # başlık + en az bir satır
@@ -242,7 +246,9 @@ def test_push_subscribe_and_unsubscribe(client):
         "endpoint": "https://fcm.googleapis.com/abc",
         "keys": {"p256dh": "k", "auth": "a"},
     }
-    resp = client.post("/api/push/subscribe", json={"subscription": sub}, headers=auth_headers(token))
+    resp = client.post(
+        "/api/push/subscribe", json={"subscription": sub}, headers=auth_headers(token)
+    )
     assert resp.status_code == 201
 
     from app.database import db
@@ -462,7 +468,9 @@ def test_admin_delete_user_cascades(client):
     other_token, other = _make_user(client, email=f"d{uuid_suffix()}@ciftci.com")
     _make_farm(client, other_token)
 
-    resp = client.delete(f"/api/admin/users/{other['_id']}", headers=auth_headers(token))
+    resp = client.delete(
+        f"/api/admin/users/{other['_id']}", headers=auth_headers(token)
+    )
     assert resp.status_code == 200
 
     from app.database import db
@@ -473,7 +481,9 @@ def test_admin_delete_user_cascades(client):
 
 def test_admin_delete_self_forbidden(client):
     token, admin = _make_user(client, role="admin")
-    resp = client.delete(f"/api/admin/users/{admin['_id']}", headers=auth_headers(token))
+    resp = client.delete(
+        f"/api/admin/users/{admin['_id']}", headers=auth_headers(token)
+    )
     assert resp.status_code == 400
 
 

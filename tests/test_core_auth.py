@@ -142,7 +142,9 @@ class TestAdminRequired:
         assert resp.get_json()["error"] == "Geçersiz token tipi"
 
     def test_admin_endpoint_rejects_unknown_user(self, client, app):
-        resp = client.get(ADMIN_ENDPOINT, headers=auth_headers(_make_token(app, "1" * 24)))
+        resp = client.get(
+            ADMIN_ENDPOINT, headers=auth_headers(_make_token(app, "1" * 24))
+        )
         assert resp.status_code == 404
 
     def test_non_admin_user_is_forbidden(self, client):
@@ -214,7 +216,9 @@ class TestGetCurrentUser:
         _register_and_token(client, "current-user@ciftci.com")
         user = _user_doc("current-user@ciftci.com")
 
-        with app.test_request_context(headers=auth_headers(_make_token(app, user["_id"]))):
+        with app.test_request_context(
+            headers=auth_headers(_make_token(app, user["_id"]))
+        ):
             assert get_current_user()["_id"] == user["_id"]
 
     def test_cookie_token_returns_user_doc(self, app, client):
@@ -265,7 +269,9 @@ class TestGetTokenPayload:
         user_id = _user_doc("payload-refresh@ciftci.com")["_id"]
 
         with app.test_request_context():
-            payload = _get_token_payload(_make_token(app, user_id, expires_in=-10), verify_exp=False)
+            payload = _get_token_payload(
+                _make_token(app, user_id, expires_in=-10), verify_exp=False
+            )
 
         assert payload is not None
         assert payload["user_id"] == str(user_id)

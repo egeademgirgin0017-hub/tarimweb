@@ -131,7 +131,9 @@ class TestPaginatedResponse:
 
     def test_pagination_custom_message(self):
         """Custom message in paginated response."""
-        resp, status = paginated_response([], total=0, page=1, per_page=10, message="Veri yok")
+        resp, status = paginated_response(
+            [], total=0, page=1, per_page=10, message="Veri yok"
+        )
         assert resp.json["message"] == "Veri yok"
         assert resp.json["data"] == []
 
