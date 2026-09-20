@@ -2,11 +2,7 @@
 
 import pytest
 
-from app.schemas.response import (
-    error_response,
-    paginated_response,
-    success_response,
-)
+from app.schemas.response import error_response, paginated_response, success_response
 
 
 @pytest.fixture(autouse=True)
