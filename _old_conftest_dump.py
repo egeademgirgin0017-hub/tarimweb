@@ -35,13 +35,12 @@ os.environ["WEATHER_API_URL"] = "https://api.openweathermap.org/data/2.5"
 
 import pytest  # noqa: E402
 
-from app import create_app  # noqa: E402
-from app.database import db_instance  # noqa: E402
-
 # Testlerde gercek SMTP'ye baglanma (yavaslik ve ag hatasi onlemi).
 # .env degerleri load_dotenv ile module sabitlerine yazilmis olabilir;
 # import sonrasi dogrudan sifirlıyoruz.
 import app.email_templates as _email_templates  # noqa: E402
+from app import create_app  # noqa: E402
+from app.database import db_instance  # noqa: E402
 
 _email_templates.SMTP_USERNAME = ""
 _email_templates.SMTP_PASSWORD = ""

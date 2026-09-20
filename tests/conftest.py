@@ -1,14 +1,14 @@
 """Test fixtures and factories."""
 
-from datetime import datetime
 import json
 import os
+from datetime import datetime
 
+import pytest
+import redis
 from bson import ObjectId
 from faker import Faker
 from pymongo import MongoClient
-import pytest
-import redis
 
 fake = Faker()
 

@@ -12,9 +12,9 @@ import hashlib
 import secrets
 from typing import Optional
 
+import pyotp
 from bson import ObjectId
 from bson.errors import InvalidId
-import pyotp
 
 from app.database import db
 

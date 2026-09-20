@@ -2,8 +2,8 @@
 Energy Optimizer - Optimize energy consumption for IoT devices and irrigation.
 """
 
-from datetime import UTC, datetime, timedelta
 import logging
+from datetime import UTC, datetime, timedelta
 from typing import Optional
 
 from app.database import db

@@ -9,8 +9,8 @@ collection hatasi vermek yerine atlanir (dev/CI ortaminda kuruludur).
 """
 
 import gzip
-from pathlib import Path
 import re
+from pathlib import Path
 
 import pytest
 

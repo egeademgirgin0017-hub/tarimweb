@@ -4,10 +4,10 @@ Database optimization script.
 Creates indexes, analyzes queries, and provides optimization recommendations.
 """
 
-from datetime import datetime, timedelta
 import logging
 import os
 import sys
+from datetime import datetime, timedelta
 
 # Add project root to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

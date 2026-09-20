@@ -14,10 +14,10 @@ Kullanım:
         return requests.get(...).json()
 """
 
-from enum import Enum
 import functools
 import logging
 import time
+from enum import Enum
 from typing import Any, Callable, Optional
 
 logger = logging.getLogger(__name__)

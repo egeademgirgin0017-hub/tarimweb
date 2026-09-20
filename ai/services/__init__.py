@@ -5,9 +5,9 @@ Sensör verilerine göre sulama önerisi yapar.
 Basit regresyon modeli ile çalışır.
 """
 
-from datetime import UTC, datetime, timedelta
 import os
 import pickle
+from datetime import UTC, datetime, timedelta
 
 MODEL_PATH = os.path.join(os.path.dirname(__file__), "..", "models", "irrigation_model.pkl")
 

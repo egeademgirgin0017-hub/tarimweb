@@ -3,8 +3,8 @@
 Zamanlayici isleri dogrudan cagrilarak (saat beklemeden) test edilir.
 """
 
-from datetime import datetime, timezone
 import json
+from datetime import datetime, timezone
 
 from app.database import db, db_instance
 from app.services.scheduler import (

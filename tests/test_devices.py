@@ -4,7 +4,12 @@ import json
 
 from bson import ObjectId
 
-from tests.conftest import DeviceFactory, create_test_device, create_test_farm, create_test_user
+from tests.conftest import (
+    DeviceFactory,
+    create_test_device,
+    create_test_farm,
+    create_test_user,
+)
 
 
 class TestDeviceCRUD:

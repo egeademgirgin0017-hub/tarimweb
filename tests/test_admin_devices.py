@@ -2,8 +2,8 @@
 
 from datetime import UTC, datetime
 
-from bson import ObjectId
 import pytest
+from bson import ObjectId
 
 from app import create_app
 from app.database import db

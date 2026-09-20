@@ -1,7 +1,7 @@
 """Database query optimization utilities."""
 
-from functools import wraps
 import logging
+from functools import wraps
 from typing import Any, List, Optional
 
 from pymongo import UpdateOne

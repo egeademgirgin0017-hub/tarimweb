@@ -3,9 +3,9 @@ Veritabanı Seed Verileri
 ========================
 """
 
-from datetime import UTC, datetime, timedelta
 import logging
 import random
+from datetime import UTC, datetime, timedelta
 
 logger = logging.getLogger(__name__)
 

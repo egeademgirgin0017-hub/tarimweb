@@ -4,8 +4,8 @@ Veri Toplama Servisi
 Sensör verilerini MongoDB'den toplar ve eğitim verisi hazırlar.
 """
 
-from datetime import UTC, datetime, timedelta
 import os
+from datetime import UTC, datetime, timedelta
 
 try:
     from pymongo import MongoClient

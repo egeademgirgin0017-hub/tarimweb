@@ -9,9 +9,9 @@ Kullanim:
     from ai.services.model_registry import load_registry, save_model_registry
 """
 
-from datetime import UTC, datetime
 import json
 import os
+from datetime import UTC, datetime
 
 MODEL_DIR = os.path.join(os.path.dirname(__file__), "..", "models")
 REGISTRY_PATH = os.path.join(MODEL_DIR, "registry.json")

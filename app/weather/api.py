@@ -6,8 +6,8 @@ OpenWeatherMap entegrasyonu + Circuit Breaker koruması.
 
 from datetime import UTC, datetime, timedelta
 
-from flask import Blueprint, jsonify, request
 import requests
+from flask import Blueprint, jsonify, request
 
 from app.core.config import Config
 from app.core.security import user_auth_required

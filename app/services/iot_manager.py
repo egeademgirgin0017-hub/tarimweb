@@ -2,9 +2,9 @@
 IoT Device Manager - Device registration, heartbeat monitoring, OTA updates, and command dispatch.
 """
 
+import logging
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
-import logging
 
 from bson import ObjectId
 

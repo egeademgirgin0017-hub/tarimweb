@@ -1,7 +1,7 @@
 """Admin: OTA (Over-The-Air) firmware yonetimi."""
 
-from datetime import datetime
 import os
+from datetime import datetime
 
 from flask import jsonify, request
 from werkzeug.utils import secure_filename

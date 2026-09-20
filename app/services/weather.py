@@ -3,8 +3,8 @@
 from datetime import datetime
 from functools import lru_cache
 
-from flask import current_app
 import requests
+from flask import current_app
 
 # Weather API'ye giden çağrıları önbellekleyerek harici API limitlerini aşmayı
 # önler ve performansı artırır. TTL değeri CacheService.CACHE_TTL["weather_current"] ile

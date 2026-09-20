@@ -8,8 +8,8 @@ Kritik davranışlar:
 """
 
 import logging
-from logging.handlers import RotatingFileHandler, TimedRotatingFileHandler
 import re
+from logging.handlers import RotatingFileHandler, TimedRotatingFileHandler
 
 import pytest
 

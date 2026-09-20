@@ -1,7 +1,7 @@
 """Anomali -> Web Push zinciri testleri."""
 
-from flask import Flask
 import pytest
+from flask import Flask
 
 from app.iot import anomaly_detector as ad
 from app.push import utils as push_mod

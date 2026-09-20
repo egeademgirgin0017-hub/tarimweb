@@ -1,12 +1,12 @@
 """2FA + OTA + Audit endpoint testleri."""
 
-from datetime import datetime
 import os
 import tempfile
 import uuid
+from datetime import datetime
 
-from conftest import auth_headers, login_and_token, register_user
 import pyotp
+from conftest import auth_headers, login_and_token, register_user
 
 
 def test_2fa_full_flow(client):

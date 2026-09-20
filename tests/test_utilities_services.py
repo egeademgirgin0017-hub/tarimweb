@@ -2,9 +2,9 @@
 
 from datetime import datetime
 
-from bson import ObjectId
 import mongomock
 import pytest
+from bson import ObjectId
 
 from app.schemas import coerce_float, require_fields
 from app.services import notifications

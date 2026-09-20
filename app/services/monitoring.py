@@ -1,8 +1,8 @@
 """Prometheus metrics and health monitoring."""
 
-from functools import wraps
 import logging
 import time
+from functools import wraps
 
 logger = logging.getLogger(__name__)
 
@@ -238,8 +238,8 @@ class HealthChecker:
     def check_redis() -> dict:
         """Check Redis connectivity."""
         try:
-            from flask import current_app
             import redis
+            from flask import current_app
 
             r = redis.from_url(
                 current_app.config.get("REDIS_URL", "redis://localhost:6379/0"),

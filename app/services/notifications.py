@@ -5,12 +5,12 @@ karşılaştırılarak bildirim oluşturur. Aynı eşik olayının kısa sürede
 tekrarlanmasını önlemek için bir pencere (cooldown) uygulanır.
 """
 
-from datetime import UTC, datetime, timedelta
-from email.mime.multipart import MIMEMultipart
-from email.mime.text import MIMEText
 import logging
 import os
 import smtplib
+from datetime import UTC, datetime, timedelta
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
 
 from bson import ObjectId
 

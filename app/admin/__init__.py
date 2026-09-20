@@ -13,11 +13,23 @@ Blueprint burada tanimlanir; endpointler domain bazli alt modullerde tutulur:
 
 from flask import Blueprint
 
-from app.admin.helpers import _require_admin, _serialize_device, _serialize_user  # noqa: F401
+from app.admin.helpers import (  # noqa: F401
+    _require_admin,
+    _serialize_device,
+    _serialize_user,
+)
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
 
 # Alt moduller route'lari admin_bp'ye kaydeder (import edilme sart).
-from app.admin import audit, dashboard, devices, esp, farms, ota, users  # noqa: E402,F401
+from app.admin import (  # noqa: E402,F401
+    audit,
+    dashboard,
+    devices,
+    esp,
+    farms,
+    ota,
+    users,
+)
 
 __all__ = ["admin_bp", "_require_admin", "_serialize_device", "_serialize_user"]
