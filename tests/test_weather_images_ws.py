@@ -9,7 +9,12 @@ import io
 
 import pytest
 
-from tests.conftest import auth_headers, login_and_token, register_user
+from tests.conftest import (
+    auth_headers,
+    login_and_token,
+    register_device_and_token,
+    register_user,
+)
 
 
 class _FakeResponse:
@@ -254,12 +259,17 @@ def test_ws_connect_invalid_token_rejected(app, client):
 
 
 def test_ws_subscribe_device(app, client, user_token):
+    # Sahte bir device_id yerine gerçekten kayıtlı bir cihaz kullanılır:
+    # prod handler artık sahiplik kontrolü (_owns_device) yapıyor (güvenlik).
+    device = register_device_and_token(client, user_token)
+    device_id = device["device_id"]
+
     sio = _sio_client(app, user_token)
     sio.get_received()  # connected olayini bosalt
-    sio.emit("subscribe_device", {"device_id": "dev42"})
+    sio.emit("subscribe_device", {"device_id": device_id})
     received = sio.get_received()
-    assert any(e["name"] == "subscribed" and e["args"][0]["device_id"] == "dev42" for e in received)
-    sio.emit("unsubscribe_device", {"device_id": "dev42"})
+    assert any(e["name"] == "subscribed" and e["args"][0]["device_id"] == device_id for e in received)
+    sio.emit("unsubscribe_device", {"device_id": device_id})
     received = sio.get_received()
     assert any(e["name"] == "unsubscribed" for e in received)
     sio.disconnect()

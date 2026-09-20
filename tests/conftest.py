@@ -32,11 +32,10 @@ from bson import ObjectId  # noqa: E402
 from faker import Faker  # noqa: E402
 from pymongo import MongoClient  # noqa: E402
 
-from app.database import db_instance  # noqa: E402
-
 # Testlerde gerçek SMTP'ye bağlanma; .env değerleri load_dotenv ile modül
 # sabitlerine yazılmış olabilir, import sonrası doğrudan sıfırlıyoruz.
 import app.email_templates as _email_templates  # noqa: E402
+from app.database import db_instance  # noqa: E402
 
 _email_templates.SMTP_USERNAME = ""
 _email_templates.SMTP_PASSWORD = ""
