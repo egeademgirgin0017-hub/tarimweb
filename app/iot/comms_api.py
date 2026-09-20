@@ -1,0 +1,302 @@
+"""
+ESP32 Haberleşme API Endpoints.
+Normal ölçümler, kritik eventler ve senkronizasyonu yönetir.
+"""
+
+from datetime import datetime
+from typing import List
+from flask import Blueprint, request, jsonify
+from app.database import db
+from app.iot.models import (
+    NormalMeasurementPacket,
+    CriticalEvent,
+    SyncBatch,
+    SyncAcknowledgement,
+    DeviceHealthStatus,
+    CommunicationMethod,
+)
+from app.core.security import device_auth_required
+
+iot_bp = Blueprint("iot_comms", __name__, url_prefix="/api/iot")
+
+
+# ===== NORMAL ÖLÇÜM KAYITI =====
+
+
+@iot_bp.route("/measurements", methods=["POST"])
+@device_auth_required
+def record_measurement():
+    """
+    Saatlik normal ölçüm verisi kayıt et.
+    Tarihsel sensör verileri için kullanılır.
+    """
+    try:
+        data = request.get_json()
+        device_id = request.device_id
+        farm_id = request.farm_id
+
+        measurement = {
+            "device_id": device_id,
+            "farm_id": farm_id,
+            "packet_id": data.get("packet_id", str(datetime.utcnow().timestamp())),
+            "packet_type": "measurement",
+            "timestamp": datetime.fromisoformat(data["timestamp"]),
+            "readings": data["readings"],
+            "battery_level": data.get("battery_level"),
+            "signal_strength": data.get("signal_strength"),
+            "firmware_version": data.get("firmware_version"),
+            "synced": True,
+            "synced_at": datetime.utcnow(),
+            "created_at": datetime.utcnow(),
+        }
+
+        result = db.sensor_data.insert_one(measurement)
+        return jsonify({"status": "success", "id": str(result.inserted_id)}), 201
+
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 400
+
+
+# ===== KRİTİK EVENT KAYITI =====
+
+
+@iot_bp.route("/events/critical", methods=["POST"])
+@device_auth_required
+def record_critical_event():
+    """
+    Kritik olay kayıt et.
+    Acil durum (yüksek sıcaklık, sensör kopması, etc.) için hızlı iletişim.
+    WebSocket üzerinden web paneline gerçek zamanlı iletilir.
+    """
+    try:
+        data = request.get_json()
+        device_id = request.device_id
+        farm_id = request.farm_id
+
+        event = {
+            "device_id": device_id,
+            "farm_id": farm_id,
+            "event_id": data.get("event_id", str(datetime.utcnow().timestamp())),
+            "event_type": data["event_type"],
+            "severity": data.get("severity", "critical"),
+            "timestamp": datetime.fromisoformat(data["timestamp"]),
+            "sensor_type": data.get("sensor_type"),
+            "value": data.get("value"),
+            "threshold": data.get("threshold"),
+            "message": data["message"],
+            "location": data.get("location"),
+            "synced": True,
+            "synced_at": datetime.utcnow(),
+            "created_at": datetime.utcnow(),
+        }
+
+        result = db.critical_events.insert_one(event)
+
+        # WebSocket üzerinden panele gönder (real-time notification)
+        from app.services.websocket import socketio
+
+        socketio.emit(
+            "critical_event",
+            {
+                "device_id": device_id,
+                "event_type": data["event_type"],
+                "message": data["message"],
+                "severity": data.get("severity"),
+                "timestamp": datetime.utcnow().isoformat(),
+            },
+            room=f"farm_{farm_id}",
+        )
+
+        return jsonify({"status": "success", "id": str(result.inserted_id)}), 201
+
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 400
+
+
+# ===== CİHAZ DURUMU GÜNCELLE =====
+
+
+@iot_bp.route("/devices/<device_id>/status", methods=["PUT"])
+@device_auth_required
+def update_device_status(device_id):
+    """
+    Cihaz durumu güncelle: batarya, sinyal, bağlantı yöntemi, etc.
+    """
+    try:
+        data = request.get_json()
+
+        status_update = {
+            "status": data.get("status"),
+            "battery_level": data.get("battery_level"),
+            "signal_strength": data.get("signal_strength"),
+            "communication_method": data.get("communication_method"),
+            "pending_sync_count": data.get("pending_sync_count", 0),
+            "firmware_version": data.get("firmware_version"),
+            "uptime_seconds": data.get("uptime_seconds"),
+            "local_storage_usage": data.get("local_storage_usage"),
+            "last_communication": datetime.utcnow(),
+        }
+
+        db.devices.update_one(
+            {"device_id": device_id},
+            {"$set": status_update},
+            upsert=True,
+        )
+
+        return jsonify({"status": "success"}), 200
+
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 400
+
+
+# ===== TOPLU SENKRONIZASYON =====
+
+
+@iot_bp.route("/sync", methods=["POST"])
+@device_auth_required
+def sync_batch_data():
+    """
+    Toplu senkronizasyon: yerel tampondaki tüm bekleyen verileri gönder.
+    İnternet geri geldiğinde çalışır.
+    """
+    try:
+        data = request.get_json()
+        device_id = request.device_id
+        farm_id = request.farm_id
+        sync_id = str(datetime.utcnow().timestamp())
+
+        measurements = data.get("measurements", [])
+        events = data.get("events", [])
+
+        processed_measurements = 0
+        processed_events = 0
+        failed_ids = []
+
+        # Ölçümleri kaydet
+        for m in measurements:
+            try:
+                m["device_id"] = device_id
+                m["farm_id"] = farm_id
+                m["synced"] = True
+                m["synced_at"] = datetime.utcnow()
+                m["created_at"] = datetime.utcnow()
+                db.sensor_data.insert_one(m)
+                processed_measurements += 1
+            except Exception as e:
+                failed_ids.append(m.get("packet_id", "unknown"))
+
+        # Olayları kaydet
+        for e in events:
+            try:
+                e["device_id"] = device_id
+                e["farm_id"] = farm_id
+                e["synced"] = True
+                e["synced_at"] = datetime.utcnow()
+                e["created_at"] = datetime.utcnow()
+                db.critical_events.insert_one(e)
+                processed_events += 1
+            except Exception as e:
+                failed_ids.append(e.get("event_id", "unknown"))
+
+        # Senkronizasyon kaydı oluştur
+        sync_record = {
+            "sync_id": sync_id,
+            "device_id": device_id,
+            "farm_id": farm_id,
+            "measurements_count": processed_measurements,
+            "events_count": processed_events,
+            "status": "success" if not failed_ids else "partial",
+            "failed_ids": failed_ids,
+            "timestamp": datetime.utcnow(),
+        }
+        db.sync_history.insert_one(sync_record)
+
+        return (
+            jsonify(
+                {
+                    "status": "success",
+                    "sync_id": sync_id,
+                    "processed_measurements": processed_measurements,
+                    "processed_events": processed_events,
+                    "failed_ids": failed_ids,
+                }
+            ),
+            200,
+        )
+
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 400
+
+
+# ===== CİHAZ DURUMU SORGU =====
+
+
+@iot_bp.route("/devices/<device_id>/status", methods=["GET"])
+@device_auth_required
+def get_device_status(device_id):
+    """
+    Cihaz durumu ve iletişim bilgisi sorgula.
+    Web paneli son haberleşme zamanı, yöntemi, vs. görmek için kullanır.
+    """
+    try:
+        device = db.devices.find_one({"device_id": device_id})
+
+        if not device:
+            return jsonify({"status": "error", "message": "Device not found"}), 404
+
+        # Son kritik olay
+        last_event = (
+            db.critical_events.find_one(
+                {"device_id": device_id}, sort=[("timestamp", -1)]
+            )
+            or None
+        )
+
+        return (
+            jsonify(
+                {
+                    "device_id": device_id,
+                    "status": device.get("status"),
+                    "battery_level": device.get("battery_level"),
+                    "signal_strength": device.get("signal_strength"),
+                    "last_communication": device.get("last_communication"),
+                    "communication_method": device.get("communication_method"),
+                    "pending_sync_count": device.get("pending_sync_count", 0),
+                    "last_critical_event": last_event,
+                    "firmware_version": device.get("firmware_version"),
+                    "uptime_seconds": device.get("uptime_seconds"),
+                    "local_storage_usage": device.get("local_storage_usage"),
+                }
+            ),
+            200,
+        )
+
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 400
+
+
+# ===== SENKRONIZASYON TARİHÇESİ =====
+
+
+@iot_bp.route("/devices/<device_id>/sync-history", methods=["GET"])
+@device_auth_required
+def get_sync_history(device_id):
+    """
+    Cihazın senkronizasyon geçmişini sorgu.
+    Web paneli başarılı/başarısız senkronizasyonları görmek için kullanır.
+    """
+    try:
+        limit = request.args.get("limit", 50, type=int)
+        syncs = list(
+            db.sync_history.find({"device_id": device_id})
+            .sort("timestamp", -1)
+            .limit(limit)
+        )
+
+        for sync in syncs:
+            sync["_id"] = str(sync["_id"])
+
+        return jsonify({"syncs": syncs}), 200
+
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 400
