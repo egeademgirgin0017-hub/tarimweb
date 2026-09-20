@@ -1,8 +1,10 @@
 """Irrigation scheduling tests."""
 
 import json
+
 from bson import ObjectId
-from tests.conftest import create_test_user, create_test_farm, create_test_device
+
+from tests.conftest import create_test_device, create_test_farm, create_test_user
 
 
 class TestIrrigationSchedule:

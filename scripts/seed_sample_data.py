@@ -4,9 +4,10 @@ Tarım platformu için örnek veri (seed data) oluşturur.
 Kullanım: docker-compose exec api python scripts/seed_sample_data.py
 """
 
+from datetime import datetime, timedelta
 import os
 import sys
-from datetime import datetime, timedelta
+
 from pymongo import MongoClient
 
 # MongoDB bağlantı

@@ -1,6 +1,6 @@
 """Utility functions and edge case tests."""
 
-from tests.conftest import create_test_user, create_test_farm
+from tests.conftest import create_test_farm, create_test_user
 
 
 class TestDataValidators:

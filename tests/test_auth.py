@@ -1,6 +1,7 @@
 """Authentication and JWT token tests."""
 
 import json
+
 from tests.conftest import UserFactory, create_test_user
 
 

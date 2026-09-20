@@ -5,9 +5,10 @@ Flask uygulamasından startup'da çağrılır: app/core/scheduler.py
 """
 
 import logging
-from apscheduler.triggers.cron import CronTrigger
+
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
+
 from scripts.backup_manager import BackupManager
 
 logger = logging.getLogger(__name__)
