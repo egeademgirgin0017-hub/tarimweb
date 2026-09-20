@@ -164,7 +164,7 @@ def handle_subscribe_farm(data):
         emit("error", {"message": "Unauthorized"})
         return
 
-    farm_id = (data.get("farm_id") if isinstance(data, dict) else None)
+    farm_id = data.get("farm_id") if isinstance(data, dict) else None
     if not farm_id:
         emit("error", {"message": "farm_id required"})
         return
