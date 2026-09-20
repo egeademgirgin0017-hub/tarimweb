@@ -32,7 +32,6 @@ from bson import ObjectId  # noqa: E402
 from faker import Faker  # noqa: E402
 from pymongo import MongoClient  # noqa: E402
 
-from app import create_app  # noqa: E402
 from app.database import db_instance  # noqa: E402
 
 # Testlerde gerçek SMTP'ye bağlanma; .env değerleri load_dotenv ile modül
