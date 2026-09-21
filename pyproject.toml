@@ -1,8 +1,18 @@
 [tool.black]
 line-length = 88
-target-version = ['py311']
+target-version = ['py312']
 
 [tool.isort]
 profile = "black"
 line_length = 88
 force_single_line = true
+
+[tool.mypy]
+ignore_missing_imports = true
+exclude = ["tests", "migrations"]
+warn_return_any = true
+warn_unused_configs = true
+
+[tool.bandit]
+skips = ["B101"]
+exclude_dirs = ["tests", "frontend"]
