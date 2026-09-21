@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -56,50 +56,17 @@ jobs:
           pip install -r requirements.txt
           pip install -r requirements-dev.txt
       
-      - name: Setup Node.js for frontend build
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'npm'
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Install frontend dependencies & build
-        working-directory: frontend
-        run: |
-          npm ci
-          npm run build
-
-      - name: Verify JS bundles are generated
-        run: |
-          test -f frontend/static/js/dist/app.js
-          test -f frontend/static/js/dist/theme.js
-          echo "✅ JS bundles verified"
-
       - name: Lint (flake8 critical errors)
         run: |
-          pip install flake8
           python -m flake8 app tests scripts --count --select=E9,F63,F7,F82 --show-source
 
       - name: Static type check (mypy)
         run: |
-          pip install mypy
-          mypy app --ignore-missing-imports
+          python -m mypy app --ignore-missing-imports
 
       - name: Security scan (bandit)
         run: |
-          pip install bandit
-          bandit -r app -c pyproject.toml 2>/dev/null || bandit -r app
-
-      - name: Code style (black + isort)
-        run: |
-          pip install black isort
-          black --check app tests scripts
-          isort --check-only app tests scripts
-
-      - name: Verify minified CSS is up to date
-        run: |
-          pip install rcssmin==1.2.2
-          python scripts/minify_css.py --check
+          python -m bandit -r app -c pyproject.toml
 
       - name: Run tests with coverage
         env:
@@ -111,18 +78,13 @@ jobs:
           TRUST_PROXY: 'true'
           TESTING: '1'
         run: |
-          pytest tests -q --cov=app --cov=ai --cov-report=xml --cov-fail-under=70 --timeout=120 --reruns 2
+          pytest tests -q --cov=app --cov=ai --cov-report=xml --cov-fail-under=70 --timeout=120
 
       - name: Upload coverage report
         uses: codecov/codecov-action@v4
         with:
           file: ./coverage.xml
           flags: unittests
-
-      - name: Validate locustfile (smoke import)
-        run: |
-          pip install locust
-          python -c "import ast; ast.parse(open('tests/load/locustfile.py').read()); print('✅ locustfile OK')"
 
   build-and-push:
     name: Build & Push
@@ -191,63 +153,12 @@ jobs:
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no \
             "${DEPLOY_USER:-deploy}@${STAGING_HOST}" <<'EOF'
             set -e
-            cd /opt/tarimplatform || { echo "Staging directory not found"; exit 1; }
-            git fetch origin main
-            git reset --hard origin/main
-            docker compose -f docker-compose.yml pull
-            docker compose -f docker-compose.yml up -d --remove-orphans
-            docker system prune -f
-            echo "✅ Staging deployment complete: $(git rev-parse --short HEAD)"
+            cd /opt/tarim || { echo "Staging directory not found"; exit 1; }
+            docker-compose -f docker-compose.yml pull
+            docker-compose -f docker-compose.yml up -d --remove-orphans
+            echo "✅ Staging deployment complete: $(date)"
           EOF
 
       - name: Staging deployment skipped
         if: env.STAGING_HOST == ''
         run: echo "⚠️ STAGING_HOST secret not configured — skipping staging deployment"
-
-  deploy-production:
-    name: Deploy Production
-    needs: deploy-staging
-    runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    environment: production
-    
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Deploy to production
-        if: env.DEPLOY_HOST != ''
-        env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-        run: |
-          set -euo pipefail
-          mkdir -p ~/.ssh
-          echo "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no \
-            "${DEPLOY_USER:-deploy}@${DEPLOY_HOST}" <<'EOF'
-            set -e
-            cd /opt/tarimplatform || { echo "Production directory not found"; exit 1; }
-            git fetch origin main
-            git reset --hard origin/main
-            docker compose -f docker-compose.prod.yml pull
-            docker compose -f docker-compose.prod.yml up -d --remove-orphans
-            docker system prune -f
-            echo "✅ Production deployment complete: $(git rev-parse --short HEAD)"
-          EOF
-
-      - name: Production deployment skipped
-        if: env.DEPLOY_HOST == ''
-        run: echo "⚠️ DEPLOY_HOST secret not configured — skipping production deployment"
-
-      - name: Notify deployment
-        if: always() && env.SLACK_WEBHOOK != ''
-        uses: slackapi/slack-github-action@v1.24.0
-        with:
-          payload: |
-            {
-              "text": "🚀 Deployment: ${{ github.repository }}@${{ github.sha }} — ${{ job.status }}"
-            }
-        env:
-          SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}

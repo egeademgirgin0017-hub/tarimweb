@@ -12,6 +12,7 @@ coverage==7.6.10
 factory-boy==3.3.1
 faker==33.1.0
 mongomock==4.3.0
+responses==0.23.3  # HTTP mock (weather/ML)
 
 # Code Quality
 flake8==7.1.1

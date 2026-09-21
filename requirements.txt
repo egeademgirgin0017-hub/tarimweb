@@ -1,5 +1,6 @@
 # TOPRAK Platform - Production Dependencies
 # ==========================================
+# Requires: Python >=3.11
 
 # Flask & Extensions
 Flask==3.1.3
