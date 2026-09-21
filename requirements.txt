@@ -52,7 +52,7 @@ numpy==1.26.3
 
 # Push Notifications
 pywebpush==1.14.0
-http-ece==1.2.0
+http-ece==1.2.1
 
 # Email
 Flask-Mail==0.9.1
