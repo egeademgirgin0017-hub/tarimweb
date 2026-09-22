@@ -818,14 +818,15 @@ class TestRateLimiter:
 
             result = handler()
 
+            # Dekorasyon anında limiter.limit bir KEZ çağrılmalı ve callable geçilmeli
+            fake_limiter.limit.assert_called_once()
+            limit_fn = fake_limiter.limit.call_args[0][0]
+            assert callable(limit_fn)
+            # Request-time değerlendirme (patch'ler aktifken): pro tier login
+            assert limit_fn() == "10 per minute"
+            assert mock_tier.called
+
         assert result == "ok"
-        # Dekorasyon anında limiter.limit bir KEZ çağrılmalı ve callable geçilmeli
-        fake_limiter.limit.assert_called_once()
-        limit_fn = fake_limiter.limit.call_args[0][0]
-        assert callable(limit_fn)
-        # Request-time değerlendirme: pro tier login -> "10 per minute"
-        assert limit_fn() == "10 per minute"
-        assert mock_tier.called
 
     def test_tier_limit_default_for_unknown_type(self):
         """Bilinmeyen endpoint tipi icin default limit kullanilmali."""
@@ -845,10 +846,10 @@ class TestRateLimiter:
 
             handler()
 
-        fake_limiter.limit.assert_called_once()
-        limit_fn = fake_limiter.limit.call_args[0][0]
-        # default listesinin en sikiskin (dakikalik) limiti kullanilir
-        assert limit_fn() == "10000 per hour"
+            fake_limiter.limit.assert_called_once()
+            limit_fn = fake_limiter.limit.call_args[0][0]
+            # default listesinin en sikiskin (dakikalik) limiti kullanilir
+            assert limit_fn() == "10000 per hour"
 
 
 # ---------------------------------------------------------------------------
@@ -1069,7 +1070,13 @@ class TestQueryOptimizer:
         from app.database import db
         from app.services.optimization import QueryOptimizer
 
-        db.farms.create_index([("name", "text"), ("description", "text")])
+        # Koleksiyonda text index zaten varsa (app index yonetimi tarafindan
+        # olusturulan gibi) yeniden olusturma — MongoDB koleksiyon basina tek
+        # text index'e izin verir, aksi halde IndexOptionsConflict (kod 85).
+        if not any(
+            idx.get("textIndexVersion") for idx in db.farms.list_indexes()
+        ):
+            db.farms.create_index([("name", "text"), ("description", "text")])
         db.farms.insert_one(
             {"name": "Domates Tarlası", "description": "Sera", "user_id": "u1"}
         )

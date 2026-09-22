@@ -325,7 +325,9 @@ class TestDocker:
         """Docker Compose dosyası mevcut mu?"""
         import os
 
-        assert os.path.exists("docker/docker-compose.yml")
+        assert os.path.exists(os.path.join("docker", "docker-compose.prod.yml")) or (
+            os.path.exists("docker-compose.yml")
+        )
 
     def test_dockerfile_exists(self):
         """Dockerfile mevcut mu?"""

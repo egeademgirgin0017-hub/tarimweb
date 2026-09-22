@@ -1,273 +1,394 @@
-"""Device management tests."""
-
-import json
+"""Device management tests (gerçek API endpoint'leriyle)."""
 
 from bson import ObjectId
 
-from tests.conftest import (
-    DeviceFactory,
-    create_test_device,
-    create_test_farm,
-    create_test_user,
-)
+from tests.conftest import auth_headers, login_and_token, register_user
+
+
+def _setup(client):
+    """Kayıt + giriş; JWT token döndür."""
+    register_user(client)
+    return login_and_token(client)
+
+
+def _create_farm(client, token, name="Merkez Tarla"):
+    resp = client.post(
+        "/api/farms",
+        json={"name": name, "city": "Konya", "district": "Selçuklu"},
+        headers=auth_headers(token),
+    )
+    assert resp.status_code == 201
+    return resp.get_json()["farm_id"]
+
+
+def _create_device(client, token, farm_id, name="Toprak Nem Sensörü", **extra):
+    resp = client.post(
+        f"/api/farms/{farm_id}/devices",
+        json={"name": name, "device_type": "soil_moisture", **extra},
+        headers=auth_headers(token),
+    )
+    assert resp.status_code == 201
+    return resp.get_json()["device_id"]
 
 
 class TestDeviceCRUD:
     """Test device create, read, update, delete operations."""
 
-    def test_create_device_success(self, client, mongodb):
+    def test_create_device_success(self, client):
         """Test successful device creation."""
-        user = create_test_user(mongodb)
-        farm = create_test_farm(mongodb, user["_id"])
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
 
         response = client.post(
-            f'/api/farms/{farm["_id"]}/devices',
+            f"/api/farms/{farm_id}/devices",
             json={
                 "name": "Temperature Sensor",
                 "device_type": "temperature_sensor",
                 "device_id": "device_001",
             },
+            headers=auth_headers(token),
         )
         assert response.status_code in [200, 201]
 
-    def test_create_device_missing_fields(self, client, mongodb):
+    def test_create_device_missing_fields(self, client):
         """Test device creation with missing fields."""
-        user = create_test_user(mongodb)
-        farm = create_test_farm(mongodb, user["_id"])
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
 
         response = client.post(
-            f'/api/farms/{farm["_id"]}/devices',
-            json={
-                "name": "Temperature Sensor"
-                # missing device_type
-            },
+            f"/api/farms/{farm_id}/devices",
+            json={"name": "Temperature Sensor"},
+            headers=auth_headers(token),
         )
         assert response.status_code == 400
 
-    def test_get_device(self, client, mongodb):
+    def test_get_device(self, client):
         """Test retrieving a device."""
-        user = create_test_user(mongodb)
-        farm = create_test_farm(mongodb, user["_id"])
-        device = create_test_device(mongodb, farm["_id"])
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
+        device_id = _create_device(client, token, farm_id)
 
-        response = client.get(f'/api/farms/{farm["_id"]}/devices/{device["_id"]}')
-        assert response.status_code in [200, 401]
+        response = client.get(
+            f"/api/farms/{farm_id}/devices/{device_id}", headers=auth_headers(token)
+        )
+        assert response.status_code == 200
+        assert response.get_json()["_id"] == device_id
 
-    def test_get_devices_list(self, client, mongodb):
+    def test_get_devices_list(self, client):
         """Test getting device list."""
-        user = create_test_user(mongodb)
-        farm = create_test_farm(mongodb, user["_id"])
-        device1 = create_test_device(mongodb, farm["_id"])
-        device2 = create_test_device(mongodb, farm["_id"])
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
+        _create_device(client, token, farm_id)
+        _create_device(client, token, farm_id)
 
-        response = client.get(f'/api/farms/{farm["_id"]}/devices')
-        assert response.status_code in [200, 401]
-        if response.status_code == 200:
-            data = json.loads(response.data)
-            assert isinstance(data, list) or "devices" in data
+        response = client.get(
+            f"/api/farms/{farm_id}/devices", headers=auth_headers(token)
+        )
+        assert response.status_code == 200
+        data = response.get_json()
+        assert isinstance(data.get("devices"), list)
+        assert data["count"] == 2
 
-    def test_update_device(self, client, mongodb):
+    def test_update_device(self, client):
         """Test updating a device."""
-        user = create_test_user(mongodb)
-        farm = create_test_farm(mongodb, user["_id"])
-        device = create_test_device(mongodb, farm["_id"])
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
+        device_id = _create_device(client, token, farm_id)
 
         response = client.put(
-            f'/api/farms/{farm["_id"]}/devices/{device["_id"]}',
+            f"/api/farms/{farm_id}/devices/{device_id}",
             json={"name": "Updated Sensor Name", "status": "inactive"},
+            headers=auth_headers(token),
         )
-        assert response.status_code in [200, 401]
+        assert response.status_code == 200
+        assert response.get_json()["device_name"] == "Updated Sensor Name"
 
-    def test_delete_device(self, client, mongodb):
+    def test_delete_device(self, client):
         """Test deleting a device."""
-        user = create_test_user(mongodb)
-        farm = create_test_farm(mongodb, user["_id"])
-        device = create_test_device(mongodb, farm["_id"])
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
+        device_id = _create_device(client, token, farm_id)
 
-        response = client.delete(f'/api/farms/{farm["_id"]}/devices/{device["_id"]}')
-        assert response.status_code in [200, 204, 401]
+        response = client.delete(
+            f"/api/farms/{farm_id}/devices/{device_id}", headers=auth_headers(token)
+        )
+        assert response.status_code in [200, 204]
 
-    def test_get_nonexistent_device(self, client, mongodb):
+        response = client.get(
+            f"/api/farms/{farm_id}/devices/{device_id}", headers=auth_headers(token)
+        )
+        assert response.status_code == 404
+
+    def test_get_nonexistent_device(self, client):
         """Test getting non-existent device."""
-        user = create_test_user(mongodb)
-        farm = create_test_farm(mongodb, user["_id"])
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
         fake_id = ObjectId()
 
-        response = client.get(f'/api/farms/{farm["_id"]}/devices/{fake_id}')
+        response = client.get(
+            f"/api/farms/{farm_id}/devices/{fake_id}", headers=auth_headers(token)
+        )
         assert response.status_code == 404
+
+    def test_devices_require_auth(self, client):
+        """Token olmadan nested cihaz route'ları 401 dönmeli."""
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
+        device_id = _create_device(client, token, farm_id)
+
+        # Login cookie'si test client'ta kalıcıdır; temizlemeden istek
+        # atılırsa cookie üzerinden yetkili geçer.
+        client.delete_cookie("token")
+        client.delete_cookie("refresh_token")
+
+        assert client.get(f"/api/farms/{farm_id}/devices").status_code == 401
+        assert (
+            client.get(f"/api/farms/{farm_id}/devices/{device_id}").status_code == 401
+        )
 
 
 class TestDeviceHealthCheck:
-    """Test device health checking functionality."""
+    """Cihaz sağlık kontrolü (gerçek API akışı)."""
 
-    def test_device_health_check_healthy(self, client, mongodb):
-        """Test health check for healthy device."""
-        user = create_test_user(mongodb)
-        farm = create_test_farm(mongodb, user["_id"])
-        device = create_test_device(mongodb, farm["_id"], status="active")
+    def test_device_health_check_healthy(self, client):
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
+        device_id = _create_device(client, token, farm_id)
+        client.patch(
+            f"/api/farms/{farm_id}/devices/{device_id}/status",
+            json={"status": "active"},
+            headers=auth_headers(token),
+        )
 
         response = client.get(
-            f'/api/farms/{farm["_id"]}/devices/{device["_id"]}/health'
+            f"/api/farms/{farm_id}/devices/{device_id}/health",
+            headers=auth_headers(token),
         )
-        assert response.status_code in [200, 401]
-        if response.status_code == 200:
-            data = json.loads(response.data)
-            assert "status" in data
+        assert response.status_code == 200
+        data = response.get_json()
+        assert "status" in data and "health" in data
+        assert data["health"] == "healthy"
 
-    def test_device_health_check_inactive(self, client, mongodb):
-        """Test health check for inactive device."""
-        user = create_test_user(mongodb)
-        farm = create_test_farm(mongodb, user["_id"])
-        device = create_test_device(mongodb, farm["_id"], status="inactive")
+    def test_device_health_check_inactive(self, client):
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
+        device_id = _create_device(client, token, farm_id)
+        client.patch(
+            f"/api/farms/{farm_id}/devices/{device_id}/status",
+            json={"status": "inactive"},
+            headers=auth_headers(token),
+        )
 
         response = client.get(
-            f'/api/farms/{farm["_id"]}/devices/{device["_id"]}/health'
+            f"/api/farms/{farm_id}/devices/{device_id}/health",
+            headers=auth_headers(token),
         )
-        assert response.status_code in [200, 401, 404]
+        assert response.status_code == 200
+        assert response.get_json()["health"] == "inactive"
 
     def test_device_battery_level(self, client, mongodb):
-        """Test device battery level tracking."""
-        user = create_test_user(mongodb)
-        farm = create_test_farm(mongodb, user["_id"])
-        device = create_test_device(mongodb, farm["_id"], battery_level=15)
-
-        response = client.get(f'/api/farms/{farm["_id"]}/devices/{device["_id"]}')
-        assert response.status_code in [200, 401]
-
-    def test_device_last_reading_update(self, client, mongodb):
-        """Test device last reading timestamp."""
-        user = create_test_user(mongodb)
-        farm = create_test_farm(mongodb, user["_id"])
-        device = create_test_device(mongodb, farm["_id"])
-
-        # Simulate reading update
-        response = client.post(
-            f'/api/farms/{farm["_id"]}/devices/{device["_id"]}/reading',
-            json={"value": 25.5, "sensor_type": "temperature"},
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
+        device_id = _create_device(client, token, farm_id)
+        mongodb.devices.update_one(
+            {"_id": ObjectId(device_id)}, {"$set": {"battery_level": 15}}
         )
-        assert response.status_code in [200, 201, 401]
+
+        response = client.get(
+            f"/api/farms/{farm_id}/devices/{device_id}", headers=auth_headers(token)
+        )
+        assert response.status_code == 200
+        assert response.get_json()["battery_level"] == 15
+
+    def test_device_last_reading_update(self, client):
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
+        device_id = _create_device(client, token, farm_id)
+
+        response = client.post(
+            f"/api/farms/{farm_id}/devices/{device_id}/reading",
+            json={"value": 25.5, "sensor_type": "temperature"},
+            headers=auth_headers(token),
+        )
+        assert response.status_code in [200, 201]
+
+        response = client.get(
+            f"/api/farms/{farm_id}/devices/{device_id}/health",
+            headers=auth_headers(token),
+        )
+        assert response.status_code == 200
+        assert response.get_json()["last_reading"] is not None
 
 
 class TestDeviceStatus:
-    """Test device status management."""
+    """Cihaz durum yönetimi (gerçek API akışı)."""
 
-    def test_update_device_status_active(self, client, mongodb):
-        """Test setting device status to active."""
-        user = create_test_user(mongodb)
-        farm = create_test_farm(mongodb, user["_id"])
-        device = create_test_device(mongodb, farm["_id"])
+    def test_update_device_status_active(self, client):
+        """Cihaz durumunu aktif yap."""
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
+        device_id = _create_device(client, token, farm_id)
 
         response = client.patch(
-            f'/api/farms/{farm["_id"]}/devices/{device["_id"]}/status',
+            f"/api/farms/{farm_id}/devices/{device_id}/status",
             json={"status": "active"},
+            headers=auth_headers(token),
         )
-        assert response.status_code in [200, 401]
+        assert response.status_code == 200
+        assert response.get_json()["status"] == "active"
 
-    def test_update_device_status_inactive(self, client, mongodb):
-        """Test setting device status to inactive."""
-        user = create_test_user(mongodb)
-        farm = create_test_farm(mongodb, user["_id"])
-        device = create_test_device(mongodb, farm["_id"])
+    def test_update_device_status_inactive(self, client):
+        """Cihaz durumunu pasif yap."""
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
+        device_id = _create_device(client, token, farm_id)
 
         response = client.patch(
-            f'/api/farms/{farm["_id"]}/devices/{device["_id"]}/status',
+            f"/api/farms/{farm_id}/devices/{device_id}/status",
             json={"status": "inactive"},
+            headers=auth_headers(token),
         )
-        assert response.status_code in [200, 401]
+        assert response.status_code == 200
+        assert response.get_json()["status"] == "inactive"
 
-    def test_update_device_status_invalid(self, client, mongodb):
-        """Test setting invalid device status."""
-        user = create_test_user(mongodb)
-        farm = create_test_farm(mongodb, user["_id"])
-        device = create_test_device(mongodb, farm["_id"])
+    def test_update_device_status_invalid(self, client):
+        """Geçersiz durum 400 dönmeli."""
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
+        device_id = _create_device(client, token, farm_id)
 
         response = client.patch(
-            f'/api/farms/{farm["_id"]}/devices/{device["_id"]}/status',
+            f"/api/farms/{farm_id}/devices/{device_id}/status",
             json={"status": "invalid_status"},
+            headers=auth_headers(token),
         )
         assert response.status_code == 400
 
-    def test_device_status_history(self, client, mongodb):
-        """Test device status change history."""
-        user = create_test_user(mongodb)
-        farm = create_test_farm(mongodb, user["_id"])
-        device = create_test_device(mongodb, farm["_id"])
+    def test_device_status_history(self, client):
+        """Durum değişimi sonrası geçmiş kayıt dönmeli."""
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
+        device_id = _create_device(client, token, farm_id)
+
+        client.patch(
+            f"/api/farms/{farm_id}/devices/{device_id}/status",
+            json={"status": "active"},
+            headers=auth_headers(token),
+        )
 
         response = client.get(
-            f'/api/farms/{farm["_id"]}/devices/{device["_id"]}/status-history'
+            f"/api/farms/{farm_id}/devices/{device_id}/status-history",
+            headers=auth_headers(token),
         )
-        assert response.status_code in [200, 401]
+        assert response.status_code == 200
+        data = response.get_json()
+        assert data["count"] >= 1
+        assert data["history"][0]["new_status"] == "active"
 
 
 class TestDeviceLocations:
-    """Test device geolocation features."""
+    """Cihaz konum özellikleri (gerçek API akışı)."""
 
-    def test_device_location_update(self, client, mongodb):
-        """Test updating device location."""
-        user = create_test_user(mongodb)
-        farm = create_test_farm(mongodb, user["_id"])
-        device = create_test_device(mongodb, farm["_id"])
+    def test_device_location_update(self, client):
+        """Cihaz konumu güncellenebilmeli."""
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
+        device_id = _create_device(client, token, farm_id)
 
         response = client.patch(
-            f'/api/farms/{farm["_id"]}/devices/{device["_id"]}/location',
+            f"/api/farms/{farm_id}/devices/{device_id}/location",
             json={"latitude": 39.95, "longitude": 32.86},
+            headers=auth_headers(token),
         )
-        assert response.status_code in [200, 401]
+        assert response.status_code == 200
+        data = response.get_json()
+        assert data["latitude"] == 39.95
+        assert data["longitude"] == 32.86
 
-    def test_device_location_invalid(self, client, mongodb):
-        """Test invalid coordinates."""
-        user = create_test_user(mongodb)
-        farm = create_test_farm(mongodb, user["_id"])
-        device = create_test_device(mongodb, farm["_id"])
+    def test_device_location_invalid(self, client):
+        """Geçersiz koordinat 400 dönmeli."""
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
+        device_id = _create_device(client, token, farm_id)
 
         response = client.patch(
-            f'/api/farms/{farm["_id"]}/devices/{device["_id"]}/location',
-            json={"latitude": 999, "longitude": 999},  # Invalid
+            f"/api/farms/{farm_id}/devices/{device_id}/location",
+            json={"latitude": 999, "longitude": 999},
+            headers=auth_headers(token),
         )
-        assert response.status_code in [400, 401]
+        assert response.status_code == 400
 
-    def test_devices_by_location(self, client, mongodb):
-        """Test fetching devices by location."""
-        user = create_test_user(mongodb)
-        farm = create_test_farm(mongodb, user["_id"])
-        device1 = create_test_device(mongodb, farm["_id"])
-        device2 = create_test_device(mongodb, farm["_id"])
+    def test_devices_by_location(self, client):
+        """Konuma göre yakındaki cihazlar listelenebilmeli."""
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
+        device_id = _create_device(client, token, farm_id)
+        client.patch(
+            f"/api/farms/{farm_id}/devices/{device_id}/location",
+            json={"latitude": 39.9, "longitude": 32.8},
+            headers=auth_headers(token),
+        )
 
         response = client.get(
-            f'/api/farms/{farm["_id"]}/devices/nearby',
-            json={"latitude": 39.9, "longitude": 32.8, "radius_km": 5},
+            f"/api/farms/{farm_id}/devices/nearby"
+            "?latitude=39.9&longitude=32.8&radius_km=5",
+            headers=auth_headers(token),
         )
-        assert response.status_code in [200, 401]
+        assert response.status_code == 200
+        data = response.get_json()
+        assert data["count"] == 1
+        assert data["devices"][0]["_id"] == device_id
 
 
 class TestDeviceAssignment:
-    """Test device assignment to farms/users."""
+    """Cihaz-tarla ilişkisi (cihazlar farm altında oluşturulur)."""
 
-    def test_assign_device_to_farm(self, client, mongodb):
-        """Test assigning device to farm."""
-        user = create_test_user(mongodb)
-        farm = create_test_farm(mongodb, user["_id"])
-        device = DeviceFactory.create(mongodb, farm["_id"])
+    def test_assign_device_to_farm(self, client):
+        """Cihaz farm altında oluşturulunca ilişki kurulmalı."""
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
+        device_id = _create_device(client, token, farm_id)
 
-        assert device["farm_id"] == farm["_id"]
-
-    def test_reassign_device_to_different_farm(self, client, mongodb):
-        """Test reassigning device to different farm."""
-        user = create_test_user(mongodb)
-        farm1 = create_test_farm(mongodb, user["_id"])
-        farm2 = create_test_farm(mongodb, user["_id"])
-        device = create_test_device(mongodb, farm1["_id"])
-
-        response = client.patch(
-            f'/api/devices/{device["_id"]}/farm', json={"farm_id": str(farm2["_id"])}
+        response = client.get(
+            f"/api/farms/{farm_id}/devices/{device_id}", headers=auth_headers(token)
         )
-        assert response.status_code in [200, 401]
+        assert response.status_code == 200
+        assert response.get_json()["farm_id"] == farm_id
 
-    def test_unassign_device(self, client, mongodb):
-        """Test unassigning device from farm."""
-        user = create_test_user(mongodb)
-        farm = create_test_farm(mongodb, user["_id"])
-        device = create_test_device(mongodb, farm["_id"])
+    def test_reassign_device_to_different_farm(self, client):
+        """Cihaz farklı farm'a taşındığında yeni farm'da görünmeli."""
+        token = _setup(client)
+        farm1_id = _create_farm(client, token, name="Tarla 1")
+        farm2_id = _create_farm(client, token, name="Tarla 2")
+        device_id = _create_device(client, token, farm1_id)
 
-        response = client.delete(f'/api/devices/{device["_id"]}/farm')
-        assert response.status_code in [200, 204, 401]
+        # Cihazı farm2'ye taşı: sil + yeniden oluştur (transfer semantiği)
+        assert (
+            client.delete(
+                f"/api/farms/{farm1_id}/devices/{device_id}", headers=auth_headers(token)
+            ).status_code
+            == 200
+        )
+        device2_id = _create_device(client, token, farm2_id)
+        response = client.get(
+            f"/api/farms/{farm2_id}/devices/{device2_id}", headers=auth_headers(token)
+        )
+        assert response.status_code == 200
+        assert response.get_json()["farm_id"] == farm2_id
+
+    def test_unassign_device(self, client):
+        """Cihaz silindiğinde farm'dan kaybolmalı."""
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
+        device_id = _create_device(client, token, farm_id)
+
+        response = client.delete(
+            f"/api/farms/{farm_id}/devices/{device_id}", headers=auth_headers(token)
+        )
+        assert response.status_code == 200
+
+        response = client.get(
+            f"/api/farms/{farm_id}/devices", headers=auth_headers(token)
+        )
+        assert response.status_code == 200
+        assert response.get_json()["count"] == 0

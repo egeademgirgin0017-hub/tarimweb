@@ -152,13 +152,20 @@ def runner(app):
 
 @pytest.fixture(autouse=True)
 def cleanup_db(mongodb):
-    """Clean up test database before each test."""
+    """Clean up the test database after each test.
+
+    Tüm koleksiyonları (notifications, sessions, token_blacklist,
+    irrigation_rules, irrigation vb.) temizler; yeni eklenen koleksiyonlar
+    için de geçerlidir.
+    """
     yield
-    mongodb.users.delete_many({})
-    mongodb.farms.delete_many({})
-    mongodb.devices.delete_many({})
-    mongodb.irrigation_schedules.delete_many({})
-    mongodb.sensor_data.delete_many({})
+    for collection in mongodb.list_collection_names():
+        if collection.startswith("system"):
+            continue
+        try:
+            mongodb[collection].delete_many({})
+        except Exception:
+            pass
 
 
 @pytest.fixture(autouse=True)

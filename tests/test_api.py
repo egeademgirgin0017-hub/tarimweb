@@ -2,7 +2,19 @@
 
 import json
 
-from tests.conftest import create_test_farm, create_test_user
+from tests.conftest import (
+    auth_headers,
+    create_test_farm,
+    create_test_user,
+    login_and_token,
+    register_user,
+)
+
+
+def _auth_token(client):
+    """Test kullanıcısı oluşturup token döndürür."""
+    register_user(client, email="api_user@test.com")
+    return login_and_token(client, email="api_user@test.com")
 
 
 class TestAPIErrorHandling:
@@ -17,12 +29,13 @@ class TestAPIErrorHandling:
 
     def test_400_bad_request(self, client):
         """Test 400 error for bad request."""
-        response = client.post("/api/farms", json={})
+        token = _auth_token(client)
+        response = client.post("/api/farms", json={}, headers=auth_headers(token))
         assert response.status_code == 400
 
     def test_401_unauthorized(self, client):
         """Test 401 unauthorized without token."""
-        response = client.get("/api/protected")
+        response = client.get("/api/users/me")
         assert response.status_code == 401
 
     def test_403_forbidden(self, client, mongodb):
@@ -57,36 +70,39 @@ class TestAPIValidation:
     def test_validate_email_format(self, client):
         """Test email format validation."""
         response = client.post(
-            "/auth/register",
+            "/api/users/register",
             json={
+                "name": "user",
                 "email": "invalid-email",
                 "password": "password123",
-                "username": "user",
             },
         )
         assert response.status_code == 400
 
     def test_validate_required_fields(self, client):
         """Test required field validation."""
-        response = client.post("/api/farms", json={"description": "Farm without name"})
+        token = _auth_token(client)
+        response = client.post(
+            "/api/farms", json={"description": "Farm without name"}, headers=auth_headers(token)
+        )
         assert response.status_code == 400
 
-    def test_validate_data_types(self, client, mongodb):
+    def test_validate_data_types(self, client):
         """Test data type validation."""
-        user = create_test_user(mongodb)
+        token = _auth_token(client)
         response = client.post(
-            "/api/farms", json={"name": 123, "area_hectares": "not_a_number"}
-        )  # Should be string
+            "/api/farms", json={"name": 123, "area_hectares": "not_a_number"}, headers=auth_headers(token)
+        )  # name should be string
         assert response.status_code == 400
 
     def test_validate_string_length(self, client):
         """Test string length validation."""
         response = client.post(
-            "/auth/register",
+            "/api/users/register",
             json={
+                "name": "user",
                 "email": "user@test.com",
                 "password": "a",
-                "username": "a",
             },  # Too short
         )
         assert response.status_code == 400
@@ -198,10 +214,11 @@ class TestAPIContentNegotiation:
 
     def test_unsupported_content_type(self, client):
         """Test unsupported content type."""
+        token = _auth_token(client)
         response = client.post(
             "/api/farms",
             data="invalid",
-            headers={"Content-Type": "text/plain"},
+            headers={"Content-Type": "text/plain", **auth_headers(token)},
             json=None,
         )
         # Should reject or parse as best effort
