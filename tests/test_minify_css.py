@@ -213,12 +213,20 @@ class TestCommittedAssets:
         dest = mcss.CSS_DIR / "style.min.css"
 
         assert dest.exists(), "style.min.css commit edilmeli (nginx bunu sunar)."
-        fresh, fresh_gz = mcss.render(source)
+        fresh, _fresh_gz = mcss.render(source)
         assert (
             dest.read_text(encoding="utf-8") == fresh
         ), "style.min.css bayat — 'python scripts/minify_css.py' calistirin."
-        assert (
-            mcss.gz_path_for(dest).read_bytes() == fresh_gz
+        # Gz baytlari zlib surumune gore farklilastigi icin (CI Python 3.12 /
+        # local 3.14) byte-bayt eslesme degil, GICERLIK kontrolu yapilir.
+        gz_path = mcss.gz_path_for(dest)
+        assert gz_path.exists(), "style.min.css.gz commit edilmeli (nginx gzip_static)."
+        repo_gz = gz_path.read_bytes()
+        assert len(repo_gz) < len(
+            fresh.encode("utf-8")
+        ), "style.min.css.gz sikistirilmamis — 'python scripts/minify_css.py' calistirin."
+        assert gzip.decompress(repo_gz) == fresh.encode(
+            "utf-8"
         ), "style.min.css.gz bayat — 'python scripts/minify_css.py' calistirin."
 
     def test_min_css_is_smaller_than_source(self, mcss):

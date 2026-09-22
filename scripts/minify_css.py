@@ -22,7 +22,7 @@ CSS_DIR = PROJECT_ROOT / "frontend" / "static" / "css"
 
 def minified_css(css: str) -> str:
     """CSS metnini minify et; sonucun blok dengesini korudugunu dogrula."""
-    out = rcssmin.cssmin(css, keep_bang_comments=False)
+    out = str(rcssmin.cssmin(css, keep_bang_comments=False))
     if css.count("{") != out.count("{") or css.count("}") != out.count("}"):
         raise SystemExit("HATA: minify sonrasi suslu parantez dengesi bozuldu.")
     return out
@@ -48,7 +48,11 @@ def write_pair(source: Path, dest: Path) -> tuple[int, int]:
     """min.css + .gz uretir ve diske yazar; (kaynak bayt, cikti bayt) dondurur."""
     out, gz = render(source)
     dest.write_text(out, encoding="utf-8")
-    gz_path_for(dest).write_bytes(gz)
+    gz_path = gz_path_for(dest)
+    # Windows: mevcut .gz dosyasi uzerine truncate yazma bazi durumlarda
+    # OSError(22) ile reddedilir; sil + yeniden olustur her platformda calisir.
+    gz_path.unlink(missing_ok=True)
+    gz_path.write_bytes(gz)
     return len(source.read_bytes()), len(out.encode("utf-8"))
 
 
