@@ -47,7 +47,7 @@ services:
           memory: 256M
 
   nginx:
-    image: nginx:1.25-alpine
+    image: nginx:1.25-alpine@sha256:516475cc129da42866742567714ddc681e5eed7b9ee0b9e9c015e464b4221a00
     container_name: tarim-nginx
     restart: always
     ports:
@@ -69,7 +69,7 @@ services:
           memory: 256M
 
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499
     container_name: tarim-redis
     restart: always
     # GUVENLIK: Sifre .env / ortam degiskeninden gelir; repoda plaintext sifre TUTMA!
@@ -93,7 +93,7 @@ services:
           memory: 256M
 
   mongo:
-    image: mongo:8
+    image: mongo:8@sha256:5d7043a4ffe02b9ed1b6e0bab057546981af5ca0a79107e9c461e49bc44c0a7b
     container_name: tarim-mongo
     restart: always
     command: mongod --wiredTigerCacheSizeGB 0.5
@@ -115,7 +115,7 @@ services:
 
   # Opsiyonel: Prometheus monitoring
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:latest@sha256:5ce7540c3c00ef4ab0c9d2c995c6a5b9c421f44b4a115d97a2c7af3b1c21cbb0
     container_name: tarim-prometheus
     restart: always
     volumes:
@@ -130,7 +130,7 @@ services:
 
   # Opsiyonel: Grafana dashboard
   grafana:
-    image: grafana/grafana:latest
+    image: grafana/grafana:latest@sha256:ac461fb352abc50da10a51c7d02462e9c05488f11f53f14b3ad79a8145f638a0
     container_name: tarim-grafana
     restart: always
     environment:
