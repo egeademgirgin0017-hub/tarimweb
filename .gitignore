@@ -179,3 +179,14 @@ seed_cities.py
 frontend/node_modules/
 frontend/package-lock.json
 tarim-mobile/build/
+
+# Throwaway debug / probe / conftest-diff scripts at repo root (never commit)
+_probe_*.py
+_check_*.py
+_old_*.py
+_*.py
+_*.log
+_*.err
+_*.txt
+*.err
+
