@@ -216,7 +216,9 @@ class HealthChecker:
         try:
             import psutil
 
-            cpu_percent = psutil.cpu_percent(interval=1)
+            # interval=None: bloklamayan olcum (son cagirdan beri gecen sureyi
+            # kullanir). interval=1 vermek her health isteğini 1 sn bloklar.
+            cpu_percent = psutil.cpu_percent(interval=None)
             memory = psutil.virtual_memory()
             disk = psutil.disk_usage("/")
 

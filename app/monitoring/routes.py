@@ -27,6 +27,22 @@ def health_check():
     return jsonify(health)
 
 
+health_bp = Blueprint("health_public", __name__)
+
+
+@health_bp.route("/api/health", methods=["GET"])
+@limiter.exempt
+def public_health():
+    """Public /api/health alias (load balancer ve CI health probe'lari icin)."""
+    health = HealthChecker.full_health_check()
+    mongo = health.get("mongodb", {})
+    if mongo.get("status") == "unhealthy" or "error" in mongo:
+        health["status"] = "degraded"
+    else:
+        health["status"] = "ok"
+    return jsonify(health)
+
+
 @monitoring_bp.route("/health/detailed", methods=["GET"])
 @admin_required
 def detailed_health():

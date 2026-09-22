@@ -34,8 +34,9 @@ def create_farm():
     latitude = data.get("latitude")
     longitude = data.get("longitude")
 
-    if not name:
-        return jsonify({"error": "name zorunludur"}), 400
+    if not isinstance(name, str) or not name.strip():
+        return jsonify({"error": "name zorunludur ve metin olmalıdır"}), 400
+    name = name.strip()
 
     # GPS dogrulamasi: saglanan koordinatlar gecerli aralikta olmali
     try:

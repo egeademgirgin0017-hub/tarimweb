@@ -507,6 +507,11 @@ class Collections:
         return db_instance.db.irrigation_schedules
 
     @property
+    def device_status_history(self):
+        """Cihaz durum degisiklik gecmisi (farm-scoped status endpoint'i)."""
+        return db_instance.db.device_status_history
+
+    @property
     def weather_history(self):
         """Gecmis hava durumu kayitlari."""
         return db_instance.db.weather_history
