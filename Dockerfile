@@ -14,12 +14,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /build
 
-# Sadece requirements kopyala → layer cache ile hızlı rebuild
-COPY requirements.txt .
+# Hash-pinned lock kopyala → supply-chain butunlugu (--require-hashes)
+COPY requirements.lock .
+
 
 # Bağımlılıkları builder stage'de sistem genelinde kur (USER appuser ile uyumlu;
 # --user kurulumu /root/.local'a gider ve appuser okuyamaz -> gunicorn Permission denied)
-RUN pip install --no-cache-dir -r requirements.txt
+# --require-hashes: sadece lock'taki sha256'larla dogrulanmis dosyalar kurulur
+RUN pip install --no-cache-dir --require-hashes -r requirements.lock
 
 # ---- Stage 2: Runtime (Minimal) ----
 FROM python:3.12-slim AS runtime

@@ -7,7 +7,7 @@ pytest-cov==6.0.0
 pytest-timeout==2.3.1  # pytest.ini --timeout=30 icin gerekli
 pytest-rerunfailures==14.0  # CI'daki --reruns 2 ile ayni komutu yerelde calistirmak icin
 pytest-mock==3.14.0
-pytest-xdist==3.6.0
+pytest-xdist==3.6.1  # 3.6.0 yanked: pytest-cov ile fatal regression
 coverage==7.6.10
 factory-boy==3.3.1
 faker==33.1.0
@@ -22,7 +22,10 @@ mypy==1.14.1
 pylint==3.3.3
 
 # Security Scanning
-safety==3.2.11
+# pip-audit: OSV veritabanli CVE taramasi (CI'da -r requirements.lock ile calisir).
+# safety kaldirildi: psutil>=6 kosulu requirements.txt'deki psutil==5.9.8 ile
+# cogusuyordu (resolver kilitlenmesine yol aciyordu).
+pip-audit==2.10.1
 bandit==1.8.2
 
 # Type Stubs
