@@ -72,10 +72,10 @@ class QueryOptimizer:
     def get_user_entities(
         collection,
         user_id: str,
-        entity_type: str = None,
+        entity_type: str | None = None,
         page: int = 1,
         per_page: int = 20,
-        additional_query: dict = None,
+        additional_query: dict | None = None,
     ) -> dict:
         """Get all entities belonging to a user with pagination."""
         query = {"user_id": user_id}
@@ -92,8 +92,8 @@ class QueryOptimizer:
     def search_text(
         collection,
         search_term: str,
-        user_id: str = None,
-        fields: List[str] = None,
+        user_id: str | None = None,
+        fields: List[str] | None = None,
         limit: int = 20,
     ) -> List[dict]:
         """Full-text search with optional user filter."""

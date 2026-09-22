@@ -224,7 +224,7 @@ def invalidate_user_cache(user_id: str):
         cache.invalidate_pattern(pattern)
 
 
-def invalidate_farm_cache(farm_id: str, user_id: str = None):
+def invalidate_farm_cache(farm_id: str, user_id: str | None = None):
     """Ciftlik cache'ini temizle."""
     cache.delete(f"farm:{farm_id}")
     cache.invalidate_pattern(f"fields:farm:{farm_id}:*")

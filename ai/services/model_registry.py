@@ -12,6 +12,7 @@ Kullanim:
 import json
 import os
 from datetime import UTC, datetime
+from typing import Any, cast
 
 MODEL_DIR = os.path.join(os.path.dirname(__file__), "..", "models")
 REGISTRY_PATH = os.path.join(MODEL_DIR, "registry.json")
@@ -27,7 +28,7 @@ def load_registry() -> dict:
     """Mevcut model kayitlarini getir (dosya yoksa varsayilan)."""
     try:
         with open(REGISTRY_PATH, "r", encoding="utf-8") as f:
-            return json.load(f)
+            return cast(dict, json.load(f))
     except (FileNotFoundError, json.JSONDecodeError, OSError):
         return {"models": [], "updated_at": None}
 

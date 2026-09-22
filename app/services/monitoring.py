@@ -156,7 +156,7 @@ class MetricsService:
 
         return DBQueryTimer()
 
-    def increment(self, metric_name: str, labels: dict = None, value: int = 1):
+    def increment(self, metric_name: str, labels: dict | None = None, value: int = 1):
         """Increment a counter metric."""
         if not self._enabled or metric_name not in self._counters:
             return
@@ -311,7 +311,7 @@ class HealthChecker:
 metrics = MetricsService()
 
 
-def monitor_performance(metric_name: str = None, labels: dict = None):
+def monitor_performance(metric_name: str | None = None, labels: dict | None = None):
     """Fonksiyon süresini ölçüp metric'e işleyen decorator.
 
     Örnek:

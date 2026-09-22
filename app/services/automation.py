@@ -63,7 +63,7 @@ class AutomationRule:
             if datetime.now() - self.last_triggered < cooldown:
                 return False
 
-        return self.condition(data)
+        return bool(self.condition(data))
 
     def execute(self, data: dict):
         """Aksiyonu çalıştır"""

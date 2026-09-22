@@ -4,7 +4,7 @@ Otomasyon Servisi
 """
 
 from datetime import UTC, datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, cast
 
 
 class AutomationService:
@@ -36,7 +36,7 @@ class AutomationService:
 
     def get_rule(self, rule_id: str) -> Optional[Dict[str, Any]]:
         """Kural getir."""
-        return self.rules.get(rule_id)
+        return cast(Optional[Dict[str, Any]], self.rules.get(rule_id))
 
     def update_rule(
         self, rule_id: str, data: Dict[str, Any]
@@ -59,7 +59,7 @@ class AutomationService:
                 rule[key] = data[key]
 
         rule["updated_at"] = datetime.now(UTC).replace(tzinfo=None).isoformat()
-        return rule
+        return cast(Dict[str, Any], rule)
 
     def delete_rule(self, rule_id: str) -> bool:
         """Kural sil."""
@@ -69,7 +69,7 @@ class AutomationService:
         return False
 
     def list_rules(
-        self, farm_id: str = None, enabled: bool = None
+        self, farm_id: str | None = None, enabled: bool | None = None
     ) -> List[Dict[str, Any]]:
         """Kuralları listele."""
         rules = list(self.rules.values())
@@ -103,12 +103,12 @@ class AutomationService:
         self.logs.append(log)
         return log
 
-    def get_logs(self, rule_id: str = None, limit: int = 50) -> List[Dict[str, Any]]:
+    def get_logs(self, rule_id: str | None = None, limit: int = 50) -> List[Dict[str, Any]]:
         """Çalıştırma loglarını getir."""
         logs = self.logs
         if rule_id:
             logs = [l for l in logs if l.get("rule_id") == rule_id]
-        return logs[-limit:]
+        return cast(List[Dict[str, Any]], logs[-limit:])
 
     def get_stats(self) -> Dict[str, Any]:
         """İstatistikleri getir."""

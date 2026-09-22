@@ -10,7 +10,7 @@ Bu modül push bildirimlerini yöner:
 """
 
 from datetime import UTC, datetime
-from typing import Any, Dict, List
+from typing import Any, Dict, List, cast
 
 from app.database import db
 from app.services.cache import cache
@@ -246,7 +246,7 @@ class PushService:
     def get_unread_count(user_id: str) -> int:
         """Okunmamış bildirim sayısını getir"""
         try:
-            return db.notifications.count_documents({"user_id": user_id, "read": False})
+            return cast(int, db.notifications.count_documents({"user_id": user_id, "read": False}))
         except Exception:
             return 0
 

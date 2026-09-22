@@ -4,7 +4,7 @@ Kullanıcı Servisi
 """
 
 from datetime import UTC, datetime
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, cast
 
 
 class UserService:
@@ -36,20 +36,20 @@ class UserService:
 
     def get_user(self, user_id: str) -> Optional[Dict[str, Any]]:
         """Kullanıcı getir."""
-        return self.users.get(user_id)
+        return cast(Optional[Dict[str, Any]], self.users.get(user_id))
 
     def get_user_by_email(self, email: str) -> Optional[Dict[str, Any]]:
         """E-posta ile kullanıcı getir."""
         for user in self.users.values():
             if user.get("email") == email:
-                return user
+                return cast(Dict[str, Any], user)
         return None
 
     def get_user_by_username(self, username: str) -> Optional[Dict[str, Any]]:
         """Kullanıcı adı ile kullanıcı getir."""
         for user in self.users.values():
             if user.get("username") == username:
-                return user
+                return cast(Dict[str, Any], user)
         return None
 
     def update_user(
@@ -72,7 +72,7 @@ class UserService:
                 user[key] = value
 
         user["updated_at"] = datetime.now(UTC).replace(tzinfo=None).isoformat()
-        return user
+        return cast(Dict[str, Any], user)
 
     def delete_user(self, user_id: str) -> bool:
         """Kullanıcı sil."""
@@ -82,7 +82,11 @@ class UserService:
         return False
 
     def list_users(
-        self, role: str = None, is_active: bool = None, limit: int = 20, offset: int = 0
+        self,
+        role: str | None = None,
+        is_active: bool | None = None,
+        limit: int = 20,
+        offset: int = 0,
     ) -> Dict[str, Any]:
         """Kullanıcı listele."""
         users = list(self.users.values())

@@ -50,7 +50,7 @@ class SearchService:
         item_type: str,
         title: str,
         description: str = "",
-        metadata: dict = None,
+        metadata: dict | None = None,
     ):
         """Öğeyi indekse ekle."""
         self.index[item_id] = {

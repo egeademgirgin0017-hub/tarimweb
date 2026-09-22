@@ -2,7 +2,7 @@
 
 import logging
 from datetime import UTC, datetime, timedelta
-from typing import Optional
+from typing import Optional, cast
 
 from app.database import db
 
@@ -139,10 +139,10 @@ class IoTDeviceManager:
     def heartbeat(
         device_id: str,
         device_type: str = "esp32",
-        battery_level: int = None,
-        firmware_version: str = None,
-        signal_strength: int = None,
-        ip_address: str = None,
+        battery_level: int | None = None,
+        firmware_version: str | None = None,
+        signal_strength: int | None = None,
+        ip_address: str | None = None,
     ) -> dict:
         """Cihaz heartbeat kaydet."""
         now = datetime.now(UTC).replace(tzinfo=None)
@@ -235,10 +235,10 @@ class IoTDeviceManager:
         device = db.devices.find_one({"device_id": device_id})
         if device:
             device["_id"] = str(device["_id"])
-        return device
+        return cast("dict | None", device)
 
     @staticmethod
-    def send_command(device_id: str, command: str, payload: dict = None) -> bool:
+    def send_command(device_id: str, command: str, payload: dict | None = None) -> bool:
         """Cihazla komut gonder (kuyruga ekle)."""
         device = db.devices.find_one({"device_id": device_id})
         if not device:

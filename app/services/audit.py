@@ -124,7 +124,11 @@ class AuditLogger:
         }
 
 
-def audit_log(action: str, resource_type: str = None, resource_id: str = None):
+def audit_log(
+    action: str,
+    resource_type: str | None = None,
+    resource_id: str | None = None,
+):
     """Denetim kaydı decorator'ı"""
 
     def decorator(f):
@@ -170,7 +174,10 @@ def log_logout(user_id: str):
 
 
 def log_create(
-    resource_type: str, resource_id: str, user_id: str = None, details: dict = None
+    resource_type: str,
+    resource_id: str,
+    user_id: str | None = None,
+    details: dict | None = None,
 ):
     """Oluşturma kaydı"""
     AuditLogger.log(
@@ -183,7 +190,10 @@ def log_create(
 
 
 def log_update(
-    resource_type: str, resource_id: str, user_id: str = None, details: dict = None
+    resource_type: str,
+    resource_id: str,
+    user_id: str | None = None,
+    details: dict | None = None,
 ):
     """Güncelleme kaydı"""
     AuditLogger.log(
@@ -195,7 +205,7 @@ def log_update(
     )
 
 
-def log_delete(resource_type: str, resource_id: str, user_id: str = None):
+def log_delete(resource_type: str, resource_id: str, user_id: str | None = None):
     """Silme kaydı"""
     AuditLogger.log(
         action=f"{resource_type}_deleted",
@@ -205,7 +215,7 @@ def log_delete(resource_type: str, resource_id: str, user_id: str = None):
     )
 
 
-def log_api_call(endpoint: str, user_id: str = None, details: dict = None):
+def log_api_call(endpoint: str, user_id: str | None = None, details: dict | None = None):
     """API çağrısı kaydı"""
     AuditLogger.log(
         action="api_call",

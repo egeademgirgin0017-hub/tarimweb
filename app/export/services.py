@@ -4,7 +4,7 @@ Export Servisi
 """
 
 from datetime import UTC, datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, cast
 
 
 class ExportService:
@@ -40,7 +40,7 @@ class ExportService:
 
     def get_export(self, export_id: str) -> Optional[Dict[str, Any]]:
         """Export getir."""
-        return self.exports.get(export_id)
+        return cast(Optional[Dict[str, Any]], self.exports.get(export_id))
 
     def process_export(self, export_id: str) -> Dict[str, Any]:
         """Export işle."""
@@ -55,10 +55,10 @@ class ExportService:
         export["status"] = "completed"
         export["completed_at"] = datetime.now(UTC).replace(tzinfo=None).isoformat()
 
-        return export
+        return cast(Dict[str, Any], export)
 
     def list_exports(
-        self, data_type: str = None, status: str = None
+        self, data_type: str | None = None, status: str | None = None
     ) -> List[Dict[str, Any]]:
         """Exportları listele."""
         exports = list(self.exports.values())

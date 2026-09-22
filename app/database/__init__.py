@@ -516,6 +516,26 @@ class Collections:
         """Gecmis hava durumu kayitlari."""
         return db_instance.db.weather_history
 
+    @property
+    def communication_config(self):
+        """Cihaz haberlesme oncelik yapilandirmalari (ESP32 comms)."""
+        return db_instance.db.communication_config
+
+    @property
+    def local_buffer(self):
+        """Cevrimdisi senkronizasyon tamponu (ESP32 comms)."""
+        return db_instance.db.local_buffer
+
+    @property
+    def critical_events(self):
+        """Kritik cihaz olaylari (ESP32 comms)."""
+        return db_instance.db.critical_events
+
+    @property
+    def sync_history(self):
+        """Senkronizasyon denemesi gecmisi (ESP32 comms)."""
+        return db_instance.db.sync_history
+
     def list_collection_names(self):
         """Veritabanindaki koleksiyon adlarini listele (``app/models`` icin)."""
         return db_instance.db.list_collection_names()

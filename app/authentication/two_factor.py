@@ -74,7 +74,7 @@ def consume_recovery_code(user_id: str, code: str) -> bool:
         {"_id": query_id, "twofa_recovery": hashed},
         {"$pull": {"twofa_recovery": hashed}},
     )
-    return result.modified_count == 1
+    return bool(result.modified_count == 1)
 
 
 def pending_secret_for(user_id: str) -> Optional[str]:

@@ -3,7 +3,7 @@ Session Management - Multi-device session kontrolü
 """
 
 from datetime import datetime, timedelta
-from typing import List, Optional
+from typing import Any, List, Optional, cast
 
 from bson import ObjectId
 from flask import request
@@ -14,7 +14,9 @@ from app.database import db
 class Session:
     """Oturum modeli"""
 
-    def __init__(self, user_id: str, token: str, device_info: dict = None):
+    def __init__(
+        self, user_id: str, token: str, device_info: dict[str, Any] | None = None
+    ):
         self.user_id = user_id
         self.token = token
         self.device_info = device_info or {}
@@ -87,7 +89,7 @@ class SessionManager:
             {"_id": session["_id"]}, {"$set": {"last_active": datetime.now()}}
         )
 
-        return session
+        return cast(Optional[dict], session)
 
     @staticmethod
     def close_session(token: str):
@@ -98,7 +100,7 @@ class SessionManager:
         )
 
     @staticmethod
-    def close_all_sessions(user_id: str, except_token: str = None):
+    def close_all_sessions(user_id: str, except_token: str | None = None):
         """Kullanıcının tüm oturumlarını kapat"""
         query = {"user_id": ObjectId(user_id), "is_active": True}
 
@@ -185,7 +187,7 @@ class DeviceFingerprint:
             request.headers.get("User-Agent", ""),
             request.headers.get("Accept-Language", ""),
             request.headers.get("Accept-Encoding", ""),
-            request.remote_addr,
+            request.remote_addr or "",
         ]
 
         fingerprint = hashlib.sha256("|".join(components).encode()).hexdigest()[:16]

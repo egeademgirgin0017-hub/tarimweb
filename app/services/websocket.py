@@ -52,12 +52,12 @@ def _ws_user_id(data):
     return str(payload.get("user_id")) if payload and payload.get("user_id") else None
 
 
-def _owns_farm(_db, farm_id, user_id) -> bool:
+def _owns_farm(_db, farm_id: str, user_id: str) -> bool:
     """farm_id -> farms kaydının user_id'ye ait mi? (ObjectId/str uyumlu)."""
     from bson import ObjectId
     from bson.errors import InvalidId
 
-    queries = []
+    queries: list[dict[str, object]] = []
     try:
         queries.append({"_id": ObjectId(farm_id), "user_id": ObjectId(user_id)})
     except (InvalidId, TypeError):
@@ -73,12 +73,14 @@ def _owns_farm(_db, farm_id, user_id) -> bool:
     return False
 
 
-def _owns_device(_db, device_id, user_id) -> bool:
+def _owns_device(_db, device_id: str, user_id: str) -> bool:
     """device_id (ObjectId str veya custom device_id) kullanıcıya ait mi?"""
     from bson import ObjectId
     from bson.errors import InvalidId
 
-    queries = [{"device_id": str(device_id), "user_id": str(user_id)}]
+    queries: list[dict[str, object]] = [
+        {"device_id": str(device_id), "user_id": str(user_id)}
+    ]
     try:
         queries.append({"_id": ObjectId(device_id), "user_id": str(user_id)})
         queries.append({"_id": ObjectId(device_id), "user_id": ObjectId(user_id)})

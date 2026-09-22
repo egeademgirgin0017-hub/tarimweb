@@ -4,7 +4,7 @@ IoT Device Manager - Registration, status tracking, and command dispatch.
 
 import logging
 from datetime import UTC, datetime, timedelta
-from typing import Optional
+from typing import Optional, cast
 
 from bson import ObjectId
 from pymongo import ReturnDocument
@@ -50,7 +50,7 @@ class DeviceManager:
         )
 
         logger.info(f"Device registered: {device_id} for user {user_id}")
-        return device
+        return cast(dict, device)
 
     @staticmethod
     def get_user_devices(user_id: str) -> list:
@@ -60,7 +60,9 @@ class DeviceManager:
     @staticmethod
     def get_device(device_id: str) -> Optional[dict]:
         """Get a specific device by ID."""
-        return db.devices.find_one({"device_id": device_id})
+        return cast(
+            "Optional[dict]", db.devices.find_one({"device_id": device_id})
+        )
 
     @staticmethod
     def update_status(
@@ -74,10 +76,13 @@ class DeviceManager:
         if metadata:
             update["metadata"] = metadata
 
-        return db.devices.find_one_and_update(
-            {"device_id": device_id},
-            {"$set": update},
-            return_document=ReturnDocument.AFTER,
+        return cast(
+            "Optional[dict]",
+            db.devices.find_one_and_update(
+                {"device_id": device_id},
+                {"$set": update},
+                return_document=ReturnDocument.AFTER,
+            ),
         )
 
     @staticmethod
@@ -131,16 +136,19 @@ class DeviceManager:
         command_id: str, result: Optional[dict] = None
     ) -> Optional[dict]:
         """Acknowledge command execution by device."""
-        return db.device_commands.find_one_and_update(
-            {"_id": ObjectId(command_id)},
-            {
-                "$set": {
-                    "status": "completed",
-                    "completed_at": datetime.now(UTC).replace(tzinfo=None),
-                    "result": result or {},
-                }
-            },
-            return_document=ReturnDocument.AFTER,
+        return cast(
+            "Optional[dict]",
+            db.device_commands.find_one_and_update(
+                {"_id": ObjectId(command_id)},
+                {
+                    "$set": {
+                        "status": "completed",
+                        "completed_at": datetime.now(UTC).replace(tzinfo=None),
+                        "result": result or {},
+                    }
+                },
+                return_document=ReturnDocument.AFTER,
+            ),
         )
 
     @staticmethod

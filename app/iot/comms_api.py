@@ -186,17 +186,17 @@ def sync_batch_data():
                 failed_ids.append(m.get("packet_id", "unknown"))
 
         # Olayları kaydet
-        for e in events:
+        for event in events:
             try:
-                e["device_id"] = device_id
-                e["farm_id"] = farm_id
-                e["synced"] = True
-                e["synced_at"] = datetime.utcnow()
-                e["created_at"] = datetime.utcnow()
-                db.critical_events.insert_one(e)
+                event["device_id"] = device_id
+                event["farm_id"] = farm_id
+                event["synced"] = True
+                event["synced_at"] = datetime.utcnow()
+                event["created_at"] = datetime.utcnow()
+                db.critical_events.insert_one(event)
                 processed_events += 1
             except Exception as e:
-                failed_ids.append(e.get("event_id", "unknown"))
+                failed_ids.append(event.get("event_id", "unknown"))
 
         # Senkronizasyon kaydı oluştur
         sync_record = {

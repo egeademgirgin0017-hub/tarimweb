@@ -143,7 +143,7 @@ class AnomalyDetector:
         if not result:
             return None
 
-        stats = result[0]
+        stats: dict = result[0]
         if stats["count"] < 2:
             return {"count": stats["count"], "mean": stats["mean"], "std": 0}
 

@@ -5,7 +5,7 @@ Offline tamponu, haberleşme yöntemi seçimi, senkronizasyon lojisi.
 
 import logging
 from datetime import datetime, timedelta
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, cast
 from enum import Enum
 from app.database import db
 from app.iot.models import CommunicationMethod, LocalBufferEntry
@@ -36,8 +36,9 @@ class CommunicationManager:
         try:
             config = db.communication_config.find_one({"device_id": device_id})
             if config:
-                return config.get(
-                    "priority_order", CommunicationManager.DEFAULT_PRIORITY
+                return cast(
+                    List[CommunicationMethod],
+                    config.get("priority_order", CommunicationManager.DEFAULT_PRIORITY),
                 )
         except Exception as e:
             logger.error(f"Error getting communication priority: {e}")
@@ -221,7 +222,7 @@ class CommunicationManager:
             logger.info(
                 f"Device {device_id}: Cleaned up {result.deleted_count} old buffer entries"
             )
-            return result.deleted_count
+            return cast(int, result.deleted_count)
 
         except Exception as e:
             logger.error(f"Error cleaning up buffer entries: {e}")
@@ -268,7 +269,7 @@ class SyncManager:
         measurements_count: int,
         events_count: int,
         status: str,
-        failed_ids: List[str] = None,
+        failed_ids: List[str] | None = None,
     ) -> bool:
         """
         Senkronizasyon denemesini kayıt et.

@@ -11,6 +11,7 @@ Bu modül:
 
 import logging
 from datetime import UTC, datetime, timedelta
+from typing import cast
 
 from app.database import db
 from app.services.cache import cache
@@ -25,7 +26,7 @@ class YieldPredictor:
     def predict_yield(
         field_id: str,
         crop_type: str,
-        sensor_data: dict = None,
+        sensor_data: dict | None = None,
     ) -> dict:
         """
         Mevcut verilere dayalı verim tahmini.
@@ -88,7 +89,7 @@ class YieldPredictor:
         cache_key = f"tarim:ml:weekly:{field_id}"
         cached = cache.get(cache_key)
         if cached:
-            return cached
+            return cast(dict, cached)
 
         week_ago = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=7)
 
