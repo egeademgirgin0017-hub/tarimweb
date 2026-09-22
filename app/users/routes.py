@@ -87,6 +87,50 @@ def preferences():
     return jsonify({"preferences": prefs, "updated": list(valid.keys())})
 
 
+@users_bp.route("/<user_id>", methods=["GET", "PATCH"])
+@token_required
+@limiter.limit("60 per minute")
+def get_or_update_user(user_id):
+    """Belirli bir kullanıcının kaydını getirir/günceller (yalnızca kendi kaydı)."""
+    try:
+        oid = ObjectId(user_id)
+    except Exception:
+        return jsonify({"error": "Geçersiz kullanıcı kimliği"}), 400
+
+    # RBAC: kullanıcı yalnızca kendi kaydına erişebilir
+    if str(g.current_user["_id"]) != str(oid):
+        return jsonify({"error": "Bu kaynağa erişim yetkiniz yok"}), 403
+
+    if request.method == "GET":
+        user = db.users.find_one({"_id": oid})
+        if not user:
+            return jsonify({"error": "Kullanıcı bulunamadı"}), 404
+        return jsonify(
+            {
+                "id": str(user["_id"]),
+                "name": user.get("name"),
+                "email": user.get("email"),
+                "phone": user.get("phone"),
+                "city": user.get("city"),
+                "created_at": user.get("created_at"),
+            }
+        )
+
+    # PATCH: profil alanlarını güncelle (allowed_fields ile aynı set)
+    data = request.get_json(silent=True) or {}
+    update_fields = {}
+    for field in ("name", "phone", "city", "timezone"):
+        if field in data:
+            update_fields[field] = data[field]
+
+    if not update_fields:
+        return jsonify({"error": "Güncellenecek veri gerekli"}), 400
+
+    update_fields["updated_at"] = datetime.now(UTC).replace(tzinfo=None)
+    db.users.update_one({"_id": oid}, {"$set": update_fields})
+    return jsonify({"message": "Profil güncellendi"})
+
+
 @users_bp.route("/me", methods=["GET", "PATCH"])
 @token_required
 @limiter.limit("60 per minute")

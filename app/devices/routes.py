@@ -25,7 +25,13 @@ def register_device():
 
     device_token = secrets.token_hex(32)
 
+    # device_id alanını açıkça yaz: unique idx_devices_device_id index'i
+    # olmayan alanlarda iki kayıt birden null çakışması (E11000 -> 503)
+    # üretiyordu. _id ile aynı değer kullanılır (geriye dönük uyumlu).
+    oid = ObjectId()
     device_doc = {
+        "_id": oid,
+        "device_id": str(oid),
         "user_id": request.user_id,
         "farm_id": farm_id,
         "device_name": device_name,
@@ -50,6 +56,7 @@ def register_device():
         ),
         201,
     )
+
 
 
 @devices_bp.route("", methods=["GET"])

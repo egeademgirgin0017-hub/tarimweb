@@ -6,10 +6,18 @@ kullandigi ``send_command`` yolu da buradan test edilir.
 
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from bson import ObjectId
 
 from app.database import db
 from app.services.iot_manager import IoTDeviceManager
+
+
+@pytest.fixture(autouse=True)
+def _clean_iot_collections(mongodb):
+    """Her test oncesi IoT koleksiyonlarini temizle (testler arasi sizmayi onler)."""
+    for name in ("iot_devices", "device_commands", "ota_updates"):
+        mongodb[name].delete_many({})
 
 
 def _insert_device(

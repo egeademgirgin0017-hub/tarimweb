@@ -6,6 +6,8 @@ Zamanlayici isleri dogrudan cagrilarak (saat beklemeden) test edilir.
 import json
 from datetime import datetime, timezone
 
+import pytest
+
 from app.database import db, db_instance
 from app.services.scheduler import (
     _check_device_health,
@@ -17,6 +19,26 @@ from app.services.scheduler import (
     _update_weather_cache,
     start_scheduler,
 )
+
+
+@pytest.fixture(autouse=True)
+def _clean_scheduler_collections(mongodb):
+    """Her test oncesi zamanlayicinin dokundugu koleksiyonlari temizle.
+
+    Session genelinde tek bir test DB'si paylasilir; diger dosyalarin
+    biraktigi kalintilar (orn. revoked_tokens) bu testleri bozmasin.
+    """
+    for name in (
+        "revoked_tokens",
+        "sensor_readings",
+        "sensor_data",
+        "devices",
+        "alerts",
+        "users",
+        "daily_reports",
+        "weather_caches",
+    ):
+        mongodb[name].delete_many({})
 
 
 def _utcnow():
@@ -114,10 +136,10 @@ class TestCheckDeviceHealth:
             [
                 {
                     "device_id": "dev-stale",
-                    "status": "active",
+                    "status": "online",
                     "last_seen": now - timedelta(hours=2),
                 },
-                {"device_id": "dev-fresh", "status": "active", "last_seen": now},
+                {"device_id": "dev-fresh", "status": "online", "last_seen": now},
                 {
                     "device_id": "dev-off",
                     "status": "offline",
@@ -129,7 +151,7 @@ class TestCheckDeviceHealth:
         _check_device_health(app)
 
         assert db.devices.find_one({"device_id": "dev-stale"})["status"] == "offline"
-        assert db.devices.find_one({"device_id": "dev-fresh"})["status"] == "active"
+        assert db.devices.find_one({"device_id": "dev-fresh"})["status"] == "online"
         assert db.devices.find_one({"device_id": "dev-off"})["status"] == "offline"
         assert any(
             "Device health check completed" in rec.getMessage()
@@ -155,7 +177,13 @@ class TestUpdateWeatherCache:
         monkeypatch.setattr(wsvc, "_get_weather_cached", _FakeLRU())
         monkeypatch.setattr(wsvc, "_forecast_cache", _FakeForecast())
 
-        db.users.insert_many([{"city": "Konya"}, {"city": "Ankara"}, {"city": None}])
+        db.users.insert_many(
+            [
+                {"email": "w1@test.local", "city": "Konya"},
+                {"email": "w2@test.local", "city": "Ankara"},
+                {"email": "w3@test.local", "city": None},
+            ]
+        )
 
         _update_weather_cache(app)
 
@@ -230,12 +258,15 @@ class TestRunNightlyBackup:
         assert meta["collections"]["users"] == 1
         assert meta["collections"]["devices"] == 1
         assert meta["collections"]["bos_koleksiyon"] == 0
-        assert not (
-            backup_path / "bos_koleksiyon.json"
-        ).exists()  # bos koleksiyon dump edilmez
-        users_backup = json.loads(
-            (backup_path / "users.json").read_text(encoding="utf-8")
-        )
+        # Bos koleksiyon dump edilmez (JSONL formatinda yazilir)
+        assert not (backup_path / "bos_koleksiyon.jsonl").exists()
+        users_backup = [
+            json.loads(line)
+            for line in (backup_path / "users.jsonl").read_text(
+                encoding="utf-8"
+            ).splitlines()
+            if line.strip()
+        ]
         assert users_backup[0]["email"] == "backup@test.local"
         assert not old_dir.exists()  # retansiyon sildi
 

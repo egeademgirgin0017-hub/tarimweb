@@ -99,6 +99,9 @@ def device_auth_required(f):
             if claimed and device.get("device_id") != str(claimed):
                 return jsonify({"error": "device_id, token sahibiyle eşleşmiyor"}), 403
             request.device = device
+            # comms_api endpoint'leri doğrudan device_id/farm_id okur
+            request.device_id = device.get("device_id")
+            request.farm_id = device.get("farm_id")
             return f(*args, **kwargs)
 
         # Token hiçbir cihaza ait değil: iddia edilen cihaz mevcutsa bu

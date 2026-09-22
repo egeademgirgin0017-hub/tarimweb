@@ -37,6 +37,18 @@ def create_farm():
     if not name:
         return jsonify({"error": "name zorunludur"}), 400
 
+    # GPS dogrulamasi: saglanan koordinatlar gecerli aralikta olmali
+    try:
+        lat = float(latitude) if latitude is not None else None
+        lon = float(longitude) if longitude is not None else None
+    except (TypeError, ValueError):
+        return jsonify({"error": "Koordinatlar sayısal olmalıdır"}), 400
+
+    if lat is not None and not (-90 <= lat <= 90):
+        return jsonify({"error": "latitude -90 ile 90 arasında olmalıdır"}), 400
+    if lon is not None and not (-180 <= lon <= 180):
+        return jsonify({"error": "longitude -180 ile 180 arasında olmalıdır"}), 400
+
     farm_doc = {
         "user_id": request.user_id,
         "name": name,

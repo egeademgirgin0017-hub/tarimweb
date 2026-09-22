@@ -48,7 +48,12 @@ def _revoke_refresh_token(token):
     jti = payload.get("jti")
     if not jti:
         return
-    db.revoked_tokens.create_index("expires_at", expireAfterSeconds=0)
+    # Startup'ta oluşturulan TTL index ile aynı isim kullanılmalı; isimsiz
+    # çağrı MongoDB'de "expires_at_1" adıyla ikinci bir index yaratmaya çalışıp
+    # IndexOptionsConflict hatası (ve /refresh'te 503) üretiyordu.
+    db.revoked_tokens.create_index(
+        "expires_at", expireAfterSeconds=0, name="idx_revoked_tokens_ttl"
+    )
     db.revoked_tokens.update_one(
         {"jti": jti},
         {

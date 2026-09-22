@@ -59,9 +59,18 @@ def _clean_shared_test_db():
 
     Yarida kalmış/çökmüş çalışmalardan kalan veriler ayrı test değerlerine
     sızabilir; temiz bir başlangıç tam-suit determinizmini sağlar.
+
+    Not: app.database.db_instance.init_app() henüz çağrılmamış olabilir
+    (db_instance.db None döner); bu yüzden bağımsız bir MongoClient ile
+    drop yapıyoruz. Daha önce buradaki AttributeError sessizce yutuluyor
+    ve eski test verileri birikmişti.
     """
     try:
-        db_instance.client.drop_database(db_instance.db.name)
+        mongo_uri = os.getenv("MONGO_URI", "mongodb://localhost:27017/")
+        client = MongoClient(mongo_uri, serverSelectionTimeoutMS=2000)
+        client.admin.command("ping")
+        client.drop_database(TEST_DB_NAME)
+        client.close()
     except Exception:  # pragma: no cover - DB bağlı değilse sorun yok
         pass
     yield
@@ -168,19 +177,23 @@ class UserFactory:
     @staticmethod
     def create(mongodb, **kwargs):
         """Create a test user."""
+        # None değerleri filtrele: email=None gibi geçen çağrılar unique
+        # idx_users_email_unique index'inde E11000 çakışması yaratıyordu.
+        extra = {
+            k: v
+            for k, v in kwargs.items()
+            if k
+            not in ["email", "username", "password_hash", "role", "is_verified"]
+            and v is not None
+        }
         user = {
-            "email": kwargs.get("email", fake.email()),
-            "username": kwargs.get("username", fake.user_name()),
+            "email": kwargs.get("email") or fake.email(),
+            "username": kwargs.get("username") or fake.user_name(),
             "password_hash": kwargs.get("password_hash", "hashed_password"),
             "role": kwargs.get("role", "user"),
             "is_verified": kwargs.get("is_verified", True),
             "created_at": datetime.utcnow(),
-            **{
-                k: v
-                for k, v in kwargs.items()
-                if k
-                not in ["email", "username", "password_hash", "role", "is_verified"]
-            },
+            **extra,
         }
         result = mongodb.users.insert_one(user)
         user["_id"] = result.inserted_id
@@ -199,7 +212,7 @@ class FarmFactory:
             "owner_id": owner_id,
             "location": kwargs.get(
                 "location",
-                {"type": "Point", "coordinates": [fake.longitude(), fake.latitude()]},
+                {"type": "Point", "coordinates": [float(fake.longitude()), float(fake.latitude())]},
             ),
             "area_hectares": kwargs.get("area_hectares", fake.random.uniform(10, 100)),
             "soil_type": kwargs.get("soil_type", "Killi"),
@@ -230,7 +243,7 @@ class DeviceFactory:
             "farm_id": farm_id,
             "location": kwargs.get(
                 "location",
-                {"type": "Point", "coordinates": [fake.longitude(), fake.latitude()]},
+                {"type": "Point", "coordinates": [float(fake.longitude()), float(fake.latitude())]},
             ),
             "status": kwargs.get("status", "active"),
             "battery_level": kwargs.get("battery_level", 85),
@@ -272,7 +285,7 @@ class SensorDataFactory:
             "timestamp": kwargs.get("timestamp", datetime.utcnow()),
             "location": kwargs.get(
                 "location",
-                {"type": "Point", "coordinates": [fake.longitude(), fake.latitude()]},
+                {"type": "Point", "coordinates": [float(fake.longitude()), float(fake.latitude())]},
             ),
             **{
                 k: v

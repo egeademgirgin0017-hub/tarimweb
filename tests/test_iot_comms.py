@@ -49,10 +49,14 @@ def mock_db():
 class TestMeasurementEndpoint:
     """Normal ölçüm endpoint testleri."""
 
+    @patch("app.core.security.verify_device_token")
     @patch("app.iot.comms_api.db")
-    def test_record_measurement_success(self, mock_db, client):
+    def test_record_measurement_success(self, mock_db, mock_verify, client):
         """Başarılı ölçüm kaydı."""
-        mock_db.sensor_data.insert_one.return_value.inserted_id = ObjectId()
+        mock_verify.return_value = {"device_id": "device_001", "farm_id": "farm_001"}
+        mock_db.sensor_data.insert_one.return_value = MagicMock(
+            inserted_id=ObjectId()
+        )
 
         measurement_data = {
             "timestamp": datetime.utcnow().isoformat(),
@@ -68,38 +72,62 @@ class TestMeasurementEndpoint:
             "firmware_version": "1.0.0",
         }
 
-        with patch("app.iot.comms_api.request") as mock_request:
-            mock_request.device_id = "device_001"
-            mock_request.farm_id = "farm_001"
-            mock_request.get_json.return_value = measurement_data
+        response = client.post(
+            "/api/iot/measurements",
+            json=measurement_data,
+            headers={"device-token": "valid-device-token"},
+        )
 
-            # POST /api/iot/measurements
-            # Response 201 veya 200 olmaldı
-            assert mock_db.sensor_data.insert_one.called or True
+        assert response.status_code == 201
+        body = response.get_json()
+        assert body["status"] == "success"
+        assert mock_db.sensor_data.insert_one.called
 
+        saved = mock_db.sensor_data.insert_one.call_args[0][0]
+        assert saved["device_id"] == "device_001"
+        assert saved["farm_id"] == "farm_001"
+        assert saved["packet_type"] == "measurement"
+        print(f"✓ Measurement recorded: {body['id']}")
+
+    @patch("app.core.security.verify_device_token")
     @patch("app.iot.comms_api.db")
-    def test_record_measurement_missing_timestamp(self, mock_db, client):
+    def test_record_measurement_missing_timestamp(self, mock_db, mock_verify, client):
         """Eksik timestamp'i test et."""
+        mock_verify.return_value = {"device_id": "device_001", "farm_id": "farm_001"}
+
         measurement_data = {
             "readings": [
                 {"sensor_type": "temperature", "value": 25.5, "unit": "°C"}
             ]
         }
 
-        with patch("app.iot.comms_api.request") as mock_request:
-            mock_request.get_json.return_value = measurement_data
-            # Should handle gracefully
-            assert True
+        response = client.post(
+            "/api/iot/measurements",
+            json=measurement_data,
+            headers={"device-token": "valid-device-token"},
+        )
+
+        # Eksik timestamp zarif şekilde reddedilmeli
+        assert response.status_code == 400
+        assert response.get_json()["status"] == "error"
+        assert not mock_db.sensor_data.insert_one.called
+        print("✓ Missing timestamp rejected gracefully")
 
 
 class TestCriticalEventEndpoint:
     """Kritik event endpoint testleri."""
 
+    @patch("app.services.websocket.socketio")
+    @patch("app.core.security.verify_device_token")
     @patch("app.iot.comms_api.db")
-    @patch("app.iot.comms_api.socketio")
-    def test_record_critical_event_success(self, mock_socketio, mock_db, client):
+    def test_record_critical_event_success(
+        self, mock_db, mock_verify, mock_socketio, client
+    ):
         """Başarılı kritik event kaydı."""
-        mock_db.critical_events.insert_one.return_value.inserted_id = ObjectId()
+        mock_verify.return_value = {"device_id": "device_001", "farm_id": "farm_001"}
+        mock_db.critical_events.insert_one.return_value = MagicMock(
+            inserted_id=ObjectId()
+        )
 
         event_data = {
             "event_type": "high_temperature",
@@ -111,18 +139,31 @@ class TestCriticalEventEndpoint:
             "message": "Kritik sıcaklık: 45°C",
         }
 
-        with patch("app.iot.comms_api.request") as mock_request:
-            mock_request.device_id = "device_001"
-            mock_request.farm_id = "farm_001"
-            mock_request.get_json.return_value = event_data
+        response = client.post(
+            "/api/iot/events/critical",
+            json=event_data,
+            headers={"device-token": "valid-device-token"},
+        )
 
-            # Should insert and emit WebSocket
-            assert mock_db.critical_events.insert_one.called or True
-            assert mock_socketio.emit.called or True
+        assert response.status_code == 201
+        body = response.get_json()
+        assert body["status"] == "success"
+        assert mock_db.critical_events.insert_one.called
+        assert mock_socketio.emit.called
+        print(f"✓ Critical event recorded and emitted: {body['id']}")
 
+    @patch("app.services.websocket.socketio")
+    @patch("app.core.security.verify_device_token")
     @patch("app.iot.comms_api.db")
-    def test_record_critical_event_with_location(self, mock_db, client):
+    def test_record_critical_event_with_location(
+        self, mock_db, mock_verify, mock_socketio, client
+    ):
         """Konum bilgisiyle kritik event."""
+        mock_verify.return_value = {"device_id": "device_001", "farm_id": "farm_001"}
+        mock_db.critical_events.insert_one.return_value = MagicMock(
+            inserted_id=ObjectId()
+        )
+
         event_data = {
             "event_type": "sensor_disconnected",
             "severity": "critical",
@@ -131,20 +172,32 @@ class TestCriticalEventEndpoint:
             "location": {"lat": 39.9, "lon": 32.8},
         }
 
-        with patch("app.iot.comms_api.request") as mock_request:
-            mock_request.get_json.return_value = event_data
-            # Should handle location
-            assert True
+        response = client.post(
+            "/api/iot/events/critical",
+            json=event_data,
+            headers={"device-token": "valid-device-token"},
+        )
+
+        assert response.status_code == 201
+        saved = mock_db.critical_events.insert_one.call_args[0][0]
+        assert saved["location"] == {"lat": 39.9, "lon": 32.8}
+        print("✓ Critical event with location recorded")
 
 
 class TestSyncEndpoint:
     """Toplu senkronizasyon endpoint testleri."""
 
+    @patch("app.core.security.verify_device_token")
     @patch("app.iot.comms_api.db")
-    def test_sync_batch_data_success(self, mock_db, client):
+    def test_sync_batch_data_success(self, mock_db, mock_verify, client):
         """Başarılı toplu senkronizasyon."""
-        mock_db.sensor_data.insert_one.return_value.inserted_id = ObjectId()
-        mock_db.critical_events.insert_one.return_value.inserted_id = ObjectId()
+        mock_verify.return_value = {"device_id": "device_001", "farm_id": "farm_001"}
+        mock_db.sensor_data.insert_one.return_value = MagicMock(
+            inserted_id=ObjectId()
+        )
+        mock_db.critical_events.insert_one.return_value = MagicMock(
+            inserted_id=ObjectId()
+        )
 
         sync_data = {
             "measurements": [
@@ -172,18 +225,26 @@ class TestSyncEndpoint:
             ],
         }
 
-        with patch("app.iot.comms_api.request") as mock_request:
-            mock_request.device_id = "device_001"
-            mock_request.farm_id = "farm_001"
-            mock_request.get_json.return_value = sync_data
+        response = client.post(
+            "/api/iot/sync",
+            json=sync_data,
+            headers={"device-token": "valid-device-token"},
+        )
 
-            # Should process and record sync
-            assert mock_db.sensor_data.insert_one.called or True
-            assert mock_db.critical_events.insert_one.called or True
+        assert response.status_code == 200
+        body = response.get_json()
+        assert body["status"] == "success"
+        assert body["processed_measurements"] == 1
+        assert body["processed_events"] == 1
+        assert body["failed_ids"] == []
+        assert mock_db.sync_history.insert_one.called
+        print(f"✓ Sync batch processed: {body['sync_id']}")
 
+    @patch("app.core.security.verify_device_token")
     @patch("app.iot.comms_api.db")
-    def test_sync_with_failed_entries(self, mock_db, client):
+    def test_sync_with_failed_entries(self, mock_db, mock_verify, client):
         """Başarısız girdilerle senkronizasyon."""
+        mock_verify.return_value = {"device_id": "device_001", "farm_id": "farm_001"}
         mock_db.sensor_data.insert_one.side_effect = [
             MagicMock(inserted_id=ObjectId()),
             Exception("Insert failed"),
@@ -205,13 +266,18 @@ class TestSyncEndpoint:
             "events": [],
         }
 
-        with patch("app.iot.comms_api.request") as mock_request:
-            mock_request.device_id = "device_001"
-            mock_request.farm_id = "farm_001"
-            mock_request.get_json.return_value = sync_data
+        response = client.post(
+            "/api/iot/sync",
+            json=sync_data,
+            headers={"device-token": "valid-device-token"},
+        )
 
-            # Should handle partial failure
-            assert True
+        assert response.status_code == 200
+        body = response.get_json()
+        assert body["processed_measurements"] == 1
+        assert body["failed_ids"] == ["pkt_002"]
+        assert mock_db.sync_history.insert_one.called
+        print("✓ Partial sync handled: failed_ids=%s" % body["failed_ids"])
 
 
 # ===== OFFLINE BUFFER TESTLERI =====
