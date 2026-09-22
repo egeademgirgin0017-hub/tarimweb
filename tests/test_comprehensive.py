@@ -355,7 +355,7 @@ class TestCICD:
         """CI/CD workflow dosyası mevcut mu?"""
         import os
 
-        assert os.path.exists(".github/workflows/ci-cd.yml")
+        assert os.path.exists(".github/workflows/ci.yml")
 
     def test_dependabot_exists(self):
         """Dependabot config mevcut mu?"""
