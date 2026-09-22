@@ -2,12 +2,15 @@
 WebSocket Manager - Real-time sensor data streaming, notifications, and live updates.
 """
 
+import logging
 import threading
 import time
 from collections import defaultdict
 from datetime import UTC, datetime
 
 from flask_socketio import SocketIO, emit, join_room, leave_room
+
+logger = logging.getLogger(__name__)
 
 socketio = SocketIO()
 _user_sessions: dict[str, set[str]] = defaultdict(set)
@@ -68,7 +71,8 @@ def _owns_farm(_db, farm_id: str, user_id: str) -> bool:
         try:
             if _db.farms.find_one(q):
                 return True
-        except Exception:
+        except Exception as e:
+            logger.debug("farms sorgu hatasi: %s", e)
             continue
     return False
 
@@ -90,7 +94,8 @@ def _owns_device(_db, device_id: str, user_id: str) -> bool:
         try:
             if _db.devices.find_one(q):
                 return True
-        except Exception:
+        except Exception as e:
+            logger.debug("devices sorgu hatasi: %s", e)
             continue
     return False
 

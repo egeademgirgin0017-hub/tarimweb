@@ -58,7 +58,6 @@ def register_device():
     )
 
 
-
 @devices_bp.route("", methods=["GET"])
 @user_auth_required
 def list_devices():
@@ -242,6 +241,7 @@ def device_stats(device_id):
             else None
         )
     return jsonify(stats), 200
+
 
 # ===== Legacy single-item routes (flat /api/devices path) =====
 
@@ -495,6 +495,7 @@ def list_farm_devices(farm_id):
 
     return jsonify({"count": len(devices), "devices": devices}), 200
 
+
 @farm_devices_bp.route("/<farm_id>/devices/<device_id>", methods=["DELETE"])
 @user_auth_required
 def delete_farm_device(farm_id, device_id):
@@ -616,6 +617,7 @@ def nearby_farm_devices(farm_id):
             continue
     return jsonify({"count": len(nearby), "devices": nearby}), 200
 
+
 @farm_devices_bp.route("/<farm_id>/devices/<device_id>", methods=["GET"])
 @user_auth_required
 def get_farm_device(farm_id, device_id):
@@ -701,7 +703,11 @@ def farm_device_health(farm_id, device_id):
         "offline": "offline",
         "maintenance": "maintenance",
     }.get(dev_status, "healthy")
-    if isinstance(battery, (int, float)) and battery < 20 and health_status == "healthy":
+    if (
+        isinstance(battery, (int, float))
+        and battery < 20
+        and health_status == "healthy"
+    ):
         health_status = "critical"
 
     return (
@@ -821,4 +827,3 @@ def get_farm_device_status_history(farm_id, device_id):
             h_copy["changed_at"] = h_copy["changed_at"].isoformat() + "Z"
         result.append(h_copy)
     return jsonify({"count": len(result), "history": result}), 200
-

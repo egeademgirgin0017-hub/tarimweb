@@ -3,6 +3,7 @@ TOPRAK - Users Routes (Optimized)
 Kullanıcı yönetimi endpoint'leri.
 """
 
+import logging
 from datetime import UTC, datetime
 
 from bson import ObjectId
@@ -13,6 +14,8 @@ from app import limiter
 from app.core.auth import token_required
 from app.database import db
 from app.schemas.validation import register_schema
+
+logger = logging.getLogger(__name__)
 
 users_bp = Blueprint("users", __name__, url_prefix="/api/users")
 
@@ -323,15 +326,15 @@ def register():
         from app.authentication.routes import _issue_email_verification
 
         _issue_email_verification(user)
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("Dogrulama e-postasi gonderilemedi: %s", e)
 
     # Hos geldin e-postasi gonder
     try:
         from app.email_templates import send_welcome_email
 
         send_welcome_email(user["email"], user["name"])
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("Hos geldin e-postasi gonderilemedi: %s", e)
 
     return jsonify({"message": "Kayıt başarılı", "user_id": user["_id"]}), 201

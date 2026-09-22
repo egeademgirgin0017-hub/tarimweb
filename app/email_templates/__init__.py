@@ -23,8 +23,8 @@ def _is_test_env():
 
         if has_app_context() and current_app.config.get("TESTING"):
             return True
-    except Exception:
-        pass
+    except Exception as e:
+        logger.debug("Test ortami tespit edilemedi: %s", e)
     return False
 
 

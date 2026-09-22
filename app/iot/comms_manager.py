@@ -310,9 +310,7 @@ class SyncManager:
             )
 
             # Bekleyen veriler
-            pending_count = db.local_buffer.count_documents(
-                {"device_id": device_id}
-            )
+            pending_count = db.local_buffer.count_documents({"device_id": device_id})
 
             return {
                 "device_id": device_id,

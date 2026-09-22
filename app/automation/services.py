@@ -103,7 +103,9 @@ class AutomationService:
         self.logs.append(log)
         return log
 
-    def get_logs(self, rule_id: str | None = None, limit: int = 50) -> List[Dict[str, Any]]:
+    def get_logs(
+        self, rule_id: str | None = None, limit: int = 50
+    ) -> List[Dict[str, Any]]:
         """Çalıştırma loglarını getir."""
         logs = self.logs
         if rule_id:

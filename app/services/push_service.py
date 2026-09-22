@@ -246,7 +246,10 @@ class PushService:
     def get_unread_count(user_id: str) -> int:
         """Okunmamış bildirim sayısını getir"""
         try:
-            return cast(int, db.notifications.count_documents({"user_id": user_id, "read": False}))
+            return cast(
+                int,
+                db.notifications.count_documents({"user_id": user_id, "read": False}),
+            )
         except Exception:
             return 0
 

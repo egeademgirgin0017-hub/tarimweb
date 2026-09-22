@@ -30,5 +30,10 @@ if __name__ == "__main__":
     # Debug modu yalnızca FLASK_DEBUG ile acilir (uretimde asla aktif olmamali).
     debug = os.getenv("FLASK_DEBUG", "false").lower() == "true"
     socketio.run(
-        app, debug=debug, host="0.0.0.0", port=port, allow_unsafe_werkzeug=debug
+        app,
+        debug=debug,
+        host="0.0.0.0",  # nosec B104
+        # gerekce: B104 - container icinde bilincli olarak tum arayuzlere bind
+        port=port,
+        allow_unsafe_werkzeug=debug,
     )

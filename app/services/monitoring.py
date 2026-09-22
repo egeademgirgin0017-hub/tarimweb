@@ -330,8 +330,9 @@ def monitor_performance(metric_name: str | None = None, labels: dict | None = No
                 try:
                     name = metric_name or "http_request_duration_seconds"
                     metrics.increment(name, labels, 1)
-                except Exception:
-                    pass  # metrik hatası iş akışını bozmasın
+                except Exception as e:
+                    # metrik hatasi is akisini bozmasin
+                    logger.debug("Metrik kaydi atlandi: %s", e)
 
         return wrapper
 

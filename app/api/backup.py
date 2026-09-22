@@ -4,7 +4,9 @@ Backup & Restore API - Veritabanı yedekleme ve geri yükleme endpoint'leri.
 
 import os
 import re
-import subprocess
+
+# gerekce: B404 - asagidaki subprocess cagrilari sabit argumanlarla calisir
+import subprocess  # nosec B404
 from datetime import UTC, datetime
 
 from flask import Blueprint, current_app, request
@@ -52,7 +54,8 @@ def create_backup():
 
     try:
         mongo_uri = current_app.config.get("MONGO_URI", "mongodb://localhost:27017/")
-        result = subprocess.run(
+        # gerekce: B603/B607 - sabit argumanlar + regex ile dogrulanmis dosya yolu
+        result = subprocess.run(  # nosec B603 B607
             ["mongodump", "--uri", mongo_uri, f"--archive={filepath}", "--gzip"],
             capture_output=True,
             text=True,
@@ -130,7 +133,8 @@ def restore_backup():
 
     try:
         mongo_uri = current_app.config.get("MONGO_URI", "mongodb://localhost:27017/")
-        result = subprocess.run(
+        # gerekce: B603/B607 - sabit argumanlar + regex ile dogrulanmis dosya yolu
+        result = subprocess.run(  # nosec B603 B607
             [
                 "mongorestore",
                 "--uri",

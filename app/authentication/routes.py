@@ -623,9 +623,8 @@ def twofa_enable():
                 "twofa_enabled": True,
                 "twofa_recovery": hashed_codes,
             },
-            "$unset": {
-                "pending_2fa_secret": ""
-            },  # nosec B105 - alan adi "secret", deger bos string
+            # gerekce: B105 - $unset anahtari "secret" ici, deger bilerek bos string
+            "$unset": {"pending_2fa_secret": ""},  # nosec B105
         },
     )
     return (

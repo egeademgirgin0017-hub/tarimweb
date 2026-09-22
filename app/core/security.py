@@ -7,9 +7,8 @@ from flask import current_app, jsonify, request
 from app.database import db
 
 
-def create_token(
-    payload, token_type="access"
-):  # nosec B107 - JWT token tipi sabiti, kimlik bilgisi degil
+def create_token(payload, token_type="access"):  # nosec B107
+    # gerekce: B107 - token_type sabit bir etiket, kimlik bilgisi degil
     """JWT token oluştur."""
     from datetime import UTC, datetime, timedelta
 
@@ -18,7 +17,8 @@ def create_token(
     now = datetime.now(UTC).replace(tzinfo=None)
     # Süreler config'den gelir — /api/authentication/_make_token ile aynı kontrat.
     # Böylece tek token süresi kaynağı olur (JWT_ACCESS_HOURS / JWT_REFRESH_DAYS).
-    if token_type == "access":  # nosec B105 - JWT token tipi sabiti, sifre degil
+    if token_type == "access":  # nosec B105
+        # gerekce: B105 - token tipi etiketi, sifre degil
         payload["exp"] = now + timedelta(
             hours=current_app.config.get("JWT_ACCESS_HOURS", 2)
         )
@@ -67,7 +67,11 @@ def verify_device_token():
     if legacy:
         db.devices.update_one(
             {"_id": legacy["_id"]},
-            {"$set": {"device_token_hash": token_hash}, "$unset": {"device_token": ""}},
+            {
+                "$set": {"device_token_hash": token_hash},
+                "$unset": {"device_token": ""},  # nosec B105
+                # gerekce: B105 - MongoDB $unset sozdizimi, bos string kasitli
+            },
         )
         legacy.pop("device_token", None)
         legacy["device_token_hash"] = token_hash

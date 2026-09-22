@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 class CommunicationMethod(str, Enum):
     """Haberleşme yöntemleri."""
+
     WIFI = "wifi"
     LORA = "lora"
     GSM = "gsm"
@@ -20,6 +21,7 @@ class CommunicationMethod(str, Enum):
 
 class EventSeverity(str, Enum):
     """Olay şiddet seviyeleri."""
+
     CRITICAL = "critical"
     WARNING = "warning"
     INFO = "info"
@@ -27,6 +29,7 @@ class EventSeverity(str, Enum):
 
 class DeviceStatus(str, Enum):
     """Cihaz durum kodları."""
+
     ONLINE = "online"
     OFFLINE = "offline"
     SYNCING = "syncing"
@@ -36,8 +39,10 @@ class DeviceStatus(str, Enum):
 
 # ===== NORMAL ÖLÇÜM VERİSİ =====
 
+
 class SensorReading(BaseModel):
     """Tek sensör okuması."""
+
     sensor_type: str  # "temperature", "humidity", "soil_moisture", etc.
     value: float
     unit: str
@@ -46,6 +51,7 @@ class SensorReading(BaseModel):
 
 class NormalMeasurementPacket(BaseModel):
     """Saatlik normal ölçüm paketi (tarihsel veri)."""
+
     device_id: str
     farm_id: str
     packet_id: str = Field(default_factory=lambda: str(datetime.utcnow().timestamp()))
@@ -61,12 +67,16 @@ class NormalMeasurementPacket(BaseModel):
 
 # ===== KRİTİK EVENT VERİSİ =====
 
+
 class CriticalEvent(BaseModel):
     """Kritik olay kaydı (acil durum)."""
+
     device_id: str
     farm_id: str
     event_id: str = Field(default_factory=lambda: str(datetime.utcnow().timestamp()))
-    event_type: str  # "high_temperature", "low_soil_moisture", "sensor_disconnected", etc.
+    event_type: (
+        str  # "high_temperature", "low_soil_moisture", "sensor_disconnected", etc.
+    )
     severity: EventSeverity
     timestamp: datetime
     sensor_type: Optional[str] = None
@@ -80,8 +90,10 @@ class CriticalEvent(BaseModel):
 
 # ===== CİHAZ DURUMU =====
 
+
 class DeviceHealthStatus(BaseModel):
     """Cihaz sağlık durumu ve meta bilgileri."""
+
     device_id: str
     farm_id: str
     status: DeviceStatus
@@ -98,8 +110,10 @@ class DeviceHealthStatus(BaseModel):
 
 # ===== SENKRONIZASYON =====
 
+
 class SyncBatch(BaseModel):
     """Toplu senkronizasyon paketi."""
+
     device_id: str
     farm_id: str
     sync_id: str = Field(default_factory=lambda: str(datetime.utcnow().timestamp()))
@@ -111,6 +125,7 @@ class SyncBatch(BaseModel):
 
 class SyncAcknowledgement(BaseModel):
     """Senkronizasyon onayı."""
+
     sync_id: str
     device_id: str
     status: str  # "success", "partial", "failed"
@@ -122,8 +137,10 @@ class SyncAcknowledgement(BaseModel):
 
 # ===== HABERLEŞME YÖNETİMİ =====
 
+
 class CommunicationPriority(BaseModel):
     """Haberleşme yöntemi öncelikleri."""
+
     device_id: str
     priority_order: List[CommunicationMethod] = [
         CommunicationMethod.WIFI,
@@ -139,8 +156,10 @@ class CommunicationPriority(BaseModel):
 
 # ===== YEREL TAMPONLAMA =====
 
+
 class LocalBufferEntry(BaseModel):
     """Yerel tampondaki veri kaydı."""
+
     entry_id: str
     device_id: str
     data_type: str  # "measurement" or "event"

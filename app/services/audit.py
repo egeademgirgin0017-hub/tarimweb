@@ -215,7 +215,9 @@ def log_delete(resource_type: str, resource_id: str, user_id: str | None = None)
     )
 
 
-def log_api_call(endpoint: str, user_id: str | None = None, details: dict | None = None):
+def log_api_call(
+    endpoint: str, user_id: str | None = None, details: dict | None = None
+):
     """API çağrısı kaydı"""
     AuditLogger.log(
         action="api_call",

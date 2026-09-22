@@ -547,9 +547,7 @@ def update_farm_schedule(farm_id, schedule_id):
         updates["water_volume_liters"] = data.get("water_volume_liters")
 
     if updates:
-        db.irrigation_schedules.update_one(
-            {"_id": schedule["_id"]}, {"$set": updates}
-        )
+        db.irrigation_schedules.update_one({"_id": schedule["_id"]}, {"$set": updates})
         schedule.update(updates)
     return jsonify(_schedule_to_json(schedule)), 200
 

@@ -32,7 +32,8 @@ def external_health():
                 f"https://api.openweathermap.org/data/2.5/weather?q=Istanbul&appid={weather_key}",
                 method="GET",
             )
-            with urllib.request.urlopen(req, timeout=5) as resp:
+            # Kullanici girdisi degil, hardcoded https literal
+            with urllib.request.urlopen(req, timeout=5) as resp:  # nosec B310
                 results["services"]["weather_api"] = {
                     "status": "healthy" if resp.status == 200 else "degraded",
                     "status_code": resp.status,

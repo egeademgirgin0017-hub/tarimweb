@@ -2,6 +2,7 @@
 GDPR Compliance - Veri indirme, hesap silme, gizlilik hakları.
 """
 
+import logging
 from datetime import UTC, datetime
 
 from bson import ObjectId
@@ -11,6 +12,8 @@ from app import limiter
 from app.core.auth import token_required
 from app.database import db
 from app.schemas.response import error_response, success_response
+
+logger = logging.getLogger(__name__)
 
 gdpr_bp = Blueprint("gdpr", __name__, url_prefix="/api/gdpr")
 
@@ -136,7 +139,8 @@ def delete_account():
             try:
                 result = db[collection_name].delete_many(query)
                 total += result.deleted_count
-            except Exception:
+            except Exception as e:
+                logger.warning("GDPR silme hatasi (%s): %s", collection_name, e)
                 continue
         deleted_counts[collection_name] = total
 

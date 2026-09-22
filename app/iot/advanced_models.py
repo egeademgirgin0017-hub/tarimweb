@@ -10,11 +10,12 @@ from pydantic import BaseModel, Field
 import hashlib
 import uuid
 
-
 # ===== ADVANCED COMMUNICATION PROTOCOLS =====
+
 
 class ProtocolType(str, Enum):
     """İleri haberleşme protokolleri."""
+
     MQTT = "mqtt"  # Pub/sub lightweight
     COAP = "coap"  # Constrained Application Protocol
     LORA_LORAWAN = "lorawan"  # Long Range WAN
@@ -27,6 +28,7 @@ class ProtocolType(str, Enum):
 
 class NetworkTopology(str, Enum):
     """Ağ topolojileri."""
+
     STAR = "star"  # Central gateway
     MESH = "mesh"  # Multi-hop, self-healing
     HYBRID = "hybrid"  # Star + Mesh fallback
@@ -35,6 +37,7 @@ class NetworkTopology(str, Enum):
 
 class DataCompression(str, Enum):
     """Veri sıkıştırma algoritmaları."""
+
     NONE = "none"
     GZIP = "gzip"
     ZSTD = "zstd"  # Better compression ratio
@@ -44,6 +47,7 @@ class DataCompression(str, Enum):
 
 class EncryptionAlgorithm(str, Enum):
     """Şifreleme algoritmaları."""
+
     AES_256_GCM = "aes_256_gcm"
     CHACHA20_POLY1305 = "chacha20_poly1305"
     RSA_HYBRID = "rsa_hybrid"  # Public key for key exchange
@@ -52,8 +56,10 @@ class EncryptionAlgorithm(str, Enum):
 
 # ===== ADVANCED MESH NETWORKING =====
 
+
 class MeshNode(BaseModel):
     """Mesh ağındaki cihaz düğümü."""
+
     node_id: str
     device_id: str
     hop_count: int = 0  # Gateway'e olan mesafe
@@ -67,6 +73,7 @@ class MeshNode(BaseModel):
 
 class MeshRoute(BaseModel):
     """Mesh ağında bir rota."""
+
     source_id: str
     destination_id: str
     path: List[str]  # [node1 -> node2 -> node3]
@@ -80,6 +87,7 @@ class MeshRoute(BaseModel):
 
 class MeshTopologySnapshot(BaseModel):
     """Ağ topolojisinin snapshot'ı (monitoring için)."""
+
     timestamp: datetime
     total_nodes: int
     gateway_count: int
@@ -92,8 +100,10 @@ class MeshTopologySnapshot(BaseModel):
 
 # ===== ADVANCED SENSOR DATA =====
 
+
 class SensorMetrics(BaseModel):
     """Sensör okuması + kalite metriği."""
+
     sensor_type: str
     value: float
     unit: str
@@ -106,6 +116,7 @@ class SensorMetrics(BaseModel):
 
 class TimeSeriesDataPoint(BaseModel):
     """Zaman serisi veri noktası (TS DB için)."""
+
     device_id: str
     farm_id: str
     sensor_type: str
@@ -117,6 +128,7 @@ class TimeSeriesDataPoint(BaseModel):
 
 class AggregatedSensorData(BaseModel):
     """Aggregated veriler (downsampled, farklı zaman aralıkları)."""
+
     device_id: str
     sensor_type: str
     period: str  # "1m", "5m", "1h", "1d"
@@ -131,8 +143,10 @@ class AggregatedSensorData(BaseModel):
 
 # ===== ML-BASED ANOMALY DETECTION =====
 
+
 class AnomalyType(str, Enum):
     """Anomali türleri."""
+
     OUTLIER = "outlier"  # Tek veri noktası
     TREND = "trend"  # Yönlü anomali
     SEASONALITY_BREAK = "seasonality_break"  # Mevsimsel bozulma
@@ -143,6 +157,7 @@ class AnomalyType(str, Enum):
 
 class DetectionModel(str, Enum):
     """ML modelleri."""
+
     ISOLATION_FOREST = "isolation_forest"  # Unsupervised
     AUTOENCODER = "autoencoder"  # Deep learning
     LSTM = "lstm"  # Time series
@@ -152,6 +167,7 @@ class DetectionModel(str, Enum):
 
 class AnomalyAlert(BaseModel):
     """Algılanan anomali."""
+
     alert_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     device_id: str
     farm_id: str
@@ -171,8 +187,10 @@ class AnomalyAlert(BaseModel):
 
 # ===== PREDICTIVE MAINTENANCE =====
 
+
 class ComponentHealthStatus(BaseModel):
     """Cihaz bileşen sağlığı."""
+
     component_id: str
     component_type: str  # "battery", "sensor", "radio", "processor"
     health_score: float  # 0-100
@@ -185,6 +203,7 @@ class ComponentHealthStatus(BaseModel):
 
 class PredictiveAlert(BaseModel):
     """Öngörülü bakım uyarısı."""
+
     alert_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     device_id: str
     component_id: str
@@ -198,8 +217,10 @@ class PredictiveAlert(BaseModel):
 
 # ===== EDGE COMPUTING =====
 
+
 class EdgeComputeTask(BaseModel):
     """Edge cihazında çalışacak task."""
+
     task_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     device_id: str
     task_type: str  # "aggregation", "filtering", "ml_inference", "compression"
@@ -214,6 +235,7 @@ class EdgeComputeTask(BaseModel):
 
 class EdgeAnalyticsResult(BaseModel):
     """Edge cihazda yapılan analiz sonucu."""
+
     device_id: str
     task_id: str
     timestamp: datetime
@@ -225,8 +247,10 @@ class EdgeAnalyticsResult(BaseModel):
 
 # ===== ADVANCED DATA ENCRYPTION & SIGNING =====
 
+
 class EncryptedPayload(BaseModel):
     """Şifreli veri payload'u."""
+
     payload_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     device_id: str
     encryption_algo: EncryptionAlgorithm
@@ -240,6 +264,7 @@ class EncryptedPayload(BaseModel):
 
 class KeyManagement(BaseModel):
     """Anahtarların yönetimi."""
+
     key_id: str
     device_id: Optional[str] = None  # Device-specific key
     algorithm: EncryptionAlgorithm
@@ -252,8 +277,10 @@ class KeyManagement(BaseModel):
 
 # ===== DATA COMPRESSION ANALYTICS =====
 
+
 class CompressionStats(BaseModel):
     """Veri sıkıştırma istatistikleri."""
+
     device_id: str
     period: str  # "1h", "1d"
     timestamp: datetime
@@ -266,8 +293,10 @@ class CompressionStats(BaseModel):
 
 # ===== DISTRIBUTED GATEWAY ARCHITECTURE =====
 
+
 class GatewayNode(BaseModel):
     """Dağıtılmış gateway mimarisi."""
+
     gateway_id: str
     name: str
     location: Dict[str, float]  # lat, lon
@@ -286,6 +315,7 @@ class GatewayNode(BaseModel):
 
 class GatewayRedundancy(BaseModel):
     """Gateway yedekleme ve failover."""
+
     primary_gateway_id: str
     secondary_gateway_id: str
     failover_strategy: str  # "automatic", "manual"
@@ -296,8 +326,10 @@ class GatewayRedundancy(BaseModel):
 
 # ===== ADVANCED MONITORING & ANALYTICS =====
 
+
 class SystemMetrics(BaseModel):
     """Sistem-çapında metriler."""
+
     timestamp: datetime
     total_devices_online: int
     total_devices_offline: int
@@ -312,6 +344,7 @@ class SystemMetrics(BaseModel):
 
 class PerformanceBenchmark(BaseModel):
     """Performans benchmark'u."""
+
     timestamp: datetime
     protocol: ProtocolType
     message_size_bytes: int
@@ -326,8 +359,10 @@ class PerformanceBenchmark(BaseModel):
 
 # ===== VISUALIZATION & REPORTING =====
 
+
 class DashboardWidget(BaseModel):
     """Dashboard widget tanımı."""
+
     widget_id: str
     widget_type: str  # "gauge", "timeseries", "heatmap", "3dmap"
     title: str
@@ -340,12 +375,15 @@ class DashboardWidget(BaseModel):
 
 class ReportGenerationJob(BaseModel):
     """Rapor oluşturma işi."""
+
     job_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     report_type: str  # "daily", "weekly", "monthly", "custom"
     farm_id: str
     period_start: datetime
     period_end: datetime
-    include_sections: List[str]  # ["summary", "anomalies", "predictions", "maintenance"]
+    include_sections: List[
+        str
+    ]  # ["summary", "anomalies", "predictions", "maintenance"]
     format: str  # "pdf", "excel", "json"
     status: str  # "pending", "processing", "completed", "failed"
     created_at: datetime

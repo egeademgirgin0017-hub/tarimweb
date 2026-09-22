@@ -14,5 +14,8 @@ warn_return_any = true
 warn_unused_configs = true
 
 [tool.bandit]
-skips = ["B101"]
+# B101: assert - prod kodunda bilincli kullanim; testlerde assert zorunlu
+# B311: random - demo/simulasyon/sensor verisi uretimi (kriptografik kullanim yok:
+#       seed.py, esp.py demo, sensors/routes.py DEMO_BASE jitter)
+skips = ["B101", "B311"]
 exclude_dirs = ["tests", "frontend"]

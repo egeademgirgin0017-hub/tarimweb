@@ -60,9 +60,7 @@ class DeviceManager:
     @staticmethod
     def get_device(device_id: str) -> Optional[dict]:
         """Get a specific device by ID."""
-        return cast(
-            "Optional[dict]", db.devices.find_one({"device_id": device_id})
-        )
+        return cast("Optional[dict]", db.devices.find_one({"device_id": device_id}))
 
     @staticmethod
     def update_status(

@@ -3,6 +3,7 @@ TOPRAK - Admin Web UI Blueprint (/admin/*)
 Admin paneli HTML sayfaları.
 """
 
+import logging
 from datetime import timedelta
 from functools import wraps
 
@@ -21,6 +22,8 @@ from app.core.security import decode_token
 from app.database import db
 
 admin_web_bp = Blueprint("admin_web", __name__, url_prefix="/admin")
+
+logger = logging.getLogger(__name__)
 
 
 def _current_admin_from_request():
@@ -58,8 +61,8 @@ def _get_current_user():
     if user_id:
         try:
             return db.users.find_one({"_id": user_id})
-        except Exception:
-            pass
+        except Exception as e:
+            logger.debug("Session kullanici okunamadi, JWT fallback: %s", e)
     # Session yoksa JWT cookie fallback
     return _current_admin_from_request()
 
