@@ -22,7 +22,7 @@ jobs:
     
     services:
       mongo:
-        image: mongo:8
+        image: mongo:8@sha256:5d7043a4ffe02b9ed1b6e0bab057546981af5ca0a79107e9c461e49bc44c0a7b
         ports:
           - 27017:27017
         options: >-
@@ -32,7 +32,7 @@ jobs:
           --health-retries 5
       
       redis:
-        image: redis:7-alpine
+        image: redis:7-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499
         ports:
           - 6379:6379
         options: >-
@@ -43,7 +43,10 @@ jobs:
     
     steps:
       - uses: actions/checkout@v4
-      
+        with:
+          # diff-cover origin/main ile karsilastirir; tam gecmis gerekli
+          fetch-depth: 0
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -82,6 +85,15 @@ jobs:
         run: |
           python -m pip_audit -r requirements-dev.lock
 
+      - name: Trivy vulnerability scan (filesystem)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: 'fs'
+          ignore-unfixed: true
+          severity: 'CRITICAL,HIGH'
+          format: 'table'
+          exit-code: '1'
+
       - name: Run tests with coverage
         env:
           MONGO_URI: mongodb://localhost:27017/
@@ -99,6 +111,11 @@ jobs:
         with:
           file: ./coverage.xml
           flags: unittests
+
+      - name: Diff coverage (changed lines must be >=80% covered)
+        # push'da origin/main == HEAD -> bos diff -> gec; PR'da degisen satirlar olculur
+        run: |
+          diff-cover coverage.xml --compare-branch=origin/main --fail-under=80
 
   build-and-push:
     name: Build & Push

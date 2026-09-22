@@ -20,6 +20,7 @@ black==26.5.1
 isort==5.13.2
 mypy==1.14.1
 pylint==3.3.3
+diff-cover==10.6.0  # CI'da changed-lines coverage esigi (--fail-under=80)
 
 # Security Scanning
 # pip-audit: OSV veritabanli CVE taramasi (CI'da -r requirements.lock ile calisir).
