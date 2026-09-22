@@ -2,7 +2,7 @@
 # pip install -r requirements-dev.txt
 
 # Testing
-pytest==8.3.4
+pytest==9.1.1
 pytest-cov==6.0.0
 pytest-timeout==2.3.1  # pytest.ini --timeout=30 icin gerekli
 pytest-rerunfailures==14.0  # CI'daki --reruns 2 ile ayni komutu yerelde calistirmak icin
