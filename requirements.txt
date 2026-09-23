@@ -15,13 +15,15 @@ redis==5.2.1
 
 # Security
 PyJWT==2.13.0
-cryptography==44.0.3
+cryptography==50.0.1  # CVE: PYSEC-2026-2141/35/3552/3553/3554 + GHSA-537c-gmf6-5ccf (fix >=50.0.0)
 pyotp==2.9.0
 python-dotenv==1.2.3
+qrcode[pil]==8.2  # 2FA kurulum QR'ı (authentication/routes.py _qr_data_uri); [pil] -> Pillow ile PNG cikti
 
 # API & Validation
-marshmallow==3.20.2
+marshmallow==3.26.2  # CVE: PYSEC-2026-1605 (major 4'e gecmeden son 3.x)
 webargs==8.4.0
+pydantic==2.13.5  # app/iot/models.py + advanced_models.py (BaseModel/Field, v2 API)
 
 # HTTP & Networking
 requests==2.34.2
@@ -30,15 +32,15 @@ urllib3==2.7.0
 # Utilities
 python-dateutil==2.8.2
 pytz==2024.1
-Pillow==10.2.0
+Pillow==12.3.0  # CVE: PYSEC-2026-165/1793/2253-2257/2874/3451-3456/3493-3496 (fix >=12.3.0)
 
 # Reports & Export (PDF raporlar + Excel çıktıları)
 reportlab==4.1.0
 openpyxl==3.1.2
 
 # Production Server
-gunicorn==21.2.0
-eventlet==0.35.1
+gunicorn==26.2.0  # CVE: PYSEC-2026-1433/1434 (fix >=22.0.0)
+eventlet==0.41.2  # CVE: PYSEC-2026-1307/1350/2472 (fix >=0.40.3); kod import etmiyor (worker_class=gthread)
 flask-compress==1.24
 psutil==5.9.8
 
@@ -47,7 +49,7 @@ prometheus-client==0.26.0
 sentry-sdk[flask]==2.68.1
 
 # ML & Data Science (Opsiyonel - verim tahmini için)
-scikit-learn==1.4.0
+scikit-learn==1.9.1  # CVE: PYSEC-2024-110 (fix >=1.5.0)
 numpy==1.26.3
 
 # Push Notifications
