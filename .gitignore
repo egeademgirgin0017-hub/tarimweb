@@ -170,6 +170,12 @@ cookies.txt
 .env.local
 .env.production
 .env.staging
+# Prod environment da commit'lenmez — salt template (.env.prod.example) track edilir
+.env.prod
+
+# Test/olcu ciktilari (gecici; asla commit edilmez)
+coverage*.xml
+pytest-*.txt
 .docker/
 *.tar
 *.tar.gz
