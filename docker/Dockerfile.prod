@@ -28,13 +28,14 @@ FROM python:3.12-slim@sha256:2f17fc044b579bab302c2e8054d3a686e2cb9a83de48e70534b
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    PATH=/root/.local/bin:$PATH
+    PIP_DISABLE_PIP_VERSION_CHECK=1
 
 WORKDIR /app
 
-# Builder stage'den site-packages'ı kopyala
-COPY --from=builder /root/.local /root/.local
+# Builder stage'den global kurulumu (/usr/local) kopyala
+# pip install --user /root/.local'a gider -> appuser okuyamaz;
+# global kurulum /usr/local/lib/python3.12/site-packages + /usr/local/bin icerir
+COPY --from=builder /usr/local /usr/local
 
 # Sadece production gerekli dosyaları kopyala
 COPY app/ ./app/
