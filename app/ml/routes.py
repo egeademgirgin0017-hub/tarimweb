@@ -9,7 +9,9 @@ Katmanlar:
 - ``app.services.ml_service.IrrigationOptimizer`` — tarla bazlı sulama tavsiyesi
 """
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint
+from flask import jsonify
+from flask import request
 
 from app.database import db
 from app.iot.anomaly_detector import AnomalyDetector

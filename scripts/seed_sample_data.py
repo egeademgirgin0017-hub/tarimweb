@@ -6,7 +6,8 @@ Kullanım: docker-compose exec api python scripts/seed_sample_data.py
 
 import os
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime
+from datetime import timedelta
 
 from pymongo import MongoClient
 

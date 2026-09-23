@@ -8,7 +8,9 @@ tekrarlanmasını önlemek için bir pencere (cooldown) uygulanır.
 import logging
 import os
 import smtplib
-from datetime import UTC, datetime, timedelta
+from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 

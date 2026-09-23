@@ -4,7 +4,8 @@ Gerçek API endpoint'leri ilgili blueprint'lerde tanımlıdır.
 Bu modül ek API yardımcıları ve WebSocket handler'larını içerir.
 """
 
-from flask import Blueprint, jsonify
+from flask import Blueprint
+from flask import jsonify
 
 from app import limiter
 from app.schemas import ApiResponse

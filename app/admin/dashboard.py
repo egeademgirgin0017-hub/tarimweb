@@ -2,7 +2,8 @@
 
 from datetime import datetime
 
-from flask import jsonify, request
+from flask import jsonify
+from flask import request
 
 from app.admin import admin_bp
 from app.admin.helpers import _require_admin

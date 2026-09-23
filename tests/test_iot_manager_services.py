@@ -4,7 +4,9 @@ Ayrica ``app/api/dashboard.py`` icindeki ``control_device`` akisinin
 kullandigi ``send_command`` yolu da buradan test edilir.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
 
 import pytest
 from bson import ObjectId

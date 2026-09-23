@@ -2,9 +2,11 @@
 Monitoring service tests - mevcut Prometheus tabanlı API'ye göre.
 """
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
+from unittest.mock import patch
 
-from app.services.monitoring import HealthChecker, MetricsService
+from app.services.monitoring import HealthChecker
+from app.services.monitoring import MetricsService
 
 
 class TestMetricsService:

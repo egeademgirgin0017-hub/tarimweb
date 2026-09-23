@@ -2,7 +2,8 @@
 
 from flask import Flask
 
-from app.api.versioning import APIVersion, version_response
+from app.api.versioning import APIVersion
+from app.api.versioning import version_response
 
 
 class TestAPIVersionDetection:

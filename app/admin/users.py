@@ -2,10 +2,12 @@
 
 from bson import ObjectId
 from bson.errors import InvalidId
-from flask import jsonify, request
+from flask import jsonify
+from flask import request
 
 from app.admin import admin_bp
-from app.admin.helpers import _require_admin, _serialize_user
+from app.admin.helpers import _require_admin
+from app.admin.helpers import _serialize_user
 from app.core.security import user_auth_required
 from app.database import db
 

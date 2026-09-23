@@ -3,7 +3,9 @@
 import uuid
 
 import pyotp
-from conftest import auth_headers, login_and_token, register_user
+from conftest import auth_headers
+from conftest import login_and_token
+from conftest import register_user
 
 from app.database import db
 

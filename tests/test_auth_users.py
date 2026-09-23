@@ -2,7 +2,9 @@
 
 import io
 
-from tests.conftest import auth_headers, login_and_token, register_user
+from tests.conftest import auth_headers
+from tests.conftest import login_and_token
+from tests.conftest import register_user
 
 
 def test_health_check(client):
@@ -167,7 +169,8 @@ def test_me_requires_auth(client):
 
 def test_me_and_update(client):
     register_user(client)
-    from tests.conftest import auth_headers, login_and_token
+    from tests.conftest import auth_headers
+    from tests.conftest import login_and_token
 
     token = login_and_token(client)
     resp = client.get("/api/users/me", headers=auth_headers(token))

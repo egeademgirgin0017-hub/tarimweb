@@ -9,7 +9,8 @@ import logging
 import time
 import uuid
 
-from flask import g, request
+from flask import g
+from flask import request
 
 logger = logging.getLogger(__name__)
 

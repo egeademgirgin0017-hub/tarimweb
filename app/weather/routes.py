@@ -4,14 +4,15 @@ Koordinat bazli endpoint'ler `app.services.weather` kullanir.
 Sehir bazli endpoint'ler `app.weather.services` kullanir.
 """
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint
+from flask import current_app
+from flask import jsonify
+from flask import request
 
 from app.core.security import user_auth_required
-from app.services.weather import (
-    get_forecast_by_coords,
-    get_irrigation_advice,
-    get_weather_by_coords,
-)
+from app.services.weather import get_forecast_by_coords
+from app.services.weather import get_irrigation_advice
+from app.services.weather import get_weather_by_coords
 from app.weather.services import get_forecast as get_forecast_by_city
 from app.weather.services import get_irrigation_advice_by_city
 from app.weather.services import get_weather as get_weather_by_city

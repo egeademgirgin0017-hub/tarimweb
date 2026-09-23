@@ -1,14 +1,13 @@
 """Weather API testleri (mock'li - gercek API cagrisi yapmaz)."""
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
+from unittest.mock import patch
 
 import pytest
 
-from app.weather.services import (
-    get_forecast,
-    get_irrigation_advice_by_city,
-    get_weather,
-)
+from app.weather.services import get_forecast
+from app.weather.services import get_irrigation_advice_by_city
+from app.weather.services import get_weather
 
 
 @pytest.fixture

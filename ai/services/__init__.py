@@ -7,7 +7,9 @@ Basit regresyon modeli ile çalışır.
 
 import os
 import pickle
-from datetime import UTC, datetime, timedelta
+from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
 
 MODEL_PATH = os.path.join(
     os.path.dirname(__file__), "..", "models", "irrigation_model.pkl"

@@ -6,7 +6,8 @@ CORS_ORIGINS ile uygulamanın başlatılamamasını (fail-fast) kilitler.
 
 import pytest
 
-from app.core.config import Config, validate_config
+from app.core.config import Config
+from app.core.config import validate_config
 
 # Rastgele görünen, varsayılan olmayan güçlü anahtar
 STRONG_SECRET = "f3a1" * 16

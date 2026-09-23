@@ -117,7 +117,8 @@ class TestMLModules:
 
     def test_ml_serving_modules_import(self):
         """Tekillestirme sonrasi yasayan ML servis katmani."""
-        from app.services import ml_predictor, ml_service
+        from app.services import ml_predictor
+        from app.services import ml_service
 
         assert ml_predictor is not None
         assert ml_service is not None

@@ -2,13 +2,11 @@
 
 import json
 
-from tests.conftest import (
-    auth_headers,
-    create_test_farm,
-    create_test_user,
-    login_and_token,
-    register_user,
-)
+from tests.conftest import auth_headers
+from tests.conftest import create_test_farm
+from tests.conftest import create_test_user
+from tests.conftest import login_and_token
+from tests.conftest import register_user
 
 
 def _auth_token(client):
@@ -83,7 +81,9 @@ class TestAPIValidation:
         """Test required field validation."""
         token = _auth_token(client)
         response = client.post(
-            "/api/farms", json={"description": "Farm without name"}, headers=auth_headers(token)
+            "/api/farms",
+            json={"description": "Farm without name"},
+            headers=auth_headers(token),
         )
         assert response.status_code == 400
 
@@ -91,7 +91,9 @@ class TestAPIValidation:
         """Test data type validation."""
         token = _auth_token(client)
         response = client.post(
-            "/api/farms", json={"name": 123, "area_hectares": "not_a_number"}, headers=auth_headers(token)
+            "/api/farms",
+            json={"name": 123, "area_hectares": "not_a_number"},
+            headers=auth_headers(token),
         )  # name should be string
         assert response.status_code == 400
 

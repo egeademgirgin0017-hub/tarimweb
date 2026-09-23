@@ -5,17 +5,19 @@ Normal ölçümler, kritik eventler ve senkronizasyonu yönetir.
 
 from datetime import datetime
 from typing import List
-from flask import Blueprint, request, jsonify
-from app.database import db
-from app.iot.models import (
-    NormalMeasurementPacket,
-    CriticalEvent,
-    SyncBatch,
-    SyncAcknowledgement,
-    DeviceHealthStatus,
-    CommunicationMethod,
-)
+
+from flask import Blueprint
+from flask import jsonify
+from flask import request
+
 from app.core.security import device_auth_required
+from app.database import db
+from app.iot.models import CommunicationMethod
+from app.iot.models import CriticalEvent
+from app.iot.models import DeviceHealthStatus
+from app.iot.models import NormalMeasurementPacket
+from app.iot.models import SyncAcknowledgement
+from app.iot.models import SyncBatch
 
 iot_bp = Blueprint("iot_comms", __name__, url_prefix="/api/iot")
 

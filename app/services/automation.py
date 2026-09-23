@@ -3,8 +3,12 @@ Automation Workflows - Event-driven otomasyon
 """
 
 import logging
-from datetime import datetime, timedelta
-from typing import Callable, Dict, List, Optional
+from datetime import datetime
+from datetime import timedelta
+from typing import Callable
+from typing import Dict
+from typing import List
+from typing import Optional
 
 from bson import ObjectId
 

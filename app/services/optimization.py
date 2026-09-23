@@ -2,7 +2,9 @@
 
 import logging
 from functools import wraps
-from typing import Any, List, Optional
+from typing import Any
+from typing import List
+from typing import Optional
 
 from pymongo import UpdateOne
 

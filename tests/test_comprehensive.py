@@ -90,7 +90,8 @@ class TestAuthentication:
     def test_jwt_token_decode(self):
         """JWT token decode çalışıyor mu?"""
         from app import create_app
-        from app.core.security import create_token, decode_token
+        from app.core.security import create_token
+        from app.core.security import decode_token
 
         app = create_app()
         with app.app_context():

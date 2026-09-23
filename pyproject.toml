@@ -6,6 +6,9 @@ target-version = ['py312']
 profile = "black"
 line_length = 88
 force_single_line = true
+# Tek dogruluk kaynagi pyproject.toml'dir (.isort.cfg bilincli olarak kaldirildi;
+# aksi halde .isort.cfg pyproject'i golgeler ve profile=black devre disi kalir)
+skip_glob = ["tests/test_modules_coverage.py", "tests/test_core_auth.py"]
 
 [tool.mypy]
 ignore_missing_imports = true

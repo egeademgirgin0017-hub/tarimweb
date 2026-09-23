@@ -1,6 +1,7 @@
 """Refresh token ve oturum akışı testleri."""
 
-from tests.conftest import auth_headers, register_user
+from tests.conftest import auth_headers
+from tests.conftest import register_user
 
 
 def _login(client):

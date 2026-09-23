@@ -4,7 +4,9 @@ API Analytics - Track API usage patterns, latency, and error rates.
 
 import logging
 import time
-from datetime import UTC, datetime, timedelta
+from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
 from typing import Optional
 
 from app.database import db
@@ -176,7 +178,8 @@ class APIMiddleware:
 
         @app.after_request
         def log_request(response):
-            from flask import g, request
+            from flask import g
+            from flask import request
 
             if hasattr(g, "_start_time"):
                 duration_ms = (time.time() - g._start_time) * 1000

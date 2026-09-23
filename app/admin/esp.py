@@ -1,8 +1,11 @@
 """Admin: ESP32 simulator veri uretimi (test/demo amacli)."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
 
-from flask import jsonify, request
+from flask import jsonify
+from flask import request
 
 from app.admin import admin_bp
 from app.admin.helpers import _require_admin

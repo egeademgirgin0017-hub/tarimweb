@@ -3,7 +3,9 @@
 import logging
 import os
 import smtplib
-from datetime import UTC, datetime, timedelta
+from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
@@ -19,7 +21,8 @@ def _is_test_env():
 
         if _os.environ.get("PYTEST_RUNNING"):
             return True
-        from flask import current_app, has_app_context
+        from flask import current_app
+        from flask import has_app_context
 
         if has_app_context() and current_app.config.get("TESTING"):
             return True

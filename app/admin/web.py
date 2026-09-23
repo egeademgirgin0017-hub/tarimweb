@@ -7,15 +7,13 @@ import logging
 from datetime import timedelta
 from functools import wraps
 
-from flask import (
-    Blueprint,
-    current_app,
-    jsonify,
-    redirect,
-    render_template,
-    request,
-    session,
-)
+from flask import Blueprint
+from flask import current_app
+from flask import jsonify
+from flask import redirect
+from flask import render_template
+from flask import request
+from flask import session
 
 from app.admin import _require_admin
 from app.core.security import decode_token

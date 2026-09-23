@@ -7,7 +7,8 @@ from flask import Blueprint
 from app import limiter
 from app.core.auth import token_required
 from app.schemas.response import success_response
-from app.services.websocket import get_farm_subscribers, ws_stats
+from app.services.websocket import get_farm_subscribers
+from app.services.websocket import ws_stats
 
 ws_stats_bp = Blueprint("ws_stats", __name__, url_prefix="/api/ws")
 

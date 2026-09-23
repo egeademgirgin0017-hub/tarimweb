@@ -1,11 +1,9 @@
 """Global arama (/api/search) uçlarının testleri."""
 
-from tests.conftest import (
-    auth_headers,
-    login_and_token,
-    register_device_and_token,
-    register_user,
-)
+from tests.conftest import auth_headers
+from tests.conftest import login_and_token
+from tests.conftest import register_device_and_token
+from tests.conftest import register_user
 
 
 def setup_user(client):

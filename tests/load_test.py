@@ -5,7 +5,9 @@ Run with: locust -f tests/load_test.py --host=http://localhost:8000
 
 import random
 
-from locust import HttpUser, between, task
+from locust import HttpUser
+from locust import between
+from locust import task
 
 
 class TarimPlatformUser(HttpUser):

@@ -2,9 +2,12 @@
 API Request/Response şemaları - OpenAPI dokümantasyonu için tip tanımları.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+from dataclasses import field
 from datetime import datetime
-from typing import Any, List, Optional
+from typing import Any
+from typing import List
+from typing import Optional
 
 
 def coerce_float(

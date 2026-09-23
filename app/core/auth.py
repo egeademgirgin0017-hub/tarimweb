@@ -7,7 +7,10 @@ from functools import wraps
 
 import jwt
 from bson import ObjectId
-from flask import current_app, g, jsonify, request
+from flask import current_app
+from flask import g
+from flask import jsonify
+from flask import request
 
 from app.database import db
 

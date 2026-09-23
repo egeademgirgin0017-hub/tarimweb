@@ -3,7 +3,9 @@ Arama Şemaları
 ==============
 """
 
-from marshmallow import Schema, fields, validate
+from marshmallow import Schema
+from marshmallow import fields
+from marshmallow import validate
 
 
 class SearchQuerySchema(Schema):

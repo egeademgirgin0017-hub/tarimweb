@@ -9,14 +9,16 @@ mock edilebilmesini sağlar.
 """
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC
+from datetime import datetime
 
 from flask import current_app
 
 from app.database import db
 
 try:  # Modül seviyesinde import: testlerde mock edilebilir.
-    from pywebpush import WebPushException, webpush
+    from pywebpush import WebPushException
+    from pywebpush import webpush
 except ImportError:  # pragma: no cover - paket yoksa servis degrade olur
     webpush = None
     WebPushException = Exception

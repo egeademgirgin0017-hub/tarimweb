@@ -3,7 +3,9 @@ API Documentation - OpenAPI 3.0 spec ve Swagger UI.
 Flasgger yerine lightweight alternatif.
 """
 
-from flask import Blueprint, jsonify, render_template_string
+from flask import Blueprint
+from flask import jsonify
+from flask import render_template_string
 
 from app import limiter
 

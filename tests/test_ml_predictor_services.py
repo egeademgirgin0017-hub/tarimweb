@@ -6,16 +6,16 @@ katmanı: verim tahmini, hastalık riski ve sulama optimizasyonu.
 Gerçek Mongo (``tarim_web_test``) üzerinden akışlar + saf hesaplama dalları.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
 
 from app.database import db
 from app.services import ml_predictor
-from app.services.ml_predictor import (
-    CropYieldPredictor,
-    DiseaseDetector,
-    IrrigationOptimizer,
-    _find_field,
-)
+from app.services.ml_predictor import CropYieldPredictor
+from app.services.ml_predictor import DiseaseDetector
+from app.services.ml_predictor import IrrigationOptimizer
+from app.services.ml_predictor import _find_field
 
 
 def _now():

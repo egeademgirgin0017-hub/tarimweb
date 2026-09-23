@@ -4,21 +4,21 @@ Zamanlayici isleri dogrudan cagrilarak (saat beklemeden) test edilir.
 """
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime
+from datetime import timezone
 
 import pytest
 
-from app.database import db, db_instance
-from app.services.scheduler import (
-    _check_device_health,
-    _cleanup_expired_tokens,
-    _cleanup_old_sensor_data,
-    _generate_daily_reports,
-    _run_nightly_backup,
-    _send_weekly_summaries,
-    _update_weather_cache,
-    start_scheduler,
-)
+from app.database import db
+from app.database import db_instance
+from app.services.scheduler import _check_device_health
+from app.services.scheduler import _cleanup_expired_tokens
+from app.services.scheduler import _cleanup_old_sensor_data
+from app.services.scheduler import _generate_daily_reports
+from app.services.scheduler import _run_nightly_backup
+from app.services.scheduler import _send_weekly_summaries
+from app.services.scheduler import _update_weather_cache
+from app.services.scheduler import start_scheduler
 
 
 @pytest.fixture(autouse=True)
@@ -85,7 +85,9 @@ class TestStartScheduler:
 
 class TestCleanupExpiredTokens:
     def test_deletes_only_expired_tokens(self, app):
-        from datetime import UTC, datetime, timedelta
+        from datetime import UTC
+        from datetime import datetime
+        from datetime import timedelta
 
         now = datetime.now(UTC).replace(tzinfo=None)
         db.revoked_tokens.insert_many(
@@ -107,7 +109,9 @@ class TestCleanupExpiredTokens:
 
 class TestCleanupOldSensorData:
     def test_deletes_readings_older_than_90_days(self, app):
-        from datetime import UTC, datetime, timedelta
+        from datetime import UTC
+        from datetime import datetime
+        from datetime import timedelta
 
         now = datetime.now(UTC).replace(tzinfo=None)
         db.sensor_readings.insert_many(
@@ -129,7 +133,9 @@ class TestSendWeeklySummaries:
 
 class TestCheckDeviceHealth:
     def test_marks_stale_active_devices_offline(self, app, caplog):
-        from datetime import UTC, datetime, timedelta
+        from datetime import UTC
+        from datetime import datetime
+        from datetime import timedelta
 
         now = datetime.now(UTC).replace(tzinfo=None)
         db.devices.insert_many(
@@ -195,7 +201,9 @@ class TestUpdateWeatherCache:
 
 class TestGenerateDailyReports:
     def test_writes_daily_stats(self, app):
-        from datetime import UTC, datetime, timedelta
+        from datetime import UTC
+        from datetime import datetime
+        from datetime import timedelta
 
         # Fonksiyon kendi "dun" degerini hesaplar; pencereye kesin dusen bir
         # zaman (son 23 saat) kullanarak karsilastirma yarisi onlenir.
@@ -217,7 +225,9 @@ class TestGenerateDailyReports:
         assert report["date"]
 
     def test_upserts_existing_date(self, app):
-        from datetime import UTC, datetime, timedelta
+        from datetime import UTC
+        from datetime import datetime
+        from datetime import timedelta
 
         yesterday = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=1)
         date_str = yesterday.date().isoformat()
@@ -262,9 +272,9 @@ class TestRunNightlyBackup:
         assert not (backup_path / "bos_koleksiyon.jsonl").exists()
         users_backup = [
             json.loads(line)
-            for line in (backup_path / "users.jsonl").read_text(
-                encoding="utf-8"
-            ).splitlines()
+            for line in (backup_path / "users.jsonl")
+            .read_text(encoding="utf-8")
+            .splitlines()
             if line.strip()
         ]
         assert users_backup[0]["email"] == "backup@test.local"

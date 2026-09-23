@@ -5,8 +5,13 @@ Normal ölçüm, kritik event, cihaz durumu, senkronizasyon verilerini içerir.
 
 from datetime import datetime
 from enum import Enum
-from typing import Optional, Dict, Any, List
-from pydantic import BaseModel, Field
+from typing import Any
+from typing import Dict
+from typing import List
+from typing import Optional
+
+from pydantic import BaseModel
+from pydantic import Field
 
 
 class CommunicationMethod(str, Enum):

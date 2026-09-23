@@ -4,7 +4,8 @@ Tests for rate limiting functionality.
 
 import pytest
 
-from app import create_app, limiter
+from app import create_app
+from app import limiter
 
 
 @pytest.fixture

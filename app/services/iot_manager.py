@@ -4,7 +4,9 @@ IoT Device Manager - Device registration, heartbeat monitoring, OTA updates, and
 
 import logging
 from collections import defaultdict
-from datetime import UTC, datetime, timedelta
+from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
 
 from bson import ObjectId
 

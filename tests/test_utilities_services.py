@@ -6,10 +6,13 @@ import mongomock
 import pytest
 from bson import ObjectId
 
-from app.schemas import coerce_float, require_fields
+from app.schemas import coerce_float
+from app.schemas import require_fields
 from app.services import notifications
 from app.services.weather import get_irrigation_advice
-from app.utilities import clean_str, parse_object_id, to_json_safe
+from app.utilities import clean_str
+from app.utilities import parse_object_id
+from app.utilities import to_json_safe
 
 
 def test_clean_str():

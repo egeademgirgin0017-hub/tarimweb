@@ -11,11 +11,14 @@ app/routes.py'de KAYITLI DEĞİL (canlıda 404 verirler). Bu yüzden aşağıdak
 `client` fixture'ı bunları test app'ine ayrıca kaydeder.
 """
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
+from unittest.mock import patch
 
 import pytest
 
-from tests.conftest import auth_headers, login_and_token, register_user
+from tests.conftest import auth_headers
+from tests.conftest import login_and_token
+from tests.conftest import register_user
 
 
 @pytest.fixture()
@@ -607,7 +610,8 @@ class TestSessionService:
 
     def test_token_blacklist_add_and_check(self):
         """Token karaliste ekleme ve kontrol."""
-        from datetime import datetime, timedelta
+        from datetime import datetime
+        from datetime import timedelta
 
         from app.services.session import TokenBlacklist
 
@@ -647,7 +651,8 @@ class TestSessionService:
 
     def test_validate_expired_session(self, app):
         """Suresi gecmis oturum None donmeli ve kapatilmali."""
-        from datetime import datetime, timedelta
+        from datetime import datetime
+        from datetime import timedelta
 
         from app.database import db
         from app.services.session import SessionManager
@@ -667,7 +672,8 @@ class TestSessionService:
 
     def test_cleanup_expired_sessions(self, app):
         """Suresi gecmis oturumlar temizlenmeli."""
-        from datetime import datetime, timedelta
+        from datetime import datetime
+        from datetime import timedelta
 
         from app.database import db
         from app.services.session import SessionManager
@@ -684,7 +690,8 @@ class TestSessionService:
 
     def test_token_blacklist_cleanup(self, app):
         """Suresi gecmis karaliste kayitlari temizlenmeli."""
-        from datetime import datetime, timedelta
+        from datetime import datetime
+        from datetime import timedelta
 
         from app.services.session import TokenBlacklist
 
@@ -698,7 +705,8 @@ class TestSessionService:
 
     def test_is_known_device(self, app):
         """Taninmis cihaz eslesmesi bulunmali."""
-        from app.services.session import DeviceFingerprint, SessionManager
+        from app.services.session import DeviceFingerprint
+        from app.services.session import SessionManager
 
         with app.test_request_context(
             headers={"User-Agent": "pytest/1.0", "X-Device-ID": "known-dev"}
@@ -739,7 +747,8 @@ class TestRateLimiter:
 
     def test_get_user_tier_with_user_id(self):
         """user_id verildiğinde DB'den tier okunmalı."""
-        from app.services.rate_limiter import UserTier, get_user_tier
+        from app.services.rate_limiter import UserTier
+        from app.services.rate_limiter import get_user_tier
 
         fake_db = MagicMock()
         fake_db.users.find_one.return_value = {"_id": "x", "tier": UserTier.PRO}
@@ -752,7 +761,8 @@ class TestRateLimiter:
 
     def test_get_user_tier_default_free(self):
         """Tier yoksa FREE varsayılmalı."""
-        from app.services.rate_limiter import UserTier, get_user_tier
+        from app.services.rate_limiter import UserTier
+        from app.services.rate_limiter import get_user_tier
 
         fake_db = MagicMock()
         fake_db.users.find_one.return_value = None
@@ -764,7 +774,8 @@ class TestRateLimiter:
 
     def test_check_tier_limit(self):
         """check_tier_limit tier ve limitleri döndürmeli."""
-        from app.services.rate_limiter import UserTier, check_tier_limit
+        from app.services.rate_limiter import UserTier
+        from app.services.rate_limiter import check_tier_limit
 
         fake_db = MagicMock()
         fake_db.users.find_one.return_value = {"_id": "x", "tier": UserTier.ENTERPRISE}
@@ -780,7 +791,8 @@ class TestRateLimiter:
 
     def test_get_user_tier_from_jwt(self):
         """user_id yokken JWT'den tier okunmali."""
-        from app.services.rate_limiter import UserTier, get_user_tier
+        from app.services.rate_limiter import UserTier
+        from app.services.rate_limiter import get_user_tier
 
         with patch(
             "app.core.auth.get_current_user", return_value={"tier": UserTier.ADMIN}
@@ -791,7 +803,8 @@ class TestRateLimiter:
 
     def test_get_user_tier_no_user(self):
         """JWT'den kullanici yoksa FREE donmeli."""
-        from app.services.rate_limiter import UserTier, get_user_tier
+        from app.services.rate_limiter import UserTier
+        from app.services.rate_limiter import get_user_tier
 
         with patch("app.core.auth.get_current_user", return_value=None):
             tier = get_user_tier()
@@ -1073,9 +1086,7 @@ class TestQueryOptimizer:
         # Koleksiyonda text index zaten varsa (app index yonetimi tarafindan
         # olusturulan gibi) yeniden olusturma — MongoDB koleksiyon basina tek
         # text index'e izin verir, aksi halde IndexOptionsConflict (kod 85).
-        if not any(
-            idx.get("textIndexVersion") for idx in db.farms.list_indexes()
-        ):
+        if not any(idx.get("textIndexVersion") for idx in db.farms.list_indexes()):
             db.farms.create_index([("name", "text"), ("description", "text")])
         db.farms.insert_one(
             {"name": "Domates Tarlası", "description": "Sera", "user_id": "u1"}
@@ -1089,7 +1100,8 @@ class TestQueryOptimizer:
         assert hits[0]["name"] == "Domates Tarlası"
 
     def test_aggregate_time_series(self, app):
-        from datetime import datetime, timedelta
+        from datetime import datetime
+        from datetime import timedelta
 
         from app.database import db
         from app.services.optimization import QueryOptimizer
@@ -1112,7 +1124,8 @@ class TestQueryOptimizer:
         assert buckets[0]["count"] == 2
 
     def test_timed_query_decorator(self):
-        from unittest.mock import MagicMock, patch
+        from unittest.mock import MagicMock
+        from unittest.mock import patch
 
         from app.services.optimization import timed_query
 
@@ -1154,7 +1167,8 @@ class TestCropAdvice:
         assert get_product_advice("Domates")["known"] is True
 
     def test_get_product_advice_unknown_and_none(self):
-        from app.crops.advice import GENERIC, get_product_advice
+        from app.crops.advice import GENERIC
+        from app.crops.advice import get_product_advice
 
         for name in ("muz", "", None):
             advice = get_product_advice(name)
@@ -1162,7 +1176,8 @@ class TestCropAdvice:
             assert advice["soil_moisture"] == GENERIC["soil_moisture"]
 
     def test_evaluate_against_ranges_statuses(self):
-        from app.crops.advice import evaluate_against_ranges, get_product_advice
+        from app.crops.advice import evaluate_against_ranges
+        from app.crops.advice import get_product_advice
 
         advice = get_product_advice("buğday")
         result = evaluate_against_ranges(
@@ -1174,7 +1189,8 @@ class TestCropAdvice:
         assert result["soil_moisture"]["value"] == 30
 
     def test_evaluate_skips_missing_metrics(self):
-        from app.crops.advice import evaluate_against_ranges, get_product_advice
+        from app.crops.advice import evaluate_against_ranges
+        from app.crops.advice import get_product_advice
 
         result = evaluate_against_ranges(
             get_product_advice("buğday"), {"soil_moisture": 50}

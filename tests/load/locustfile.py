@@ -7,7 +7,10 @@ Web UI: http://localhost:8089
 
 import random
 
-from locust import HttpUser, between, events, task
+from locust import HttpUser
+from locust import between
+from locust import events
+from locust import task
 
 # Test data
 TEST_USERS = [

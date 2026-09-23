@@ -6,7 +6,9 @@ Dashboard için AI önerileri ve istatistikler.
 
 from datetime import datetime
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint
+from flask import jsonify
+from flask import request
 
 from ai.data.collector import DataCollector
 from ai.services.anomaly_detector import AnomalyDetector

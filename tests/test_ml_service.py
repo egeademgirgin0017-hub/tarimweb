@@ -3,14 +3,13 @@
 Saf (DB'siz) etki fonksiyonları + gerçek Mongo üzerinden aggregate akışları.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC
+from datetime import datetime
 
 from app.database import db
-from app.services.ml_service import (
-    DiseaseRiskAnalyzer,
-    IrrigationOptimizer,
-    YieldPredictor,
-)
+from app.services.ml_service import DiseaseRiskAnalyzer
+from app.services.ml_service import IrrigationOptimizer
+from app.services.ml_service import YieldPredictor
 
 
 def _now():

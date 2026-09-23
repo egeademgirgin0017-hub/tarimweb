@@ -4,7 +4,9 @@ from datetime import datetime
 
 from bson import ObjectId
 
-from app.utilities import clean_str, parse_object_id, to_json_safe
+from app.utilities import clean_str
+from app.utilities import parse_object_id
+from app.utilities import to_json_safe
 
 
 class TestToJsonSafe:

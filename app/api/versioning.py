@@ -2,7 +2,8 @@
 API Versioning - v1 ve v2 desteği
 """
 
-from datetime import UTC, datetime
+from datetime import UTC
+from datetime import datetime
 from functools import wraps
 
 from flask import request

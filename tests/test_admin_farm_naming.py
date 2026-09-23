@@ -8,7 +8,9 @@ Akış:
 4. Başka kullanıcı sahiplenilmiş tarlaya erişemez
 """
 
-from tests.conftest import auth_headers, login_and_token, register_user
+from tests.conftest import auth_headers
+from tests.conftest import login_and_token
+from tests.conftest import register_user
 
 ADMIN_EMAIL = "admin@test.com"
 ADMIN_PASSWORD = "admin1234"

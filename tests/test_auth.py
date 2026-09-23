@@ -1,15 +1,15 @@
 """Authentication and JWT token tests (gerçek API endpoint'leriyle)."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
 
 import jwt
 
-from tests.conftest import (
-    auth_headers,
-    create_test_user,
-    login_and_token,
-    register_user,
-)
+from tests.conftest import auth_headers
+from tests.conftest import create_test_user
+from tests.conftest import login_and_token
+from tests.conftest import register_user
 
 
 class TestAuthentication:
@@ -194,7 +194,5 @@ class TestAuthorizationRoles:
         other = create_test_user(mongodb, email="user2@test.com")
         register_user(client, email="user1@test.com")
         token = login_and_token(client, email="user1@test.com")
-        response = client.get(
-            f'/api/users/{other["_id"]}', headers=auth_headers(token)
-        )
+        response = client.get(f'/api/users/{other["_id"]}', headers=auth_headers(token))
         assert response.status_code in [403, 401]

@@ -3,10 +3,16 @@ TOPRAK - Reports Routes (Optimized)
 Rapor oluşturma endpoint'leri.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
 
 from bson import ObjectId
-from flask import Blueprint, Response, g, jsonify, request
+from flask import Blueprint
+from flask import Response
+from flask import g
+from flask import jsonify
+from flask import request
 
 from app import limiter
 from app.core.auth import token_required
@@ -25,13 +31,11 @@ def _build_pdf(title, rows, headers):
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import getSampleStyleSheet
-    from reportlab.platypus import (
-        Paragraph,
-        SimpleDocTemplate,
-        Spacer,
-        Table,
-        TableStyle,
-    )
+    from reportlab.platypus import Paragraph
+    from reportlab.platypus import SimpleDocTemplate
+    from reportlab.platypus import Spacer
+    from reportlab.platypus import Table
+    from reportlab.platypus import TableStyle
 
     buf = BytesIO()
     doc = SimpleDocTemplate(

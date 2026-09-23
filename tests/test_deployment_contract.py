@@ -61,7 +61,10 @@ class TestImageContents:
 
     def test_app_runtime_paths_are_baked_into_image(self):
         """Uygulamanın gerçek çalışma zamanı yollarından türetilmiş kontrol."""
-        from app import BASE_DIR, MOBILE_DIR, STATIC_DIR, TEMPLATE_DIR
+        from app import BASE_DIR
+        from app import MOBILE_DIR
+        from app import STATIC_DIR
+        from app import TEMPLATE_DIR
 
         sources = set(_copied_sources(_read(DOCKERFILE)))
         needed = {

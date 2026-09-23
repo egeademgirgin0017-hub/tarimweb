@@ -4,7 +4,9 @@
 buradan test edilir (heartbeat, anomali, dogrulama, komut kuyrugu, istatistik).
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
 
 from app.database import db
 from app.iot.manager import IoTDeviceManager

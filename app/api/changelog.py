@@ -4,7 +4,8 @@ API Changelog Servisi
 Değişiklik günlüğü.
 """
 
-from flask import Blueprint, jsonify
+from flask import Blueprint
+from flask import jsonify
 
 changelog_bp = Blueprint("changelog", __name__, url_prefix="/api/changelog")
 

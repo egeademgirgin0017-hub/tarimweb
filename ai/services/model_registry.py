@@ -11,8 +11,10 @@ Kullanim:
 
 import json
 import os
-from datetime import UTC, datetime
-from typing import Any, cast
+from datetime import UTC
+from datetime import datetime
+from typing import Any
+from typing import cast
 
 MODEL_DIR = os.path.join(os.path.dirname(__file__), "..", "models")
 REGISTRY_PATH = os.path.join(MODEL_DIR, "registry.json")

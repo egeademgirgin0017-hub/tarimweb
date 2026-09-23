@@ -4,14 +4,18 @@ Bir tarlanın altındaki parselleri yönetir: parsellerin adı, büyüklüğü,
 ilişkili ürün ve konum bilgisi tutulur.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC
+from datetime import datetime
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint
+from flask import jsonify
+from flask import request
 
 from app.core.security import user_auth_required
 from app.database import db
 from app.schemas import coerce_float
-from app.utilities import clean_str, parse_object_id
+from app.utilities import clean_str
+from app.utilities import parse_object_id
 
 fields_bp = Blueprint("fields", __name__, url_prefix="/api/fields")
 

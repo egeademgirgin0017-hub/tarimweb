@@ -3,17 +3,24 @@ ESP32 Haberleşme Sistemi Test Dosyası.
 API endpoints, offline buffering, synchronization logic'ini test eder.
 """
 
-import pytest
 import json
-from datetime import datetime, timedelta
-from unittest.mock import Mock, patch, MagicMock
+from datetime import datetime
+from datetime import timedelta
+from unittest.mock import MagicMock
+from unittest.mock import Mock
+from unittest.mock import patch
+
+import pytest
 from bson import ObjectId
 
 # Mock Flask app setup
 from flask import Flask
+
 from app.iot.comms_api import iot_bp
-from app.iot.comms_manager import CommunicationManager, SyncManager
-from app.iot.models import CommunicationMethod, EventSeverity
+from app.iot.comms_manager import CommunicationManager
+from app.iot.comms_manager import SyncManager
+from app.iot.models import CommunicationMethod
+from app.iot.models import EventSeverity
 
 
 @pytest.fixture
@@ -54,9 +61,7 @@ class TestMeasurementEndpoint:
     def test_record_measurement_success(self, mock_db, mock_verify, client):
         """Başarılı ölçüm kaydı."""
         mock_verify.return_value = {"device_id": "device_001", "farm_id": "farm_001"}
-        mock_db.sensor_data.insert_one.return_value = MagicMock(
-            inserted_id=ObjectId()
-        )
+        mock_db.sensor_data.insert_one.return_value = MagicMock(inserted_id=ObjectId())
 
         measurement_data = {
             "timestamp": datetime.utcnow().isoformat(),
@@ -96,9 +101,7 @@ class TestMeasurementEndpoint:
         mock_verify.return_value = {"device_id": "device_001", "farm_id": "farm_001"}
 
         measurement_data = {
-            "readings": [
-                {"sensor_type": "temperature", "value": 25.5, "unit": "°C"}
-            ]
+            "readings": [{"sensor_type": "temperature", "value": 25.5, "unit": "°C"}]
         }
 
         response = client.post(
@@ -192,9 +195,7 @@ class TestSyncEndpoint:
     def test_sync_batch_data_success(self, mock_db, mock_verify, client):
         """Başarılı toplu senkronizasyon."""
         mock_verify.return_value = {"device_id": "device_001", "farm_id": "farm_001"}
-        mock_db.sensor_data.insert_one.return_value = MagicMock(
-            inserted_id=ObjectId()
-        )
+        mock_db.sensor_data.insert_one.return_value = MagicMock(inserted_id=ObjectId())
         mock_db.critical_events.insert_one.return_value = MagicMock(
             inserted_id=ObjectId()
         )
@@ -496,7 +497,9 @@ class TestSyncLogic:
         status = SyncManager.get_sync_status("device_001")
         assert status["device_id"] == "device_001"
         assert status["pending_data_count"] == 0
-        print(f"✓ Sync status: {status['needs_sync']=}, pending={status['pending_data_count']}")
+        print(
+            f"✓ Sync status: {status['needs_sync']=}, pending={status['pending_data_count']}"
+        )
 
 
 if __name__ == "__main__":

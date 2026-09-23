@@ -1,11 +1,15 @@
 import secrets
-from datetime import UTC, datetime
+from datetime import UTC
+from datetime import datetime
 
 from bson import ObjectId
 from bson.errors import InvalidId
-from flask import Blueprint, jsonify, request
+from flask import Blueprint
+from flask import jsonify
+from flask import request
 
-from app.core.security import hash_device_token, user_auth_required
+from app.core.security import hash_device_token
+from app.core.security import user_auth_required
 from app.database import db
 
 devices_bp = Blueprint("devices", __name__, url_prefix="/api/devices")
@@ -583,7 +587,11 @@ def nearby_farm_devices(farm_id):
     except (TypeError, ValueError):
         return jsonify({"error": "Geçersiz koordinatlar"}), 400
 
-    from math import radians, cos, sin, asin, sqrt
+    from math import asin
+    from math import cos
+    from math import radians
+    from math import sin
+    from math import sqrt
 
     def _haversine(lat1, lon1, lat2, lon2):
         r = 6371

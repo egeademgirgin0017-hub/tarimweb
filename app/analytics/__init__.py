@@ -1,8 +1,12 @@
 """Analitik modülü. Dashboard ve raporlama için özet/hayat verisi uçları."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint
+from flask import jsonify
+from flask import request
 
 from app.core.security import user_auth_required
 from app.database import db

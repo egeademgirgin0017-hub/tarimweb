@@ -10,13 +10,11 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from ai.training import train_models as tm
-from ai.training.train_models import (
-    SimpleDecisionTree,
-    SimpleLinearRegression,
-    generate_training_data,
-    train_duration_model,
-    train_irrigation_model,
-)
+from ai.training.train_models import SimpleDecisionTree
+from ai.training.train_models import SimpleLinearRegression
+from ai.training.train_models import generate_training_data
+from ai.training.train_models import train_duration_model
+from ai.training.train_models import train_irrigation_model
 
 
 class TestSimpleDecisionTree:

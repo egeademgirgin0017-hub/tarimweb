@@ -5,11 +5,9 @@ Zaman tabanlı geçişler monkeypatch'lenmiş time.monotonic ile kontrol edilir.
 
 import pytest
 
-from app.services.circuit_breaker import (
-    CircuitBreaker,
-    CircuitBreakerOpen,
-    CircuitState,
-)
+from app.services.circuit_breaker import CircuitBreaker
+from app.services.circuit_breaker import CircuitBreakerOpen
+from app.services.circuit_breaker import CircuitState
 
 
 class FakeClock:

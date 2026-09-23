@@ -18,7 +18,9 @@ import functools
 import logging
 import time
 from enum import Enum
-from typing import Any, Callable, Optional
+from typing import Any
+from typing import Callable
+from typing import Optional
 
 logger = logging.getLogger(__name__)
 

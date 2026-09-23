@@ -5,7 +5,9 @@ Sensör verilerini MongoDB'den toplar ve eğitim verisi hazırlar.
 """
 
 import os
-from datetime import UTC, datetime, timedelta
+from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
 
 try:
     from pymongo import MongoClient

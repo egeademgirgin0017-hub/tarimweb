@@ -4,7 +4,8 @@ Kapsam: kullanıcı ayar/eşik çözümleme, e-posta/push gönderimi, bildirim
 oluşturma (yeni + eski API), eşik kontrolü, cooldown ve sulama olayı.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC
+from datetime import datetime
 
 import pytest
 from bson import ObjectId

@@ -2,7 +2,9 @@ from functools import wraps
 
 import jwt
 from bson import ObjectId
-from flask import current_app, jsonify, request
+from flask import current_app
+from flask import jsonify
+from flask import request
 
 from app.database import db
 
@@ -10,7 +12,9 @@ from app.database import db
 def create_token(payload, token_type="access"):  # nosec B107
     # gerekce: B107 - token_type sabit bir etiket, kimlik bilgisi degil
     """JWT token oluştur."""
-    from datetime import UTC, datetime, timedelta
+    from datetime import UTC
+    from datetime import datetime
+    from datetime import timedelta
 
     import jwt
 

@@ -224,7 +224,8 @@ def train_duration_model():
 
 def _register_training(model_name: str, metrics: dict) -> None:
     """Egitim sonucunu registry dosyasina yazar (surum takibi)."""
-    from datetime import UTC, datetime
+    from datetime import UTC
+    from datetime import datetime
 
     from ai.services.model_registry import save_model_registry
 

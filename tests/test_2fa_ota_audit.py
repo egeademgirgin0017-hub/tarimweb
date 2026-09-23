@@ -6,7 +6,9 @@ import uuid
 from datetime import datetime
 
 import pyotp
-from conftest import auth_headers, login_and_token, register_user
+from conftest import auth_headers
+from conftest import login_and_token
+from conftest import register_user
 
 
 def test_2fa_full_flow(client):

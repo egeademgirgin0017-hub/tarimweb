@@ -1,16 +1,26 @@
 import secrets
-from datetime import UTC, datetime, timedelta
+from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
 
 import jwt
 from bson import ObjectId
-from flask import Blueprint, current_app, g, jsonify, make_response, request
-from werkzeug.security import check_password_hash, generate_password_hash
+from flask import Blueprint
+from flask import current_app
+from flask import g
+from flask import jsonify
+from flask import make_response
+from flask import request
+from werkzeug.security import check_password_hash
+from werkzeug.security import generate_password_hash
 
 from app import limiter
 from app.authentication import two_factor
 from app.core.auth import token_required
 from app.database import db
-from app.services.audit import AuditLogger, log_login, log_logout
+from app.services.audit import AuditLogger
+from app.services.audit import log_login
+from app.services.audit import log_logout
 
 auth_bp = Blueprint("authentication", __name__, url_prefix="/api/authentication")
 
@@ -96,7 +106,8 @@ def login():
     data = request.get_json(silent=True) or {}
 
     # ── Brute force koruması (account-specific failed attempt tracking) ──
-    from datetime import datetime, timedelta
+    from datetime import datetime
+    from datetime import timedelta
 
     # Bu dict süper basit bir in-memory fallback — production'da Redis önerilir
     _failed_attempts: dict = getattr(current_app, "_failed_login_attempts", {})

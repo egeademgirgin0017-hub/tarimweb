@@ -6,7 +6,8 @@ from unittest.mock import MagicMock
 
 from bson import ObjectId
 
-from app.services.optimization import QueryOptimizer, timed_query
+from app.services.optimization import QueryOptimizer
+from app.services.optimization import timed_query
 
 
 class TestPagination:

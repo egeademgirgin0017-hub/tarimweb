@@ -10,12 +10,18 @@ ESP32-S3 cihazları için:
 
 import logging
 import os
-from datetime import UTC, datetime
+from datetime import UTC
+from datetime import datetime
 
-from flask import Blueprint, jsonify, request, send_file
+from flask import Blueprint
+from flask import jsonify
+from flask import request
+from flask import send_file
 
 from app import limiter
-from app.core.security import device_auth_required, role_required, user_auth_required
+from app.core.security import device_auth_required
+from app.core.security import role_required
+from app.core.security import user_auth_required
 from app.database import db
 from app.iot.manager import iot_manager
 from app.iot.ota import OTAManager

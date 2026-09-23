@@ -193,7 +193,9 @@ class TestMLPredictions:
     """ML tahmin endpoint'leri (``app.ml.predictions``)."""
 
     def _auth(self, client):
-        from tests.conftest import auth_headers, login_and_token, register_user
+        from tests.conftest import auth_headers
+        from tests.conftest import login_and_token
+        from tests.conftest import register_user
 
         register_user(client, email="ml-pred@ciftci.com")
         return auth_headers(login_and_token(client, email="ml-pred@ciftci.com"))

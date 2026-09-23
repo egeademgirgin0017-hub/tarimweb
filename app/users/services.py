@@ -3,8 +3,12 @@ Kullanıcı Servisi
 =================
 """
 
-from datetime import UTC, datetime
-from typing import Any, Dict, Optional, cast
+from datetime import UTC
+from datetime import datetime
+from typing import Any
+from typing import Dict
+from typing import Optional
+from typing import cast
 
 
 class UserService:

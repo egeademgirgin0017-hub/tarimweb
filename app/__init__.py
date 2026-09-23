@@ -1,13 +1,11 @@
 import os
 
-from flask import (
-    Flask,
-    jsonify,
-    redirect,
-    render_template,
-    request,
-    send_from_directory,
-)
+from flask import Flask
+from flask import jsonify
+from flask import redirect
+from flask import render_template
+from flask import request
+from flask import send_from_directory
 from flask_cors import CORS
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -19,7 +17,8 @@ from app.core.config import Config
 
 def _rate_limit_key():
     """Rate limit için user_id veya IP adresi döndür."""
-    from flask import g, request
+    from flask import g
+    from flask import request
 
     # Authenticate kullanıcı varsa user_id kullan
     if hasattr(g, "current_user") and g.current_user:

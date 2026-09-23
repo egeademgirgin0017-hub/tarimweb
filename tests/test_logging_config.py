@@ -9,11 +9,14 @@ Kritik davranışlar:
 
 import logging
 import re
-from logging.handlers import RotatingFileHandler, TimedRotatingFileHandler
+from logging.handlers import RotatingFileHandler
+from logging.handlers import TimedRotatingFileHandler
 
 import pytest
 
-from app.core.logging import _HANDLER_MARKER, _build_formatter, init_logging
+from app.core.logging import _HANDLER_MARKER
+from app.core.logging import _build_formatter
+from app.core.logging import init_logging
 from app.core.middleware import CorrelationIdFilter
 
 

@@ -3,7 +3,8 @@
 import os
 from datetime import datetime
 
-from flask import jsonify, request
+from flask import jsonify
+from flask import request
 from werkzeug.utils import secure_filename
 
 from app.admin import admin_bp

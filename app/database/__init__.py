@@ -5,7 +5,8 @@ MongoDB bağlantısı ve koleksiyon erişimi.
 
 import os
 
-from flask import current_app, g
+from flask import current_app
+from flask import g
 from pymongo import MongoClient
 from pymongo.errors import ConnectionFailure
 

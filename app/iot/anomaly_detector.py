@@ -4,7 +4,9 @@ Anomaly Detector - Detect unusual patterns in sensor data and device behavior.
 
 import logging
 import statistics
-from datetime import UTC, datetime, timedelta
+from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
 from typing import Optional
 
 from app.database import db
@@ -19,7 +21,8 @@ def _notify_push(anomaly: dict) -> None:
     asla sensör veri akışını bozmaz.
     """
     try:
-        from flask import current_app, has_app_context
+        from flask import current_app
+        from flask import has_app_context
 
         if not has_app_context():
             return
@@ -27,7 +30,8 @@ def _notify_push(anomaly: dict) -> None:
             return
 
         # Yerel import: testlerde _send_one kolayca mock edilebilsin.
-        from app.push.utils import _payload_from, _send_one
+        from app.push.utils import _payload_from
+        from app.push.utils import _send_one
 
         subs = list(db.push_subscriptions.find())
         if not subs:

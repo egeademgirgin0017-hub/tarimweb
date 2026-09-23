@@ -189,8 +189,7 @@ class UserFactory:
         extra = {
             k: v
             for k, v in kwargs.items()
-            if k
-            not in ["email", "username", "password_hash", "role", "is_verified"]
+            if k not in ["email", "username", "password_hash", "role", "is_verified"]
             and v is not None
         }
         user = {
@@ -219,7 +218,10 @@ class FarmFactory:
             "owner_id": owner_id,
             "location": kwargs.get(
                 "location",
-                {"type": "Point", "coordinates": [float(fake.longitude()), float(fake.latitude())]},
+                {
+                    "type": "Point",
+                    "coordinates": [float(fake.longitude()), float(fake.latitude())],
+                },
             ),
             "area_hectares": kwargs.get("area_hectares", fake.random.uniform(10, 100)),
             "soil_type": kwargs.get("soil_type", "Killi"),
@@ -250,7 +252,10 @@ class DeviceFactory:
             "farm_id": farm_id,
             "location": kwargs.get(
                 "location",
-                {"type": "Point", "coordinates": [float(fake.longitude()), float(fake.latitude())]},
+                {
+                    "type": "Point",
+                    "coordinates": [float(fake.longitude()), float(fake.latitude())],
+                },
             ),
             "status": kwargs.get("status", "active"),
             "battery_level": kwargs.get("battery_level", 85),
@@ -292,7 +297,10 @@ class SensorDataFactory:
             "timestamp": kwargs.get("timestamp", datetime.utcnow()),
             "location": kwargs.get(
                 "location",
-                {"type": "Point", "coordinates": [float(fake.longitude()), float(fake.latitude())]},
+                {
+                    "type": "Point",
+                    "coordinates": [float(fake.longitude()), float(fake.latitude())],
+                },
             ),
             **{
                 k: v

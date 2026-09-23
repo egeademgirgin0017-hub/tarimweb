@@ -4,11 +4,18 @@ Offline tamponu, haberleşme yöntemi seçimi, senkronizasyon lojisi.
 """
 
 import logging
-from datetime import datetime, timedelta
-from typing import List, Optional, Dict, Any, cast
+from datetime import datetime
+from datetime import timedelta
 from enum import Enum
+from typing import Any
+from typing import Dict
+from typing import List
+from typing import Optional
+from typing import cast
+
 from app.database import db
-from app.iot.models import CommunicationMethod, LocalBufferEntry
+from app.iot.models import CommunicationMethod
+from app.iot.models import LocalBufferEntry
 
 logger = logging.getLogger(__name__)
 

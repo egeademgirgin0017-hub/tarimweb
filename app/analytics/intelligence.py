@@ -3,7 +3,9 @@ Analytics Intelligence - Smart insights and recommendations for farming.
 """
 
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
 
 from app.database import db
 

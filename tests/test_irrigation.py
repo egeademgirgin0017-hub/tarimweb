@@ -4,7 +4,9 @@ import json
 
 from bson import ObjectId
 
-from tests.conftest import create_test_device, create_test_farm, create_test_user
+from tests.conftest import create_test_device
+from tests.conftest import create_test_farm
+from tests.conftest import create_test_user
 
 
 class TestIrrigationSchedule:

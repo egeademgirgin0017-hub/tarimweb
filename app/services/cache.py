@@ -4,7 +4,9 @@ import hashlib
 import json
 import logging
 from functools import wraps
-from typing import Any, Callable, Optional
+from typing import Any
+from typing import Callable
+from typing import Optional
 
 logger = logging.getLogger(__name__)
 

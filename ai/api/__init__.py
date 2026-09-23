@@ -4,7 +4,9 @@ AI API Rotaları
 Yapay zeka servislerine REST API erişimi.
 """
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint
+from flask import jsonify
+from flask import request
 
 from ai.services.anomaly_detector import AnomalyDetector
 from ai.services.crop_recommender import CropRecommender

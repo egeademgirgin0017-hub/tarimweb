@@ -288,7 +288,8 @@ class TestMlRoutes:
 
     def test_irrigation_optimization_with_sensor_data(self, client):
         """Cihaz + sensör verisi varken tarla bazlı tavsiye üretilir."""
-        from datetime import UTC, datetime
+        from datetime import UTC
+        from datetime import datetime
 
         from app.database import db
 

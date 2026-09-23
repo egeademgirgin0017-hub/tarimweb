@@ -1,9 +1,13 @@
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint
+from flask import g
+from flask import jsonify
+from flask import request
 
 from app import limiter
 from app.core.auth import token_required
 from app.services.audit import AuditLogger
-from app.services.automation import EventBus, automation_engine
+from app.services.automation import EventBus
+from app.services.automation import automation_engine
 
 automation_bp = Blueprint("automation", __name__, url_prefix="/api/automation")
 

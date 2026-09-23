@@ -27,14 +27,12 @@ class MetricsService:
         "Duplicated timeseries" hatasi verir.
         """
         try:
-            from prometheus_client import (
-                CONTENT_TYPE_LATEST,
-                CollectorRegistry,
-                Counter,
-                Gauge,
-                Histogram,
-                generate_latest,
-            )
+            from prometheus_client import CONTENT_TYPE_LATEST
+            from prometheus_client import CollectorRegistry
+            from prometheus_client import Counter
+            from prometheus_client import Gauge
+            from prometheus_client import Histogram
+            from prometheus_client import generate_latest
 
             self._registry = CollectorRegistry()
             registry = self._registry

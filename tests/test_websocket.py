@@ -2,11 +2,9 @@
 
 from unittest.mock import patch
 
-from app.services.websocket import (
-    broadcast_notification,
-    broadcast_sensor_data,
-    socketio,
-)
+from app.services.websocket import broadcast_notification
+from app.services.websocket import broadcast_sensor_data
+from app.services.websocket import socketio
 
 
 class TestBroadcastFunctions:

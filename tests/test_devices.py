@@ -2,7 +2,9 @@
 
 from bson import ObjectId
 
-from tests.conftest import auth_headers, login_and_token, register_user
+from tests.conftest import auth_headers
+from tests.conftest import login_and_token
+from tests.conftest import register_user
 
 
 def _setup(client):
@@ -365,7 +367,8 @@ class TestDeviceAssignment:
         # Cihazı farm2'ye taşı: sil + yeniden oluştur (transfer semantiği)
         assert (
             client.delete(
-                f"/api/farms/{farm1_id}/devices/{device_id}", headers=auth_headers(token)
+                f"/api/farms/{farm1_id}/devices/{device_id}",
+                headers=auth_headers(token),
             ).status_code
             == 200
         )
