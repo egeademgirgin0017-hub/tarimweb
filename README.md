@@ -6,7 +6,7 @@ Modern tarım yönetim platformu - IoT sensörler, sulama yönetimi, hava durumu
 
 ### Gereksinimler
 - Docker & Docker Compose
-- Python 3.11+
+- Python 3.12+
 - MongoDB 7+
 - Redis 7+
 
@@ -104,8 +104,8 @@ tarimplatform/
 
 ### Prometheus + Grafana
 ```bash
-# Monitoring stack'ini başlat
-docker-compose -f docker-compose.monitoring.yml up -d
+# Monitoring stack'ini başlat (prod compose profile'i ile)
+docker-compose -f docker-compose.prod.yml --profile monitoring up -d
 
 # Dashboard'lara erişim
 # Prometheus: http://localhost:9090
@@ -169,40 +169,30 @@ pytest tests/ --cov=app --cov-report=html
 locust -f tests/load_test.py --host=http://localhost:8000
 ```
 
-> **Not:** Mevcut test suite'i **943 test** toplar (933 geçer + 10 skip; E2E Playwright
+> **Not:** Test suite'i **1.092 test** toplar (CI kaydı: 1.082 geçer + 10 skip; E2E Playwright
 > testleri canlı sunucu gerektirdiğinden varsayılan olarak skip edilir).
-> CI'daki coverage eşiği `ci.yml` içinde `--cov-fail-under=70` ile yönetilir (ratchet).
-> Ölçülen toplam coverage: **%73.5** (`app/` + `ai/` paketleri; 8.814 statement, 2.333 missed).
+> Coverage eşiği `ci.yml` içinde `--cov-fail-under=70` ile yönetilir (yalnızca yükseltilir,
+> asla düşürülmez). Son yerel ölçüm (23.09.2026, `--cov-branch`): satır **%71,9**,
+> branch **%54,7** (`app/` + `ai/`, 0 başarısız test). Günlük takip: [GUNLUK_KONTROL.md](GUNLUK_KONTROL.md).
 
 
 ## 🔧 Bakım
 
 ### Veritabanı Yedekleme (Python)
 ```bash
-# Tüm yedekleri listele
-python scripts/backup.py --list
-
-# Yedek oluştur (mongodump + gzip, son 7 yedek tutulur)
-python scripts/backup.py
-
-# Belirli bir dosyadan geri yükle
-python scripts/backup.py --restore --file backups/backup_20260101_120000.tar.gz
+# Tek seferlik tam yedek (BackupManager.backup_all: mongodump + gzip, 30 gün saklama)
+python scripts/backup_manager.py
 ```
 
-### Veritabanı Yedekleme (Shell script)
+Programatik kullanım: `from scripts.backup_manager import BackupManager` — sınıf
+metotları (`backup_mongodb`, `backup_redis`, geri yükleme) doğrudan çağrılabilir.
+
+### Veritabanı Geri Yükleme (Shell)
 ```bash
-# Günlük yedek
-./scripts/backup.sh daily
-
-# Haftalık yedek
-./scripts/backup.sh weekly
-
-# Aylık yedek
-./scripts/backup.sh monthly
-
-# Geri yükleme (son yedeği)
+# Son yedeği geri yükle
 ./scripts/restore.sh
 ```
+> Not: Yedekleme `scripts/backup_manager.py` üzerinden yapılır (bkz. yukarıdaki Python bölümü).
 
 ### Veritabanı Optimizasyonu
 ```bash
@@ -211,7 +201,11 @@ python scripts/optimize_db.py
 
 ### Güvenlik Taraması
 ```bash
-./scripts/security_scan.sh
+# Bandit (CI ile aynı komut)
+python -m bandit -r app -c pyproject.toml
+
+# Bağımlılık CVE taraması (CI ile aynı komut)
+python -m pip_audit -r requirements-dev.lock
 ```
 
 ## 📈 Performans
@@ -251,8 +245,8 @@ docker-compose -f docker-compose.prod.yml --profile monitoring up -d
 
 ### Gunicorn (Çoklu worker)
 ```bash
-# doğrudan üretim WSGI sunucusu
-gunicorn -c docker/gunicorn.conf.py run_server:app
+# doğrudan üretim WSGI sunucusu (Dockerfile.prod CMD ile aynı)
+gunicorn -c docker/gunicorn.conf.py wsgi:app
 ```
 
 ## 📝 API Dokümantasyonu
