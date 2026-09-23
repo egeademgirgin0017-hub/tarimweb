@@ -17,8 +17,9 @@
 
 ### 1.2 Format kapıları (CI ile birebir aynı komutlar)
 ```powershell
-python -m black --check app ai tests scripts wsgi.py run_server.py seed_cities.py
-python -m isort --check-only app ai tests scripts wsgi.py run_server.py seed_cities.py
+# Not: seed_cities.py git'te track'li degil - CI yollarina dahil edilmez, yalniz yerelde formatlanir
+python -m black --check app ai tests scripts wsgi.py run_server.py
+python -m isort --check-only app ai tests scripts wsgi.py run_server.py
 python -m flake8 app tests scripts --count --select=E9,F63,F7,F82 --show-source
 ```
 - [ ] Üçü de **0 hata**. Geçmiyorsa `python -m black ...` + `python -m isort ...` ile düzelt, tekrar çalıştır.
