@@ -12,6 +12,10 @@ from flask import g
 from flask import jsonify
 from flask import request
 
+from app.core.security import decode_token
+from app.core.security import decode_token_strict
+from app.core.security import is_token_revoked
+from app.core.security import verify_token as _verify_token  # tek kaynak (P1-1)
 from app.database import db
 
 
@@ -40,16 +44,13 @@ def token_required(f):
             return jsonify({"error": "Yetkilendirme token'ı eksik"}), 401
 
         try:
-            payload = jwt.decode(
-                token, current_app.config["SECRET_KEY"], algorithms=["HS256"]
-            )
+            payload = decode_token_strict(token)
 
             if payload.get("type") != "access":
                 return jsonify({"error": "Geçersiz token tipi"}), 401
 
-            # Token iptal edilmiş mi kontrol et
-            jti = payload.get("jti")
-            if jti and db.revoked_tokens.find_one({"jti": jti}):
+            # Token iptal edilmiş mi kontrol et (tek kaynak: security)
+            if is_token_revoked(payload.get("jti")):
                 return jsonify({"error": "Token iptal edilmiş"}), 401
 
             user = db.users.find_one({"_id": ObjectId(payload["user_id"])})
@@ -92,11 +93,13 @@ def admin_required(f):
                 return jsonify({"error": "Yetkilendirme token'ı eksik"}), 401
 
             try:
-                payload = jwt.decode(
-                    token, current_app.config["SECRET_KEY"], algorithms=["HS256"]
-                )
+                payload = decode_token_strict(token)
                 if payload.get("type") != "access":
                     return jsonify({"error": "Geçersiz token tipi"}), 401
+                # Logout ile iptal edilmiş token'lar da reddedilsin
+                # (token_required ile aynı kural — P1-1 birliği)
+                if is_token_revoked(payload.get("jti")):
+                    return jsonify({"error": "Token iptal edilmiş"}), 401
                 user = db.users.find_one({"_id": ObjectId(payload["user_id"])})
                 if not user:
                     return jsonify({"error": "Kullanıcı bulunamadı"}), 404
@@ -124,23 +127,8 @@ def verify_token(token):
     Returns:
         dict: Token payload veya None (geçersizse)
     """
-    try:
-        payload = jwt.decode(
-            token, current_app.config["SECRET_KEY"], algorithms=["HS256"]
-        )
-
-        if payload.get("type") != "access":
-            return None
-
-        # Token iptal edilmiş mi kontrol et
-        jti = payload.get("jti")
-        if jti and db.revoked_tokens.find_one({"jti": jti}):
-            return None
-
-        return payload
-
-    except (jwt.ExpiredSignatureError, jwt.InvalidTokenError):
-        return None
+    # Tek doğrulama kaynağı: app.core.security.verify_token (P1-1).
+    return _verify_token(token)
 
 
 def get_current_user():
@@ -178,13 +166,5 @@ def _get_token_payload(token, verify_exp=True):
     Returns:
         dict: Payload veya None (decode edilemezse)
     """
-    try:
-        options = {"verify_exp": verify_exp} if verify_exp is not None else {}
-        return jwt.decode(
-            token,
-            current_app.config["SECRET_KEY"],
-            algorithms=["HS256"],
-            options=options,
-        )
-    except jwt.InvalidTokenError:
-        return None
+    options = {"verify_exp": verify_exp} if verify_exp is not None else {}
+    return decode_token(token, options=options)

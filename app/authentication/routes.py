@@ -17,6 +17,10 @@ from werkzeug.security import generate_password_hash
 from app import limiter
 from app.authentication import two_factor
 from app.core.auth import token_required
+from app.core.security import decode_token_strict
+from app.core.security import encode_auth_token
+from app.core.security import is_token_revoked
+from app.core.security import revoke_token
 from app.database import db
 from app.services.audit import AuditLogger
 from app.services.audit import log_login
@@ -35,55 +39,7 @@ def _email_from_contact(value):
     return digits + "@phone.local" if digits else ""
 
 
-def _make_token(user, expires_at, token_type):
-    return jwt.encode(
-        {
-            "user_id": str(user["_id"]),
-            "type": token_type,
-            "jti": secrets.token_hex(16),
-            "exp": expires_at,
-        },
-        current_app.config["SECRET_KEY"],
-        algorithm="HS256",
-    )
-
-
-def _revoke_refresh_token(token):
-    try:
-        payload = jwt.decode(
-            token, current_app.config["SECRET_KEY"], algorithms=["HS256"]
-        )
-    except (jwt.ExpiredSignatureError, jwt.InvalidTokenError):
-        return
-    jti = payload.get("jti")
-    if not jti:
-        return
-    # Startup'ta oluşturulan TTL index ile aynı isim kullanılmalı; isimsiz
-    # çağrı MongoDB'de "expires_at_1" adıyla ikinci bir index yaratmaya çalışıp
-    # IndexOptionsConflict hatası (ve /refresh'te 503) üretiyordu.
-    db.revoked_tokens.create_index(
-        "expires_at", expireAfterSeconds=0, name="idx_revoked_tokens_ttl"
-    )
-    db.revoked_tokens.update_one(
-        {"jti": jti},
-        {
-            "$set": {
-                "jti": jti,
-                "expires_at": datetime.fromtimestamp(payload["exp"], tz=UTC).replace(
-                    tzinfo=None
-                ),
-            }
-        },
-        upsert=True,
-    )
-
-
-def _is_revoked(jti):
-    if not jti:
-        return False
-    return db.revoked_tokens.find_one({"jti": jti}) is not None
-
-
+# JWT mint/decode/revocation: tek kaynak app.core.security (P1-1).
 from app.schemas.validation import login_schema
 
 # Rate limit stratejisi (endpoint'e özel)
@@ -245,8 +201,10 @@ def login():
     now = datetime.now(UTC).replace(tzinfo=None)
     access_hours = current_app.config.get("JWT_ACCESS_HOURS", 2)
     refresh_days = current_app.config.get("JWT_REFRESH_DAYS", 30)
-    token = _make_token(user, now + timedelta(hours=access_hours), "access")
-    refresh_token = _make_token(user, now + timedelta(days=refresh_days), "refresh")
+    token = encode_auth_token(user, now + timedelta(hours=access_hours), "access")
+    refresh_token = encode_auth_token(
+        user, now + timedelta(days=refresh_days), "refresh"
+    )
 
     resp = make_response(
         jsonify(
@@ -290,16 +248,14 @@ def refresh():
     if not token:
         return jsonify({"error": "refresh_token gerekli"}), 400
     try:
-        payload = jwt.decode(
-            token, current_app.config["SECRET_KEY"], algorithms=["HS256"]
-        )
+        payload = decode_token_strict(token)
     except jwt.ExpiredSignatureError:
         return jsonify({"error": "Refresh token süresi dolmuş"}), 401
     except jwt.InvalidTokenError:
         return jsonify({"error": "Geçersiz refresh token"}), 401
     if payload.get("type") != "refresh":
         return jsonify({"error": "Token tipi refresh değil"}), 401
-    if _is_revoked(payload.get("jti")):
+    if is_token_revoked(payload.get("jti")):
         return jsonify({"error": "Token iptal edilmiş"}), 401
     user = db.users.find_one({"_id": ObjectId(payload["user_id"])})
     if not user:
@@ -307,9 +263,9 @@ def refresh():
     now = datetime.now(UTC).replace(tzinfo=None)
     access_hours = current_app.config.get("JWT_ACCESS_HOURS", 2)
     refresh_days = current_app.config.get("JWT_REFRESH_DAYS", 30)
-    new_token = _make_token(user, now + timedelta(hours=access_hours), "access")
-    new_refresh = _make_token(user, now + timedelta(days=refresh_days), "refresh")
-    _revoke_refresh_token(token)
+    new_token = encode_auth_token(user, now + timedelta(hours=access_hours), "access")
+    new_refresh = encode_auth_token(user, now + timedelta(days=refresh_days), "refresh")
+    revoke_token(token)
     resp = make_response(
         jsonify(
             {
@@ -358,45 +314,17 @@ def logout():
 
     user_id = None
 
-    # Access token'ı blacklist'e ekle (jti ile)
+    # Access token'ı revoke listesine ekle (decode + revoke tek noktada)
     if access_token:
-        try:
-            payload = jwt.decode(
-                access_token,
-                current_app.config["SECRET_KEY"],
-                algorithms=["HS256"],
-                options={"verify_exp": False},
-            )
-            jti = payload.get("jti")
-            if jti:
-                expires_at = datetime.fromtimestamp(
-                    payload.get("exp", 0), tz=UTC
-                ).replace(tzinfo=None)
-                db.revoked_tokens.update_one(
-                    {"jti": jti},
-                    {"$set": {"jti": jti, "expires_at": expires_at}},
-                    upsert=True,
-                )
+        payload = revoke_token(access_token)
+        if payload:
             user_id = payload.get("user_id")
-        except jwt.InvalidTokenError:
-            pass
 
-    # Refresh token'ı revoke et
+    # Refresh token'ı revoke et (decode + revoke tek noktada)
     if refresh_token:
-        _revoke_refresh_token(refresh_token)
-        # Refresh token payload'ından da user_id al (opsiyonel)
-        try:
-            payload = jwt.decode(
-                refresh_token,
-                current_app.config["SECRET_KEY"],
-                algorithms=["HS256"],
-                options={"verify_exp": False},
-            )
-            rid = payload.get("user_id")
-            if rid and not user_id:
-                user_id = rid
-        except jwt.InvalidTokenError:
-            pass
+        payload = revoke_token(refresh_token)
+        if payload and not user_id:
+            user_id = payload.get("user_id")
 
     if user_id:
         log_logout(user_id)

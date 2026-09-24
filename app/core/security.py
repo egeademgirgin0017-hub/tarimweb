@@ -1,3 +1,6 @@
+import secrets
+from datetime import UTC
+from datetime import datetime
 from functools import wraps
 
 import jwt
@@ -19,8 +22,9 @@ def create_token(payload, token_type="access"):  # nosec B107
     import jwt
 
     now = datetime.now(UTC).replace(tzinfo=None)
-    # Süreler config'den gelir — /api/authentication/_make_token ile aynı kontrat.
-    # Böylece tek token süresi kaynağı olur (JWT_ACCESS_HOURS / JWT_REFRESH_DAYS).
+    # P1-1: her token'da jti vardır — jti olmadan token revoke edilemez.
+    payload["jti"] = payload.get("jti") or secrets.token_hex(16)
+    # Süreler config'den gelir (JWT_ACCESS_HOURS / JWT_REFRESH_DAYS).
     if token_type == "access":  # nosec B105
         # gerekce: B105 - token tipi etiketi, sifre degil
         payload["exp"] = now + timedelta(
@@ -37,12 +41,102 @@ def create_token(payload, token_type="access"):  # nosec B107
     return jwt.encode(payload, current_app.config["SECRET_KEY"], algorithm="HS256")
 
 
-def decode_token(token):
+def decode_token(token, options=None):
     """JWT token'ı çözer ve payload döndürür, geçersizse None."""
     try:
-        return jwt.decode(token, current_app.config["SECRET_KEY"], algorithms=["HS256"])
+        return jwt.decode(
+            token,
+            current_app.config["SECRET_KEY"],
+            algorithms=["HS256"],
+            options=options or {},
+        )
     except (jwt.ExpiredSignatureError, jwt.InvalidTokenError):
         return None
+
+
+def decode_token_strict(token, options=None):
+    """JWT token'ı çözer; hatalarda jwt exception'ları yayar.
+
+    Yalnızca çağıranın hata türünü ayırt edip farklı HTTP mesajı
+    döndürmesi gerektiği yerlerde kullanılır (ör. /refresh ucu).
+    """
+    return jwt.decode(
+        token,
+        current_app.config["SECRET_KEY"],
+        algorithms=["HS256"],
+        options=options or {},
+    )
+
+
+def encode_auth_token(user, expires_at, token_type):
+    """Kullanıcı dokümanından JWT üretir — uygulamadaki TEK mint noktası (P1-1).
+
+    jti her token'da vardır (yoksa revoke edilemez). Bitiş zamanı çağıran
+    verir; süre kontratı JWT_ACCESS_HOURS / JWT_REFRESH_DAYS sahibindedir.
+    """
+    return jwt.encode(
+        {
+            "user_id": str(user["_id"]),
+            "type": token_type,
+            "jti": secrets.token_hex(16),
+            "exp": expires_at,
+        },
+        current_app.config["SECRET_KEY"],
+        algorithm="HS256",
+    )
+
+
+def is_token_revoked(jti):
+    """jti revoked_tokens koleksiyonunda mı? (jti yoksa False.)"""
+    if not jti:
+        return False
+    return db.revoked_tokens.find_one({"jti": jti}) is not None
+
+
+def revoke_token(token):
+    """Token'ı (süresi dolmuş olsa bile) revoke listesine ekle.
+
+    Returns:
+        dict | None: payload; çözümlenemeyen token'da None.
+    """
+    try:
+        payload = jwt.decode(
+            token,
+            current_app.config["SECRET_KEY"],
+            algorithms=["HS256"],
+            options={"verify_exp": False},
+        )
+    except jwt.InvalidTokenError:
+        return None
+    jti = payload.get("jti")
+    if not jti:
+        return payload
+    doc = {"jti": jti}
+    if payload.get("exp"):
+        doc["expires_at"] = datetime.fromtimestamp(payload["exp"], tz=UTC).replace(
+            tzinfo=None
+        )
+    # Startup'ta oluşturulan TTL index ile aynı isim kullanılmalı; isimsiz
+    # çağrı MongoDB'de "expires_at_1" adıyla ikinci bir index yaratmaya çalışıp
+    # IndexOptionsConflict hatası (ve /refresh'te 503) üretiyordu.
+    db.revoked_tokens.create_index(
+        "expires_at", expireAfterSeconds=0, name="idx_revoked_tokens_ttl"
+    )
+    db.revoked_tokens.update_one({"jti": jti}, {"$set": doc}, upsert=True)
+    return payload
+
+
+def verify_token(token):
+    """Access token'ı doğrula; payload veya None döndür.
+
+    Uygulamadaki TEK doğrulama kaynağı (app.core.auth import eder).
+    """
+    payload = decode_token(token)
+    if not payload or payload.get("type") != "access":
+        return None
+    if is_token_revoked(payload.get("jti")):
+        return None
+    return payload
 
 
 def hash_device_token(token: str) -> str:
@@ -136,9 +230,7 @@ def user_auth_required(f):
             token = auth_header.split(" ", 1)[1]
 
         try:
-            payload = jwt.decode(
-                token, current_app.config["SECRET_KEY"], algorithms=["HS256"]
-            )
+            payload = decode_token_strict(token)
         except jwt.ExpiredSignatureError:
             return jsonify({"error": "Token süresi doldu"}), 401
         except jwt.InvalidTokenError:
@@ -150,8 +242,7 @@ def user_auth_required(f):
             return jsonify({"error": "Geçersiz token"}), 401
 
         # Logout ile iptal edilmiş token'ları reddet (token_required ile aynı kural)
-        jti = payload.get("jti")
-        if jti and db.revoked_tokens.find_one({"jti": jti}):
+        if is_token_revoked(payload.get("jti")):
             return jsonify({"error": "Token iptal edilmiş"}), 401
 
         user_id = payload.get("user_id")

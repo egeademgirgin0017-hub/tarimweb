@@ -109,9 +109,9 @@ Test-Path .isort.cfg                                                        # Fa
 | P0-2 | `.secrets.baseline` üret (detect-secrets) | ✅ YAPILDI | 25 dosya / 37 bulgu; pre-commit hook’u çalışır durumda |
 | P0-3 | black + isort CI gate’i | ✅ YAPILDI | `ci.yml` “Format check” adımı; yerel ISORT=0 / BLACK=0 |
 | P0-4 | `.isort.cfg` gölgelemesi → pyproject tek kaynak | ✅ YAPILDI | `.isort.cfg` silindi, `skip_glob` pyproject’a taşındı; 33 → 0 hata |
-| P0-5 | Coverage dürüstleştirme: branch ölçümü | 🟡 YARIM | Yerel ölçüldü: satır **%71,9** / branch **%54,7**, 0 başarısız test. CI’ya **non-blocking** branch raporu eklenecek (blocking yapılırsa kombine oran ~%68 < 70 → CI kırılır; eşik(branch’li) hesaba katılmadan korunur) |
+| P0-5 | Coverage dürüstleştirme: branch ölçümü | ✅ YAPILDI | ci.yml “Branch coverage report (non-blocking, P0-5)” adımı (`continue-on-error`; satır eşiği yukarı adımda korunur). Yerel kanıt (23.09): **1.092 test / 0 başarısız**, satır **%71,9**, branch **%54,7**, kombine **%68,6** — kombine <70 olduğu için blocking yapılamaz, rapor adımı doğru tasarım |
 | P0-6 | README rakam/ölü link dürüstlüğü | ✅ YAPILDI | 9 ölü/yanlış referans + metrik bloğu düzeltildi (1.092 test, %71,9/%54,7) |
-| P1-1 | JWT ×3 implementasyonu → tek modül | 🔴 AÇIK | `core/security.py` + `authentication/routes.py::_make_token` + `core/auth.py::verify_token`; `jti`/revocation tek yerde toplanacak |
+| P1-1 | JWT ×3 implementasyonu → tek modül | ✅ KAPANDI | `app/core/security.py` tek kaynak: `encode_auth_token` / `decode_token`(+strict) / `verify_token` / `revoke_token` / `is_token_revoked`. routes.py `_make_token`/`_revoke_refresh_token`/`_is_revoked` silindi; auth.py delege. `jwt.encode`/`jwt.decode` app/ içinde **yalnız security.py’de** (5 yer). Ek: `create_token`’a **jti** eklendi (artık o da revoke edilebilir); `admin_required`’a revocation kontrolü eklendi (boşluk kapatıldı) |
 | P1-2 | README metrik yalanları (943 / %73,5) | ✅ KAPANDI | P0-6 ile |
 | P1-3 | black/isort CI’da yok | ✅ KAPANDI | P0-3 ile |
 | P1-4 | 4 Dockerfile + 3 entry-point | 🔴 AÇIK | Hedef: 2 Dockerfile (dev/prod), 1 entry (`wsgi.py`) |
@@ -173,4 +173,12 @@ Test-Path .isort.cfg                                                        # Fa
   README’nin 9 ölü/yanlış referansı düzeltildi; tam test koşusu: **1.092 toplanan / 0 başarısız**,
   satır **%71,9** / branch **%54,7**; bu dosya oluşturuldu.
 - Bulgu/ihlal: `.env.prod` tarihsel commit’i → track’ten çıkarıldı (yer tutucu değerlerdi, aktif secret yok).
-- Yarın: P0-5 (CI’ya non-blocking branch raporu) + P1-1 (JWT tekelleştirme) başlangıcı.
+- İkinci tur (aynı gün): **P0-5 + P1-1 kapatıldı** — ci.yml’e non-blocking branch coverage adımı
+  (`continue-on-error`); JWT mint/decode/revocation `app/core.security` tek modülde toplandı
+  (routes/auth delege; `admin_required` revocation boşluğu kapatıldı; `create_token`’a jti).
+  Doğrulama: **1.092 toplanan / 0 başarısız**, satır **%71,9**, branch **%54,7**, kombine **%68,6**;
+  black/isort/flake8 0 hata.
+- Bulgu (süreç): ilk tam koşu iki yarışan pytest süreci (zombi + yenisi, aynı test DB’si) yüzünden
+  sahte `F` üretti → süreçler temizlenip **tek** koşuda doğrulandı. Ders: paralel pytest = aynı
+  `tarim_test` DB’ye yazarsa sahte hata üretir; koşu başına tek süreç.
+- Yarın: P1-4 (4 Dockerfile → 2 [dev/prod], 3 entry-point → 1 [`wsgi.py`]).
