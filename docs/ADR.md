@@ -81,3 +81,17 @@
 **Sonuç:**
 - Artı: Dürüst metrik + kırılmayan gate; regresyonlar takipte görünür
 - Eksi: Branch regresyonu CI'ı tek başına kıramaz (kabul edilen bilinçli fedakârlık)
+
+---
+
+## 2026-09-24 - Immutable CI Actions ve BuildKit SBOM/Provenance (Denetim P2)
+
+**Durum:** Kabul edildi
+
+**Bağlam:** GitHub Actions etiketleri (`@v4`, `@v5`, `@v3`, `@v6`, `@v0.36.0`) mutable olduğu için aynı workflow'un farklı commitlerinde farklı kod çalışabiliyordu. Docker imajı da provenance/SBOM attestation'ı olmadan GHCR'a push ediliyordu.
+
+**Karar:** Workflow'taki tüm üçüncü taraf action'lar doğrulanmış 40 karakterlik Git commit SHA'larına pinlendi; etiket adı yalnız `# vX` açıklama olarak korundu. `docker/build-push-action` için `sbom: true` ve `provenance: true` etkinleştirildi.
+
+**Sonuç:**
+- Artı: Üçüncü taraf action kodunun değişmezliği ve imajın build provenance/SBOM izlenebilirliği sağlanır.
+- Eksi: Action güncellemeleri manuel SHA güncellemesi + review gerektirir; SBOM/provenance registry'de ek metadata oluşturur.

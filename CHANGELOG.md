@@ -9,12 +9,13 @@ Sürümün kaynağı: `pyproject.toml [project].version`.
 ## [0.1.0] - 2026-09-23
 
 İlk sürüm etiketi: bağımsız denetim (6,5/10) sonrası 30/60/90 gün iyileştirme planının
-ilk gününe kadar kapatılan kalemler. Güncel ölçüm authentication servis refactor'ından sonra alındı:
-1.103 test / 1.093 geçer / 10 skip / 0 başarısız; satır %72,2, branch %54,9.
+ilk gününe kadar kapatılan kalemler. Güncel ölçüm P2 CI supply-chain değişikliğinden sonra alındı:
+1.105 test / 1.095 geçer / 10 skip / 0 başarısız; satır %72,2, branch %54,8.
 
 ### Added
 - `GUNLUK_KONTROL.md` — kalıcı günlük denetim takibi (asla silinmez), P0/P1 kapanış tablosu + yanma takibi
 - CI kapıları: black/isort format kontrolü, branch coverage raporu (non-blocking), diff-cover %80, pip-audit, Trivy, lock-sync
+- GitHub Actions immutable commit SHA pinleri ve BuildKit SBOM/provenance attestationları
 - Staging deploy'a **smoke test + otomatik rollback** (konteyner içi `/health` 200; başarısızlıkta önceki imaj geri getirilir, job kırmızı)
 - `wsgi.py` çift mod: `python wsgi.py` (yerel, Windows dahil) / `gunicorn wsgi:app` (üretim CMD'siyle aynı)
 - `pyproject.toml [project]` sürüm metadatası + bu dosya
@@ -26,6 +27,7 @@ ilk gününe kadar kapatılan kalemler. Güncel ölçüm authentication servis r
 - Cihaz endpoint'leri `app/devices/service.py::DeviceService` katmanına ayrıldı; 23 URL/HTTP sözleşmesi ve route ≤300 satır kuralı mimari testle kilitlendi
 - Sulama endpoint'leri `app/irrigation/service.py::IrrigationService` katmanına ayrıldı; 22 URL/HTTP sözleşmesi ve auth-öncesi payload guard korunarak mimari testle kilitlendi
 - Authentication endpoint'leri `app/authentication/service.py::AuthenticationService` katmanına ayrıldı; login lockout/2FA, refresh rotation, reset, e-posta doğrulama ve 2FA kuralları route'tan çıkarıldı; 12 URL/HTTP sözleşmesi ve geriye uyumlu e-posta façade'ı korunarak mimari testle kilitlendi
+- CI GitHub Actions referansları commit SHA'ya pinlendi; BuildKit `sbom` ve `provenance` attestation üretimi etkinleştirildi
 - README + 4 dokümandaki 9 ölü/yanlış referans düzeltildi (test sayısı, coverage, gunicorn CMD, Python sürümü…)
 
 ### Removed

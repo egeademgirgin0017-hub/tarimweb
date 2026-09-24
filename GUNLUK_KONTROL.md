@@ -76,7 +76,7 @@ Test-Path .isort.cfg                                                        # Fa
 ## 3️⃣ HER AY / SÜRÜM ÖNCESİ
 
 - [ ] pip-audit + Trivy tam tarama (CRITICAL,HIGH)
-- [ ] Test sayısı ≥ önceki ay (güncel baz: **1.103** toplanan / 1.093 geçer); yeni özellik = yeni test
+- [ ] Test sayısı ≥ önceki ay (güncel baz: **1.105** toplanan / 1.095 geçer); yeni özellik = yeni test
 - [ ] **Puan Kartı’nı** (bölüm 7) yeniden puanla; asgari 1 kategori ↑ kanıtlı
 - [ ] Deploy varsa: staging **smoke test + rollback** denemesi (P1-6)
 - [ ] Eski raporlarla (EVALUATION_REPORT.md) çelişen cümle var mı? Varsa: **bu dosya doğrudur**,
@@ -117,7 +117,7 @@ Test-Path .isort.cfg                                                        # Fa
 | P1-4 | 4 Dockerfile + 3 entry-point | ✅ KAPANDI | **2 Dockerfile**: `docker/Dockerfile.prod` (compose+CI) + `docker/Dockerfile.test` (dev/test); root `Dockerfile` ve legacy `docker/Dockerfile` silindi. **1 entry**: `wsgi.py` (yerel mod `python wsgi.py` / prod `gunicorn wsgi:app`); `run_server.py` + `app/main.py` emekli → README/docs/CI/compose ~12 referans güncellendi. Ek: `Dockerfile.prod` artık `scripts/` de kopyalar |
 | P1-5 | Dev dosyaları (devices/routes.py 29KB vb.) | ✅ KAPANDI | **devices (23 endpoint), irrigation (22 endpoint), authentication (12 endpoint)** iş katmanlarına ayrıldı; üç route sözleşmesi AST testleriyle kilitlendi. Authentication route’u 525 satır/20,8 KB → **128 satır/5,0 KB**; üç hedef route da ≤300 satır. |
 | P1-6 | Deploy’da smoke test + rollback yok | ✅ KAPANDI | `ci.yml` deploy job: pull öncesi önceki imaj ID saklanır; konteyner içi `/health` 200’e kadar smoke (120 sn + crash erken tespiti); `pull`/`up`/smoke sapmalarında imaj compose adıyla geri etiketlenip `--force-recreate` ile rollback, her sapma `exit 1`. Ayrıca `STAGING_HOST` step-if riski job env’e taşındı. Doğrulama: workflow YAML parse + uzak script `bash -n` (canlı: ilk staging push) |
-| P2 | Aksiyon SHA-pin, SBOM, `[project]` metadata, CHANGELOG, ADR doldurma | 🟡 YARIM | ✅ `[project]` (0.1.0) + `CHANGELOG.md` + 3 yeni ADR (P1-1/P1-4/P0-5); kalan: aksiyon SHA-pin + SBOM (90 günlük dilim) |
+| P2 | Aksiyon SHA-pin, SBOM, `[project]` metadata, CHANGELOG, ADR doldurma | ✅ KAPANDI | ✅ `[project]` (0.1.0) + `CHANGELOG.md` + ADR seti; ✅ tüm GitHub Actions commit SHA ile pinli (10/10, mutable tag 0); ✅ BuildKit `sbom: true` + `provenance: true`; ✅ `tests/test_ci_supply_chain.py` regresyon kapısı; tam suite **1.105 / 1.095 geçer / 10 skip** |
 
 ---
 
@@ -128,8 +128,8 @@ Test-Path .isort.cfg                                                        # Fa
 | `except Exception` (app+ai) | **125** | ≤110 | ≤90 | **≤60** | 125 |
 | `pragma: no cover` | **22** | ≤20 | ≤15 | ≤10 | 22 |
 | Satır coverage (`app`+`ai`) | **%71,9** | ≥%72 | ≥%74 | ≥%75 | **%72,2** |
-| Branch coverage | **%54,7** | ≥%57 | ≥%61 | ≥%65 | **%54,9** |
-| Test sayısı (toplanan) | **1.092** | ≥1.100 | ≥1.120 | ≥1.160 | **1.103** |
+| Branch coverage | **%54,7** | ≥%57 | ≥%61 | ≥%65 | **%54,8** |
+| Test sayısı (toplanan) | **1.092** | ≥1.100 | ≥1.120 | ≥1.160 | **1.105** |
 | CI `cov-fail-under` | 70 | 70 | 71 | 72 | 70 |
 | En büyük route dosyası | **29 KB** | ≤29 | ≤25 | **≤18** | **13,2 KB** (`app/iot/routes.py`) |
 | Dockerfile adedi | **4** | 4 | **2** | 2 | **2** |
@@ -202,7 +202,14 @@ Test-Path .isort.cfg                                                        # Fa
   OK + uzak script `bash -n` OK (canlı doğrulama ilk staging push’ta).
 - P2 kısmi: `pyproject.toml [project]` (**0.1.0**, bağımlılık yok — tek kaynak lock dosyaları),
   `CHANGELOG.md` (Keep a Changelog), `docs/ADR.md`’ye bu haftanın 3 kararı eklendi
-  (JWT tek modül, 2 Dockerfile+tek entry, branch eşiklenmeden rapor). Kalan P2: aksiyon SHA-pin + SBOM.
+  (JWT tek modül, 2 Dockerfile+tek entry, branch eşiklenmeden rapor).
+- P2 kapandı: tüm GitHub Actions etiket referansları doğrulanmış commit SHA’larına pinlendi;
+  Trivy annotated tag çözümlendi ve imzalı commit SHA’sı kullanıldı. Docker Buildx imajı
+  `sbom: true` + `provenance: true` ile GHCR’a attestation/SBOM ile yayınlıyor.
+  `tests/test_ci_supply_chain.py` mutable tag ve eksik attestation regresyonlarını kapatıyor.
+  Workflow YAML parse OK, 10/10 action SHA-pinned, mutable tag sayısı 0. Tam suite:
+  **1.105 toplanan / 1.095 geçer / 10 skip / 0 başarısız**; satır %72,2, branch %54,8,
+  kombine %68,9.
 - Yarın: P1-5 (dev route dosyaları: `devices/routes.py` 29 KB → route ≤300 satır + servis katmanı).
 - Beşinci tur (aynı gün): **P1-5’in cihazlar dilimi tamamlandı** — `app/devices/routes.py`
   837 satır/29 KB → **201 satır**; 23 endpoint’in Mongo iş kuralları ve serileştirmesi

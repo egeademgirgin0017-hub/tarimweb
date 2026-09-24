@@ -49,6 +49,8 @@ docker compose -f docker-compose.prod.yml logs -f app
 ## 3. CI/CD (GitHub Actions)
 
 - `ci.yml` iş akışı: lint (flake8/black/isort) → test (Mongo+Redis servisleriyle) → bandit → Docker build & push (ghcr.io) → deploy.
+- Tüm GitHub Actions referansları immutable commit SHA ile pinlidir; tag güncellemeleri manuel ve incelenerek yapılmalıdır.
+- Production imajı Buildx ile `sbom: true` ve `provenance: true` attestation'larıyla GHCR'a yayınlanır.
 - **Otomatik deploy** için repoda aşağıdaki GitHub Secrets tanımlayın:
   - `DEPLOY_HOST` — sunucu IP/adresi (örn. `185.199.108.153`)
   - `DEPLOY_USER` — SSH kullanıcısı (örn. `deploy`)
