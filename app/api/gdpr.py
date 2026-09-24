@@ -10,6 +10,7 @@ from bson import ObjectId
 from flask import Blueprint
 from flask import jsonify
 from flask import request
+from pymongo.errors import PyMongoError
 
 from app import limiter
 from app.core.auth import token_required
@@ -143,7 +144,7 @@ def delete_account():
             try:
                 result = db[collection_name].delete_many(query)
                 total += result.deleted_count
-            except Exception as e:
+            except PyMongoError as e:
                 logger.warning("GDPR silme hatasi (%s): %s", collection_name, e)
                 continue
         deleted_counts[collection_name] = total

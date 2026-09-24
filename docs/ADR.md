@@ -95,3 +95,17 @@
 **Sonuç:**
 - Artı: Üçüncü taraf action kodunun değişmezliği ve imajın build provenance/SBOM izlenebilirliği sağlanır.
 - Eksi: Action güncellemeleri manuel SHA güncellemesi + review gerektirir; SBOM/provenance registry'de ek metadata oluşturur.
+
+---
+
+## 2026-09-24 - Güvenlik Sınırlarında Domain Exception Yaklaşımı (Denetim P0-2/P0-7)
+
+**Durum:** Kabul edildi (ilk dilim)
+
+**Bağlam:** `except Exception` blokları backup, GDPR, external health ve token lookup akışlarında programlama hatalarını da yakalayıp HTTP 500'e dönüştürüyordu; bu, hata sınıfını ve olay kaydını kaybettiriyordu.
+
+**Karar:** Güvenlik ve veri işlemlerinde yalnızca bilinen domain sınıfları yakalanır: backup için OS/timeout, GDPR için PyMongoError, external health için URL/timeout/import/attribute/PyMongoError, token lookup için InvalidId/TypeError/PyMongoError. `tests/test_error_boundaries.py` hedef dosyalarda broad catch reintroduksiyonunu engeller.
+
+**Sonuç:**
+- Artı: beklenmeyen hatalar görünür kalır; güvenlik ve veri silme yollarında hata sınıfı görünür.
+- Eksi: İlk dilim sonrası repository'de 116 broad catch kalıyor; monitoring/scheduler/IoT sınıflandırması ayrı çalışma gerektirir.

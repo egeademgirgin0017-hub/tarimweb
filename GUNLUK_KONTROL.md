@@ -76,7 +76,7 @@ Test-Path .isort.cfg                                                        # Fa
 ## 3️⃣ HER AY / SÜRÜM ÖNCESİ
 
 - [ ] pip-audit + Trivy tam tarama (CRITICAL,HIGH)
-- [ ] Test sayısı ≥ önceki ay (güncel baz: **1.105** toplanan / 1.095 geçer); yeni özellik = yeni test
+- [ ] Test sayısı ≥ önceki ay (güncel baz: **1.107** toplanan / 1.097 geçer); yeni özellik = yeni test
 - [ ] **Puan Kartı’nı** (bölüm 7) yeniden puanla; asgari 1 kategori ↑ kanıtlı
 - [ ] Deploy varsa: staging **smoke test + rollback** denemesi (P1-6)
 - [ ] Eski raporlarla (EVALUATION_REPORT.md) çelişen cümle var mı? Varsa: **bu dosya doğrudur**,
@@ -111,6 +111,7 @@ Test-Path .isort.cfg                                                        # Fa
 | P0-4 | `.isort.cfg` gölgelemesi → pyproject tek kaynak | ✅ YAPILDI | `.isort.cfg` silindi, `skip_glob` pyproject’a taşındı; 33 → 0 hata |
 | P0-5 | Coverage dürüstleştirme: branch ölçümü | ✅ YAPILDI | ci.yml “Branch coverage report (non-blocking, P0-5)” adımı (`continue-on-error`; satır eşiği yukarı adımda korunur). Yerel kanıt (23.09): **1.092 test / 0 başarısız**, satır **%71,9**, branch **%54,7**, kombine **%68,6** — kombine <70 olduğu için blocking yapılamaz, rapor adımı doğru tasarım |
 | P0-6 | README rakam/ölü link dürüstlüğü | ✅ YAPILDI | 9 ölü/yanlış referans + metrik bloğu düzeltildi (1.092 test, %71,9/%54,7) |
+| P0-7 | 125 broad `except Exception` → domain hata sınıfları | 🟡 İLERLİYOR | İlk yüksek riskli dilim: backup, GDPR, system, auth token lookup → `OSError`, `PyMongoError`, `URLError`, `InvalidId`, `TypeError`; hedef dört dosyada broad catch **0**, repo toplamı **125 → 116**. `tests/test_error_boundaries.py` regresyon kapısı. Kalan hedef: **60** |
 | P1-1 | JWT ×3 implementasyonu → tek modül | ✅ KAPANDI | `app/core/security.py` tek kaynak: `encode_auth_token` / `decode_token`(+strict) / `verify_token` / `revoke_token` / `is_token_revoked`. routes.py `_make_token`/`_revoke_refresh_token`/`_is_revoked` silindi; auth.py delege. `jwt.encode`/`jwt.decode` app/ içinde **yalnız security.py’de** (5 yer). Ek: `create_token`’a **jti** eklendi (artık o da revoke edilebilir); `admin_required`’a revocation kontrolü eklendi (boşluk kapatıldı) |
 | P1-2 | README metrik yalanları (943 / %73,5) | ✅ KAPANDI | P0-6 ile |
 | P1-3 | black/isort CI’da yok | ✅ KAPANDI | P0-3 ile |
@@ -125,11 +126,11 @@ Test-Path .isort.cfg                                                        # Fa
 
 | Metrik | Baz (2026-09-23) | 30 gün | 60 gün | 90 gün | Şu an |
 |--------|------------------|--------|--------|--------|-------|
-| `except Exception` (app+ai) | **125** | ≤110 | ≤90 | **≤60** | 125 |
+| `except Exception` (app+ai) | **125** | ≤110 | ≤90 | **≤60** | **116** |
 | `pragma: no cover` | **22** | ≤20 | ≤15 | ≤10 | 22 |
 | Satır coverage (`app`+`ai`) | **%71,9** | ≥%72 | ≥%74 | ≥%75 | **%72,2** |
 | Branch coverage | **%54,7** | ≥%57 | ≥%61 | ≥%65 | **%54,8** |
-| Test sayısı (toplanan) | **1.092** | ≥1.100 | ≥1.120 | ≥1.160 | **1.105** |
+| Test sayısı (toplanan) | **1.092** | ≥1.100 | ≥1.120 | ≥1.160 | **1.107** |
 | CI `cov-fail-under` | 70 | 70 | 71 | 72 | 70 |
 | En büyük route dosyası | **29 KB** | ≤29 | ≤25 | **≤18** | **13,2 KB** (`app/iot/routes.py`) |
 | Dockerfile adedi | **4** | 4 | **2** | 2 | **2** |
@@ -210,15 +211,6 @@ Test-Path .isort.cfg                                                        # Fa
   Workflow YAML parse OK, 10/10 action SHA-pinned, mutable tag sayısı 0. Tam suite:
   **1.105 toplanan / 1.095 geçer / 10 skip / 0 başarısız**; satır %72,2, branch %54,8,
   kombine %68,9.
-- Yarın: P1-5 (dev route dosyaları: `devices/routes.py` 29 KB → route ≤300 satır + servis katmanı).
-- Beşinci tur (aynı gün): **P1-5’in cihazlar dilimi tamamlandı** — `app/devices/routes.py`
-  837 satır/29 KB → **201 satır**; 23 endpoint’in Mongo iş kuralları ve serileştirmesi
-  `app/devices/service.py::DeviceService` içine taşındı. Route katmanı yalnız auth bağlamı,
-  istek verisi ve JSON/HTTP dönüşümü tutuyor. URL, HTTP metodu, hata mesajları ve Mongo
-  filtreleri değişmedi. `tests/test_device_architecture.py` 23 endpoint sözleşmesini,
-  route/service eşleşmesini ve ≤300 satır sınırını kilitliyor. Tam suite: **1.095 toplanan /
-  1.085 geçer / 10 skip / 0 başarısız**; satır %72,1, branch %54,8, kombine %68,8;
-  black/isort/flake8 0 hata. Kalan P1-5: irrigation (25 KB), authentication (20,8 KB).
 - Altıncı tur (aynı gün): **P1-5’in irrigation dilimi tamamlandı** — `app/irrigation/routes.py`
   788 satır/25 KB → **187 satır**; 22 endpoint’in doğrulama, Mongo iş kuralları ve serileştirmesi
   `app/irrigation/service.py::IrrigationService` içine taşındı. Route katmanı yalnız auth,
@@ -228,4 +220,13 @@ Test-Path .isort.cfg                                                        # Fa
   sözleşmeyi ve route ≤300 satır kuralını kilitliyor. Odaklı test: 36/36; tam suite:
   **1.099 toplanan / 1.089 geçer / 10 skip / 0 başarısız**; satır %72,2, branch %54,9,
   kombine %68,9. Kalan P1-5: authentication (20,8 KB).
+- Beşinci tur (aynı gün): **P1-5’in cihazlar dilimi tamamlandı** — `app/devices/routes.py`
+  837 satır/29 KB → **201 satır**; 23 endpoint’in Mongo iş kuralları ve serileştirmesi
+  `app/devices/service.py::DeviceService` içine taşındı. Route katmanı yalnız auth bağlamı,
+  istek verisi ve JSON/HTTP dönüşümü tutuyor. URL, HTTP metodu, hata mesajları ve Mongo
+  filtreleri değişmedi. `tests/test_device_architecture.py` 23 endpoint sözleşmesini,
+  route/service eşleşmesini ve ≤300 satır sınırını kilitliyor. Tam suite: **1.095 toplanan /
+  1.085 geçer / 10 skip / 0 başarısız**; satır %72,1, branch %54,8, kombine %68,8;
+  black/isort/flake8 0 hata. Kalan P1-5: irrigation (25 KB), authentication (20,8 KB).
 - Yedinci tur (aynı gün): **P1-5 kapandı** — `app/authentication/routes.py` 525 satır/20,8 KB → **128 satır/5,0 KB**; 12 endpoint’in login lockout/2FA, refresh rotation, logout revoke, şifre sıfırlama, e-posta doğrulama ve 2FA iş kuralları `app/authentication/service.py::AuthenticationService` içine taşındı. Route yalnız request/cookie/HTTP bağlama ve `g.current_user` erişimini tutuyor; `users/routes.py`’nin kullandığı `_issue_email_verification` façade’ı korundu. Eski HEAD AST karşılaştırması: 12/12 URL, HTTP metodu ve parametre imzası aynı. `tests/test_authentication_architecture.py` sözleşmeyi ve route ≤300 satır kuralını kilitliyor. Auth odaklı test: **56/56**; tam suite **1.103 toplanan / 1.093 geçer / 10 skip / 0 başarısız**; satır %72,2, branch %54,9, kombine %68,9. Üç route grubu (devices/irrigation/authentication) birlikte P1-5’i kapatıyor.
+- Sekizinci tur (aynı gün): **P0-2/P0-7 ilk dilimi ilerledi** — backup, GDPR, system ve auth token lookup’taki broad `except Exception` blokları daraltıldı. Backup yalnız `TimeoutExpired`/`FileNotFoundError`/`OSError`; GDPR yalnız `PyMongoError`; system yalnız URL/timeout/import/attribute/Mongo hataları; auth yalnız `InvalidId`/`TypeError`/`PyMongoError` yakalıyor. Dört hedef dosyada broad catch **0**, repo toplamı **125 → 116**. `tests/test_error_boundaries.py` bu sınırı kilitliyor. Auth/security odaklı test **74/74**; tam suite **1.107 toplanan / 1.097 geçer / 10 skip / 0 başarısız**; satır %72,2, branch %54,8, kombine %68,9. P0-2 henüz kapanmadı; sıradaki hedef monitoring/scheduler/IoT ve opsiyonel bağımlılık bloklarını sınıflandırmak.

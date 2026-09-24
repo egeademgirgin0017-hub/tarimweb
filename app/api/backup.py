@@ -81,7 +81,7 @@ def create_backup():
         return error_response("Yedekleme zaman aşımına uğradı", 504)
     except FileNotFoundError:
         return error_response("mongodump bulunamadı", 500)
-    except Exception as e:
+    except OSError as e:
         return error_response(f"Hata: {str(e)}", 500)
 
 
@@ -160,5 +160,5 @@ def restore_backup():
         return error_response("Geri yükleme zaman aşımına uğradı", 504)
     except FileNotFoundError:
         return error_response("mongorestore bulunamadı", 500)
-    except Exception as e:
+    except OSError as e:
         return error_response(f"Hata: {str(e)}", 500)

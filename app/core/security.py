@@ -5,9 +5,11 @@ from functools import wraps
 
 import jwt
 from bson import ObjectId
+from bson.errors import InvalidId
 from flask import current_app
 from flask import jsonify
 from flask import request
+from pymongo.errors import PyMongoError
 
 from app.database import db
 
@@ -251,7 +253,7 @@ def user_auth_required(f):
 
         try:
             user = db.users.find_one({"_id": ObjectId(user_id)})
-        except Exception:
+        except (InvalidId, TypeError, PyMongoError):
             return jsonify({"error": "Geçersiz token"}), 401
         if not user:
             return jsonify({"error": "Kullanıcı bulunamadı"}), 404
@@ -274,7 +276,7 @@ def role_required(*roles):
         def decorated(*args, **kwargs):
             try:
                 user = db.users.find_one({"_id": ObjectId(request.user_id)})
-            except Exception:
+            except (InvalidId, TypeError, PyMongoError):
                 return jsonify({"error": "Geçersiz token"}), 401
             if not user:
                 return jsonify({"error": "Kullanıcı bulunamadı"}), 404

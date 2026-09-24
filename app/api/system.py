@@ -4,10 +4,12 @@ System Settings & Health Check - Sistem ayarları ve dış API kontrolü.
 
 from datetime import UTC
 from datetime import datetime
+from urllib.error import URLError
 
 from flask import Blueprint
 from flask import current_app
 from flask import jsonify
+from pymongo.errors import PyMongoError
 
 from app import limiter
 from app.core.auth import token_required
@@ -42,7 +44,7 @@ def external_health():
                     "status": "healthy" if resp.status == 200 else "degraded",
                     "status_code": resp.status,
                 }
-        except Exception as e:
+        except (URLError, OSError, TimeoutError) as e:
             results["services"]["weather_api"] = {
                 "status": "unhealthy",
                 "error": str(e)[:100],
@@ -57,7 +59,7 @@ def external_health():
         results["services"]["redis"] = {
             "status": "healthy" if cache._enabled else "disabled",
         }
-    except Exception as e:
+    except (ImportError, AttributeError) as e:
         results["services"]["redis"] = {"status": "unhealthy", "error": str(e)[:100]}
 
     # MongoDB kontrol
@@ -66,7 +68,7 @@ def external_health():
 
         db_instance.command("ping")
         results["services"]["mongodb"] = {"status": "healthy"}
-    except Exception as e:
+    except PyMongoError as e:
         results["services"]["mongodb"] = {"status": "unhealthy", "error": str(e)[:100]}
 
     # WebSocket kontrol
@@ -76,7 +78,7 @@ def external_health():
         results["services"]["websocket"] = {
             "status": "healthy" if socketio.server else "inactive",
         }
-    except Exception as e:
+    except (ImportError, AttributeError) as e:
         results["services"]["websocket"] = {
             "status": "unhealthy",
             "error": str(e)[:100],
