@@ -7,7 +7,7 @@ Akıllı tarım platformu - IoT sensörleri, sulama yönetimi, AI destekli tahmi
 ```bash
 # Geliştirme
 pip install -r requirements.txt
-python run_server.py
+python wsgi.py
 
 # Production (Docker)
 ./scripts/deploy.sh
@@ -61,8 +61,8 @@ venv\Scripts\activate     # Windows
 pip install -r requirements.txt
 pip install -r requirements-dev.txt
 
-# Çalıştırma
-python run_server.py --port 8090
+# Çalıştırma (port 8090 — FLASK_PORT ile değişir)
+python wsgi.py
 ```
 
 ### Docker

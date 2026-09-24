@@ -331,10 +331,11 @@ class TestDocker:
         )
 
     def test_dockerfile_exists(self):
-        """Dockerfile mevcut mu?"""
+        """Üretim Dockerfile'ı mevcut mu? (P1-4: 4 → 2, kanonik dosya prod)"""
         import os
 
-        assert os.path.exists("docker/Dockerfile")
+        assert os.path.exists("docker/Dockerfile.prod")
+        assert os.path.exists("docker/Dockerfile.test")
 
     def test_nginx_config_exists(self):
         """Nginx config mevcut mu?"""

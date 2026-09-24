@@ -46,16 +46,16 @@ class TestImageContents:
     def test_copies_all_required_top_level_dirs(self):
         sources = _copied_sources(_read(DOCKERFILE))
 
-        for required in ("app", "frontend", "mobile", "ai"):
+        for required in ("app", "frontend", "mobile", "ai", "scripts"):
             assert required in sources, (
                 f"Dockerfile.prod '{required}/' dizinini kopyalmiyor. "
                 "Eksikse konteynerde ilgili ozellik (HTML sablonlari / mobil PWA / AI dashboard) calismaz."
             )
 
     def test_copies_entrypoints_and_gunicorn_config(self):
+        # P1-4: tek entry-point (run_server.py/app.main.py emekli) -> wsgi.py
         sources = _copied_sources(_read(DOCKERFILE))
 
-        assert "run_server.py" in sources
         assert "wsgi.py" in sources
         assert "docker/gunicorn.conf.py" in sources
 

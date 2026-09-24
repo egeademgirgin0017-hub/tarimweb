@@ -41,8 +41,8 @@ venv\Scripts\activate  # Windows
 pip install -r requirements.txt
 pip install -r requirements-dev.txt
 
-# Geliştirme sunucusunu başlat
-python run_server.py
+# Geliştirme sunucusunu başlat (tek entry-point: wsgi.py; yerel port 8090, Windows dahil)
+python wsgi.py
 ```
 
 **CSS kaynağını (`frontend/static/css/style.css`) değiştirdiyseniz:**

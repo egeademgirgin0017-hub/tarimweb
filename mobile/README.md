@@ -20,9 +20,9 @@ kabuk (shell) desteği alır.
 
 1. Backend'i başlat:
    ```bash
-   python -m app.main
+   python wsgi.py
    ```
-   Uygulama `0.0.0.0:5000` üzerinde yayında olur (LAN erişimi açık).
+   Uygulama `0.0.0.0:8090` üzerinde yayında olur (LAN erişimi açık; port `FLASK_PORT` ile değişir).
 
 2. Bilgisayarının yerel IP'sini bul:
    ```bash

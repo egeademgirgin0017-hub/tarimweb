@@ -7,7 +7,10 @@
 
 services:
   api:
-    build: .
+    # P1-4: dev/prod AYNI imaji kullanir (fark = env, imaj degil); tek prod Dockerfile
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.prod
     image: toprak-api:latest
     container_name: toprak-api
     restart: unless-stopped

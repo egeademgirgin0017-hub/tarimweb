@@ -76,8 +76,8 @@ jobs:
       - name: Format check (black + isort, pyproject config tek kaynak)
         # Not: seed_cities.py git'te track'li degil (checkout'ta yok) - sadece yerelde formatlanir
         run: |
-          python -m black --check app ai tests scripts wsgi.py run_server.py
-          python -m isort --check-only app ai tests scripts wsgi.py run_server.py
+          python -m black --check app ai tests scripts wsgi.py
+          python -m isort --check-only app ai tests scripts wsgi.py
 
       - name: Static type check (mypy)
         run: |

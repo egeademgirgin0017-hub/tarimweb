@@ -42,7 +42,8 @@ COPY app/ ./app/
 COPY frontend/ ./frontend/
 COPY mobile/ ./mobile/
 COPY ai/ ./ai/
-COPY run_server.py .
+# scripts/: backup/scheduler isleri icin (.dockerignore zaten backup_manager.py'yi baglamda tutar)
+COPY scripts/ ./scripts/
 COPY wsgi.py .
 COPY docker/gunicorn.conf.py ./docker/
 

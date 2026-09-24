@@ -3,15 +3,6 @@
 from unittest.mock import MagicMock
 
 
-class TestMain:
-    """app/main.py coverage."""
-
-    def test_main_import(self):
-        from app import main
-
-        assert main is not None
-
-
 class TestCoreErrors:
     """app/core/errors.py — merkezi hata handler'lari (gercek davranis)."""
 

@@ -160,7 +160,7 @@ pip install -r requirements-dev.txt
 python scripts/init_db.py
 
 # Sunucuyu çalıştır
-python run_server.py
+python wsgi.py
 ```
 
 ### Test Çalıştırma

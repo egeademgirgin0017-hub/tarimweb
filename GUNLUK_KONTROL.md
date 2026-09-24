@@ -18,8 +18,8 @@
 ### 1.2 Format kapıları (CI ile birebir aynı komutlar)
 ```powershell
 # Not: seed_cities.py git'te track'li degil - CI yollarina dahil edilmez, yalniz yerelde formatlanir
-python -m black --check app ai tests scripts wsgi.py run_server.py
-python -m isort --check-only app ai tests scripts wsgi.py run_server.py
+python -m black --check app ai tests scripts wsgi.py
+python -m isort --check-only app ai tests scripts wsgi.py
 python -m flake8 app tests scripts --count --select=E9,F63,F7,F82 --show-source
 ```
 - [ ] Üçü de **0 hata**. Geçmiyorsa `python -m black ...` + `python -m isort ...` ile düzelt, tekrar çalıştır.
@@ -114,7 +114,7 @@ Test-Path .isort.cfg                                                        # Fa
 | P1-1 | JWT ×3 implementasyonu → tek modül | ✅ KAPANDI | `app/core/security.py` tek kaynak: `encode_auth_token` / `decode_token`(+strict) / `verify_token` / `revoke_token` / `is_token_revoked`. routes.py `_make_token`/`_revoke_refresh_token`/`_is_revoked` silindi; auth.py delege. `jwt.encode`/`jwt.decode` app/ içinde **yalnız security.py’de** (5 yer). Ek: `create_token`’a **jti** eklendi (artık o da revoke edilebilir); `admin_required`’a revocation kontrolü eklendi (boşluk kapatıldı) |
 | P1-2 | README metrik yalanları (943 / %73,5) | ✅ KAPANDI | P0-6 ile |
 | P1-3 | black/isort CI’da yok | ✅ KAPANDI | P0-3 ile |
-| P1-4 | 4 Dockerfile + 3 entry-point | 🔴 AÇIK | Hedef: 2 Dockerfile (dev/prod), 1 entry (`wsgi.py`) |
+| P1-4 | 4 Dockerfile + 3 entry-point | ✅ KAPANDI | **2 Dockerfile**: `docker/Dockerfile.prod` (compose+CI) + `docker/Dockerfile.test` (dev/test); root `Dockerfile` ve legacy `docker/Dockerfile` silindi. **1 entry**: `wsgi.py` (yerel mod `python wsgi.py` / prod `gunicorn wsgi:app`); `run_server.py` + `app/main.py` emekli → README/docs/CI/compose ~12 referans güncellendi. Ek: `Dockerfile.prod` artık `scripts/` de kopyalar |
 | P1-5 | Dev dosyaları (devices/routes.py 29KB vb.) | 🔴 AÇIK | route ≤300 satır; iş mantığı servis katmanına |
 | P1-6 | Deploy’da smoke test + rollback yok | 🔴 AÇIK | staging job’a eklenecek |
 | P2 | Aksiyon SHA-pin, SBOM, `[project]` metadata, CHANGELOG, ADR doldurma | 🔴 AÇIK | 90 günlük dilim |
@@ -132,7 +132,7 @@ Test-Path .isort.cfg                                                        # Fa
 | Test sayısı (toplanan) | **1.092** | ≥1.100 | ≥1.120 | ≥1.160 | 1.092 |
 | CI `cov-fail-under` | 70 | 70 | 71 | 72 | 70 |
 | En büyük route dosyası | **29 KB** | ≤29 | ≤25 | **≤18** | 29 KB |
-| Dockerfile adedi | **4** | 4 | **2** | 2 | 4 |
+| Dockerfile adedi | **4** | 4 | **2** | 2 | **2** |
 | README’de eski/ölü rakam | hedef **0** | 0 | 0 | 0 | ✅ 0 (23.09) |
 
 ---
@@ -181,4 +181,17 @@ Test-Path .isort.cfg                                                        # Fa
 - Bulgu (süreç): ilk tam koşu iki yarışan pytest süreci (zombi + yenisi, aynı test DB’si) yüzünden
   sahte `F` üretti → süreçler temizlenip **tek** koşuda doğrulandı. Ders: paralel pytest = aynı
   `tarim_test` DB’ye yazarsa sahte hata üretir; koşu başına tek süreç.
-- Yarın: P1-4 (4 Dockerfile → 2 [dev/prod], 3 entry-point → 1 [`wsgi.py`]).
+- Üçüncü tur (aynı gün): **P1-4 kapandı** — Dockerfile 4→2 (`docker/Dockerfile.prod` +
+  `docker/Dockerfile.test`; root `Dockerfile` + legacy `docker/Dockerfile` silindi), entry 3→1
+  (`wsgi.py`; `run_server.py` + `app/main.py` emekli, ~12 referans README/docs/CI/compose
+  güncellendi). `wsgi.py` artık yerel mod da sunar (`python wsgi.py` — Windows'ta gunicorn
+  çalışmaz, README bu yüzden gunicorn değil bu komutu kullanır). `Dockerfile.prod`'a eksik
+  `scripts/` COPY'si eklendi (`.dockerignore` zaten backup_manager'ı tutuyordu); deployment
+  contract testi `scripts` + `wsgi.py` zorunluluğunu kodladı.
+- Bulgu (kod): `app/core/scheduler_config.py` **ölü kod** — `init_scheduler`/`BackupManager`
+  hiçbir yerden import edilmiyor; backup scheduler'ı hiç bağlanmamış (P2: bağlanacak ya da silinecek).
+- Bulgu (hijyen): `tests/` içinde önceden var **5 F401** (CI flake8 seçimi kapsamı dışı — P2 temizliği).
+- Doğrulama (3. tur): tam suite **1.091 toplanan / 0 başarısız** (TestMain silindiği için −1);
+  `tarim-p14-prod` + `tarim-p14-test` imajları **build OK**; prod imaj içerik sözleşmesi
+  (wsgi.py + docker/gunicorn.conf.py + scripts/ var, run_server.py yok) doğrulandı; format+lint 0 hata.
+- Yarın: P1-6 (staging deploy'a smoke test + rollback adımı).

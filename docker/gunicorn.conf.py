@@ -7,7 +7,7 @@ import os
 # Server socket
 # Port kontratı: ÜRETİMDE 8000 (nginx upstream api:8000, docker-compose GUNICORN_BIND=0.0.0.0:8000,
 # Dockerfile EXPOSE 8000 — hepsi aynı olmalı). YEREL GELİŞTİRME için varsayılan 8090
-# (run_server.py default FLASK_PORT=8090), prod'de compose env ile override edilir.
+# (tek entry-point: gunicorn -c docker/gunicorn.conf.py wsgi:app), prod'de compose env ile override edilir.
 bind = os.getenv("GUNICORN_BIND", "0.0.0.0:8090")
 backlog = 2048
 

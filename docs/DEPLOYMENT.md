@@ -32,8 +32,8 @@ cp .env.example .env
 docker run -d --name tarim-mongo -p 27017:27017 mongo:7
 docker run -d --name tarim-redis -p 6379:6379 redis:7-alpine
 
-# 2) Flask uygulaması
-python run_server.py --port 8090
+# 2) Flask uygulaması (tek entry-point; port 8090 — GUNICORN_BIND ile değişir)
+gunicorn -c docker/gunicorn.conf.py wsgi:app
 # Sağlık kontrolü
 curl http://localhost:8090/health
 ```
