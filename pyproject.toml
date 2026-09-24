@@ -1,3 +1,16 @@
+[project]
+# Yalnızca kimlik metadatası — BAĞIMLILIK BURADA TUTULMAZ.
+# Tek kaynak: requirements.txt + requirements.lock (uv pip compile --generate-hashes);
+# buraya dependencies eklemek CI lock-sync kontrolünü bozar.
+name = "tarimplatform"
+version = "0.1.0"
+description = "TOPRAK — Tarım Platformu (Flask + MongoDB + Redis + WebSocket backend)"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { file = "LICENSE" }
+
+# Sürümleme kaynağı budur; yayın geçmiş CHANGELOG.md'dedir.
+
 [tool.black]
 line-length = 88
 target-version = ['py312']

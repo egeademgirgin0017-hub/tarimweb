@@ -39,3 +39,45 @@
 **Sonuç:**
 - Artı: Düşük gecikme
 - Eksi: Bağlantı yönetimi karmaşıklığı
+
+---
+
+## 2026-09-23 - JWT Tek Modülü (Denetim P1-1)
+
+**Durum:** Kabul edildi
+
+**Bağlam:** Aynı işi yapan 3 ayrı JWT implementasyonu (`core.security`, `authentication.routes::_make_token`, `core.auth::verify_token`) vardı; `jti`/revocation bazı yollarda yoktu, `admin_required` logout edilen token'ları reddetmiyordu.
+
+**Karar:** Tüm encode/decode/revocation tek modülde: `app.core.security` (`encode_auth_token`, `decode_token`/`decode_token_strict`, `verify_token`, `revoke_token`, `is_token_revoked`). Diğer dosyalar yalnızca import eder; `jwt.encode`/`jwt.decode` uygulama içinde sadece bu modülde çağrılır.
+
+**Sonuç:**
+- Artı: Tek doğrulama + tek revocation kaynağı; drift (güvenlik açığı) imkânsızlaşır
+- Eksi: `core.security` merkezi önem kazandı — değişikliği herkes test etmeli (kapı: auth test grubu)
+
+---
+
+## 2026-09-23 - 2 Dockerfile + Tek Entry-Point (Denetim P1-4)
+
+**Durum:** Kabul edildi
+
+**Bağlam:** 4 Dockerfile (kök = prod kopyası, legacy hash'siz, prod, test) ve 3 entry (`run_server.py`, `wsgi.py`, `app/main.py`); hangisinin production olduğu dokümanda bile tutarsızdı.
+
+**Karar:** Kalıcı set = `docker/Dockerfile.prod` (compose+CI, hash-pinned lock) + `docker/Dockerfile.test` (dev/test). Tek entry = `wsgi.py`: yerel `python wsgi.py` (Windows dahil çalışır), üretim `gunicorn -c docker/gunicorn.conf.py wsgi:app` (imaj CMD'si ile birebir aynı).
+
+**Sonuç:**
+- Artı: Dev/prod aynı imaj (fark = env); README ↔ Dockerfile CMD tutarlı; Windows yerel geliştirme korunur
+- Eksi: Yerel mod Werkzeug ile koşar (üretim davranışının tek doğruluk kaynağı yine gunicorn/imajdır)
+
+---
+
+## 2026-09-23 - Branch Coverage Eşiklenmeden Rapordanır (Denetim P0-5)
+
+**Durum:** Kabul edildi
+
+**Bağlam:** `--cov-fail-under=70` yalnızca satır coverage'ını ölçerken branch hiç ölçülmüyordu; branch açık ölçülürse kombine oran %68,6 (<70) CI'ı kırardı.
+
+**Karar:** Ayrı ve `continue-on-error`'lü "Branch coverage report" adımı: branch metriği görünür + kayıtlı, eşik uygulanmaz; satır eşiği (70) eski adımda korunur. Branch eşiği yalnızca yanma takibinde kademeli zorlanır (30/60/90: ≥%57/≥%61/≥%65).
+
+**Sonuç:**
+- Artı: Dürüst metrik + kırılmayan gate; regresyonlar takipte görünür
+- Eksi: Branch regresyonu CI'ı tek başına kıramaz (kabul edilen bilinçli fedakârlık)

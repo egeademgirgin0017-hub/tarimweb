@@ -116,8 +116,8 @@ Test-Path .isort.cfg                                                        # Fa
 | P1-3 | black/isort CI’da yok | ✅ KAPANDI | P0-3 ile |
 | P1-4 | 4 Dockerfile + 3 entry-point | ✅ KAPANDI | **2 Dockerfile**: `docker/Dockerfile.prod` (compose+CI) + `docker/Dockerfile.test` (dev/test); root `Dockerfile` ve legacy `docker/Dockerfile` silindi. **1 entry**: `wsgi.py` (yerel mod `python wsgi.py` / prod `gunicorn wsgi:app`); `run_server.py` + `app/main.py` emekli → README/docs/CI/compose ~12 referans güncellendi. Ek: `Dockerfile.prod` artık `scripts/` de kopyalar |
 | P1-5 | Dev dosyaları (devices/routes.py 29KB vb.) | 🔴 AÇIK | route ≤300 satır; iş mantığı servis katmanına |
-| P1-6 | Deploy’da smoke test + rollback yok | 🔴 AÇIK | staging job’a eklenecek |
-| P2 | Aksiyon SHA-pin, SBOM, `[project]` metadata, CHANGELOG, ADR doldurma | 🔴 AÇIK | 90 günlük dilim |
+| P1-6 | Deploy’da smoke test + rollback yok | ✅ KAPANDI | `ci.yml` deploy job: pull öncesi önceki imaj ID saklanır; konteyner içi `/health` 200’e kadar smoke (120 sn + crash erken tespiti); `pull`/`up`/smoke sapmalarında imaj compose adıyla geri etiketlenip `--force-recreate` ile rollback, her sapma `exit 1`. Ayrıca `STAGING_HOST` step-if riski job env’e taşındı. Doğrulama: workflow YAML parse + uzak script `bash -n` (canlı: ilk staging push) |
+| P2 | Aksiyon SHA-pin, SBOM, `[project]` metadata, CHANGELOG, ADR doldurma | 🟡 YARIM | ✅ `[project]` (0.1.0) + `CHANGELOG.md` + 3 yeni ADR (P1-1/P1-4/P0-5); kalan: aksiyon SHA-pin + SBOM (90 günlük dilim) |
 
 ---
 
@@ -194,4 +194,13 @@ Test-Path .isort.cfg                                                        # Fa
 - Doğrulama (3. tur): tam suite **1.091 toplanan / 0 başarısız** (TestMain silindiği için −1);
   `tarim-p14-prod` + `tarim-p14-test` imajları **build OK**; prod imaj içerik sözleşmesi
   (wsgi.py + docker/gunicorn.conf.py + scripts/ var, run_server.py yok) doğrulandı; format+lint 0 hata.
-- Yarın: P1-6 (staging deploy'a smoke test + rollback adımı).
+- Dördüncü tur (aynı gün): **P1-6 kapandı** — staging deploy’a smoke test (konteyner içi
+  `/health` 200, max 120 sn, crash erken tespiti) + rollback (pull öncesi önceki imaj ID’si;
+  başarısızlıkta compose’un imaj adıyla geri etiketleme + `--force-recreate`; her sapma
+  `exit 1`). `STAGING_HOST`, step-level env’in step-`if`’inden önce geldiği garanti
+  edilmeyen pattern’inden **job env**’e taşındı (latent hata). Doğrulama: workflow YAML parse
+  OK + uzak script `bash -n` OK (canlı doğrulama ilk staging push’ta).
+- P2 kısmi: `pyproject.toml [project]` (**0.1.0**, bağımlılık yok — tek kaynak lock dosyaları),
+  `CHANGELOG.md` (Keep a Changelog), `docs/ADR.md`’ye bu haftanın 3 kararı eklendi
+  (JWT tek modül, 2 Dockerfile+tek entry, branch eşiklenmeden rapor). Kalan P2: aksiyon SHA-pin + SBOM.
+- Yarın: P1-5 (dev route dosyaları: `devices/routes.py` 29 KB → route ≤300 satır + servis katmanı).
