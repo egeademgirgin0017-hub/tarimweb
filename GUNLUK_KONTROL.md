@@ -76,7 +76,7 @@ Test-Path .isort.cfg                                                        # Fa
 ## 3️⃣ HER AY / SÜRÜM ÖNCESİ
 
 - [ ] pip-audit + Trivy tam tarama (CRITICAL,HIGH)
-- [ ] Test sayısı ≥ önceki ay (güncel baz: **1.099** toplanan / 1.089 geçer); yeni özellik = yeni test
+- [ ] Test sayısı ≥ önceki ay (güncel baz: **1.103** toplanan / 1.093 geçer); yeni özellik = yeni test
 - [ ] **Puan Kartı’nı** (bölüm 7) yeniden puanla; asgari 1 kategori ↑ kanıtlı
 - [ ] Deploy varsa: staging **smoke test + rollback** denemesi (P1-6)
 - [ ] Eski raporlarla (EVALUATION_REPORT.md) çelişen cümle var mı? Varsa: **bu dosya doğrudur**,
@@ -115,7 +115,7 @@ Test-Path .isort.cfg                                                        # Fa
 | P1-2 | README metrik yalanları (943 / %73,5) | ✅ KAPANDI | P0-6 ile |
 | P1-3 | black/isort CI’da yok | ✅ KAPANDI | P0-3 ile |
 | P1-4 | 4 Dockerfile + 3 entry-point | ✅ KAPANDI | **2 Dockerfile**: `docker/Dockerfile.prod` (compose+CI) + `docker/Dockerfile.test` (dev/test); root `Dockerfile` ve legacy `docker/Dockerfile` silindi. **1 entry**: `wsgi.py` (yerel mod `python wsgi.py` / prod `gunicorn wsgi:app`); `run_server.py` + `app/main.py` emekli → README/docs/CI/compose ~12 referans güncellendi. Ek: `Dockerfile.prod` artık `scripts/` de kopyalar |
-| P1-5 | Dev dosyaları (devices/routes.py 29KB vb.) | 🟡 YARIM | **devices + irrigation tamamlandı:** devices 23 endpoint, irrigation 22 endpoint iş katmanına taşındı; iki route sözleşmesi AST testleriyle kilitlendi. Kalan: `authentication/routes.py` (20,8 KB) |
+| P1-5 | Dev dosyaları (devices/routes.py 29KB vb.) | ✅ KAPANDI | **devices (23 endpoint), irrigation (22 endpoint), authentication (12 endpoint)** iş katmanlarına ayrıldı; üç route sözleşmesi AST testleriyle kilitlendi. Authentication route’u 525 satır/20,8 KB → **128 satır/5,0 KB**; üç hedef route da ≤300 satır. |
 | P1-6 | Deploy’da smoke test + rollback yok | ✅ KAPANDI | `ci.yml` deploy job: pull öncesi önceki imaj ID saklanır; konteyner içi `/health` 200’e kadar smoke (120 sn + crash erken tespiti); `pull`/`up`/smoke sapmalarında imaj compose adıyla geri etiketlenip `--force-recreate` ile rollback, her sapma `exit 1`. Ayrıca `STAGING_HOST` step-if riski job env’e taşındı. Doğrulama: workflow YAML parse + uzak script `bash -n` (canlı: ilk staging push) |
 | P2 | Aksiyon SHA-pin, SBOM, `[project]` metadata, CHANGELOG, ADR doldurma | 🟡 YARIM | ✅ `[project]` (0.1.0) + `CHANGELOG.md` + 3 yeni ADR (P1-1/P1-4/P0-5); kalan: aksiyon SHA-pin + SBOM (90 günlük dilim) |
 
@@ -129,9 +129,9 @@ Test-Path .isort.cfg                                                        # Fa
 | `pragma: no cover` | **22** | ≤20 | ≤15 | ≤10 | 22 |
 | Satır coverage (`app`+`ai`) | **%71,9** | ≥%72 | ≥%74 | ≥%75 | **%72,2** |
 | Branch coverage | **%54,7** | ≥%57 | ≥%61 | ≥%65 | **%54,9** |
-| Test sayısı (toplanan) | **1.092** | ≥1.100 | ≥1.120 | ≥1.160 | **1.099** |
+| Test sayısı (toplanan) | **1.092** | ≥1.100 | ≥1.120 | ≥1.160 | **1.103** |
 | CI `cov-fail-under` | 70 | 70 | 71 | 72 | 70 |
-| En büyük route dosyası | **29 KB** | ≤29 | ≤25 | **≤18** | **20,8 KB** (`authentication/routes.py`) |
+| En büyük route dosyası | **29 KB** | ≤29 | ≤25 | **≤18** | **13,2 KB** (`app/iot/routes.py`) |
 | Dockerfile adedi | **4** | 4 | **2** | 2 | **2** |
 | README’de eski/ölü rakam | hedef **0** | 0 | 0 | 0 | ✅ 0 (23.09) |
 
@@ -221,7 +221,4 @@ Test-Path .isort.cfg                                                        # Fa
   sözleşmeyi ve route ≤300 satır kuralını kilitliyor. Odaklı test: 36/36; tam suite:
   **1.099 toplanan / 1.089 geçer / 10 skip / 0 başarısız**; satır %72,2, branch %54,9,
   kombine %68,9. Kalan P1-5: authentication (20,8 KB).
-- Süreç notu: İlk AST dönüşüm denemesi endpoint sayısını 21, ikinci deneme decorator’lar
-  temizlendikten sonra URL sözleşmesini yeniden okumaya çalıştı; ikisi de yazmadan durdu.
-  Üçüncü denemede sözleşme dönüşüm öncesi saklandı ve 22 endpoint ile uygulandı. Route
-  imzalarında oluşan `self/data/user_id` hatası odaklı testten önce fark edildi ve düzeltildi.
+- Yedinci tur (aynı gün): **P1-5 kapandı** — `app/authentication/routes.py` 525 satır/20,8 KB → **128 satır/5,0 KB**; 12 endpoint’in login lockout/2FA, refresh rotation, logout revoke, şifre sıfırlama, e-posta doğrulama ve 2FA iş kuralları `app/authentication/service.py::AuthenticationService` içine taşındı. Route yalnız request/cookie/HTTP bağlama ve `g.current_user` erişimini tutuyor; `users/routes.py`’nin kullandığı `_issue_email_verification` façade’ı korundu. Eski HEAD AST karşılaştırması: 12/12 URL, HTTP metodu ve parametre imzası aynı. `tests/test_authentication_architecture.py` sözleşmeyi ve route ≤300 satır kuralını kilitliyor. Auth odaklı test: **56/56**; tam suite **1.103 toplanan / 1.093 geçer / 10 skip / 0 başarısız**; satır %72,2, branch %54,9, kombine %68,9. Üç route grubu (devices/irrigation/authentication) birlikte P1-5’i kapatıyor.
