@@ -9,6 +9,10 @@ TARGETS = (
     ROOT / "app" / "api" / "gdpr.py",
     ROOT / "app" / "api" / "system.py",
     ROOT / "app" / "core" / "security.py",
+    ROOT / "app" / "services" / "monitoring.py",
+    ROOT / "app" / "services" / "scheduler.py",
+    ROOT / "app" / "iot" / "comms_manager.py",
+    ROOT / "app" / "iot" / "comms_api.py",
 )
 
 

@@ -4,6 +4,9 @@ import logging
 import time
 from functools import wraps
 
+from pymongo.errors import PyMongoError
+from redis.exceptions import RedisError
+
 logger = logging.getLogger(__name__)
 
 
@@ -132,7 +135,7 @@ class MetricsService:
             logger.info("Prometheus metrics initialized at /metrics")
         except ImportError:
             logger.warning("prometheus_client not installed, metrics disabled")
-        except Exception as exc:
+        except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
             logger.warning("Metrics init failed: %s", exc)
 
     def track_db_query(self, collection: str, operation: str):
@@ -163,7 +166,7 @@ class MetricsService:
             if labels:
                 metric = metric.labels(**labels)
             metric.inc(value)
-        except Exception as exc:
+        except (KeyError, TypeError, ValueError, AttributeError) as exc:
             logger.debug("Metric increment error: %s", exc)
 
     def gauge(self, metric_name: str, value: float):
@@ -172,7 +175,7 @@ class MetricsService:
             return
         try:
             self._gauges[metric_name].set(value)
-        except Exception as exc:
+        except (KeyError, TypeError, ValueError, AttributeError) as exc:
             logger.debug("Gauge error: %s", exc)
 
     def get_metrics(self) -> dict:
@@ -186,7 +189,7 @@ class MetricsService:
                 for metric in counter.collect():
                     for sample in metric.samples:
                         total += sample.value
-            except Exception:
+            except (AttributeError, TypeError, ValueError):
                 total = 0
             result[name] = total
         return result
@@ -201,7 +204,7 @@ class MetricsService:
                 "memory_percent": psutil.virtual_memory().percent,
                 "disk_percent": psutil.disk_usage("/").percent,
             }
-        except Exception as e:
+        except (ImportError, OSError, RuntimeError, AttributeError, TypeError) as e:
             return {"error": str(e)}
 
 
@@ -231,7 +234,7 @@ class HealthChecker:
             }
         except ImportError:
             return {"error": "psutil not installed"}
-        except Exception as e:
+        except (OSError, RuntimeError, AttributeError, TypeError, ValueError) as e:
             return {"error": str(e)}
 
     @staticmethod
@@ -253,7 +256,15 @@ class HealthChecker:
                 "version": info.get("redis_version", "unknown"),
                 "used_memory": info.get("used_memory_human", "unknown"),
             }
-        except Exception as e:
+        except (
+            ImportError,
+            OSError,
+            RedisError,
+            TimeoutError,
+            AttributeError,
+            TypeError,
+            ValueError,
+        ) as e:
             return {"status": "unhealthy", "error": str(e)}
 
     @staticmethod
@@ -272,7 +283,7 @@ class HealthChecker:
                 "connections": server_info.get("connections", {}).get("current", 0),
                 "uptime_seconds": server_info.get("uptime", 0),
             }
-        except Exception as e:
+        except (PyMongoError, OSError, AttributeError, TypeError, ValueError) as e:
             return {"status": "unhealthy", "error": str(e)}
 
     @staticmethod
@@ -301,7 +312,7 @@ class HealthChecker:
                 "status": "active",
                 "farm_rooms": len(get_farm_subscribers("farm")) if False else 0,
             }
-        except Exception:
+        except (ImportError, AttributeError, TypeError):
             return {"status": "unknown"}
 
 
@@ -328,7 +339,7 @@ def monitor_performance(metric_name: str | None = None, labels: dict | None = No
                 try:
                     name = metric_name or "http_request_duration_seconds"
                     metrics.increment(name, labels, 1)
-                except Exception as e:
+                except (KeyError, TypeError, ValueError, AttributeError) as e:
                     # metrik hatasi is akisini bozmasin
                     logger.debug("Metrik kaydi atlandi: %s", e)
 

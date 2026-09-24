@@ -13,6 +13,8 @@ from typing import List
 from typing import Optional
 from typing import cast
 
+from pymongo.errors import PyMongoError
+
 from app.database import db
 from app.iot.models import CommunicationMethod
 from app.iot.models import LocalBufferEntry
@@ -47,7 +49,7 @@ class CommunicationManager:
                     List[CommunicationMethod],
                     config.get("priority_order", CommunicationManager.DEFAULT_PRIORITY),
                 )
-        except Exception as e:
+        except (PyMongoError, TypeError, ValueError, KeyError, AttributeError) as e:
             logger.error(f"Error getting communication priority: {e}")
 
         return CommunicationManager.DEFAULT_PRIORITY
@@ -113,7 +115,7 @@ class CommunicationManager:
             )
             return str(result.inserted_id)
 
-        except Exception as e:
+        except (PyMongoError, TypeError, ValueError, KeyError, AttributeError) as e:
             logger.error(f"Error buffering offline data: {e}")
             raise
 
@@ -137,7 +139,7 @@ class CommunicationManager:
 
             return pending
 
-        except Exception as e:
+        except (PyMongoError, TypeError, ValueError, KeyError, AttributeError) as e:
             logger.error(f"Error getting pending buffer data: {e}")
             return []
 
@@ -168,7 +170,7 @@ class CommunicationManager:
 
             return True
 
-        except Exception as e:
+        except (PyMongoError, TypeError, ValueError, KeyError, AttributeError) as e:
             logger.error(f"Error marking buffer synced: {e}")
             return False
 
@@ -206,7 +208,7 @@ class CommunicationManager:
                 ),
             }
 
-        except Exception as e:
+        except (PyMongoError, TypeError, ValueError, KeyError, AttributeError) as e:
             logger.error(f"Error getting buffer stats: {e}")
             return {
                 "total_pending": 0,
@@ -231,7 +233,7 @@ class CommunicationManager:
             )
             return cast(int, result.deleted_count)
 
-        except Exception as e:
+        except (PyMongoError, TypeError, ValueError, KeyError, AttributeError) as e:
             logger.error(f"Error cleaning up buffer entries: {e}")
             return 0
 
@@ -264,7 +266,7 @@ class SyncManager:
 
             return exists is not None
 
-        except Exception as e:
+        except (PyMongoError, TypeError, ValueError, KeyError, AttributeError) as e:
             logger.error(f"Error checking duplicate: {e}")
             return False
 
@@ -300,7 +302,7 @@ class SyncManager:
             )
             return True
 
-        except Exception as e:
+        except (PyMongoError, TypeError, ValueError, KeyError, AttributeError) as e:
             logger.error(f"Error recording sync attempt: {e}")
             return False
 
@@ -326,7 +328,7 @@ class SyncManager:
                 "needs_sync": pending_count > 0,
             }
 
-        except Exception as e:
+        except (PyMongoError, TypeError, ValueError, KeyError, AttributeError) as e:
             logger.error(f"Error getting sync status: {e}")
             return {
                 "device_id": device_id,

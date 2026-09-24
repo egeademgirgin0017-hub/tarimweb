@@ -5,6 +5,9 @@ Monitoring service tests - mevcut Prometheus tabanlı API'ye göre.
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
+from pymongo.errors import PyMongoError
+from redis.exceptions import RedisError
+
 from app.services.monitoring import HealthChecker
 from app.services.monitoring import MetricsService
 
@@ -75,7 +78,15 @@ class TestHealthChecker:
             assert result["version"] == "7.0"
 
     def test_check_redis_unhealthy(self):
-        with patch("redis.from_url", side_effect=Exception("Connection refused")):
+        from flask import Flask
+
+        app = Flask("test")
+        app.config["REDIS_URL"] = "redis://localhost:6379/0"
+
+        with (
+            app.app_context(),
+            patch("redis.from_url", side_effect=RedisError("Connection refused")),
+        ):
             result = HealthChecker.check_redis()
             assert result["status"] == "unhealthy"
 
@@ -93,7 +104,7 @@ class TestHealthChecker:
 
     def test_check_mongodb_unhealthy(self):
         mock_db = MagicMock()
-        mock_db.command.side_effect = Exception("Connection refused")
+        mock_db.command.side_effect = PyMongoError("Connection refused")
 
         with patch("app.database.db_instance", mock_db):
             result = HealthChecker.check_mongodb()

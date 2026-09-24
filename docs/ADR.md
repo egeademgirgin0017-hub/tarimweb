@@ -100,7 +100,7 @@
 
 ## 2026-09-24 - Güvenlik Sınırlarında Domain Exception Yaklaşımı (Denetim P0-2/P0-7)
 
-**Durum:** Kabul edildi (ilk dilim)
+**Durum:** Kabul edildi (iki dilim; P0-7 devam ediyor)
 
 **Bağlam:** `except Exception` blokları backup, GDPR, external health ve token lookup akışlarında programlama hatalarını da yakalayıp HTTP 500'e dönüştürüyordu; bu, hata sınıfını ve olay kaydını kaybettiriyordu.
 
@@ -108,4 +108,4 @@
 
 **Sonuç:**
 - Artı: beklenmeyen hatalar görünür kalır; güvenlik ve veri silme yollarında hata sınıfı görünür.
-- Eksi: İlk dilim sonrası repository'de 116 broad catch kalıyor; monitoring/scheduler/IoT sınıflandırması ayrı çalışma gerektirir.
+- Eksi: İki dilim sonrası repository'de 80 broad catch kalıyor; opsiyonel AI/model ve notification/cache fallback sınıflandırması ayrı çalışma gerektirir.

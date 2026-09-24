@@ -9,7 +9,7 @@ Sürümün kaynağı: `pyproject.toml [project].version`.
 ## [0.1.0] - 2026-09-23
 
 İlk sürüm etiketi: bağımsız denetim (6,5/10) sonrası 30/60/90 gün iyileştirme planının
-ilk gününe kadar kapatılan kalemler. Güncel ölçüm P2 CI supply-chain değişikliğinden sonra alındı:
+ilk gününe kadar kapatılan kalemler. Güncel ölçüm P0-2 broad-exception ikinci diliminden sonra alındı:
 1.107 test / 1.097 geçer / 10 skip / 0 başarısız; satır %72,2, branch %54,8.
 
 ### Added
@@ -27,7 +27,7 @@ ilk gününe kadar kapatılan kalemler. Güncel ölçüm P2 CI supply-chain değ
 - Cihaz endpoint'leri `app/devices/service.py::DeviceService` katmanına ayrıldı; 23 URL/HTTP sözleşmesi ve route ≤300 satır kuralı mimari testle kilitlendi
 - Sulama endpoint'leri `app/irrigation/service.py::IrrigationService` katmanına ayrıldı; 22 URL/HTTP sözleşmesi ve auth-öncesi payload guard korunarak mimari testle kilitlendi
 - Authentication endpoint'leri `app/authentication/service.py::AuthenticationService` katmanına ayrıldı; login lockout/2FA, refresh rotation, reset, e-posta doğrulama ve 2FA kuralları route'tan çıkarıldı; 12 URL/HTTP sözleşmesi ve geriye uyumlu e-posta façade'ı korunarak mimari testle kilitlendi
-- P0-2 ilk dilimi: backup/GDPR/system/auth güvenlik sınırları `OSError`, `PyMongoError`, URL/timeout ve `InvalidId/TypeError` sınıflarına daraltıldı; hedef dosyalarda broad catch 0, toplam 125 → 116
+- P0-2 iki dilim: backup/GDPR/system/auth **ve** monitoring/scheduler/IoT manager/API broad catch'leri domain sınıflarına daraltıldı; hedef 8 dosyada 0, repo toplamı 125 → 80
 - CI GitHub Actions referansları commit SHA'ya pinlendi; BuildKit `sbom` ve `provenance` attestation üretimi etkinleştirildi
 - README + 4 dokümandaki 9 ölü/yanlış referans düzeltildi (test sayısı, coverage, gunicorn CMD, Python sürümü…)
 

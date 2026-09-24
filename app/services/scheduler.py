@@ -8,6 +8,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from flask import current_app
+from pymongo.errors import PyMongoError
 
 
 def start_scheduler(app):
@@ -86,7 +87,7 @@ def start_scheduler(app):
         app.logger.info("Scheduler started with %d jobs", len(scheduler.get_jobs()))
         app.extensions["scheduler"] = scheduler
 
-    except Exception as exc:
+    except (ImportError, OSError, RuntimeError, TypeError, ValueError) as exc:
         app.logger.warning("Scheduler baslatilamadi: %s", exc)
 
 
@@ -99,7 +100,7 @@ def _cleanup_expired_tokens(app):
             result = db.revoked_tokens.delete_many({"expires_at": {"$lt": now}})
             if result.deleted_count > 0:
                 app.logger.info("Cleaned %d expired tokens", result.deleted_count)
-        except Exception as exc:
+        except PyMongoError as exc:
             app.logger.error("Token cleanup failed: %s", exc)
 
 
@@ -112,7 +113,7 @@ def _cleanup_old_sensor_data(app):
             result = db.sensor_readings.delete_many({"timestamp": {"$lt": cutoff}})
             if result.deleted_count > 0:
                 app.logger.info("Cleaned %d old sensor readings", result.deleted_count)
-        except Exception as exc:
+        except PyMongoError as exc:
             app.logger.error("Sensor data cleanup failed: %s", exc)
 
 
@@ -120,12 +121,7 @@ def _send_weekly_summaries(app):
     # Haftalık özet e-postaları henüz implement edilmedi. Sessiz başarı logu
     # yerine dürüst uyarı basılır, böylece kimse "mail gidiyor" sanmaz.
     with app.app_context():
-        try:
-            app.logger.warning(
-                "Weekly summaries SKIPPED: e-posta özeti implement edilmedi"
-            )
-        except Exception as exc:
-            app.logger.error("Weekly summaries failed: %s", exc)
+        app.logger.warning("Weekly summaries SKIPPED: e-posta özeti implement edilmedi")
 
 
 def _check_device_health(app):
@@ -156,7 +152,7 @@ def _check_device_health(app):
                 )
 
             app.logger.info("Device health check completed")
-        except Exception as exc:
+        except (PyMongoError, OSError, TypeError, ValueError, AttributeError) as exc:
             app.logger.error("Device health check failed: %s", exc)
 
 
@@ -174,7 +170,7 @@ def _update_weather_cache(app):
             wsvc._get_weather_cached.cache_clear()
             wsvc._forecast_cache.clear()
             app.logger.info("Weather cache refreshed (in-process LRU + forecast)")
-        except Exception as exc:
+        except (ImportError, AttributeError, TypeError, ValueError) as exc:
             app.logger.error("Weather cache update failed: %s", exc)
 
 
@@ -206,7 +202,7 @@ def _generate_daily_reports(app):
             )
 
             app.logger.info("Daily report generated: %s", stats["date"])
-        except Exception as exc:
+        except (PyMongoError, TypeError, ValueError, KeyError, AttributeError) as exc:
             app.logger.error("Daily report generation failed: %s", exc)
 
 
@@ -264,7 +260,7 @@ def _run_nightly_backup(app):
                                 "created_at"
                             ]
                         )
-                    except Exception:
+                    except (OSError, TypeError, ValueError, KeyError):
                         created = None
                     if created and created.tzinfo:
                         # meta.json farkli bir kaynak tarafindan offset'li yazilmis
@@ -279,6 +275,13 @@ def _run_nightly_backup(app):
                 len(meta["collections"]),
             )
             return str(backup_path)
-        except Exception as exc:
+        except (
+            PyMongoError,
+            OSError,
+            TypeError,
+            ValueError,
+            KeyError,
+            AttributeError,
+        ) as exc:
             app.logger.error("Nightly backup failed: %s", exc)
             return None

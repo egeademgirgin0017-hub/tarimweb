@@ -9,6 +9,8 @@ from typing import List
 from flask import Blueprint
 from flask import jsonify
 from flask import request
+from pymongo.errors import PyMongoError
+from werkzeug.exceptions import BadRequest
 
 from app.core.security import device_auth_required
 from app.database import db
@@ -55,7 +57,15 @@ def record_measurement():
         result = db.sensor_data.insert_one(measurement)
         return jsonify({"status": "success", "id": str(result.inserted_id)}), 201
 
-    except Exception as e:
+    except (
+        BadRequest,
+        KeyError,
+        TypeError,
+        ValueError,
+        AttributeError,
+        PyMongoError,
+        RuntimeError,
+    ) as e:
         return jsonify({"status": "error", "message": str(e)}), 400
 
 
@@ -111,7 +121,15 @@ def record_critical_event():
 
         return jsonify({"status": "success", "id": str(result.inserted_id)}), 201
 
-    except Exception as e:
+    except (
+        BadRequest,
+        KeyError,
+        TypeError,
+        ValueError,
+        AttributeError,
+        PyMongoError,
+        RuntimeError,
+    ) as e:
         return jsonify({"status": "error", "message": str(e)}), 400
 
 
@@ -147,7 +165,15 @@ def update_device_status(device_id):
 
         return jsonify({"status": "success"}), 200
 
-    except Exception as e:
+    except (
+        BadRequest,
+        KeyError,
+        TypeError,
+        ValueError,
+        AttributeError,
+        PyMongoError,
+        RuntimeError,
+    ) as e:
         return jsonify({"status": "error", "message": str(e)}), 400
 
 
@@ -184,7 +210,14 @@ def sync_batch_data():
                 m["created_at"] = datetime.utcnow()
                 db.sensor_data.insert_one(m)
                 processed_measurements += 1
-            except Exception as e:
+            except (
+                BadRequest,
+                KeyError,
+                TypeError,
+                ValueError,
+                AttributeError,
+                PyMongoError,
+            ) as e:
                 failed_ids.append(m.get("packet_id", "unknown"))
 
         # Olayları kaydet
@@ -197,7 +230,14 @@ def sync_batch_data():
                 event["created_at"] = datetime.utcnow()
                 db.critical_events.insert_one(event)
                 processed_events += 1
-            except Exception as e:
+            except (
+                BadRequest,
+                KeyError,
+                TypeError,
+                ValueError,
+                AttributeError,
+                PyMongoError,
+            ) as e:
                 failed_ids.append(event.get("event_id", "unknown"))
 
         # Senkronizasyon kaydı oluştur
@@ -226,7 +266,15 @@ def sync_batch_data():
             200,
         )
 
-    except Exception as e:
+    except (
+        BadRequest,
+        KeyError,
+        TypeError,
+        ValueError,
+        AttributeError,
+        PyMongoError,
+        RuntimeError,
+    ) as e:
         return jsonify({"status": "error", "message": str(e)}), 400
 
 
@@ -273,7 +321,15 @@ def get_device_status(device_id):
             200,
         )
 
-    except Exception as e:
+    except (
+        BadRequest,
+        KeyError,
+        TypeError,
+        ValueError,
+        AttributeError,
+        PyMongoError,
+        RuntimeError,
+    ) as e:
         return jsonify({"status": "error", "message": str(e)}), 400
 
 
@@ -300,5 +356,13 @@ def get_sync_history(device_id):
 
         return jsonify({"syncs": syncs}), 200
 
-    except Exception as e:
+    except (
+        BadRequest,
+        KeyError,
+        TypeError,
+        ValueError,
+        AttributeError,
+        PyMongoError,
+        RuntimeError,
+    ) as e:
         return jsonify({"status": "error", "message": str(e)}), 400

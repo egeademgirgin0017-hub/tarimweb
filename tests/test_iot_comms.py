@@ -15,6 +15,7 @@ from bson import ObjectId
 
 # Mock Flask app setup
 from flask import Flask
+from pymongo.errors import PyMongoError
 
 from app.iot.comms_api import iot_bp
 from app.iot.comms_manager import CommunicationManager
@@ -248,7 +249,7 @@ class TestSyncEndpoint:
         mock_verify.return_value = {"device_id": "device_001", "farm_id": "farm_001"}
         mock_db.sensor_data.insert_one.side_effect = [
             MagicMock(inserted_id=ObjectId()),
-            Exception("Insert failed"),
+            PyMongoError("Insert failed"),
         ]
 
         sync_data = {
