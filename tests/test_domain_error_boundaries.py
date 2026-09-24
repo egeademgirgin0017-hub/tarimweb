@@ -129,3 +129,85 @@ def test_malformed_index_definition_is_not_hidden():
         pytest.raises(KeyError, match="keys"),
     ):
         init_db_indexes()
+
+
+def test_invalid_user_id_returns_bad_request(client):
+    register_user(client, email="invalid-user-id@test.local")
+    token = login_and_token(client, email="invalid-user-id@test.local")
+
+    response = client.get("/api/users/not-an-object-id", headers=auth_headers(token))
+
+    assert response.status_code == 400
+    assert "kimliği" in response.get_json()["error"]
+
+
+def test_qr_data_overflow_returns_empty_fallback():
+    from qrcode.exceptions import DataOverflowError
+
+    from app.authentication.service import AuthenticationService
+
+    with patch("qrcode.make", side_effect=DataOverflowError("too much data")):
+        assert AuthenticationService._qr_data_uri("x" * 10_000) == ""
+
+
+def test_smtp_failure_is_reported_as_false(monkeypatch):
+    from app import email_templates
+
+    monkeypatch.setattr(email_templates, "SMTP_USERNAME", "user")
+    monkeypatch.setattr(email_templates, "SMTP_PASSWORD", "pass")
+    monkeypatch.setattr(
+        email_templates.smtplib,
+        "SMTP",
+        lambda *args, **kwargs: (_ for _ in ()).throw(
+            email_templates.smtplib.SMTPException("smtp down")
+        ),
+    )
+
+    assert email_templates._send_email("a@b.com", "subject", "<p>body</p>") is False
+
+
+def test_unexpected_smtp_programming_error_is_not_hidden(monkeypatch):
+    from app import email_templates
+
+    monkeypatch.setattr(email_templates, "SMTP_USERNAME", "user")
+    monkeypatch.setattr(email_templates, "SMTP_PASSWORD", "pass")
+    monkeypatch.setattr(
+        email_templates.smtplib,
+        "SMTP",
+        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("bug")),
+    )
+
+    with pytest.raises(RuntimeError, match="bug"):
+        email_templates._send_email("a@b.com", "subject", "<p>body</p>")
+
+
+def test_optional_email_dependency_failure_does_not_break_registration(client):
+    with (
+        patch(
+            "app.authentication.routes._issue_email_verification",
+            side_effect=ImportError("verification unavailable"),
+        ),
+        patch(
+            "app.email_templates.send_welcome_email",
+            side_effect=ImportError("welcome unavailable"),
+        ),
+    ):
+        response = register_user(client, email="email-fallback@test.local")
+
+    assert response.status_code == 201
+
+
+def test_forgot_password_dependency_failure_keeps_reset_flow(client):
+    register_user(client, email="reset-email-fallback@test.local")
+
+    with patch(
+        "app.email_templates.send_password_reset",
+        side_effect=ImportError("reset mail unavailable"),
+    ):
+        response = client.post(
+            "/api/authentication/forgot",
+            json={"email": "reset-email-fallback@test.local"},
+        )
+
+    assert response.status_code == 200
+    assert len(response.get_json()["reset_code"]) == 6

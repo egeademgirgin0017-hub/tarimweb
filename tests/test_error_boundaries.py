@@ -27,6 +27,9 @@ TARGETS = (
     ROOT / "app" / "__init__.py",
     ROOT / "app" / "models" / "indexes.py",
     ROOT / "app" / "sensors" / "data.py",
+    ROOT / "app" / "authentication" / "service.py",
+    ROOT / "app" / "users" / "routes.py",
+    ROOT / "app" / "email_templates" / "__init__.py",
 )
 
 

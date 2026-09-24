@@ -26,7 +26,7 @@ def _is_test_env():
 
         if has_app_context() and current_app.config.get("TESTING"):
             return True
-    except Exception as e:
+    except (ImportError, RuntimeError, TypeError, ValueError, AttributeError) as e:
         logger.debug("Test ortami tespit edilemedi: %s", e)
     return False
 
@@ -94,7 +94,13 @@ def _send_email(to_email, subject, html_content):
         server.send_message(msg)
         server.quit()
         return True
-    except Exception as e:
+    except (
+        smtplib.SMTPException,
+        OSError,
+        TypeError,
+        ValueError,
+        AttributeError,
+    ) as e:
         logger.error("E-posta gonderme hatasi: %s", str(e))
         return False
 

@@ -46,13 +46,16 @@ class AuthenticationService:
             import io
 
             import qrcode
-
+            from qrcode.exceptions import DataOverflowError
+        except ImportError:
+            return ""
+        try:
             buffer = io.BytesIO()
             qrcode.make(uri).save(buffer, format="PNG")
             return (
                 "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()
             )
-        except Exception:  # pragma: no cover - qrcode is optional
+        except (DataOverflowError, AttributeError, TypeError, ValueError, OSError):
             return ""
 
     def login(self, data, ip_address, config, failed_attempts, lockouts):
@@ -245,7 +248,7 @@ class AuthenticationService:
                 from app.email_templates import send_password_reset
 
                 send_password_reset(email, user.get("name", ""), str(code))
-            except Exception:
+            except (ImportError, AttributeError):
                 logger.exception("Şifre sıfırlama e-postası gönderilemedi")
             if config.get("TESTING"):
                 return (
@@ -304,7 +307,7 @@ class AuthenticationService:
             from app.email_templates import send_email_verification
 
             send_email_verification(user["email"], user.get("name", ""), verify_url)
-        except Exception:
+        except (ImportError, AttributeError):
             logger.exception("Dogrulama e-postasi gonderilemedi")
         return token
 

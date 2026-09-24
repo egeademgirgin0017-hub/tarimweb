@@ -8,10 +8,12 @@ from datetime import UTC
 from datetime import datetime
 
 from bson import ObjectId
+from bson.errors import InvalidId
 from flask import Blueprint
 from flask import g
 from flask import jsonify
 from flask import request
+from pymongo.errors import PyMongoError
 from werkzeug.security import generate_password_hash
 
 from app import limiter
@@ -101,7 +103,7 @@ def get_or_update_user(user_id):
     """Belirli bir kullanıcının kaydını getirir/günceller (yalnızca kendi kaydı)."""
     try:
         oid = ObjectId(user_id)
-    except Exception:
+    except (InvalidId, TypeError):
         return jsonify({"error": "Geçersiz kullanıcı kimliği"}), 400
 
     # RBAC: kullanıcı yalnızca kendi kaydına erişebilir
@@ -330,15 +332,15 @@ def register():
         from app.authentication.routes import _issue_email_verification
 
         _issue_email_verification(user)
-    except Exception as e:
-        logger.warning("Dogrulama e-postasi gonderilemedi: %s", e)
+    except (ImportError, AttributeError, PyMongoError) as exc:
+        logger.warning("Dogrulama e-postasi gonderilemedi: %s", exc)
 
     # Hos geldin e-postasi gonder
     try:
         from app.email_templates import send_welcome_email
 
         send_welcome_email(user["email"], user["name"])
-    except Exception as e:
-        logger.warning("Hos geldin e-postasi gonderilemedi: %s", e)
+    except (ImportError, AttributeError) as exc:
+        logger.warning("Hos geldin e-postasi gonderilemedi: %s", exc)
 
     return jsonify({"message": "Kayıt başarılı", "user_id": user["_id"]}), 201
