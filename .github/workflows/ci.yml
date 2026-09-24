@@ -188,14 +188,17 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     environment: staging
-    
+    env:
+      # Job seviyesinde tanımlı olmalı: step-level `env`, step `if`'inden önce
+      # değerlendirilmez → secret yoksa koşul asla doğru görülmezdi (P1-6).
+      STAGING_HOST: ${{ secrets.STAGING_HOST }}
+
     steps:
       - uses: actions/checkout@v4
 
-      - name: Deploy to staging
+      - name: Deploy to staging (smoke test + rollback)
         if: env.STAGING_HOST != ''
         env:
-          STAGING_HOST: ${{ secrets.STAGING_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         run: |
@@ -205,11 +208,56 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no \
             "${DEPLOY_USER:-deploy}@${STAGING_HOST}" <<'EOF'
-            set -e
+            # P1-6: smoke test + rollback (set -e kapali — hatalar bilincli yonetilir)
+            set -uo pipefail
             cd /opt/tarim || { echo "Staging directory not found"; exit 1; }
-            docker-compose -f docker-compose.yml pull
-            docker-compose -f docker-compose.yml up -d --remove-orphans
-            echo "✅ Staging deployment complete: $(date)"
+
+            # Onceki surum: rollback icin imaj kimliklerini pull oncesi sakla
+            CID=$(docker-compose -f docker-compose.yml ps -q api 2>/dev/null || true)
+            PREV_IMG=""
+            API_IMG=""
+            if [ -n "${CID:-}" ]; then
+              PREV_IMG=$(docker inspect --format='{{.Image}}' "$CID" 2>/dev/null || true)
+              API_IMG=$(docker inspect --format='{{.Config.Image}}' "$CID" 2>/dev/null || true)
+            fi
+
+            rollback() {
+              if [ -n "$PREV_IMG" ] && [ -n "$API_IMG" ]; then
+                docker tag "$PREV_IMG" "$API_IMG"
+                docker-compose -f docker-compose.yml up -d --force-recreate api || true
+                echo "ROLLBACK OK: $API_IMG <- $PREV_IMG"
+              else
+                echo "ROLLBACK SKIP: onceki imaj yok (ilk deploy mu?)"
+              fi
+            }
+
+            # 1) Yeni surum — pull basarisizsa eski konteyner zaten yerinde
+            if ! docker-compose -f docker-compose.yml pull; then
+              echo "PULL FAILED - eski surum yerinde duruyor"; exit 1
+            fi
+            if ! docker-compose -f docker-compose.yml up -d --remove-orphans; then
+              echo "UP FAILED"; rollback; exit 1
+            fi
+
+            # 2) SMOKE TEST (max 120 sn): konteyner ici /health 200 + crash erken tespiti
+            NEW_CID=$(docker-compose -f docker-compose.yml ps -q api || true)
+            SMOKE=0
+            for i in $(seq 1 40); do
+              if [ -n "${NEW_CID:-}" ] && docker exec "$NEW_CID" python -c "import urllib.request as u, sys; sys.exit(0 if u.urlopen('http://localhost:8000/health', timeout=5).status == 200 else 1)" 2>/dev/null; then
+                SMOKE=1; break
+              fi
+              if [ -n "${NEW_CID:-}" ] && [ "$(docker inspect --format='{{.State.Running}}' "$NEW_CID" 2>/dev/null || echo false)" != "true" ]; then
+                echo "API konteyneri crash oldu"; break
+              fi
+              sleep 3
+            done
+
+            if [ "$SMOKE" = "1" ]; then
+              echo "SMOKE OK - staging guncel ($(date))"
+              exit 0
+            fi
+
+            echo "SMOKE FAILED"; rollback; exit 1
           EOF
 
       - name: Staging deployment skipped

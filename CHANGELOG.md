@@ -1,0 +1,37 @@
+# Changelog
+
+Önemli tüm değişiklikler bu dosyada belgelenir.
+Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) · Sürümleme: [Semantic Versioning](https://semver.org/lang/tr/).
+Sürümün kaynağı: `pyproject.toml [project].version`.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-09-23
+
+İlk sürüm etiketi: bağımsız denetim (6,5/10) sonrası 30/60/90 gün iyileştirme planının
+ilk gününe kadar kapatılan kalemler. Ölçüm değerleri aynı günün tam test koşusundandır
+(1.091 test / 0 başarısız; satır %71,9, branch %54,7).
+
+### Added
+- `GUNLUK_KONTROL.md` — kalıcı günlük denetim takibi (asla silinmez), P0/P1 kapanış tablosu + yanma takibi
+- CI kapıları: black/isort format kontrolü, branch coverage raporu (non-blocking), diff-cover %80, pip-audit, Trivy, lock-sync
+- Staging deploy'a **smoke test + otomatik rollback** (konteyner içi `/health` 200; başarısızlıkta önceki imaj geri getirilir, job kırmızı)
+- `wsgi.py` çift mod: `python wsgi.py` (yerel, Windows dahil) / `gunicorn wsgi:app` (üretim CMD'siyle aynı)
+- `pyproject.toml [project]` sürüm metadatası + bu dosya
+
+### Changed
+- JWT encode/decode/revocation **tek modülde** toplandı (`app.core.security`); `admin_required` revocation boşluğu kapatıldı; `create_token` artık `jti` üretir
+- Dev compose artık prod imajını kullanır (imaj = tek doğruluk, fark = env)
+- `Dockerfile.prod` artık `scripts/` de kopyalar; deployment contract testi `scripts` + `wsgi.py` zorunluluğunu kodlar
+- README + 4 dokümandaki 9 ölü/yanlış referans düzeltildi (test sayısı, coverage, gunicorn CMD, Python sürümü…)
+
+### Removed
+- `run_server.py` ve `app/main.py` — tek entry-point: `wsgi.py` (3 → 1)
+- Kök `Dockerfile` (prod kopyası) ve legacy `docker/Dockerfile` (hash'siz pip, `COPY . .`) — 4 → 2 Dockerfile
+- `.env.prod` git takibinden çıkarıldı (yer tutucu değerlerdi; şablon: `.env.prod.example`)
+- `.isort.cfg` — isort yapılandırmasının tek kaynağı `pyproject.toml`
+
+### Security
+- `.secrets.baseline` üretildi → pre-commit secret scan gerçekten çalışıyor
+- Deploy akışında `STAGING_HOST` secret değerlendirmesi job seviyesine taşındı (step-if sıralama riski)
+- Bandit `nosec` yorumları gerekçeli; çıplak `except:` / `eval`/`exec` kullanımı yok (denetim kanıtı)
