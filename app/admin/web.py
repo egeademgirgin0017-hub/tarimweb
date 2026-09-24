@@ -14,6 +14,8 @@ from flask import redirect
 from flask import render_template
 from flask import request
 from flask import session
+from pymongo.errors import PyMongoError
+from redis.exceptions import RedisError
 
 from app.admin import _require_admin
 from app.core.security import decode_token
@@ -59,7 +61,7 @@ def _get_current_user():
     if user_id:
         try:
             return db.users.find_one({"_id": user_id})
-        except Exception as e:
+        except (PyMongoError, TypeError, ValueError) as e:
             logger.debug("Session kullanici okunamadi, JWT fallback: %s", e)
     # Session yoksa JWT cookie fallback
     return _current_admin_from_request()
@@ -166,14 +168,14 @@ def _rate_limit_stats():
                 value = int(raw) if raw is not None else 0
                 if not value:
                     value = int(client.zcount(key, "-inf", "+inf") or 0)
-            except Exception:
+            except (RedisError, TypeError, ValueError):
                 value = 0
             if value:
                 entries.append({"key": key, "hits": value})
             if len(entries) >= 50:
                 break
         return {"available": True, "entries": entries}
-    except Exception:
+    except (ImportError, RedisError, TypeError, ValueError):
         return {"available": False, "entries": []}
 
 
@@ -243,14 +245,14 @@ def _health_payload():
     try:
         db.client.admin.command("ping")
         status["mongo"] = "ok"
-    except Exception:
+    except PyMongoError:
         status["mongo"] = "down"
     try:
         from app.services.cache import cache
 
         cache._redis.ping()
         status["redis"] = "ok"
-    except Exception:
+    except (ImportError, AttributeError, RedisError):
         status["redis"] = "down"
     try:
         cutoff = _dt.utcnow() - timedelta(minutes=15)
@@ -261,7 +263,7 @@ def _health_payload():
             "online_15m": recent,
             "offline": max(total - recent, 0),
         }
-    except Exception:
+    except PyMongoError:
         status["devices"] = {"total": 0, "online_15m": 0, "offline": 0}
     return status
 

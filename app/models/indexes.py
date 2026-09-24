@@ -5,6 +5,8 @@ This module defines all MongoDB indexes for optimal query performance.
 Run init_db_indexes() on application startup to ensure all indexes exist.
 """
 
+from pymongo.errors import PyMongoError
+
 # Degistirilen index'lerin eski versiyonlari: startup'ta dusurulur,
 # ayni key'lerle yeni tanim gereksiz skip edilmesin.
 LEGACY_INDEX_DROPS = {
@@ -191,7 +193,7 @@ def init_db_indexes():
         # Mevcut index bilgilerini al (key'leri ile birlikte)
         try:
             existing_indexes = collection.index_information()
-        except Exception:
+        except PyMongoError:
             existing_indexes = {}
 
         # Legacy index migration: kalmis eski index'leri dusur (yerine v2 geldi)
@@ -203,7 +205,7 @@ def init_db_indexes():
                         "Dropped legacy index %s on %s", legacy_name, collection_name
                     )
                     existing_indexes.pop(legacy_name, None)
-                except Exception as e:
+                except PyMongoError as e:
                     logger.warning(
                         "Failed to drop legacy index %s on %s: %s",
                         legacy_name,
@@ -248,7 +250,7 @@ def init_db_indexes():
                 created_count += 1
                 logger.debug("Created index %s on %s", index_name, collection_name)
 
-            except Exception as e:
+            except PyMongoError as e:
                 # IndexVarZaten farkli option'larla varsa (code 85) skip et
                 error_code = getattr(e, "code", None) if hasattr(e, "code") else None
                 if error_code == 85:
@@ -294,7 +296,7 @@ def get_index_stats():
                 "index_count": len(indexes),
                 "indexes": list(indexes.keys()),
             }
-        except Exception:
+        except PyMongoError:
             stats[collection_name] = {"index_count": 0, "indexes": []}
 
     return stats

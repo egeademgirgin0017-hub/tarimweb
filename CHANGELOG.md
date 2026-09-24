@@ -9,8 +9,8 @@ Sürümün kaynağı: `pyproject.toml [project].version`.
 ## [0.1.0] - 2026-09-23
 
 İlk sürüm etiketi: bağımsız denetim (6,5/10) sonrası 30/60/90 gün iyileştirme planının
-ilk gününe kadar kapatılan kalemler. Güncel ölçüm P0-2 broad-exception üçüncü diliminden sonra alındı:
-1.107 test / 1.097 geçer / 10 skip / 0 başarısız; satır %72,3, branch %54,8.
+ilk gününe kadar kapatılan kalemler. Güncel ölçüm P0-2 broad-exception dördüncü diliminden sonra alındı:
+1.117 test / 1.107 geçer / 10 skip / 0 başarısız; satır %72,6, branch %54,9.
 
 ### Added
 - `GUNLUK_KONTROL.md` — kalıcı günlük denetim takibi (asla silinmez), P0/P1 kapanış tablosu + yanma takibi
@@ -27,7 +27,7 @@ ilk gününe kadar kapatılan kalemler. Güncel ölçüm P0-2 broad-exception ü
 - Cihaz endpoint'leri `app/devices/service.py::DeviceService` katmanına ayrıldı; 23 URL/HTTP sözleşmesi ve route ≤300 satır kuralı mimari testle kilitlendi
 - Sulama endpoint'leri `app/irrigation/service.py::IrrigationService` katmanına ayrıldı; 22 URL/HTTP sözleşmesi ve auth-öncesi payload guard korunarak mimari testle kilitlendi
 - Authentication endpoint'leri `app/authentication/service.py::AuthenticationService` katmanına ayrıldı; login lockout/2FA, refresh rotation, reset, e-posta doğrulama ve 2FA kuralları route'tan çıkarıldı; 12 URL/HTTP sözleşmesi ve geriye uyumlu e-posta façade'ı korunarak mimari testle kilitlendi
-- P0-2 üç dilim: backup/GDPR/system/auth, monitoring/scheduler/IoT ve cache/notification/push/weather/analytics/ML/AI fallback'leri domain sınıflarına daraltıldı; kümülatif 18 dosyada 0, repo toplamı 125 → 51
+- P0-2 dört dilim: önceki 18 dosyanın yanına admin web/startup, Mongo index ve sensör data akışları eklendi; sensör input sınırı 400/500 olarak açıklandı; kümülatif 22 dosyada 0, repo toplamı 125 → 33
 - CI GitHub Actions referansları commit SHA'ya pinlendi; BuildKit `sbom` ve `provenance` attestation üretimi etkinleştirildi
 - README + 4 dokümandaki 9 ölü/yanlış referans düzeltildi (test sayısı, coverage, gunicorn CMD, Python sürümü…)
 

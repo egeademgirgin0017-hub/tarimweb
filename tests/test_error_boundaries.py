@@ -23,6 +23,10 @@ TARGETS = (
     ROOT / "ai" / "data" / "collector.py",
     ROOT / "ai" / "services" / "irrigation_predictor.py",
     ROOT / "ai" / "training" / "train_models.py",
+    ROOT / "app" / "admin" / "web.py",
+    ROOT / "app" / "__init__.py",
+    ROOT / "app" / "models" / "indexes.py",
+    ROOT / "app" / "sensors" / "data.py",
 )
 
 
@@ -34,7 +38,7 @@ def _handlers(path: Path):
     ]
 
 
-def test_security_sensitive_modules_have_no_broad_exception_handlers():
+def test_audited_modules_have_no_broad_exception_handlers():
     broad = []
     for path in TARGETS:
         for handler in _handlers(path):

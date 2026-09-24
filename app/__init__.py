@@ -10,6 +10,7 @@ from flask_cors import CORS
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from flask_wtf.csrf import CSRFProtect
+from pymongo.errors import PyMongoError
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.core.config import Config
@@ -108,9 +109,7 @@ def create_app():
     def enforce_security_headers(response):
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
-        response.headers.setdefault(
-            "Referrer-Policy", "no-referrer"
-        )
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
         response.headers.setdefault(
             "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
         )
@@ -164,7 +163,13 @@ def create_app():
         from app.api.spec import init_swagger
 
         init_swagger(app)
-    except Exception as _exc:  # pragma: no cover - non-critical
+    except (
+        ImportError,
+        AttributeError,
+        RuntimeError,
+        TypeError,
+        ValueError,
+    ) as _exc:  # pragma: no cover - non-critical
         app.logger.warning("Swagger init atlandı: %s", _exc)
 
     # Initialize WebSocket (SocketIO) - gerçek zamanlı veri akışı
@@ -227,7 +232,7 @@ def create_app():
             init_db_indexes()
             _initialized_index_dbs.add(_db_name)
         app.logger.info("MongoDB indeksleri kontrol edildi")
-    except Exception as exc:
+    except (ImportError, AttributeError, PyMongoError, TypeError, ValueError) as exc:
         app.logger.warning("MongoDB indeksleri olusturulamadi: %s", exc)
 
     from app.core.errors import register_error_handlers
@@ -240,7 +245,7 @@ def create_app():
             from app.services.scheduler import start_scheduler
 
             start_scheduler(app)
-        except Exception as exc:
+        except (ImportError, OSError, RuntimeError, TypeError, ValueError) as exc:
             app.logger.warning("Zamanlayici baslatilamadi: %s", exc)
 
     @app.route("/health/detailed")
@@ -274,7 +279,7 @@ def create_app():
         try:
             db_instance.command("ping")
             mongo_status = {"status": "healthy"}
-        except Exception as e:
+        except PyMongoError as e:
             mongo_status = {"status": "unhealthy", "error": str(e)}
 
         redis_status = HealthChecker.check_redis()
