@@ -9,6 +9,8 @@ from datetime import datetime
 from datetime import timedelta
 from typing import Optional
 
+from pymongo.errors import PyMongoError
+
 from app.database import db
 
 logger = logging.getLogger(__name__)
@@ -37,8 +39,8 @@ class APIAnalytics:
                     "timestamp": datetime.now(UTC).replace(tzinfo=None),
                 }
             )
-        except Exception as e:
-            logger.debug(f"API analytics recording failed: {e}")
+        except (PyMongoError, TypeError, ValueError) as exc:
+            logger.debug("API analytics recording failed: %s", exc)
 
     @staticmethod
     def get_usage_stats(hours: int = 24) -> dict:

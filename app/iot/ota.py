@@ -63,10 +63,13 @@ class OTAManager:
 
         def _parse(v):
             try:
+                from packaging.version import InvalidVersion
                 from packaging.version import Version
-
+            except ImportError:
+                return None
+            try:
                 return Version(str(v))
-            except Exception:
+            except (InvalidVersion, TypeError):
                 return None
 
         current_parsed = _parse(current_version)

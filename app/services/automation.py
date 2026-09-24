@@ -11,6 +11,9 @@ from typing import List
 from typing import Optional
 
 from bson import ObjectId
+from pymongo.errors import PyMongoError
+from redis.exceptions import RedisError
+from requests import RequestException
 
 from app.database import db
 from app.services.notifications import send_push_notification
@@ -42,8 +45,8 @@ class EventBus:
         for handler in handlers:
             try:
                 handler(data)
-            except Exception as e:
-                logger.warning("Event handler error for %s: %s", event_name, e)
+            except (PyMongoError, RedisError, RequestException) as exc:
+                logger.warning("Event handler error for %s: %s", event_name, exc)
 
 
 class AutomationRule:

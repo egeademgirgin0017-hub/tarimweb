@@ -12,6 +12,7 @@ from typing import Optional
 from bson import ObjectId
 from flask import g
 from flask import request
+from pymongo.errors import PyMongoError
 
 from app.database import db
 
@@ -50,8 +51,8 @@ class AuditLogger:
         # Async olarak kaydet (performans için)
         try:
             db.audit_logs.insert_one(log_entry)
-        except Exception as e:
-            logger.warning("Audit log error: %s", e)
+        except PyMongoError as exc:
+            logger.warning("Audit log error: %s", exc)
 
     @staticmethod
     def get_user_logs(

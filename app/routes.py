@@ -93,16 +93,16 @@ def register_blueprints(app: Flask) -> None:
         from app.email_templates.routes import email_bp as _email_bp
 
         app.register_blueprint(_email_bp)
-    except Exception as _exc:  # pragma: no cover - non-critical
-        app.logger.warning("email_bp kayitli olamadi: %s", _exc)
+    except (ImportError, AttributeError, RuntimeError, TypeError, ValueError) as exc:
+        app.logger.warning("email_bp kayitli olamadi: %s", exc)
 
     # AI Dashboard blueprint
     try:
         from ai.api.dashboard import dashboard_bp as ai_dashboard_bp
 
         app.register_blueprint(ai_dashboard_bp)
-    except Exception as _exc:
-        app.logger.warning("ai_dashboard_bp kayitli olamadi: %s", _exc)
+    except (ImportError, AttributeError, RuntimeError, TypeError, ValueError) as exc:
+        app.logger.warning("ai_dashboard_bp kayitli olamadi: %s", exc)
 
     # ── PWA: manifest + service worker ────────────────────────
     # Not: /manifest.json ve /sw.js route'lari app/__init__.py icinde tek

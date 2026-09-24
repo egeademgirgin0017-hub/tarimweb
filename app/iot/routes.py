@@ -242,7 +242,7 @@ def sensor_data():
 
         broadcast_sensor_data(owner_id, canonical_id, {**values, "timestamp": now})
         evaluate_reading(owner_id, canonical_id, device.get("farm_id"), values)
-    except Exception as exc:
+    except (ImportError, RuntimeError, TypeError, ValueError, AttributeError) as exc:
         logger.warning("Broadcast/bildirim hatası: %s", exc)
 
     return jsonify(

@@ -13,6 +13,7 @@ from datetime import UTC
 from datetime import datetime
 
 from flask import current_app
+from pymongo.errors import PyMongoError
 
 from app.database import db
 
@@ -21,7 +22,10 @@ try:  # Modül seviyesinde import: testlerde mock edilebilir.
     from pywebpush import webpush
 except ImportError:  # pragma: no cover - paket yoksa servis degrade olur
     webpush = None
-    WebPushException = Exception
+
+    class WebPushException(Exception):
+        pass
+
 
 logger = logging.getLogger("app.push.utils")
 
@@ -71,11 +75,14 @@ def _send_one(sub_doc: dict, payload: str | None) -> bool:
         status = getattr(getattr(exc, "response", None), "status_code", None)
         if status in (404, 410):
             # Abonelik geçersiz — temizle.
-            db.push_subscriptions.delete_one({"_id": sub_doc.get("_id")})
-            logger.info("Geçersiz abonelik temizlendi: %s", endpoint[:60])
+            try:
+                db.push_subscriptions.delete_one({"_id": sub_doc.get("_id")})
+                logger.info("Geçersiz abonelik temizlendi: %s", endpoint[:60])
+            except PyMongoError as cleanup_exc:
+                logger.error("Geçersiz abonelik temizlenemedi: %s", cleanup_exc)
         else:
             logger.error("Push hatası (%s): %s", endpoint[:60], exc)
         return False
-    except Exception:
-        logger.exception("Beklenmeyen push hatası: %s", endpoint[:60])
+    except (AttributeError, OSError, TypeError, ValueError) as exc:
+        logger.error("Push hatası (%s): %s", endpoint[:60], exc)
         return False

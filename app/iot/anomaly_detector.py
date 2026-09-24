@@ -9,6 +9,9 @@ from datetime import datetime
 from datetime import timedelta
 from typing import Optional
 
+from pymongo.errors import PyMongoError
+from redis.exceptions import RedisError
+
 from app.database import db
 
 logger = logging.getLogger(__name__)
@@ -46,7 +49,14 @@ def _notify_push(anomaly: dict) -> None:
         )
         sent = sum(1 for sub in subs if _send_one(sub, payload))
         logger.info("Anomali push bildirimi: %d/%d aboneye gönderildi", sent, len(subs))
-    except Exception:  # pragma: no cover - bildirim hatası akışı bozmasın
+    except (
+        ImportError,
+        PyMongoError,
+        RedisError,
+        TypeError,
+        ValueError,
+        AttributeError,
+    ):
         logger.exception("Anomali push bildirimi başarısız")
 
 

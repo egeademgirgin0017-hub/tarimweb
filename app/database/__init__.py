@@ -9,6 +9,7 @@ from flask import current_app
 from flask import g
 from pymongo import MongoClient
 from pymongo.errors import ConnectionFailure
+from pymongo.errors import PyMongoError
 
 
 class Database:
@@ -259,14 +260,14 @@ class Database:
 
         def _ensure(collection_name, keys, options=None):
             nonlocal created, skipped
+            idx_name = (
+                options.get("name")
+                if options
+                else f"idx_{collection_name}_{'_'.join(str(k[0]) for k in keys)}"
+            )
             try:
                 coll = self._db[collection_name]
                 existing = {idx["name"]: idx for idx in coll.list_indexes()}
-                idx_name = (
-                    options.get("name")
-                    if options
-                    else f"idx_{collection_name}_{'_'.join(str(k[0]) for k in keys)}"
-                )
                 if idx_name in existing:
                     skipped += 1
                     return
@@ -282,13 +283,16 @@ class Database:
                     )
                 else:
                     print(f"Index olusturuldu: {collection_name}.{idx_name} ({keys})")
-            except Exception as e:
+            except (PyMongoError, TypeError, ValueError, AttributeError) as exc:
                 if app:
                     app.logger.warning(
-                        "Index olusturulamadi %s.%s: %s", collection_name, idx_name, e
+                        "Index olusturulamadi %s.%s: %s",
+                        collection_name,
+                        idx_name,
+                        exc,
                     )
                 else:
-                    print(f"Index olusturulamadi {collection_name}.{idx_name}: {e}")
+                    print(f"Index olusturulamadi {collection_name}.{idx_name}: {exc}")
 
         for coll_name, keys, opts in indexes:
             _ensure(coll_name, keys, opts)

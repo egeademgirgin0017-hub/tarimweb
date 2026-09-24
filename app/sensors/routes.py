@@ -77,7 +77,7 @@ def send_sensor_data():
         from app.services.websocket import broadcast_sensor_data
 
         broadcast_sensor_data(device["user_id"], str(device["_id"]), reading)
-    except Exception as exc:
+    except (ImportError, RuntimeError, TypeError, ValueError, AttributeError) as exc:
         # WebSocket yayını başarısız olsa da veri kaydedilmiş olur;
         # ama hatayı yutmayalım, loglayalım
         current_app.logger.warning("WebSocket yayın hatası: %s", exc)

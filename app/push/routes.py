@@ -102,7 +102,7 @@ def send_test_push():
         from app.services.websocket import broadcast_notification
 
         broadcast_notification(str(user["_id"]), notification)
-    except Exception:
+    except (ImportError, RuntimeError, TypeError, ValueError, AttributeError):
         current_app.logger.exception("Test bildirimi gonderilemedi")
 
     return jsonify(

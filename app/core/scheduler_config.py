@@ -63,15 +63,11 @@ def init_scheduler(app):
     )
 
     # ===== START SCHEDULER =====
-    try:
-        scheduler.start()
-        logger.info("✅ APScheduler started successfully")
-        logger.info(f"   📋 Jobs scheduled:")
-        for job in scheduler.get_jobs():
-            logger.info(f"      - {job.name} (trigger: {job.trigger})")
-    except Exception as e:
-        logger.error(f"❌ Failed to start scheduler: {e}")
-        raise
+    scheduler.start()
+    logger.info("✅ APScheduler started successfully")
+    logger.info("   📋 Jobs scheduled:")
+    for job in scheduler.get_jobs():
+        logger.info("      - %s (trigger: %s)", job.name, job.trigger)
 
 
 def stop_scheduler():

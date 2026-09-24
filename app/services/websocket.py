@@ -13,6 +13,7 @@ from flask_socketio import SocketIO
 from flask_socketio import emit
 from flask_socketio import join_room
 from flask_socketio import leave_room
+from pymongo.errors import PyMongoError
 
 logger = logging.getLogger(__name__)
 
@@ -75,8 +76,8 @@ def _owns_farm(_db, farm_id: str, user_id: str) -> bool:
         try:
             if _db.farms.find_one(q):
                 return True
-        except Exception as e:
-            logger.debug("farms sorgu hatasi: %s", e)
+        except (PyMongoError, TypeError, ValueError) as exc:
+            logger.debug("farms sorgu hatasi: %s", exc)
             continue
     return False
 
@@ -98,8 +99,8 @@ def _owns_device(_db, device_id: str, user_id: str) -> bool:
         try:
             if _db.devices.find_one(q):
                 return True
-        except Exception as e:
-            logger.debug("devices sorgu hatasi: %s", e)
+        except (PyMongoError, TypeError, ValueError) as exc:
+            logger.debug("devices sorgu hatasi: %s", exc)
             continue
     return False
 

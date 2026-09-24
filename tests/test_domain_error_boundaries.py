@@ -342,3 +342,130 @@ def test_forgot_password_dependency_failure_keeps_reset_flow(client):
 
     assert response.status_code == 200
     assert len(response.get_json()["reset_code"]) == 6
+
+
+def test_optional_blueprint_registration_errors_are_non_critical(monkeypatch):
+    from flask import Flask
+
+    from app import routes
+
+    app = Flask("optional-blueprint-test")
+    real_register = app.register_blueprint
+    failed = set()
+
+    def register_blueprint(blueprint, **kwargs):
+        if blueprint.name in {"email", "ai_dashboard"}:
+            failed.add(blueprint.name)
+            raise ValueError("optional blueprint invalid")
+        return real_register(blueprint, **kwargs)
+
+    monkeypatch.setattr(app, "register_blueprint", register_blueprint)
+    routes.register_blueprints(app)
+
+    assert failed == {"email", "ai_dashboard"}
+
+
+def test_scheduler_start_failure_is_not_hidden(monkeypatch):
+    from app.core import scheduler_config
+
+    fake_scheduler = MagicMock()
+    fake_scheduler.running = False
+    fake_scheduler.start.side_effect = RuntimeError("scheduler bug")
+    monkeypatch.setattr(scheduler_config, "scheduler", fake_scheduler)
+    app = MagicMock()
+    app.config = {"TESTING": False}
+
+    with pytest.raises(RuntimeError, match="scheduler bug"):
+        scheduler_config.init_scheduler(app)
+
+
+def test_ota_invalid_version_is_ignored():
+    from app.iot.ota import OTAManager
+
+    fake_db = MagicMock()
+    fake_db.devices.find_one.return_value = {
+        "firmware_version": "not-a-version",
+        "device_type": "esp32-s3",
+    }
+    cursor = MagicMock()
+    cursor.sort.return_value.limit.return_value = [
+        {"version": "also-bad", "device_types": ["esp32-s3"]}
+    ]
+    fake_db.firmware.find.return_value = cursor
+
+    with patch("app.iot.ota.db", fake_db):
+        result = OTAManager.check_update("device-1")
+
+    assert result == {"available": False, "current_version": "not-a-version"}
+
+
+def test_push_runtime_error_is_not_hidden(app):
+    from app.push import utils
+
+    with (
+        app.app_context(),
+        patch.object(utils, "webpush", side_effect=RuntimeError("push bug")),
+    ):
+        with pytest.raises(RuntimeError, match="push bug"):
+            utils._send_one({"endpoint": "https://push.example/1"}, "{}")
+
+
+def test_push_os_error_is_non_critical(app):
+    from app.push import utils
+
+    with (
+        app.app_context(),
+        patch.object(utils, "webpush", side_effect=OSError("network down")),
+    ):
+        assert utils._send_one({"endpoint": "https://push.example/1"}, "{}") is False
+
+
+def test_event_bus_infrastructure_error_is_non_critical(monkeypatch, caplog):
+    from app.services.automation import EventBus
+
+    def broken(_data):
+        raise PyMongoError("mongo down")
+
+    monkeypatch.setattr(EventBus, "_handlers", {"test_event": [broken]})
+    EventBus.emit("test_event", {})
+    assert "Event handler error" in caplog.text
+
+
+def test_event_bus_programming_error_is_not_hidden(monkeypatch):
+    from app.services.automation import EventBus
+
+    def broken(_data):
+        raise RuntimeError("handler bug")
+
+    monkeypatch.setattr(EventBus, "_handlers", {"test_event": [broken]})
+    with pytest.raises(RuntimeError, match="handler bug"):
+        EventBus.emit("test_event", {})
+
+
+def test_api_analytics_and_audit_mongo_errors_are_non_critical(app):
+    from app.services.api_analytics import APIAnalytics
+    from app.services.audit import AuditLogger
+
+    fake_db = MagicMock()
+    fake_db.api_logs.insert_one.side_effect = PyMongoError("api log down")
+    fake_db.audit_logs.insert_one.side_effect = PyMongoError("audit log down")
+
+    with (
+        app.test_request_context(),
+        patch("app.services.api_analytics.db", fake_db),
+        patch("app.services.audit.db", fake_db),
+    ):
+        APIAnalytics.record_request("/x", "GET", 200, 1.0)
+        AuditLogger.log("test_action")
+
+
+def test_websocket_ownership_mongo_error_denies_access():
+    from app.services.websocket import _owns_device
+    from app.services.websocket import _owns_farm
+
+    fake_db = MagicMock()
+    fake_db.farms.find_one.side_effect = PyMongoError("farms down")
+    fake_db.devices.find_one.side_effect = PyMongoError("devices down")
+
+    assert not _owns_farm(fake_db, "farm-1", "user-1")
+    assert not _owns_device(fake_db, "device-1", "user-1")

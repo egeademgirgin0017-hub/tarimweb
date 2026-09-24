@@ -34,6 +34,20 @@ TARGETS = (
     ROOT / "app" / "automation" / "rules.py",
     ROOT / "app" / "monitoring" / "routes.py",
     ROOT / "app" / "utilities" / "routes.py",
+    ROOT / "app" / "routes.py",
+    ROOT / "app" / "core" / "scheduler_config.py",
+    ROOT / "app" / "database" / "__init__.py",
+    ROOT / "app" / "iot" / "anomaly_detector.py",
+    ROOT / "app" / "iot" / "ota.py",
+    ROOT / "app" / "iot" / "routes.py",
+    ROOT / "app" / "models" / "__init__.py",
+    ROOT / "app" / "push" / "routes.py",
+    ROOT / "app" / "push" / "utils.py",
+    ROOT / "app" / "sensors" / "routes.py",
+    ROOT / "app" / "services" / "api_analytics.py",
+    ROOT / "app" / "services" / "audit.py",
+    ROOT / "app" / "services" / "automation.py",
+    ROOT / "app" / "services" / "websocket.py",
 )
 
 
@@ -67,6 +81,16 @@ def test_audited_modules_have_no_broad_exception_handlers():
         for handler in _handlers(path):
             if _is_broad_handler(handler):
                 broad.append(f"{path.relative_to(ROOT)}:{handler.lineno}")
+    assert not broad, f"Broad exception handlers remain: {broad}"
+
+
+def test_app_and_ai_trees_have_no_broad_exception_handlers():
+    broad = []
+    for tree_root in (ROOT / "app", ROOT / "ai"):
+        for path in tree_root.rglob("*.py"):
+            for handler in _handlers(path):
+                if _is_broad_handler(handler):
+                    broad.append(f"{path.relative_to(ROOT)}:{handler.lineno}")
     assert not broad, f"Broad exception handlers remain: {broad}"
 
 

@@ -2,6 +2,8 @@
 
 import logging
 
+from pymongo.errors import PyMongoError
+
 from app.database import db
 
 logger = logging.getLogger(__name__)
@@ -29,6 +31,6 @@ def get_index_stats():
                 "index_count": len(index_info),
                 "indexes": list(index_info.keys()),
             }
-        except Exception as e:
-            stats[collection_name] = {"error": str(e)}
+        except (PyMongoError, TypeError, ValueError) as exc:
+            stats[collection_name] = {"error": str(exc)}
     return stats
