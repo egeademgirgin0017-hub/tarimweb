@@ -1,0 +1,107 @@
+name: Daily Quality Score
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-quality-score
+  cancel-in-progress: false
+
+jobs:
+  daily-score:
+    name: Daily evidence score
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      mongo:
+        image: mongo:8@sha256:5d7043a4ffe02b9ed1b6e0bab057546981af5ca0a79107e9c461e49bc44c0a7b
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.runCommand({ping:1})'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies (hash-pinned)
+        run: |
+          python -m pip install --upgrade pip
+          pip install --require-hashes -r requirements-dev.lock
+
+      - name: Run daily measurement
+        id: tests
+        env:
+          MONGO_URI: mongodb://localhost:27017/
+          MONGO_DB_NAME: tarim_test
+          REDIS_URL: redis://localhost:6379/0
+          RATELIMIT_STORAGE_URI: redis://localhost:6379/1
+          SECRET_KEY: test-secret-key
+          TRUST_PROXY: 'true'
+          TESTING: '1'
+        run: |
+          set +e
+          pytest tests -q \
+            --cov=app --cov=ai --cov-branch \
+            --cov-report=json:daily-coverage.json \
+            --junitxml=daily-junit.xml \
+            --timeout=120
+          status=$?
+          echo "exit_code=$status" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Update daily evidence score
+        run: python scripts/quality_score.py --coverage-json daily-coverage.json --junit-xml daily-junit.xml
+
+      - name: Commit daily score
+        run: |
+          if git diff --quiet -- GUNLUK_KONTROL.md; then
+            echo 'Daily score unchanged.'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add GUNLUK_KONTROL.md
+          git commit -m "chore(quality): gunluk kanit skorunu guncelle [skip ci]"
+          git push origin HEAD:main
+
+      - name: Preserve daily result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: daily-quality-score-${{ github.run_id }}
+          path: |
+            daily-coverage.json
+            daily-junit.xml
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Fail if daily tests failed
+        if: steps.tests.outputs.exit_code != '0'
+        run: |
+          echo "Daily tests exited with ${{ steps.tests.outputs.exit_code }}"
+          exit 1

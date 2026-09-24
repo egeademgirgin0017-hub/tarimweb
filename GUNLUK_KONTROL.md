@@ -51,6 +51,7 @@ Test-Path .isort.cfg                                                        # Fa
 
 ### 1.6 Günlük kayıt
 - [ ] Bölüm 8’deki şablonu doldur (tarih + 1-3 satır).
+- [ ] Otomatik kanıt skorunu çalıştır: `python scripts/quality_score.py --coverage-json daily-coverage.json --junit-xml daily-junit.xml`
 
 ---
 
@@ -76,7 +77,7 @@ Test-Path .isort.cfg                                                        # Fa
 ## 3️⃣ HER AY / SÜRÜM ÖNCESİ
 
 - [ ] pip-audit + Trivy tam tarama (CRITICAL,HIGH)
-- [ ] Test sayısı ≥ önceki ay (güncel baz: **1.145** toplanan / 1.135 geçer); yeni özellik = yeni test
+- [ ] Test sayısı ≥ önceki ay (güncel baz: **1.150** toplanan / 1.140 geçer); yeni özellik = yeni test
 - [ ] **Puan Kartı’nı** (bölüm 7) yeniden puanla; asgari 1 kategori ↑ kanıtlı
 - [ ] Deploy varsa: staging **smoke test + rollback** denemesi (P1-6)
 - [ ] Eski raporlarla (EVALUATION_REPORT.md) çelişen cümle var mı? Varsa: **bu dosya doğrudur**,
@@ -118,7 +119,7 @@ Test-Path .isort.cfg                                                        # Fa
 | P1-4 | 4 Dockerfile + 3 entry-point | ✅ KAPANDI | **2 Dockerfile**: `docker/Dockerfile.prod` (compose+CI) + `docker/Dockerfile.test` (dev/test); root `Dockerfile` ve legacy `docker/Dockerfile` silindi. **1 entry**: `wsgi.py` (yerel mod `python wsgi.py` / prod `gunicorn wsgi:app`); `run_server.py` + `app/main.py` emekli → README/docs/CI/compose ~12 referans güncellendi. Ek: `Dockerfile.prod` artık `scripts/` de kopyalar |
 | P1-5 | Dev dosyaları (devices/routes.py 29KB vb.) | ✅ KAPANDI | **devices (23 endpoint), irrigation (22 endpoint), authentication (12 endpoint)** iş katmanlarına ayrıldı; üç route sözleşmesi AST testleriyle kilitlendi. Authentication route’u 525 satır/20,8 KB → **128 satır/5,0 KB**; üç hedef route da ≤300 satır. |
 | P1-6 | Deploy’da smoke test + rollback yok | ✅ KAPANDI | `ci.yml` deploy job: pull öncesi önceki imaj ID saklanır; konteyner içi `/health` 200’e kadar smoke (120 sn + crash erken tespiti); `pull`/`up`/smoke sapmalarında imaj compose adıyla geri etiketlenip `--force-recreate` ile rollback, her sapma `exit 1`. Ayrıca `STAGING_HOST` step-if riski job env’e taşındı. Doğrulama: workflow YAML parse + uzak script `bash -n` (canlı: ilk staging push) |
-| P2 | Aksiyon SHA-pin, SBOM, `[project]` metadata, CHANGELOG, ADR doldurma | ✅ KAPANDI | ✅ `[project]` (0.1.0) + `CHANGELOG.md` + ADR seti; ✅ tüm GitHub Actions commit SHA ile pinli (10/10, mutable tag 0); ✅ BuildKit `sbom: true` + `provenance: true`; ✅ `tests/test_ci_supply_chain.py` regresyon kapısı; tam suite **1.145 / 1.135 geçer / 10 skip** |
+| P2 | Aksiyon SHA-pin, SBOM, `[project]` metadata, CHANGELOG, ADR doldurma | ✅ KAPANDI | ✅ `[project]` (0.1.0) + `CHANGELOG.md` + ADR seti; ✅ tüm GitHub Actions commit SHA ile pinli (tüm workflow’lar); ✅ BuildKit `sbom: true` + `provenance: true`; ✅ `tests/test_ci_supply_chain.py` regresyon kapısı; tam suite **1.150 / 1.140 geçer / 10 skip** |
 
 ---
 
@@ -130,7 +131,7 @@ Test-Path .isort.cfg                                                        # Fa
 | `pragma: no cover` | **22** | ≤20 | ≤15 | ≤10 | 22 |
 | Satır coverage (`app`+`ai`) | **%71,9** | ≥%72 | ≥%74 | ≥%75 | **%73,6** |
 | Branch coverage | **%54,7** | ≥%57 | ≥%61 | ≥%65 | **%55,6** |
-| Test sayısı (toplanan) | **1.092** | ≥1.100 | ≥1.120 | ≥1.160 | **1.145** |
+| Test sayısı (toplanan) | **1.092** | ≥1.100 | ≥1.120 | ≥1.160 | **1.150** |
 | CI `cov-fail-under` | 70 | 70 | 71 | 72 | 70 |
 | En büyük route dosyası | **29 KB** | ≤29 | ≤25 | **≤18** | **13,2 KB** (`app/iot/routes.py`) |
 | Dockerfile adedi | **4** | 4 | **2** | 2 | **2** |
@@ -154,6 +155,19 @@ Test-Path .isort.cfg                                                        # Fa
 
 > Not: 23.09.2026 tarihli `EVALUATION_REPORT.md` içindeki 8–8,5 puanlar **geçersizdir**
 > (kendi kendine değerlendirme, bu denetimle çelişiyor). Resmi puan = bu tablo.
+
+### 7.1 Günlük otomatik kanıt skoru (resmi aylık puan değildir)
+
+- Her gün **06:17 UTC**’de `.github/workflows/daily-score.yml` tam test + coverage ölçümünü çalıştırır.
+- `scripts/quality_score.py` yalnız ölçülebilir kanıtları 8 kategoriyle 0–10 puanlar; kanıtsız puan eklemez.
+- Aynı gün yeniden çalışırsa satır güncellenir, çift kayıt oluşmaz; en fazla 90 gün saklanır.
+- Bu bölüm günlük kalite sinyalidir; ay sonunda bölüm 7’deki resmi bağımsız puan elle yenilenir.
+
+<!-- DAILY_QUALITY_SCORE_START -->
+| Tarih | Güv. | Test | CI/CD | Mimari | Day. | Dok. | TZ | Hij. | Genel | Geçen/Toplam | Satır % | Branch % | Broad |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2026-09-24 | 10,0 | 9,5 | 10,0 | 10,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,4 | 1150/1140 | 73,6 | 55,6 | 0 |
+<!-- DAILY_QUALITY_SCORE_END -->
 
 ---
 

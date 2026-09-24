@@ -109,3 +109,17 @@
 **Sonuç:**
 - Artı: Beklenmeyen programlama hataları görünür kalır; güvenlik, veri ve non-critical bildirim akışlarında hata sınıfları açıktır.
 - Doğrulama: `app/` + `ai/` ağacında semantik broad catch **125 → 0**; repo-geneli AST regresyonu ve davranış testleriyle kilitlendi.
+
+---
+
+## 2026-09-24 - Günlük Deterministik Kalite Skoru (Denetim takibi)
+
+**Durum:** Kabul edildi
+
+**Bağlam:** Puan kartı aylık olarak yeniden değerlendirilirken günlük değişikliklerin gerçekten kaliteyi artırıp azalttığı görünmüyordu. Manuel günlük puan yazımı kanıtsız şişmeye açıktı.
+
+**Karar:** Resmi ay sonu puanı korunur; ayrıca her gün 06:17 UTC’de `daily-score.yml` tam test/coverage ölçer. `scripts/quality_score.py` yalnız repository kanıtından (test sonucu, coverage, broad catch, CI pin/gate, route/Docker/entrypoint, doküman ve lock/SBOM) 8 kategoride 0–10 puan üretir. `GUNLUK_KONTROL.md` içindeki 90 günlük tablo aynı günü idempotent günceller; resmi puan tablosu otomatik olarak değiştirilmez.
+
+**Sonuç:**
+- Artı: Her gün ölçülebilir ve tekrarlanabilir kalite sinyali; aylık bağımsız puanın yerine geçmez.
+- Sınırlar: GitHub Actions zamanlaması platform kuyruğuna bağlıdır; test job’ı kırılırsa kanıt güncellenir fakat workflow kırmızı biter. Günlük commit `[skip ci]` taşıyarak deploy zincirini tetiklemez.

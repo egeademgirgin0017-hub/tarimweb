@@ -9,12 +9,13 @@ Sürümün kaynağı: `pyproject.toml [project].version`.
 ## [0.1.0] - 2026-09-23
 
 İlk sürüm etiketi: bağımsız denetim (6,5/10) sonrası 30/60/90 gün iyileştirme planının
-ilk gününe kadar kapatılan kalemler. Güncel ölçüm P0-7 broad-exception yedinci diliminden sonra alındı:
-1.145 test / 1.135 geçer / 10 skip / 0 başarısız; satır %73,6, branch %55,6.
+ilk gününe kadar kapatılan kalemler. Güncel ölçüm günlük kanıt skoru ve P0-7 kapanışından sonra alındı:
+1.150 test / 1.140 geçer / 10 skip / 0 başarısız; satır %73,6, branch %55,6.
 
 ### Added
-- `GUNLUK_KONTROL.md` — kalıcı günlük denetim takibi (asla silinmez), P0/P1 kapanış tablosu + yanma takibi
+- `GUNLUK_KONTROL.md` — kalıcı günlük denetim takibi (asla silinmez), P0/P1 kapanış tablosu + yanma takibi + günlük kanıt skor geçmişi
 - CI kapıları: black/isort format kontrolü, branch coverage raporu (non-blocking), diff-cover %80, pip-audit, Trivy, lock-sync
+- Günlük kalite kanıt skoru: `daily-score.yml` her gün 06:17 UTC’de test/coverage ölçer; `scripts/quality_score.py` 8 kategoriye deterministik 0–10 puan verir ve günlüğe en fazla 90 günlük geçmiş yazar
 - GitHub Actions immutable commit SHA pinleri ve BuildKit SBOM/provenance attestationları
 - Staging deploy'a **smoke test + otomatik rollback** (konteyner içi `/health` 200; başarısızlıkta önceki imaj geri getirilir, job kırmızı)
 - `wsgi.py` çift mod: `python wsgi.py` (yerel, Windows dahil) / `gunicorn wsgi:app` (üretim CMD'siyle aynı)
