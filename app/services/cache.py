@@ -60,6 +60,11 @@ class CacheService:
         if app:
             self.init_app(app)
 
+    @property
+    def redis_client(self):
+        """Return the active Redis client, if initialization succeeded."""
+        return self._redis
+
     def init_app(self, app):
         """Initialize cache with Flask app."""
         try:

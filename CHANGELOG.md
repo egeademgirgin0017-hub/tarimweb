@@ -9,8 +9,8 @@ Sürümün kaynağı: `pyproject.toml [project].version`.
 ## [0.1.0] - 2026-09-23
 
 İlk sürüm etiketi: bağımsız denetim (6,5/10) sonrası 30/60/90 gün iyileştirme planının
-ilk gününe kadar kapatılan kalemler. Güncel ölçüm P0-2 broad-exception beşinci diliminden sonra alındı:
-1.123 test / 1.113 geçer / 10 skip / 0 başarısız; satır %72,8, branch %54,9.
+ilk gününe kadar kapatılan kalemler. Güncel ölçüm P0-2 broad-exception altıncı diliminden sonra alındı:
+1.135 test / 1.125 geçer / 10 skip / 0 başarısız; satır %73,0, branch %55,2.
 
 ### Added
 - `GUNLUK_KONTROL.md` — kalıcı günlük denetim takibi (asla silinmez), P0/P1 kapanış tablosu + yanma takibi
@@ -27,7 +27,7 @@ ilk gününe kadar kapatılan kalemler. Güncel ölçüm P0-2 broad-exception be
 - Cihaz endpoint'leri `app/devices/service.py::DeviceService` katmanına ayrıldı; 23 URL/HTTP sözleşmesi ve route ≤300 satır kuralı mimari testle kilitlendi
 - Sulama endpoint'leri `app/irrigation/service.py::IrrigationService` katmanına ayrıldı; 22 URL/HTTP sözleşmesi ve auth-öncesi payload guard korunarak mimari testle kilitlendi
 - Authentication endpoint'leri `app/authentication/service.py::AuthenticationService` katmanına ayrıldı; login lockout/2FA, refresh rotation, reset, e-posta doğrulama ve 2FA kuralları route'tan çıkarıldı; 12 URL/HTTP sözleşmesi ve geriye uyumlu e-posta façade'ı korunarak mimari testle kilitlendi
-- P0-2 beş dilim: auth service, e-posta taşıma ve kullanıcı route akışlarındaki broad catch'ler QR/SMTP/import/ObjectId/Mongo sınırlarına daraltıldı; opsiyonel e-posta hataları fallback verirken programlama hataları görünür kalıyor; kümülatif 25 dosyada 0, repo toplamı 125 → 25
+- P0-2 altı dilim: compare/automation/monitoring/utilities akışlarındaki 9 doğrudan ve 3 tuple-gizli broad catch domain sınırlarına indirildi; monitoring Redis client property'si düzeltildi, AST testi tuple broad'u da yakalıyor; kümülatif 29 dosyada 0, repo toplamı 125 → 16
 - CI GitHub Actions referansları commit SHA'ya pinlendi; BuildKit `sbom` ve `provenance` attestation üretimi etkinleştirildi
 - README + 4 dokümandaki 9 ölü/yanlış referans düzeltildi (test sayısı, coverage, gunicorn CMD, Python sürümü…)
 

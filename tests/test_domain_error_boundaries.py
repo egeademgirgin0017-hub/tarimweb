@@ -131,6 +131,137 @@ def test_malformed_index_definition_is_not_hidden():
         init_db_indexes()
 
 
+@pytest.fixture
+def service_boundary_client(app):
+    from app.automation.rules import automation_rules_bp
+    from app.compare.analytics import compare_service_bp
+
+    app.register_blueprint(
+        compare_service_bp,
+        url_prefix="/api/compare-boundary",
+    )
+    app.register_blueprint(
+        automation_rules_bp,
+        url_prefix="/api/automation-rules-boundary",
+    )
+    return app.test_client()
+
+
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [
+        ("/api/compare-boundary/farms", {}),
+        (
+            "/api/compare-boundary/farms",
+            {"farm_ids": ["bad-id", "507f1f77bcf86cd799439011"]},
+        ),
+        ("/api/compare-boundary/crops", {}),
+        (
+            "/api/compare-boundary/crops",
+            {"crop_ids": ["bad-id", "507f1f77bcf86cd799439011"]},
+        ),
+    ],
+)
+def test_compare_rejects_invalid_payload_and_ids(service_boundary_client, path, body):
+    register_user(service_boundary_client, email="compare-boundary@test.local")
+    token = login_and_token(
+        service_boundary_client, email="compare-boundary@test.local"
+    )
+
+    response = service_boundary_client.post(
+        path, json=body, headers=auth_headers(token)
+    )
+
+    assert response.status_code == 400
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("post", "/api/automation-rules-boundary", {}),
+        (
+            "post",
+            "/api/automation-rules-boundary",
+            {"name": "rule", "condition": "bad", "action": {}},
+        ),
+        (
+            "put",
+            "/api/automation-rules-boundary/not-an-id",
+            {"name": "updated"},
+        ),
+        ("delete", "/api/automation-rules-boundary/not-an-id", None),
+        ("post", "/api/automation-rules-boundary/not-an-id/toggle", None),
+    ],
+)
+def test_automation_rules_reject_invalid_payload_and_ids(
+    service_boundary_client, method, path, body
+):
+    register_user(service_boundary_client, email="automation-boundary@test.local")
+    token = login_and_token(
+        service_boundary_client, email="automation-boundary@test.local"
+    )
+
+    response = getattr(service_boundary_client, method)(
+        path,
+        json=body,
+        headers=auth_headers(token),
+    )
+
+    assert response.status_code == 400
+
+
+def test_monitoring_cache_uses_redis_and_reports_errors(app):
+    from app.monitoring.routes import cache_stats
+    from app.monitoring.routes import clear_cache
+    from app.services.cache import cache
+
+    fake_redis = MagicMock()
+    fake_redis.info.return_value = {
+        "used_memory_human": "1M",
+        "connected_clients": 1,
+        "total_commands_processed": 2,
+        "keyspace_hits": 3,
+        "keyspace_misses": 1,
+    }
+
+    with app.test_request_context(), patch.object(cache, "_redis", fake_redis):
+        response = cache_stats.__wrapped__()
+        assert response.status_code == 200
+        assert response.get_json()["status"] == "connected"
+        response = clear_cache.__wrapped__()
+        assert response.status_code == 200
+        fake_redis.flushdb.assert_called_once()
+
+    fake_redis.info.side_effect = RedisError("redis down")
+    with app.test_request_context(), patch.object(cache, "_redis", fake_redis):
+        error_response, status = cache_stats.__wrapped__()
+        assert status == 500
+        assert error_response.get_json()["status"] == "error"
+
+    with app.test_request_context(), patch.object(cache, "_redis", None):
+        disconnected_response, status = cache_stats.__wrapped__()
+        assert status == 503
+        assert disconnected_response.get_json()["status"] == "disconnected"
+        disconnected_response, status = clear_cache.__wrapped__()
+        assert status == 503
+        assert disconnected_response.get_json()["error"] == "Redis not connected"
+
+
+def test_feedback_requires_nonempty_message(client):
+    register_user(client, email="feedback-validation@test.local")
+    token = login_and_token(client, email="feedback-validation@test.local")
+
+    response = client.post(
+        "/api/utilities/feedback",
+        data="not-json",
+        content_type="application/json",
+        headers=auth_headers(token),
+    )
+
+    assert response.status_code == 400
+    assert "message" in response.get_json()["error"]
+
+
 def test_invalid_user_id_returns_bad_request(client):
     register_user(client, email="invalid-user-id@test.local")
     token = login_and_token(client, email="invalid-user-id@test.local")

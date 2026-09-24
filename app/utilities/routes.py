@@ -11,6 +11,7 @@ from datetime import datetime
 from flask import Blueprint
 from flask import jsonify
 from flask import request
+from pymongo.errors import PyMongoError
 
 from app.core.security import user_auth_required
 from app.database import db
@@ -89,9 +90,11 @@ def echo():
 @user_auth_required
 def submit_feedback():
     """Geri bildirim gönder."""
-    try:
-        data = request.get_json()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not str(data.get("message") or "").strip():
+        return jsonify({"error": "message gerekli"}), 400
 
+    try:
         feedback = {
             "user_id": request.user_id,
             "type": data.get("type", "general"),
@@ -103,8 +106,8 @@ def submit_feedback():
         db.feedback.insert_one(feedback)
 
         return jsonify({"message": "Geri bildirim gönderildi"}), 201
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+    except (PyMongoError, TypeError, ValueError, AttributeError) as exc:
+        return jsonify({"error": str(exc)}), 500
 
 
 @utilities_bp.route("/notifications/clear", methods=["POST"])
@@ -114,5 +117,5 @@ def clear_all_notifications():
     try:
         db.notifications.delete_many({"user_id": request.user_id})
         return jsonify({"message": "Tüm bildirimler temizlendi"}), 200
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+    except PyMongoError as exc:
+        return jsonify({"error": str(exc)}), 500

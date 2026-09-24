@@ -15,6 +15,7 @@ from unittest.mock import MagicMock
 from unittest.mock import patch
 
 import pytest
+from pymongo.errors import PyMongoError
 from requests import RequestException
 
 from tests.conftest import auth_headers
@@ -349,7 +350,7 @@ class TestUtilitiesRoutes:
         headers = auth_headers(token)
 
         fake_db = MagicMock()
-        fake_db.feedback.insert_one.side_effect = Exception("mongo down")
+        fake_db.feedback.insert_one.side_effect = PyMongoError("mongo down")
 
         with patch("app.utilities.routes.db", fake_db):
             resp = client.post(
@@ -366,7 +367,7 @@ class TestUtilitiesRoutes:
         headers = auth_headers(token)
 
         fake_db = MagicMock()
-        fake_db.notifications.delete_many.side_effect = Exception("mongo down")
+        fake_db.notifications.delete_many.side_effect = PyMongoError("mongo down")
 
         with patch("app.utilities.routes.db", fake_db):
             resp = client.post("/api/utilities/notifications/clear", headers=headers)

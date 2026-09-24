@@ -30,6 +30,10 @@ TARGETS = (
     ROOT / "app" / "authentication" / "service.py",
     ROOT / "app" / "users" / "routes.py",
     ROOT / "app" / "email_templates" / "__init__.py",
+    ROOT / "app" / "compare" / "analytics.py",
+    ROOT / "app" / "automation" / "rules.py",
+    ROOT / "app" / "monitoring" / "routes.py",
+    ROOT / "app" / "utilities" / "routes.py",
 )
 
 
@@ -41,15 +45,38 @@ def _handlers(path: Path):
     ]
 
 
+def _caught_exception_names(handler_type):
+    names = set()
+    if isinstance(handler_type, ast.Name):
+        names.add(handler_type.id)
+    elif isinstance(handler_type, ast.Attribute):
+        names.add(handler_type.attr)
+    elif isinstance(handler_type, (ast.Tuple, ast.List, ast.Set)):
+        for item in handler_type.elts:
+            names.update(_caught_exception_names(item))
+    return names
+
+
+def _is_broad_handler(handler):
+    return handler.type is None or "Exception" in _caught_exception_names(handler.type)
+
+
 def test_audited_modules_have_no_broad_exception_handlers():
     broad = []
     for path in TARGETS:
         for handler in _handlers(path):
-            if handler.type is None or (
-                isinstance(handler.type, ast.Name) and handler.type.id == "Exception"
-            ):
+            if _is_broad_handler(handler):
                 broad.append(f"{path.relative_to(ROOT)}:{handler.lineno}")
     assert not broad, f"Broad exception handlers remain: {broad}"
+
+
+def test_broad_handler_detection_covers_exception_inside_tuple():
+    module = ast.parse("try:\n    pass\nexcept (ValueError, Exception):\n    pass\n")
+    handler = next(
+        node for node in ast.walk(module) if isinstance(node, ast.ExceptHandler)
+    )
+
+    assert _is_broad_handler(handler)
 
 
 def test_security_user_lookup_keeps_explicit_error_boundaries():

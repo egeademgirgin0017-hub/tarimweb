@@ -100,12 +100,12 @@
 
 ## 2026-09-24 - Güvenlik Sınırlarında Domain Exception Yaklaşımı (Denetim P0-2/P0-7)
 
-**Durum:** Kabul edildi (beş dilim; P0-7 devam ediyor)
+**Durum:** Kabul edildi (altı dilim; P0-7 devam ediyor)
 
 **Bağlam:** `except Exception` blokları backup, GDPR, external health ve token lookup akışlarında programlama hatalarını da yakalayıp HTTP 500'e dönüştürüyordu; bu, hata sınıfını ve olay kaydını kaybettiriyordu.
 
-**Karar:** Güvenlik, veri işlemleri, opsiyonel entegrasyon, ML fallback, uygulama startup, sensör input ve e-posta taşıma akışlarında yalnızca bilinen domain sınıfları yakalanır: backup için OS/timeout, veri katmanı için PyMongo/Redis, HTTP için requests/circuit-breaker, opsiyonel bileşenler için ImportError/AttributeError/RuntimeError, model yükleme için OSError/EOF/Pickle/veri tipi hataları, SMTP için SMTPException/OSError, QR için ImportError/DataOverflow/görüntü hataları. Sensör JSON ve query doğrulaması istemci hatası (400), veritabanı/serileştirme hataları sunucu hatasıdır (500). `tests/test_error_boundaries.py` kümülatif hedef dosyalarda broad catch reintroduksiyonunu, `tests/test_domain_error_boundaries.py` ise davranış sınırlarını engeller.
+**Karar:** Güvenlik, veri işlemleri, opsiyonel entegrasyon, ML fallback, uygulama startup, sensör input, e-posta ve route boundary akışlarında yalnızca bilinen domain sınıfları yakalanır: backup için OS/timeout, veri katmanı için PyMongo/Redis, HTTP için requests/circuit-breaker, opsiyonel bileşenler için ImportError/AttributeError/RuntimeError, model yükleme için OSError/EOF/Pickle/veri tipi hataları, SMTP için SMTPException/OSError, QR için ImportError/DataOverflow/görüntü hataları. JSON/ObjectId doğrulaması 400, veritabanı/Redis/serileştirme hataları 500/503 sınırlandı. AST kontrolü `Exception` değerini doğrudan ve tuple içinde yakalar. `tests/test_error_boundaries.py` kümülatif hedef dosyalarda broad catch reintroduksiyonunu, `tests/test_domain_error_boundaries.py` ise davranış sınırlarını engeller.
 
 **Sonuç:**
 - Artı: beklenmeyen hatalar görünür kalır; güvenlik ve veri silme yollarında hata sınıfı görünür.
-- Eksi: Beş dilim sonrası repository'de 25 broad catch kalıyor; kayıtların bir kısmı bilinçli route boundary olabilir, kalanlar dosya bazında gözden geçirilmeli.
+- Eksi: Altı dilim sonrası repository'de 16 broad catch kalıyor; kayıtların bir kısmı bilinçli route boundary olabilir, kalanlar dosya bazında gözden geçirilmeli.

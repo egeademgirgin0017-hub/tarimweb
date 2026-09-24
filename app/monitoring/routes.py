@@ -1,5 +1,6 @@
 from flask import Blueprint
 from flask import jsonify
+from redis.exceptions import RedisError
 
 from app import limiter
 from app.core.auth import admin_required
@@ -81,8 +82,8 @@ def cache_stats():
                     "keyspace_misses": info.get("keyspace_misses", 0),
                 }
             )
-        except Exception as e:
-            return jsonify({"status": "error", "error": str(e)}), 500
+        except (RedisError, TypeError, ValueError, AttributeError) as exc:
+            return jsonify({"status": "error", "error": str(exc)}), 500
     return jsonify({"status": "disconnected"}), 503
 
 
@@ -95,5 +96,5 @@ def clear_cache():
             cache.redis_client.flushdb()
             return jsonify({"message": "Cache cleared successfully"})
         return jsonify({"error": "Redis not connected"}), 503
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+    except (RedisError, TypeError, ValueError, AttributeError) as exc:
+        return jsonify({"error": str(exc)}), 500
