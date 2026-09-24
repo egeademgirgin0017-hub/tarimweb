@@ -7,9 +7,11 @@ AI tabanlı sulama optimizasyonu.
 from datetime import UTC
 from datetime import datetime
 
+from bson.errors import InvalidId
 from flask import Blueprint
 from flask import jsonify
 from flask import request
+from pymongo.errors import PyMongoError
 
 from app.core.security import user_auth_required
 from app.database import db
@@ -46,7 +48,14 @@ def get_irrigation_recommendation(field_id):
         )
 
         return jsonify(recommendation), 200
-    except Exception as e:
+    except (
+        InvalidId,
+        PyMongoError,
+        TypeError,
+        ValueError,
+        KeyError,
+        AttributeError,
+    ) as e:
         return jsonify({"error": str(e)}), 500
 
 
@@ -74,7 +83,14 @@ def schedule_irrigation(field_id):
             jsonify({"message": "Sulama programı oluşturuldu", "schedule": schedule}),
             201,
         )
-    except Exception as e:
+    except (
+        InvalidId,
+        PyMongoError,
+        TypeError,
+        ValueError,
+        KeyError,
+        AttributeError,
+    ) as e:
         return jsonify({"error": str(e)}), 500
 
 

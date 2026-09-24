@@ -181,7 +181,7 @@ def irrigation_command():
             device_id,
             {"minutes": minutes},
         )
-    except Exception:
+    except (ImportError, AttributeError, RuntimeError):
         pass
 
     return jsonify({"command": command_doc, "should_irrigate": should_irrigate}), 201

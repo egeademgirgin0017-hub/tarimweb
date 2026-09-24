@@ -11,6 +11,7 @@ from datetime import timedelta
 
 try:
     from pymongo import MongoClient
+    from pymongo.errors import PyMongoError
 
     HAS_MONGO = True
 except ImportError:
@@ -29,7 +30,7 @@ class DataCollector:
                 self.client = MongoClient(uri, serverSelectionTimeoutMS=2000)
                 db_name = os.getenv("MONGO_DB_NAME", "tarim_platform")
                 self.db = self.client[db_name]
-            except Exception:
+            except (PyMongoError, OSError, TypeError, ValueError):
                 pass
 
     def get_sensor_history(self, device_id: str, hours: int = 24) -> list:

@@ -15,6 +15,7 @@ from unittest.mock import MagicMock
 from unittest.mock import patch
 
 import pytest
+from requests import RequestException
 
 from tests.conftest import auth_headers
 from tests.conftest import login_and_token
@@ -198,7 +199,8 @@ class TestWeatherApi:
         with (
             patch("app.weather.api.Config") as fake_config,
             patch(
-                "app.weather.api.requests.get", side_effect=Exception("network down")
+                "app.weather.api.requests.get",
+                side_effect=RequestException("network down"),
             ),
         ):
             fake_config.WEATHER_API_KEY = "test-key"
@@ -237,7 +239,7 @@ class TestWeatherApi:
 
         with (
             patch("app.weather.api.Config") as fake_config,
-            patch("app.weather.api.requests.get", side_effect=Exception("boom")),
+            patch("app.weather.api.requests.get", side_effect=RequestException("boom")),
         ):
             fake_config.WEATHER_API_KEY = "test-key"
             fake_config.WEATHER_API_URL = "https://api.openweathermap.org/data/2.5"

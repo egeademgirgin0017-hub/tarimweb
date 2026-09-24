@@ -10,6 +10,8 @@ from datetime import datetime
 from flask import Blueprint
 from flask import jsonify
 from flask import request
+from pymongo.errors import PyMongoError
+from werkzeug.exceptions import BadRequest
 
 from app.core.security import user_auth_required
 from app.database import db
@@ -58,7 +60,14 @@ def predict_irrigation():
         )
 
         return jsonify(prediction), 200
-    except Exception as e:
+    except (
+        BadRequest,
+        PyMongoError,
+        TypeError,
+        ValueError,
+        KeyError,
+        AttributeError,
+    ) as e:
         return jsonify({"error": str(e)}), 500
 
 
@@ -89,7 +98,15 @@ def predict_crop_yield():
         }
 
         return jsonify(prediction), 200
-    except Exception as e:
+    except (
+        BadRequest,
+        PyMongoError,
+        TypeError,
+        ValueError,
+        KeyError,
+        IndexError,
+        AttributeError,
+    ) as e:
         return jsonify({"error": str(e)}), 500
 
 
@@ -112,5 +129,13 @@ def get_prediction_history():
                 p["timestamp"] = p["timestamp"].isoformat()
 
         return jsonify({"predictions": predictions, "count": len(predictions)}), 200
-    except Exception as e:
+    except (
+        BadRequest,
+        PyMongoError,
+        TypeError,
+        ValueError,
+        KeyError,
+        IndexError,
+        AttributeError,
+    ) as e:
         return jsonify({"error": str(e)}), 500

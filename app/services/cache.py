@@ -8,6 +8,8 @@ from typing import Any
 from typing import Callable
 from typing import Optional
 
+from redis.exceptions import RedisError
+
 logger = logging.getLogger(__name__)
 
 # Cache TTL'leri (saniye cinsinden)
@@ -68,7 +70,14 @@ class CacheService:
             self._redis.ping()
             self._enabled = True
             logger.info("Redis cache connected: %s", redis_url)
-        except Exception as exc:
+        except (
+            ImportError,
+            RedisError,
+            OSError,
+            TypeError,
+            ValueError,
+            AttributeError,
+        ) as exc:
             self._enabled = False
             logger.warning("Redis cache disabled: %s", exc)
 
@@ -85,7 +94,7 @@ class CacheService:
             value = self._redis.get(key)
             if value:
                 return json.loads(value)
-        except Exception as exc:
+        except (RedisError, TypeError, ValueError, AttributeError) as exc:
             logger.debug("Cache get error: %s", exc)
         return None
 
@@ -96,7 +105,7 @@ class CacheService:
         try:
             self._redis.setex(key, ttl, json.dumps(value, default=str))
             return True
-        except Exception as exc:
+        except (RedisError, TypeError, ValueError, AttributeError) as exc:
             logger.debug("Cache set error: %s", exc)
             return False
 
@@ -107,7 +116,7 @@ class CacheService:
         try:
             self._redis.delete(key)
             return True
-        except Exception as exc:
+        except (RedisError, TypeError, ValueError, AttributeError) as exc:
             logger.debug("Cache delete error: %s", exc)
             return False
 
@@ -125,7 +134,7 @@ class CacheService:
                 if cursor == 0:
                     break
             return deleted
-        except Exception as exc:
+        except (RedisError, TypeError, ValueError, AttributeError) as exc:
             logger.debug("Cache invalidate error: %s", exc)
         return 0
 

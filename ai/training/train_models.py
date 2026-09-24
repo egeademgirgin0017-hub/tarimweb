@@ -245,7 +245,7 @@ def _register_training(model_name: str, metrics: dict) -> None:
                 ]
             },
         )
-    except Exception:
+    except (OSError, TypeError, ValueError, KeyError, AttributeError):
         pass  # registry yazilamazsa egitim durmaz
 
 

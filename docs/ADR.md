@@ -100,12 +100,12 @@
 
 ## 2026-09-24 - Güvenlik Sınırlarında Domain Exception Yaklaşımı (Denetim P0-2/P0-7)
 
-**Durum:** Kabul edildi (iki dilim; P0-7 devam ediyor)
+**Durum:** Kabul edildi (üç dilim; P0-7 devam ediyor)
 
 **Bağlam:** `except Exception` blokları backup, GDPR, external health ve token lookup akışlarında programlama hatalarını da yakalayıp HTTP 500'e dönüştürüyordu; bu, hata sınıfını ve olay kaydını kaybettiriyordu.
 
-**Karar:** Güvenlik ve veri işlemlerinde yalnızca bilinen domain sınıfları yakalanır: backup için OS/timeout, GDPR için PyMongoError, external health için URL/timeout/import/attribute/PyMongoError, token lookup için InvalidId/TypeError/PyMongoError. `tests/test_error_boundaries.py` hedef dosyalarda broad catch reintroduksiyonunu engeller.
+**Karar:** Güvenlik, veri işlemleri, opsiyonel entegrasyon ve ML fallback akışlarında yalnızca bilinen domain sınıfları yakalanır: backup için OS/timeout, veri katmanı için PyMongo/Redis, HTTP için requests/circuit-breaker, opsiyonel bağımlılıklar için ImportError/AttributeError, model yükleme için OSError/EOF/Pickle/veri tipi hataları. `tests/test_error_boundaries.py` kümülatif hedef dosyalarda broad catch reintroduksiyonunu engeller.
 
 **Sonuç:**
 - Artı: beklenmeyen hatalar görünür kalır; güvenlik ve veri silme yollarında hata sınıfı görünür.
-- Eksi: İki dilim sonrası repository'de 80 broad catch kalıyor; opsiyonel AI/model ve notification/cache fallback sınıflandırması ayrı çalışma gerektirir.
+- Eksi: Üç dilim sonrası repository'de 51 broad catch kalıyor; kayıtların bir kısmı bilinçli route boundary olabilir, kalanlar dosya bazında gözden geçirilmeli.

@@ -1,4 +1,4 @@
-"""P0-2 regression: security-sensitive code must not use broad exception catches."""
+"""P0-2 regression: audited modules must not use broad exception catches."""
 
 import ast
 from pathlib import Path
@@ -13,6 +13,16 @@ TARGETS = (
     ROOT / "app" / "services" / "scheduler.py",
     ROOT / "app" / "iot" / "comms_manager.py",
     ROOT / "app" / "iot" / "comms_api.py",
+    ROOT / "app" / "services" / "cache.py",
+    ROOT / "app" / "services" / "notifications.py",
+    ROOT / "app" / "services" / "push_service.py",
+    ROOT / "app" / "weather" / "api.py",
+    ROOT / "app" / "analytics" / "optimization.py",
+    ROOT / "app" / "ml" / "predictions.py",
+    ROOT / "ai" / "api" / "dashboard.py",
+    ROOT / "ai" / "data" / "collector.py",
+    ROOT / "ai" / "services" / "irrigation_predictor.py",
+    ROOT / "ai" / "training" / "train_models.py",
 )
 
 

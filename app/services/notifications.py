@@ -13,8 +13,10 @@ from datetime import datetime
 from datetime import timedelta
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from smtplib import SMTPException
 
 from bson import ObjectId
+from pymongo.errors import PyMongoError
 
 from app.database import db
 from app.utilities import parse_object_id
@@ -131,7 +133,7 @@ def send_email_notification(to_email, subject, message):
         server.send_message(msg)
         server.quit()
         return True
-    except Exception as e:
+    except (SMTPException, OSError, RuntimeError, TypeError, ValueError) as e:
         logger.error(f"E-posta gönderme hatası: {e}")
         return False
 
@@ -145,7 +147,7 @@ def send_push_notification(user_id, title, body, data=None):
             user_id=str(user_id), title=title, body=body, data=data or {}
         )
         return result.get("success", False)
-    except Exception as e:
+    except (ImportError, AttributeError, TypeError, ValueError, RuntimeError) as e:
         logger.error("Push notification error: %s", str(e))
         return False
 
@@ -253,7 +255,7 @@ def create_notification(
                 "created_at": doc["created_at"].isoformat(),
             },
         )
-    except Exception as exc:
+    except (ImportError, AttributeError, RuntimeError, TypeError, ValueError) as exc:
         # Bildirim kaydedildi; WS yayını başarısız olsa da hatayı logla
         logger.warning("Bildirim WebSocket yayın hatası: %s", exc)
 
@@ -276,7 +278,7 @@ def create_notification(
                     ),
                     threshold or template.get("threshold", 0),
                 )
-            except Exception as exc:
+            except (ImportError, OSError, RuntimeError, TypeError, ValueError) as exc:
                 logger.warning("Uyarı e-postası gönderme hatası: %s", exc)
         elif os.environ.get("ALERT_EMAIL"):
             send_email_notification(

@@ -35,14 +35,30 @@ class IrrigationPredictor:
             if os.path.exists(IRRIGATION_MODEL_PATH):
                 with open(IRRIGATION_MODEL_PATH, "rb") as f:
                     self.irrigation_model = pickle.load(f)
-        except Exception:
+        except (
+            OSError,
+            EOFError,
+            pickle.PickleError,
+            ImportError,
+            AttributeError,
+            TypeError,
+            ValueError,
+        ):
             pass
 
         try:
             if os.path.exists(DURATION_MODEL_PATH):
                 with open(DURATION_MODEL_PATH, "rb") as f:
                     self.duration_model = pickle.load(f)
-        except Exception:
+        except (
+            OSError,
+            EOFError,
+            pickle.PickleError,
+            ImportError,
+            AttributeError,
+            TypeError,
+            ValueError,
+        ):
             pass
 
     def predict(self, sensor_data: dict) -> dict:
@@ -92,7 +108,7 @@ class IrrigationPredictor:
         if needs_irrigation and self.duration_model:
             try:
                 duration = float(self.duration_model.predict(features)[0])
-            except Exception:
+            except (AttributeError, TypeError, ValueError, IndexError):
                 duration = 0
             duration = max(10, min(60, duration))
         elif needs_irrigation:

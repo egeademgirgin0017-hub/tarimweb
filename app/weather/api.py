@@ -12,11 +12,13 @@ import requests
 from flask import Blueprint
 from flask import jsonify
 from flask import request
+from requests import RequestException
 
 from app.core.config import Config
 from app.core.security import user_auth_required
 from app.database import db
 from app.services.circuit_breaker import CircuitBreaker
+from app.services.circuit_breaker import CircuitBreakerOpen
 
 weather_api_bp = Blueprint("weather_api", __name__, url_prefix="/api/weather")
 
@@ -59,7 +61,11 @@ def _check_response(response, label: str) -> None:
         payload = response.json()
         if isinstance(payload, dict):
             detail = payload.get("message", "") or ""
-    except Exception:  # pragma: no cover - JSON olmayan hata gövdesi
+    except (
+        ValueError,
+        TypeError,
+        AttributeError,
+    ):  # pragma: no cover - JSON olmayan hata gövdesi
         detail = ""
 
     suffix = f": {detail}" if detail else ""
@@ -135,7 +141,15 @@ def get_current_weather():
         )
     except WeatherAPIError as e:
         return jsonify({"error": e.message}), e.status_code
-    except Exception as e:
+    except (
+        RequestException,
+        CircuitBreakerOpen,
+        KeyError,
+        IndexError,
+        TypeError,
+        ValueError,
+        AttributeError,
+    ) as e:
         return jsonify({"error": str(e)}), 500
 
 
@@ -189,7 +203,15 @@ def get_forecast():
         return jsonify({"city": data["city"]["name"], "forecast": forecast}), 200
     except WeatherAPIError as e:
         return jsonify({"error": e.message}), e.status_code
-    except Exception as e:
+    except (
+        RequestException,
+        CircuitBreakerOpen,
+        KeyError,
+        IndexError,
+        TypeError,
+        ValueError,
+        AttributeError,
+    ) as e:
         return jsonify({"error": str(e)}), 500
 
 
