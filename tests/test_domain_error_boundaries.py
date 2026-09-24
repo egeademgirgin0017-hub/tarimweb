@@ -420,6 +420,13 @@ def test_push_os_error_is_non_critical(app):
         assert utils._send_one({"endpoint": "https://push.example/1"}, "{}") is False
 
 
+def test_push_missing_dependency_is_non_critical(app):
+    from app.push import utils
+
+    with app.app_context(), patch.object(utils, "webpush", None):
+        assert utils._send_one({"endpoint": "https://push.example/1"}, "{}") is False
+
+
 def test_event_bus_infrastructure_error_is_non_critical(monkeypatch, caplog):
     from app.services.automation import EventBus
 

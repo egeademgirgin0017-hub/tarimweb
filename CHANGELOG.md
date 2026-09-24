@@ -10,7 +10,7 @@ Sürümün kaynağı: `pyproject.toml [project].version`.
 
 İlk sürüm etiketi: bağımsız denetim (6,5/10) sonrası 30/60/90 gün iyileştirme planının
 ilk gününe kadar kapatılan kalemler. Güncel ölçüm günlük kanıt skoru ve P0-7 kapanışından sonra alındı:
-1.150 test / 1.140 geçer / 10 skip / 0 başarısız; satır %73,6, branch %55,6.
+1.151 test / 1.141 geçer / 10 skip / 0 başarısız; satır %73,7, branch %55,6.
 
 ### Added
 - `GUNLUK_KONTROL.md` — kalıcı günlük denetim takibi (asla silinmez), P0/P1 kapanış tablosu + yanma takibi + günlük kanıt skor geçmişi
@@ -42,3 +42,4 @@ ilk gününe kadar kapatılan kalemler. Güncel ölçüm günlük kanıt skoru v
 - `.secrets.baseline` üretildi → pre-commit secret scan gerçekten çalışıyor
 - Deploy akışında `STAGING_HOST` secret değerlendirmesi job seviyesine taşındı (step-if sıralama riski)
 - Bandit `nosec` yorumları gerekçeli; çıplak `except:` / `eval`/`exec` kullanımı yok (denetim kanıtı)
+- Opsiyonel `pywebpush` importu mypy’ye uygun tek modül referansına indirildi; CI mypy kapısındaki `WebPushException` yeniden tanımlama hatası giderildi, paket-yok fallback’i regresyon testle korundu

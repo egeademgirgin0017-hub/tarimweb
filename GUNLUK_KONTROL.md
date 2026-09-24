@@ -77,7 +77,7 @@ Test-Path .isort.cfg                                                        # Fa
 ## 3️⃣ HER AY / SÜRÜM ÖNCESİ
 
 - [ ] pip-audit + Trivy tam tarama (CRITICAL,HIGH)
-- [ ] Test sayısı ≥ önceki ay (güncel baz: **1.150** toplanan / 1.140 geçer); yeni özellik = yeni test
+- [ ] Test sayısı ≥ önceki ay (güncel baz: **1.151** toplanan / 1.141 geçer); yeni özellik = yeni test
 - [ ] **Puan Kartı’nı** (bölüm 7) yeniden puanla; asgari 1 kategori ↑ kanıtlı
 - [ ] Deploy varsa: staging **smoke test + rollback** denemesi (P1-6)
 - [ ] Eski raporlarla (EVALUATION_REPORT.md) çelişen cümle var mı? Varsa: **bu dosya doğrudur**,
@@ -119,7 +119,7 @@ Test-Path .isort.cfg                                                        # Fa
 | P1-4 | 4 Dockerfile + 3 entry-point | ✅ KAPANDI | **2 Dockerfile**: `docker/Dockerfile.prod` (compose+CI) + `docker/Dockerfile.test` (dev/test); root `Dockerfile` ve legacy `docker/Dockerfile` silindi. **1 entry**: `wsgi.py` (yerel mod `python wsgi.py` / prod `gunicorn wsgi:app`); `run_server.py` + `app/main.py` emekli → README/docs/CI/compose ~12 referans güncellendi. Ek: `Dockerfile.prod` artık `scripts/` de kopyalar |
 | P1-5 | Dev dosyaları (devices/routes.py 29KB vb.) | ✅ KAPANDI | **devices (23 endpoint), irrigation (22 endpoint), authentication (12 endpoint)** iş katmanlarına ayrıldı; üç route sözleşmesi AST testleriyle kilitlendi. Authentication route’u 525 satır/20,8 KB → **128 satır/5,0 KB**; üç hedef route da ≤300 satır. |
 | P1-6 | Deploy’da smoke test + rollback yok | ✅ KAPANDI | `ci.yml` deploy job: pull öncesi önceki imaj ID saklanır; konteyner içi `/health` 200’e kadar smoke (120 sn + crash erken tespiti); `pull`/`up`/smoke sapmalarında imaj compose adıyla geri etiketlenip `--force-recreate` ile rollback, her sapma `exit 1`. Ayrıca `STAGING_HOST` step-if riski job env’e taşındı. Doğrulama: workflow YAML parse + uzak script `bash -n` (canlı: ilk staging push) |
-| P2 | Aksiyon SHA-pin, SBOM, `[project]` metadata, CHANGELOG, ADR doldurma | ✅ KAPANDI | ✅ `[project]` (0.1.0) + `CHANGELOG.md` + ADR seti; ✅ tüm GitHub Actions commit SHA ile pinli (tüm workflow’lar); ✅ BuildKit `sbom: true` + `provenance: true`; ✅ `tests/test_ci_supply_chain.py` regresyon kapısı; tam suite **1.150 / 1.140 geçer / 10 skip** |
+| P2 | Aksiyon SHA-pin, SBOM, `[project]` metadata, CHANGELOG, ADR doldurma | ✅ KAPANDI | ✅ `[project]` (0.1.0) + `CHANGELOG.md` + ADR seti; ✅ tüm GitHub Actions commit SHA ile pinli (tüm workflow’lar); ✅ BuildKit `sbom: true` + `provenance: true`; ✅ `tests/test_ci_supply_chain.py` regresyon kapısı; tam suite **1.151 / 1.141 geçer / 10 skip** |
 
 ---
 
@@ -129,9 +129,9 @@ Test-Path .isort.cfg                                                        # Fa
 |--------|------------------|--------|--------|--------|-------|
 | `except Exception` (app+ai) | **125** | ≤110 | ≤90 | **≤60** | **0** |
 | `pragma: no cover` | **22** | ≤20 | ≤15 | ≤10 | 22 |
-| Satır coverage (`app`+`ai`) | **%71,9** | ≥%72 | ≥%74 | ≥%75 | **%73,6** |
+| Satır coverage (`app`+`ai`) | **%71,9** | ≥%72 | ≥%74 | ≥%75 | **%73,7** |
 | Branch coverage | **%54,7** | ≥%57 | ≥%61 | ≥%65 | **%55,6** |
-| Test sayısı (toplanan) | **1.092** | ≥1.100 | ≥1.120 | ≥1.160 | **1.150** |
+| Test sayısı (toplanan) | **1.092** | ≥1.100 | ≥1.120 | ≥1.160 | **1.151** |
 | CI `cov-fail-under` | 70 | 70 | 71 | 72 | 70 |
 | En büyük route dosyası | **29 KB** | ≤29 | ≤25 | **≤18** | **13,2 KB** (`app/iot/routes.py`) |
 | Dockerfile adedi | **4** | 4 | **2** | 2 | **2** |
@@ -166,7 +166,7 @@ Test-Path .isort.cfg                                                        # Fa
 <!-- DAILY_QUALITY_SCORE_START -->
 | Tarih | Güv. | Test | CI/CD | Mimari | Day. | Dok. | TZ | Hij. | Genel | Geçen/Toplam | Satır % | Branch % | Broad |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 2026-09-24 | 10,0 | 9,5 | 10,0 | 10,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,4 | 1150/1140 | 73,6 | 55,6 | 0 |
+| 2026-09-24 | 10,0 | 9,5 | 10,0 | 10,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,4 | 1151/1141 | 73,7 | 55,6 | 0 |
 <!-- DAILY_QUALITY_SCORE_END -->
 
 ---
@@ -249,3 +249,4 @@ Test-Path .isort.cfg                                                        # Fa
 - On ikinci tur (aynı gün): **P0-2/P0-7 beşinci dilimi ilerledi** — auth service, e-posta taşıma ve kullanıcı route akışlarındaki **8** broad catch; QR, SMTP, optional import, `InvalidId` ve Mongo hata sınıflarına daraltıldı. SMTP/opsiyonel e-posta hataları fallback/log üretirken beklenmeyen programlama hataları görünür kalıyor; şifre sıfırlama ve kayıt akışları bu davranışla test edildi. Kümülatif **25 hedef dosyada broad catch 0**, repo toplamı **33 → 25**. Odaklı test **18/18 + 50/50 + 105/105**; tam suite **1.123 toplanan / 1.113 geçer / 10 skip / 0 başarısız**; satır %72,8, branch %54,9, kombine %69,4. P0-2 açık; kalan 25 catch sınıflandırılacak.
 - On üçüncü tur (aynı gün): **P0-2/P0-7 altıncı dilimi ilerledi** — compare, automation rules, monitoring ve utilities akışlarındaki **9 doğrudan + 3 tuple içinde gizli** broad catch kaldırıldı. Payload/ObjectId doğrulaması 400, PyMongo/Redis runtime hataları 500/503 sınırlandı; monitoring’in var olmayan `cache.redis_client` erişimi gerçek salt-okunur property ile düzeltildi. AST regresyonu tuple içindeki `Exception` değerini de yakalıyor. Kümülatif **29 hedef dosyada semantik broad catch 0**, repo **25 → 16**. Odaklı test **30/30 + 149/149**; tam suite **1.135 toplanan / 1.125 geçer / 10 skip / 0 başarısız**; satır %73,0, branch %55,2, kombine %69,6. P0-2 açık; kalan 16 catch sınıflandırılacak.
 - On dördüncü tur (aynı gün): **P0-7 kapandı** — startup/IoT/push/sensor/analytics/audit/EventBus/WebSocket akışlarındaki kalan **16** semantik broad catch domain sınıflarına indirildi. `scheduler_config` yalnız loglayıp yuttuğu için yeniden fırlatma yapısı kaldırıldı; push/EventBus gibi non-critical akışlarda `RuntimeError` gibi programlama hataları görünür kalırken ağ/veri/dependency hataları fallback veriyor. `tests/test_error_boundaries.py` artık tüm `app/` + `ai/` ağacını AST ile tarıyor; 43 hedef dosya + repo-geneli regresyon kilitli. Repo **16 → 0** (toplam **125 → 0**); 90 günlük ≤60 hedefi aşıldı. Odaklı test **40/40 + 169/169**; tam suite **1.145 toplanan / 1.135 geçer / 10 skip / 0 başarısız**; satır %73,6, branch %55,6, kombine %70,2.
+- On beşinci tur (aynı gün): **CI mypy kapısı düzeltildi** — `app/push/utils.py` içinde opsiyonel `pywebpush` importu tek `ModuleType` referansına indirildi; `WebPushException` fallback tanımı ayrı sınıf olarak ayrıldı. Böylece `python -m mypy app --ignore-missing-imports` **139 dosyada 0 hata** veriyor. `pywebpush` kurulu değilken kontrollü `False` fallback’i ve mock’lu programlama hatasının görünür kalması regresyon testleriyle korundu. Tam suite **1.151 toplanan / 1.141 geçer / 10 skip / 0 başarısız**; satır %73,7, branch %55,6; günlük kanıt skoru **9,4/10**.

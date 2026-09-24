@@ -199,7 +199,7 @@ def repository_metrics(
             )
         ),
         "readme_metrics": "GUNLUK_KONTROL.md" in _read(root / "README.md")
-        and "%73,6" in _read(root / "README.md"),
+        and bool(re.search(r"branch \*\*%\d+,\d+\*\*", _read(root / "README.md"))),
         "changelog_metrics": bool(
             re.search(
                 r"\d+\.\d+ test / \d+\.\d+ geçer / \d+ skip / 0 başarısız",

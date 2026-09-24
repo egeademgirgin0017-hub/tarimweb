@@ -8,23 +8,34 @@ tutulması, blueprint döngüsü olmadan bu helper'ların testlerde kolayca
 mock edilebilmesini sağlar.
 """
 
+import importlib
 import logging
 from datetime import UTC
 from datetime import datetime
+from types import ModuleType
 
 from flask import current_app
 from pymongo.errors import PyMongoError
 
 from app.database import db
 
-try:  # Modül seviyesinde import: testlerde mock edilebilir.
-    from pywebpush import WebPushException
-    from pywebpush import webpush
-except ImportError:  # pragma: no cover - paket yoksa servis degrade olur
-    webpush = None
 
-    class WebPushException(Exception):
-        pass
+class _PyWebPushUnavailableError(Exception):
+    """Fallback tip; yalnizca pywebpush kurulu degilken kullanilir."""
+
+
+_pywebpush: ModuleType | None
+try:  # Modül seviyesinde import: testlerde mock edilebilir.
+    _pywebpush = importlib.import_module("pywebpush")
+except ImportError:  # pragma: no cover - paket yoksa servis degrade olur
+    _pywebpush = None
+
+if _pywebpush is None:
+    webpush = None
+    _web_push_error: type[Exception] = _PyWebPushUnavailableError
+else:
+    webpush = _pywebpush.webpush
+    _web_push_error = _pywebpush.WebPushException
 
 
 logger = logging.getLogger("app.push.utils")
@@ -71,7 +82,7 @@ def _send_one(sub_doc: dict, payload: str | None) -> bool:
             },
         )
         return True
-    except WebPushException as exc:
+    except _web_push_error as exc:
         status = getattr(getattr(exc, "response", None), "status_code", None)
         if status in (404, 410):
             # Abonelik geçersiz — temizle.
