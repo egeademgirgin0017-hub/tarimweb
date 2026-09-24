@@ -76,7 +76,7 @@ Test-Path .isort.cfg                                                        # Fa
 ## 3️⃣ HER AY / SÜRÜM ÖNCESİ
 
 - [ ] pip-audit + Trivy tam tarama (CRITICAL,HIGH)
-- [ ] Test sayısı ≥ önceki ay (baz: **1.092** toplanan / 1.082 geçer); yeni özellik = yeni test
+- [ ] Test sayısı ≥ önceki ay (güncel baz: **1.095** toplanan / 1.085 geçer); yeni özellik = yeni test
 - [ ] **Puan Kartı’nı** (bölüm 7) yeniden puanla; asgari 1 kategori ↑ kanıtlı
 - [ ] Deploy varsa: staging **smoke test + rollback** denemesi (P1-6)
 - [ ] Eski raporlarla (EVALUATION_REPORT.md) çelişen cümle var mı? Varsa: **bu dosya doğrudur**,
@@ -115,7 +115,7 @@ Test-Path .isort.cfg                                                        # Fa
 | P1-2 | README metrik yalanları (943 / %73,5) | ✅ KAPANDI | P0-6 ile |
 | P1-3 | black/isort CI’da yok | ✅ KAPANDI | P0-3 ile |
 | P1-4 | 4 Dockerfile + 3 entry-point | ✅ KAPANDI | **2 Dockerfile**: `docker/Dockerfile.prod` (compose+CI) + `docker/Dockerfile.test` (dev/test); root `Dockerfile` ve legacy `docker/Dockerfile` silindi. **1 entry**: `wsgi.py` (yerel mod `python wsgi.py` / prod `gunicorn wsgi:app`); `run_server.py` + `app/main.py` emekli → README/docs/CI/compose ~12 referans güncellendi. Ek: `Dockerfile.prod` artık `scripts/` de kopyalar |
-| P1-5 | Dev dosyaları (devices/routes.py 29KB vb.) | 🔴 AÇIK | route ≤300 satır; iş mantığı servis katmanına |
+| P1-5 | Dev dosyaları (devices/routes.py 29KB vb.) | 🟡 YARIM | **devices tamamlandı:** 837 satır/29 KB route → **201 satır**; 23 endpoint’in tüm iş kuralları `app/devices/service.py::DeviceService` içine taşındı. URL/HTTP metotları/hata mesajları/Mongo filtreleri değişmedi; mimari sözleşme `tests/test_device_architecture.py` ile kilitlendi. Kalan: `irrigation/routes.py` (25 KB), `authentication/routes.py` (20,8 KB) |
 | P1-6 | Deploy’da smoke test + rollback yok | ✅ KAPANDI | `ci.yml` deploy job: pull öncesi önceki imaj ID saklanır; konteyner içi `/health` 200’e kadar smoke (120 sn + crash erken tespiti); `pull`/`up`/smoke sapmalarında imaj compose adıyla geri etiketlenip `--force-recreate` ile rollback, her sapma `exit 1`. Ayrıca `STAGING_HOST` step-if riski job env’e taşındı. Doğrulama: workflow YAML parse + uzak script `bash -n` (canlı: ilk staging push) |
 | P2 | Aksiyon SHA-pin, SBOM, `[project]` metadata, CHANGELOG, ADR doldurma | 🟡 YARIM | ✅ `[project]` (0.1.0) + `CHANGELOG.md` + 3 yeni ADR (P1-1/P1-4/P0-5); kalan: aksiyon SHA-pin + SBOM (90 günlük dilim) |
 
@@ -127,11 +127,11 @@ Test-Path .isort.cfg                                                        # Fa
 |--------|------------------|--------|--------|--------|-------|
 | `except Exception` (app+ai) | **125** | ≤110 | ≤90 | **≤60** | 125 |
 | `pragma: no cover` | **22** | ≤20 | ≤15 | ≤10 | 22 |
-| Satır coverage (`app`+`ai`) | **%71,9** | ≥%72 | ≥%74 | ≥%75 | %71,9 |
-| Branch coverage | **%54,7** | ≥%57 | ≥%61 | ≥%65 | %54,7 |
-| Test sayısı (toplanan) | **1.092** | ≥1.100 | ≥1.120 | ≥1.160 | 1.092 |
+| Satır coverage (`app`+`ai`) | **%71,9** | ≥%72 | ≥%74 | ≥%75 | **%72,1** |
+| Branch coverage | **%54,7** | ≥%57 | ≥%61 | ≥%65 | **%54,8** |
+| Test sayısı (toplanan) | **1.092** | ≥1.100 | ≥1.120 | ≥1.160 | **1.095** |
 | CI `cov-fail-under` | 70 | 70 | 71 | 72 | 70 |
-| En büyük route dosyası | **29 KB** | ≤29 | ≤25 | **≤18** | 29 KB |
+| En büyük route dosyası | **29 KB** | ≤29 | ≤25 | **≤18** | **25 KB** (`irrigation/routes.py`) |
 | Dockerfile adedi | **4** | 4 | **2** | 2 | **2** |
 | README’de eski/ölü rakam | hedef **0** | 0 | 0 | 0 | ✅ 0 (23.09) |
 
@@ -204,3 +204,14 @@ Test-Path .isort.cfg                                                        # Fa
   `CHANGELOG.md` (Keep a Changelog), `docs/ADR.md`’ye bu haftanın 3 kararı eklendi
   (JWT tek modül, 2 Dockerfile+tek entry, branch eşiklenmeden rapor). Kalan P2: aksiyon SHA-pin + SBOM.
 - Yarın: P1-5 (dev route dosyaları: `devices/routes.py` 29 KB → route ≤300 satır + servis katmanı).
+- Beşinci tur (aynı gün): **P1-5’in cihazlar dilimi tamamlandı** — `app/devices/routes.py`
+  837 satır/29 KB → **201 satır**; 23 endpoint’in Mongo iş kuralları ve serileştirmesi
+  `app/devices/service.py::DeviceService` içine taşındı. Route katmanı yalnız auth bağlamı,
+  istek verisi ve JSON/HTTP dönüşümü tutuyor. URL, HTTP metodu, hata mesajları ve Mongo
+  filtreleri değişmedi. `tests/test_device_architecture.py` 23 endpoint sözleşmesini,
+  route/service eşleşmesini ve ≤300 satır sınırını kilitliyor. Tam suite: **1.095 toplanan /
+  1.085 geçer / 10 skip / 0 başarısız**; satır %72,1, branch %54,8, kombine %68,8;
+  black/isort/flake8 0 hata. Kalan P1-5: irrigation (25 KB), authentication (20,8 KB).
+- Düzeltme (denetim kaydı): ilk ölçümde yardımcı `_haversine_distance` fonksiyonu yanlışlıkla
+  endpoint sayıldı. Eski HEAD ile AST karşılaştırması sonucu netleştirdi: **23 endpoint /
+  23 servis metodu**, birebir aynı.

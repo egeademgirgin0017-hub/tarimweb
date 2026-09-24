@@ -9,8 +9,8 @@ Sürümün kaynağı: `pyproject.toml [project].version`.
 ## [0.1.0] - 2026-09-23
 
 İlk sürüm etiketi: bağımsız denetim (6,5/10) sonrası 30/60/90 gün iyileştirme planının
-ilk gününe kadar kapatılan kalemler. Ölçüm değerleri aynı günün tam test koşusundandır
-(1.091 test / 0 başarısız; satır %71,9, branch %54,7).
+ilk gününe kadar kapatılan kalemler. Güncel ölçüm cihaz servis refactor'ından sonra alındı:
+1.095 test / 1.085 geçer / 10 skip / 0 başarısız; satır %72,1, branch %54,8.
 
 ### Added
 - `GUNLUK_KONTROL.md` — kalıcı günlük denetim takibi (asla silinmez), P0/P1 kapanış tablosu + yanma takibi
@@ -23,6 +23,7 @@ ilk gününe kadar kapatılan kalemler. Ölçüm değerleri aynı günün tam te
 - JWT encode/decode/revocation **tek modülde** toplandı (`app.core.security`); `admin_required` revocation boşluğu kapatıldı; `create_token` artık `jti` üretir
 - Dev compose artık prod imajını kullanır (imaj = tek doğruluk, fark = env)
 - `Dockerfile.prod` artık `scripts/` de kopyalar; deployment contract testi `scripts` + `wsgi.py` zorunluluğunu kodlar
+- Cihaz endpoint'leri `app/devices/service.py::DeviceService` katmanına ayrıldı; 23 URL/HTTP sözleşmesi ve route ≤300 satır kuralı mimari testle kilitlendi
 - README + 4 dokümandaki 9 ölü/yanlış referans düzeltildi (test sayısı, coverage, gunicorn CMD, Python sürümü…)
 
 ### Removed
