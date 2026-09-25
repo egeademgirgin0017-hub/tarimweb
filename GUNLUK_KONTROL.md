@@ -128,10 +128,10 @@ Test-Path .isort.cfg                                                        # Fa
 | Metrik | Baz (2026-09-23) | 30 gün | 60 gün | 90 gün | Şu an |
 |--------|------------------|--------|--------|--------|-------|
 | `except Exception` (app+ai) | **125** | ≤110 | ≤90 | **≤60** | **0** |
-| `pragma: no cover` | **22** | ≤20 | ≤15 | ≤10 | 22 |
-| Satır coverage (`app`+`ai`) | **%71,9** | ≥%72 | ≥%74 | ≥%75 | **%73,7** |
-| Branch coverage | **%54,7** | ≥%57 | ≥%61 | ≥%65 | **%55,6** |
-| Test sayısı (toplanan) | **1.092** | ≥1.100 | ≥1.120 | ≥1.160 | **1.151** |
+| `pragma: no cover` | **22** | ≤20 | ≤15 | ≤10 | **0** (app+ai) |
+| Satır coverage (`app`+`ai`) | **%71,9** | ≥%72 | ≥%74 | ≥%75 | **%75,8** |
+| Branch coverage | **%54,7** | ≥%57 | ≥%61 | ≥%65 | **%58,8** |
+| Test sayısı (toplanan) | **1.092** | ≥1.100 | ≥1.120 | ≥1.160 | **1.211** |
 | CI `cov-fail-under` | 70 | 70 | 71 | 72 | 70 |
 | En büyük route dosyası | **29 KB** | ≤29 | ≤25 | **≤18** | **13,2 KB** (`app/iot/routes.py`) |
 | Dockerfile adedi | **4** | 4 | **2** | 2 | **2** |
@@ -327,6 +327,16 @@ Test-Path .isort.cfg                                                        # Fa
   *diğer* (bu turda hedeflenmeyen) endpoint'lerine ait.
   `mypy app` **139 dosya / 0 hata**, `bandit -r app` **0 bulgu (exit 0)**,
   `flake8 --select=E9,F63,F7,F82` **0**, black/isort temiz.
+- Push öncesi kapı (CI ile aynı araç, `diff-cover==10.6.0` lock'tan kuruldu):
+  `diff-cover coverage.xml --compare-branch=origin/main --fail-under=80` →
+  **7 birikmiş commit'in diff kapsamı %100 (14/14 satır), exit 0**; yalnız
+  değişen 4 dosya listelendi (`app/admin/web.py`, `app/push/utils.py`,
+  `app/services/websocket.py`, `app/weather/api.py` — hepsi %100). `app/__init__.py`,
+  `app/iot/routes.py`, `app/authentication/service.py` değişiklikleri yalnız
+  yorum satırı (pragma kaldırma) olduğu için executable-line listesine girmiyor.
+  Not: `diff-cover` CI'a özel bağımlılık, `.venv`/global ortamda kurulu değildi;
+  ölçüm için kuruldu. Elle yazılan benzer metrik **yanlış** sonuç veriyordu
+  (yorum satırlarını sayıp %56 gösteriyordu) — araçla ölçmek esastır.
 - Yarın: `app/iot/routes.py` (heartbeat dışı endpoint'ler: commands/get_command/
   pending/ack) ve `app/push/utils.py` (VAPID/gerçek gönderim) altında kapsam
   burndown'una devam; `WebSocketStats` kilidi içindeki **1 branch** için karar —
