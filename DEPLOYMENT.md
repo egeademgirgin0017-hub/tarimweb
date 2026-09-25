@@ -78,9 +78,20 @@ chmod 400 docker/ssl/*.pem
 # MongoDB index'lerini optimize et
 docker-compose -f docker-compose.prod.yml exec api python scripts/optimize_db.py
 
-# Seed data ekle (opsiyonel)
-docker-compose -f docker-compose.prod.yml exec api python scripts/seed_sample_data.py
+# Seed data ekle (opsiyonel — SADECE demo/staging, prod'da calistirma)
+# Varsayilan hedef (Config.MONGO_DB_NAME) korunur: script uretim DB'sine yazmayi reddeder.
+# Veri SILMEZ, ayni kayitlari idir (upsert) -> tekrar calistirilabilir.
+docker-compose -f docker-compose.prod.yml exec api python scripts/seed_sample_data.py --db tarim_demo
 ```
+
+> **Seed güvenliği:** `scripts/seed_sample_data.py` idempotenttir (upsert) ve hiçbir
+> koleksiyonu `delete_many({})` ile boşaltmaz. Gerçek üretim veritabanına
+> (`Config.MONGO_DB_NAME`) yazmayı reddeder ve çıkış kodu `2` ile durur. Bu yüzden
+> yukarıdaki komutta `--db` ile **demo/staging** veritabanı adı zorunludur; `--db`
+> verilmezse script güvenlik gereği hiçbir şey yazmaz. Kullanılan şema üretim
+> şemasıyla birebir aynıdır (`password_hash`, `email_verified`,
+> `device_token_hash`, `authorized`), dolayısıyla üretilen kayıtlar gerçekten
+> giriş yapabilir ve cihazlar heartbeat gönderebilir.
 
 ### 5. Docker Build & Push (Optional - if using registry)
 

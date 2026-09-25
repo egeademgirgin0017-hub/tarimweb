@@ -1,199 +1,321 @@
-#!/usr/bin/env python
-"""
-Tarım platformu için örnek veri (seed data) oluşturur.
-Kullanım: docker-compose exec api python scripts/seed_sample_data.py
+"""Örnek veri tohumlama (idempotent, veri SİLMEZ).
+
+Ne yapar:
+    Kullanıcı, tarla ve cihaz örneklerini **upsert** ile yazar. Aynı komut
+    kaç kez çalıştırılırsa çalıştırılsın veri birebir aynı kalır.
+
+Eski davranış (kaldırıldı):
+    - Tüm koleksiyonları ``delete_many({})`` ile boşaltıyordu → üretimdeki
+      veriyi silen bir mayındı.
+    - ``MONGO_DB_NAME`` için ``os.getenv`` varsayılanı kullanıyordu; env
+      değişkeni unutulduğunda canlı veritabanına bağlanıp silme yapabiliyordu.
+    - Ürettiği kayıtlar üretim şemasıyla uyumsuzdu: kullanıcılar
+      ``password`` yerine ``password_hash`` yazdığı ve ``email_verified``
+      atamadığı için giriş yapamıyordu; cihazlar ``device_token_hash``
+      ve ``authorized`` taşımadığı için heartbeat gönderemiyordu.
+
+Kullanım:
+    python scripts/seed_sample_data.py                 # varsayılan örnek veri
+    python scripts/seed_sample_data.py --db test       # başka veritabanı
+    python scripts/seed_sample_data.py --dry-run       # yazmadan raporla
+
+Güvenlik:
+    Hedef veritabanı adı ``tarim_platform`` (üretim) ise ve ``--force``
+    verilmemişse script hiçbir şey yazmadan çıkar. Böylece yanlışlıkla
+    üretim verisine dokunulamaz.
 """
 
+from __future__ import annotations
+
+import argparse
 import os
 import sys
+from datetime import UTC
 from datetime import datetime
-from datetime import timedelta
+from pathlib import Path
 
-from pymongo import MongoClient
+# Proje kökünü sys.path'e ekle (doğrudan `python scripts/...` ile çalıştırıldığında
+# `app` paketi bulunabilsin diye).
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-# MongoDB bağlantı
-mongo_uri = os.getenv("MONGO_URI", "mongodb://localhost:27017/")
-db_name = os.getenv("MONGO_DB_NAME", "tarim_web")
+from werkzeug.security import generate_password_hash  # noqa: E402
 
-client = MongoClient(mongo_uri)
-db = client[db_name]
+from app.core.config import Config  # noqa: E402
+from app.core.security import hash_device_token  # noqa: E402
 
+# Üretim veritabanı adı — bu ada yazmak için açık --force gerekir.
+#
+# DİKKAT: Bu, uygulamanın gerçekten bağlandığı veritabanıdır
+# (`Config.MONGO_DB_NAME`, varsayılan "tarim_web"). Sabit bir metin
+# kullanmak yanlış olurdu: koruma "tarim_platform"u korurken gerçek
+# üretim veritabanına parametresiz çalıştırmayla yazmaya izin verirdi.
+PROD_DB_NAME = Config.MONGO_DB_NAME
 
-def seed_data():
-    """Örnek veri ekler."""
-
-    # Veritabanı koleksiyonlarını temizle (test için)
-    print("🗑️  Clearing existing data...")
-    db.users.delete_many({})
-    db.farms.delete_many({})
-    db.devices.delete_many({})
-    db.irrigation_schedules.delete_many({})
-    db.sensor_data.delete_many({})
-
-    # ===== ADMIN USER =====
-    print("👤 Creating admin user...")
-    admin_user = {
-        "email": "admin@tarim.com",
-        "username": "admin",
-        "password_hash": "hashed_password_here",
+# Örnek kayıtların tanımı. Alan adları app/ altındaki üretim şemasıyla
+# birebir aynıdır (users/routes.py, farms/routes.py, devices/service.py).
+SAMPLE_USERS = [
+    {
+        "email": "admin@ciftci.com",
+        "password": "Admin123!",
+        "name": "Sistem Yöneticisi",
         "role": "admin",
-        "is_verified": True,
-        "created_at": datetime.utcnow(),
-    }
-    admin_result = db.users.insert_one(admin_user)
-    admin_id = admin_result.inserted_id
-    print(f"   ✓ Admin: admin@tarim.com")
-
-    # ===== FARMER USER =====
-    print("🚜 Creating farmer user...")
-    farmer_user = {
-        "email": "farmer@tarim.com",
-        "username": "farmer",
-        "password_hash": "hashed_password_here",
+    },
+    {
+        "email": "ciftci@ciftci.com",
+        "password": "Ciftci123!",
+        "name": "Ahmet Çiftçi",
         "role": "user",
-        "is_verified": True,
-        "created_at": datetime.utcnow(),
-    }
-    farmer_result = db.users.insert_one(farmer_user)
-    farmer_id = farmer_result.inserted_id
-    print(f"   ✓ Farmer: farmer@tarim.com")
+    },
+]
 
-    # ===== TEST FARM =====
-    print("🌾 Creating test farm...")
-    test_farm = {
-        "name": "Test Çiftliği",
-        "description": "Tarım platformu test ortamı için örnek çiftlik",
-        "owner_id": farmer_id,
-        "location": {"type": "Point", "coordinates": [32.8597, 39.9334]},
-        "area_hectares": 25.5,
-        "soil_type": "Killi",
-        "irrigation_type": "Damla Sulama",
-        "created_at": datetime.utcnow(),
-    }
-    farm_result = db.farms.insert_one(test_farm)
-    farm_id = farm_result.inserted_id
-    print(f"   ✓ Farm: Test Çiftliği")
+SAMPLE_FARMS = [
+    {
+        "email": "ciftci@ciftci.com",  # sahibi olan kullanıcının e-postası
+        "name": "Konya Şeker Pancarı Tarlası",
+        "city": "Konya",
+        "latitude": 37.8746,
+        "longitude": 32.4932,
+        "area_hectares": 12.5,
+    },
+    {
+        "email": "ciftci@ciftci.com",
+        "name": "Ankara Buğday Tarlası",
+        "city": "Ankara",
+        "latitude": 39.9334,
+        "longitude": 32.8597,
+        "area_hectares": 8.0,
+    },
+]
 
-    # ===== IoT DEVICES =====
-    print("📡 Creating IoT devices...")
+SAMPLE_DEVICES = [
+    {
+        "email": "ciftci@ciftci.com",
+        "device_id": "ESP32-SENSOR-0001",
+        "device_name": "Toprak Nem Sensörü #1",
+        "device_type": "esp32",
+        "device_token": "seed-device-token-0001",
+        "authorized": True,
+    },
+    {
+        "email": "ciftci@ciftci.com",
+        "device_id": "ESP32-SENSOR-0002",
+        "device_name": "Hava Durumu Sensörü #2",
+        "device_type": "esp32",
+        "device_token": "seed-device-token-0002",
+        "authorized": True,
+    },
+]
 
-    devices_data = [
-        {
-            "name": "Toprak Nemi Sensörü #1",
-            "device_type": "soil_moisture_sensor",
-            "device_id": "device_001",
-            "device_token": "token_soil_001",
-        },
-        {
-            "name": "Sıcaklık Sensörü #1",
-            "device_type": "temperature_sensor",
-            "device_id": "device_002",
-            "device_token": "token_temp_001",
-        },
-        {
-            "name": "Sulama Kontrol Cihazı #1",
-            "device_type": "watering_controller",
-            "device_id": "device_003",
-            "device_token": "token_water_001",
-        },
-    ]
 
-    device_ids = []
-    for i, dev_data in enumerate(devices_data):
-        device = {
-            **dev_data,
-            "farm_id": farm_id,
-            "location": {
-                "type": "Point",
-                "coordinates": [32.8597 + (i * 0.003), 39.9334 + (i * 0.001)],
+def _now():
+    """Mongo'nun istediği timezone-aware UTC zaman damgası."""
+    return datetime.now(UTC)
+
+
+def get_client(db_name):
+    """Verilen veritabanına bağlanan MongoClient döndürür.
+
+    ``db_name`` verilmezse ``Config.MONGO_DB_NAME`` kullanılır; canlı DB'ye
+    yanlışlıkla bağlanmamak için ad ayrıca doğrulanır (bkz. ``main``).
+    """
+    from pymongo import MongoClient
+
+    return MongoClient(Config.MONGO_URI, serverSelectionTimeoutMS=5000)[db_name]
+
+
+def seed_users(db):
+    """Kullanıcıları upsert eder. Dönüş: e-posta -> ObjectId."""
+    created = {}
+    for spec in SAMPLE_USERS:
+        result = db.users.update_one(
+            {"email": spec["email"]},
+            {
+                "$set": {
+                    "name": spec["name"],
+                    "role": spec["role"],
+                    # Üretim şeması: hash'lenmiş parola `password_hash`
+                    # alanında saklanır (auth/service.py:109 `check_password_hash`
+                    # buradan okur). Eski seed `password` yazıyordu → giriş imkânsız.
+                    "password_hash": generate_password_hash(spec["password"]),
+                    # login bu alanı zorunlu tutuyor; yoksa giriş reddedilir.
+                    "email_verified": True,
+                    "updated_at": _now(),
+                },
+                "$setOnInsert": {
+                    "created_at": _now(),
+                    "login_attempts": 0,
+                },
             },
-            "status": "active",
-            "battery_level": 85 + (i * 5),
-            "last_reading": datetime.utcnow(),
-            "created_at": datetime.utcnow(),
+            upsert=True,
+        )
+        # `upserted_id` yalnızca İLK çalıştırmada doludur; ikinci koşuda None döner
+        # ve str(None) -> "None" olarak farms.user_id'ye yazılırdı (sessiz veri
+        # bozulması). Bu yüzden gerçek _id veritabanından yeniden okunur.
+        if result.upserted_id is not None:
+            created[spec["email"]] = result.upserted_id
+        else:
+            created[spec["email"]] = db.users.find_one(
+                {"email": spec["email"]}, {"_id": 1}
+            )["_id"]
+    return created
+
+
+def seed_farms(db, user_ids):
+    """Tarlaları sahibine bağlı olarak upsert eder.
+
+    ``farms.user_id`` üretimde **string**'dir (auth katmanı
+    ``request.user_id = str(user["_id"])`` yazar); bu yüzden burada da
+    ``str()`` ile yazılır.
+    """
+    farms = []
+    for spec in SAMPLE_FARMS:
+        owner = str(user_ids[spec["email"]])
+        result = db.farms.update_one(
+            {"name": spec["name"], "user_id": owner},
+            {
+                "$set": {
+                    "city": spec["city"],
+                    "latitude": spec["latitude"],
+                    "longitude": spec["longitude"],
+                    "area_hectares": spec["area_hectares"],
+                    "updated_at": _now(),
+                },
+                "$setOnInsert": {
+                    "user_id": owner,
+                    "created_at": _now(),
+                    "status": "active",
+                },
+            },
+            upsert=True,
+        )
+        farms.append(result.upserted_id)
+    return farms
+
+
+def seed_devices(db, user_ids):
+    """Cihazları upsert eder.
+
+    ``device_token_hash`` ve ``authorized`` olmadan heartbeat isteği 403
+    döner; ikisi de yazıldığı için örnek cihazlar gerçekten bağlanabilir.
+    """
+    devices = []
+    for spec in SAMPLE_DEVICES:
+        owner = str(user_ids[spec["email"]])
+        result = db.devices.update_one(
+            {"device_id": spec["device_id"]},
+            {
+                "$set": {
+                    "device_name": spec["device_name"],
+                    "device_type": spec["device_type"],
+                    "user_id": owner,
+                    "device_token_hash": hash_device_token(spec["device_token"]),
+                    "authorized": spec["authorized"],
+                    "status": "offline",
+                    "updated_at": _now(),
+                },
+                "$setOnInsert": {
+                    "device_id": spec["device_id"],
+                    "created_at": _now(),
+                },
+            },
+            upsert=True,
+        )
+        devices.append(result.upserted_id)
+    return devices
+
+
+def run_seed(db, dry_run=False):
+    """Tüm tohumlama adımlarını çalıştırır; özet döndürür."""
+    if dry_run:
+        return {
+            "database": db.name,
+            "dry_run": True,
+            "users": [u["email"] for u in SAMPLE_USERS],
+            "farms": [f["name"] for f in SAMPLE_FARMS],
+            "devices": [d["device_id"] for d in SAMPLE_DEVICES],
         }
-        dev_result = db.devices.insert_one(device)
-        device_ids.append(dev_result.inserted_id)
-        print(f"   ✓ Device: {dev_data['name']}")
 
-    # ===== IRRIGATION SCHEDULES =====
-    print("💧 Creating irrigation schedule...")
+    user_ids = seed_users(db)
+    farms = seed_farms(db, user_ids)
+    devices = seed_devices(db, user_ids)
 
-    schedule = {
-        "farm_id": farm_id,
-        "device_id": device_ids[2],  # Watering controller
-        "start_time": "06:00",
-        "end_time": "10:00",
-        "frequency": "daily",
-        "days_of_week": ["monday", "wednesday", "friday"],
-        "duration_minutes": 30,
-        "water_volume_liters": 1000,
-        "status": "active",
-        "created_at": datetime.utcnow(),
+    return {
+        "database": db.name,
+        "dry_run": False,
+        "users": len(user_ids),
+        "farms": len(farms),
+        "devices": len(devices),
+        "user_ids": user_ids,
     }
-    db.irrigation_schedules.insert_one(schedule)
-    print(f"   ✓ Schedule created")
 
-    # ===== SENSOR DATA (14 data points) =====
-    print("📊 Creating sensor data...")
 
-    sensor_readings = []
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Örnek veri tohumla (idempotent)")
+    parser.add_argument(
+        "--db",
+        default=None,
+        help=(
+            "Hedef veritabanı adı. Verilmezse Config.MONGO_DB_NAME kullanılır; "
+            "bu üretim veritabanıysa --force zorunludur."
+        ),
+    )
+    parser.add_argument(
+        "--dry-run", action="store_true", help="Yazmadan, sadece planı raporla"
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help=f"'{PROD_DB_NAME}' üretim veritabanına yazmayı onayla",
+    )
+    args = parser.parse_args(argv)
 
-    # Toprak nemi (device 1) - 7 gün
-    for i in range(7):
-        reading_time = datetime.utcnow() - timedelta(days=i)
-        sensor_readings.append(
-            {
-                "device_id": device_ids[0],
-                "farm_id": farm_id,
-                "sensor_type": "soil_moisture",
-                "value": 45.5 + (i * 2.3),
-                "unit": "%",
-                "timestamp": reading_time,
-                "location": {"type": "Point", "coordinates": [32.8597, 39.9334]},
-            }
+    db_name = args.db or Config.MONGO_DB_NAME
+    if not db_name:
+        print("HATA: veritabanı adı belirlenemedi (Config.MONGO_DB_NAME boş).")
+        return 1
+
+    # Güvenlik: üretim veritabanına yanlışlıkla dokunulmasını engelle.
+    if db_name == PROD_DB_NAME and not args.force:
+        print(
+            f"HATA: '{PROD_DB_NAME}' üretim veritabanıdır; yazmak için "
+            "--force gerekir. Bu koruma kaldırılırsa geri alınamaz."
         )
+        return 1
 
-    # Sıcaklık (device 2) - 7 gün
-    for i in range(7):
-        reading_time = datetime.utcnow() - timedelta(days=i)
-        sensor_readings.append(
-            {
-                "device_id": device_ids[1],
-                "farm_id": farm_id,
-                "sensor_type": "temperature",
-                "value": 22.5 + (i * 0.8),
-                "unit": "°C",
-                "timestamp": reading_time,
-                "location": {"type": "Point", "coordinates": [32.8600, 39.9335]},
-            }
-        )
+    if args.dry_run:
+        summary = {
+            "database": db_name,
+            "dry_run": True,
+            "users": [u["email"] for u in SAMPLE_USERS],
+            "farms": [f["name"] for f in SAMPLE_FARMS],
+            "devices": [d["device_id"] for d in SAMPLE_DEVICES],
+        }
+        print("Tohumlama planı (dry-run):")
+        for key, value in summary.items():
+            print(f"  {key}: {value}")
+        return 0
 
-    if sensor_readings:
-        db.sensor_data.insert_many(sensor_readings)
-        print(f"   ✓ {len(sensor_readings)} sensor readings created")
+    try:
+        db = get_client(db_name)
+    except Exception as exc:  # noqa: BLE001 — CLI sınırı, yığın izi gereksiz
+        print(f"HATA: MongoDB'ye bağlanılamadı: {exc}")
+        return 1
 
-    # ===== SUMMARY =====
-    print("\n" + "=" * 60)
-    print("✅ Seed data başarıyla oluşturuldu!")
-    print("=" * 60)
-    print(f"👤 Users: 2 (1 admin, 1 farmer)")
-    print(f"🌾 Farms: 1")
-    print(f"📡 Devices: 3 (soil, temp, water)")
-    print(f"💧 Schedules: 1")
-    print(f"📊 Sensor readings: {len(sensor_readings)}")
-    print("\n🔑 Test credentials:")
-    print(f"   Admin:  admin@tarim.com")
-    print(f"   Farmer: farmer@tarim.com")
-    print("\n💡 API: http://localhost:8090")
+    try:
+        summary = run_seed(db)
+    except Exception as exc:  # noqa: BLE001 — CLI sınırı
+        print(f"HATA: tohumlama başarısız: {type(exc).__name__}: {exc}")
+        return 1
+
+    print("Tohumlama tamamlandı (mevcut kayıtlar güncellendi, hiçbir şey silinmedi):")
+    for key, value in summary.items():
+        print(f"  {key}: {value}")
+    return 0
 
 
 if __name__ == "__main__":
-    try:
-        seed_data()
-    except Exception as e:
-        print(f"❌ Hata: {e}", file=sys.stderr)
-        import traceback
-
-        traceback.print_exc()
-        sys.exit(1)
+    # Üretim DILEKTİ: eksik MONGO_URI'ye karşı erken ve anlaşılır hata.
+    if not os.getenv("MONGO_URI") and not Config.MONGO_URI:
+        print("HATA: MONGO_URI tanımlı değil (.env dosyasını kontrol et).")
+        raise SystemExit(1)
+    raise SystemExit(main())

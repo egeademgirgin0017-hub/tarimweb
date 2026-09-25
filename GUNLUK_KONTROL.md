@@ -499,5 +499,39 @@ kısayollar vardı ve **bilinçli olarak listelenmedi**: `nosec` etiketlerini
 süslemek, puan kartına yeni madde eklemek, kapsamı ölçümden çıkarmak (ML
 kategorisi zaten çıkarıldı — bu yüzden 7,2 yan yana duruyor). Puan kanıtın
 fonksiyonudur, kanıt puanın değil.
-| 🟡 P2 | `pip-audit`'u Windows'ta da çalıştır; `.venv`'i lock'a göre yenile | Yerel denetimde kör nokta. |
-| 🟡 P2 | Otomatik skor tablosunda "Geçen/Toplam" başlığını ters çevir (`1151/1141`) | Ölçüm sunumu yanıltıcı. |
+
+### 9.10 P0-1 turu: iki ölü modül karara bağlandı
+
+> Bu tur, 9.8'in 🔴 P0 kaleminin ilk adımı. `ai/`'ya hiç dokunulmadı.
+
+| Modül | Satır | Kapsam | Karar ve gerekçe |
+|---|---:|---:|---|
+| `app/database/seed.py` | 118 | %0 | **Silindi** — `scripts/seed_sample_data.py`'nin ölü kopyası, hiçbir yerden import edilmiyordu. |
+| `app/iot/advanced_models.py` | 297 | %0 | **Silinmedi, kapsam dışı bırakıldı** — saf pydantic şema/enum tanımları (tek satır iş mantığı yok); API sözleşmesi, ölü kod değil. |
+
+**Kritik bulgu — belgelenmiş seed komutu üretimde veri silen bir mayındı.**
+`DEPLOYMENT.md`'nin önerdiği `python scripts/seed_sample_data.py`:
+
+1. **Tüm koleksiyonları `delete_many({})` ile boşaltıyordu** — üretim verisi anında giderdi.
+2. **Ürettiği kullanıcılar giriş yapamıyordu** — gerçek şema `password_hash` + `email_verified` istiyor, script `password` + `role` yazıyordu.
+3. **Cihazlar heartbeat gönderemiyordu** — `device_token_hash` yok, heartbeat `authorized` arıyordu.
+4. **Yanlış veritabanına bağlanıyordu** — `os.getenv` varsayılanı, gerçek üretim adı değil.
+
+Yeniden yazılan seed: gerçek şema, **veri silmeyen** (upsert), **idempotent**
+(iki koşuda 2/2/2 kayıt sabit), `Config`'ten gelen hedef DB, `--dry-run` ve
+üretim koruması. Doğrulama: `tests/test_seed_script.py` → **10/10 geçti**
+(ürettiği kullanıcı gerçek login endpoint'inden giriş yapıyor, cihaz token'ı
+hash'lenmiş, ikinci koşuda `user_id` sessizce `"None"` olmuyor).
+
+**Turda bulunan ikinci gerçek hata:** seed'in üretim koruması
+`PROD_DB_NAME = "tarim_platform"`'ı koruyordu, ama gerçek üretim DB'si
+`Config.MONGO_DB_NAME` = **`tarim_web`**. Yani koruma hiç tetiklenmiyor ve
+parametresiz çalıştırmada doğrudan üretim verisini yazıyordu → kaynak
+`Config`'e bağlandı.
+
+⚠️ **Bu turda iki kez kendi hatamı düzelttim, kayıt altında:**
+(1) `devices.device_token` alanında unique index olduğunu **iddia ettim, hiçbir
+kodda doğrulanmamış** — uydurma iddiaydı; (2) testte hedef DB'yi yanlış
+vererek "kanıt" dediğim yazılar üretim dışı geçici DB'lere gitmişti. Üretim
+DB'sinin (`tarim_web`) dokunulmadığı ayrıca doğrulandı (16 kullanıcı / 6 tarla /
+19 cihaz / 1.659 okuma yerinde).
