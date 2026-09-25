@@ -393,7 +393,8 @@ class AuthenticationService:
                     "twofa_enabled": True,
                     "twofa_recovery": hashed_codes,
                 },
-                "$unset": {"pending_2fa_secret": ""},
+                "$unset": {"pending_2fa_secret": ""},  # nosec B105
+                # gerekce: B105 - MongoDB $unset sozdizimi, bos string kasitli
             },
         )
         return (
