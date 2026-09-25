@@ -292,6 +292,45 @@ Test-Path .isort.cfg                                                        # Fa
 - Temizlik (F401, P2): `tests/conftest.py` (`db_instance`), `tests/test_auth.py`
   (`create_test_user`), `tests/test_iot_comms.py` (`json`, `Mock`, `EventSeverity`)
   içinde **5 kullanılmayan import** kaldırıldı.
-- Yarın: kalan **14 pragma**'yı (`app/services/websocket.py` 9, `app/iot/routes.py` 3,
-  `app/push/utils.py` 1, `app/__init__.py` 1) gerçek testlerle kapatıp aynı kanıt
-  formatında raporlamak.
+- Kapsam burndownu **tamamlandı (repo `app/` + `ai/` = 0 pragma)**: bugünkü ikinci turda
+  kalan **14 pragma** gerçek testlerle kapatıldı — `app/services/websocket.py` 9
+  (connect/disconnect/authenticate/subscribe+unsubscribe farm-sensor-device/sensor_data),
+  `app/iot/routes.py` 3 (heartbeat doğrulama + kayıt/yetki akışı, admin stats, user health),
+  `app/push/utils.py` 1 (pywebpush ImportError degrade modu), `app/__init__.py` 1
+  (Swagger init fallback'i). Kalan 3 pragma yalnız `tests/` ve günlük metninde,
+  üretim kodunda değil. Kapsam kanıtı: `app/services/websocket.py` **249/249 satır**,
+  yalnız `WebSocketStats` singleton kilidi içindeki yarış koşuluna ait **1 branch**
+  (thread-safety iç invariant; kasıtlı bırakıldı).
+- Bulgu (üretim, düzeltildi): `handle_sensor_data` `insert_one(reading)` çağırıyordu;
+  PyMongo dokümana `_id: ObjectId` eklediği için aynı dict `emit` edilirken
+  `json.dumps` **patlıyor** ve sensör yayını + eşik alarmı hiç çalışmıyordu.
+  Artık `insert_one(dict(reading))` ile kopya yazılıyor; `reading` ObjectId'siz kalıyor.
+- Bulgu (üretim, düzeltildi): `_owns_farm` yalnız `user_id: ObjectId` eşleşiyordu;
+  oysa `app/farms/routes.py:57` `user_id`'yi `request.user_id` (**string**) olarak
+  yazıyor → tarla aboneliği hiçbir zaman "subscribed" olmuyordu. Sorguya str
+  varyantı eklendi (ObjectId varyantı geriye uyum için korundu); üretim API'siyle
+  kurulan tarla üzerinden `subscribe_farm` testiyle kilitlendi.
+- Temizlik: içeriği boş olan `tests/test_websocket_services.py` (yalnız 5 yorum satırı,
+  0 test) silindi; yeni `tests/test_iot_routes.py` (9 test) ve
+  `tests/test_websocket_events.py` (18 test) eklendi; `tests/test_websocket.py`
+  yayın yardımcıları + stats singleton için genişletildi (4 → 9 test).
+- Doğrulama (bu turda bağımsız tekrar ölçüldü): odaklı WebSocket/IoT/push koşusu
+  **158/158 geçer**; tam suite JUnit XML'den **1.211 toplanan / 0 başarısız /
+  0 hata / 10 skip** (198,7 sn; dün 1.178 → 1.211, +33 test). Kapsam (coverage
+  JSON, `app` + `ai`): satır **%75,8** (8039/10608), branch **%58,9** (1461/2482),
+  satır+branch kombine %72,6 (dün %74,5 / %56,8). Hedef dosyalar:
+  `app/services/websocket.py` **249/249 satır, 49/50 branch**,
+  `app/admin/web.py` **170/170 satır, 30/30 branch (%100)**,
+  `app/weather/api.py` **93/93 satır, 17/18 branch**.
+  `app/iot/routes.py` 96/166 satır, `app/push/utils.py` 37/49 satır — bunlarda
+  kaldırılan pragma satırlarının tamamı yürütülüyor, kalan eksikler bu modüllerin
+  *diğer* (bu turda hedeflenmeyen) endpoint'lerine ait.
+  `mypy app` **139 dosya / 0 hata**, `bandit -r app` **0 bulgu (exit 0)**,
+  `flake8 --select=E9,F63,F7,F82` **0**, black/isort temiz.
+- Yarın: `app/iot/routes.py` (heartbeat dışı endpoint'ler: commands/get_command/
+  pending/ack) ve `app/push/utils.py` (VAPID/gerçek gönderim) altında kapsam
+  burndown'una devam; `WebSocketStats` kilidi içindeki **1 branch** için karar —
+  kilit sırasını testte deterministik kılmak ya da dalı "kilit içi invariant"
+  olarak belgelenip bırakmak.
+- Commit'ler: `b2ce0c2` (fix(websocket) — ObjectId JSON + farm sahipliği str),
+  `441a128` (test(coverage) — 14 pragma kapatıldı, app+ai = 0).
