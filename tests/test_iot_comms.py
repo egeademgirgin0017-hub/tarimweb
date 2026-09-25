@@ -3,11 +3,9 @@ ESP32 Haberleşme Sistemi Test Dosyası.
 API endpoints, offline buffering, synchronization logic'ini test eder.
 """
 
-import json
 from datetime import datetime
 from datetime import timedelta
 from unittest.mock import MagicMock
-from unittest.mock import Mock
 from unittest.mock import patch
 
 import pytest
@@ -21,7 +19,6 @@ from app.iot.comms_api import iot_bp
 from app.iot.comms_manager import CommunicationManager
 from app.iot.comms_manager import SyncManager
 from app.iot.models import CommunicationMethod
-from app.iot.models import EventSeverity
 
 
 @pytest.fixture

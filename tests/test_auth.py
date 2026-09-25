@@ -181,8 +181,6 @@ class TestAuthorizationRoles:
 
     def test_user_access_own_resource(self, client, mongodb):
         """Test user can access own resources."""
-        from tests.conftest import create_test_user
-
         register_user(client, email="owner@test.com")
         token = login_and_token(client, email="owner@test.com")
         user = mongodb.users.find_one({"email": "owner@test.com"})
