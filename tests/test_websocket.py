@@ -2,9 +2,16 @@
 
 from unittest.mock import patch
 
+from app.services.websocket import broadcast
 from app.services.websocket import broadcast_notification
 from app.services.websocket import broadcast_sensor_data
+from app.services.websocket import broadcast_sensor_update
+from app.services.websocket import broadcast_to_farm
+from app.services.websocket import broadcast_to_user
+from app.services.websocket import get_farm_subscribers
+from app.services.websocket import get_sensor_last_reading
 from app.services.websocket import socketio
+from app.services.websocket import ws_stats
 
 
 class TestBroadcastFunctions:
@@ -55,3 +62,59 @@ class TestBroadcastFunctions:
             assert "reading" in first_call_data
             assert first_call_data["device_id"] == "dev10"
             assert first_call_data["reading"]["temperature"] == 22.0
+
+
+class TestBroadcastHelpers:
+    """Yardımcı yayın fonksiyonları ve son-okuma/abone yardımcıları."""
+
+    def test_broadcast_to_farm_and_user(self):
+        with patch.object(socketio, "emit") as mock_emit:
+            broadcast_to_farm("farm1", "irrigation_started", {"valve": 2})
+            broadcast_to_user("user1", "notification", {"title": "x"})
+
+        assert mock_emit.call_args_list[0][0] == ("irrigation_started", {"valve": 2})
+        assert mock_emit.call_args_list[0][1]["room"] == "farm_farm1"
+        assert mock_emit.call_args_list[1][1]["room"] == "user_user1"
+
+    def test_broadcast_sensor_update(self):
+        with patch.object(socketio, "emit") as mock_emit:
+            broadcast_sensor_update("sensor9", {"soil": 30})
+
+        mock_emit.assert_called_once_with(
+            "sensor_update", {"soil": 30}, room="sensor_sensor9"
+        )
+
+    def test_broadcast_all_clients(self):
+        with patch.object(socketio, "emit") as mock_emit:
+            broadcast("maintenance", {"at": "now"})
+
+        mock_emit.assert_called_once_with("maintenance", {"at": "now"})
+
+    def test_sensor_last_reading_and_farm_subscribers(self):
+        with patch.object(socketio, "emit"):
+            broadcast_sensor_data("user1", "device-last", {"temperature": 21})
+
+        assert get_sensor_last_reading("device-last") == {"temperature": 21}
+        assert get_sensor_last_reading("yok-boyle-cihaz") is None
+        assert get_farm_subscribers("bos-farm") == 0
+
+
+class TestWebSocketStats:
+    """Bağlantı istatistikleri (singleton + sayaçlar)."""
+
+    def test_stats_singleton_and_counters(self):
+        from app.services.websocket import WebSocketStats
+
+        first = WebSocketStats()
+        second = WebSocketStats()
+        assert first is second
+
+        before = ws_stats.get_stats()
+        ws_stats.record_connection()
+        ws_stats.record_disconnection()
+        ws_stats.record_message_received()
+        after = ws_stats.get_stats()
+
+        assert after["total_connections"] == before["total_connections"] + 1
+        assert after["messages_received"] == before["messages_received"] + 1
+        assert after["uptime_seconds"] >= 0

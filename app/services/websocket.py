@@ -67,7 +67,12 @@ def _owns_farm(_db, farm_id: str, user_id: str) -> bool:
 
     queries: list[dict[str, object]] = []
     try:
-        queries.append({"_id": ObjectId(farm_id), "user_id": ObjectId(user_id)})
+        farm_oid = ObjectId(farm_id)
+        # Üretim şeması: farms._id ObjectId + farms.user_id str
+        # (auth katmanı request.user_id = str(user["_id"]) yazar); bu
+        # kombinasyon eksikti ve abonelik hiç eşleşmiyordu.
+        queries.append({"_id": farm_oid, "user_id": str(user_id)})
+        queries.append({"_id": farm_oid, "user_id": ObjectId(user_id)})
     except (InvalidId, TypeError):
         pass
     queries.append({"_id": farm_id, "user_id": user_id})
@@ -114,7 +119,6 @@ def handle_connect():
     Gecerli token ile baglanan kullanici otomatik olarak
     user_{user_id} odasina katilir.
     """
-    # pragma: no cover - SocketIO event handler, gerçek zamanlı baglanti gerektirir
     from flask import request as flask_request
 
     from app.core.auth import verify_token
@@ -143,14 +147,12 @@ def handle_connect():
 @socketio.on("disconnect")
 def handle_disconnect():
     """Handle WebSocket disconnection."""
-    # pragma: no cover - SocketIO event handler, gerçek zamanlı baglanti gerektirir
     ws_stats.record_disconnection()
 
 
 @socketio.on("authenticate")
 def handle_authenticate(data):
     """Authenticate WebSocket session with JWT token."""
-    # pragma: no cover - SocketIO event handler, gerçek zamanlı baglanti gerektirir
     from app.core.auth import verify_token
 
     token = data.get("token")
@@ -172,7 +174,6 @@ def handle_authenticate(data):
 @socketio.on("subscribe_farm")
 def handle_subscribe_farm(data):
     """Subscribe to real-time farm updates (sahiplik kontrollü)."""
-    # pragma: no cover - SocketIO event handler, gerçek zamanlı baglanti gerektirir
     from app.database import db as _db
 
     user_id = _ws_user_id(data)
@@ -198,7 +199,6 @@ def handle_subscribe_farm(data):
 @socketio.on("unsubscribe_farm")
 def handle_unsubscribe_farm(data):
     """Unsubscribe from farm updates."""
-    # pragma: no cover - SocketIO event handler, gerçek zamanlı baglanti gerektirir
     farm_id = data.get("farm_id")
     if not farm_id:
         return
@@ -212,7 +212,6 @@ def handle_unsubscribe_farm(data):
 @socketio.on("subscribe_sensor")
 def handle_subscribe_sensor(data):
     """Subscribe to real-time sensor data (cihaz sahipliği kontrollü)."""
-    # pragma: no cover - SocketIO event handler, gerçek zamanlı baglanti gerektirir
     from app.database import db as _db
 
     user_id = _ws_user_id(data)
@@ -237,7 +236,6 @@ def handle_subscribe_sensor(data):
 @socketio.on("subscribe_device")
 def handle_subscribe_device(data):
     """Subscribe to real-time device updates (cihaz sahipliği kontrollü)."""
-    # pragma: no cover - SocketIO event handler, gerçek zamanlı baglanti gerektirir
     from app.database import db as _db
 
     user_id = _ws_user_id(data)
@@ -262,7 +260,6 @@ def handle_subscribe_device(data):
 @socketio.on("unsubscribe_device")
 def handle_unsubscribe_device(data):
     """Unsubscribe from device updates."""
-    # pragma: no cover - SocketIO event handler, gerçek zamanlı baglanti gerektirir
     device_id = data.get("device_id")
     if not device_id:
         return
@@ -276,7 +273,6 @@ def handle_unsubscribe_device(data):
 @socketio.on("sensor_data")
 def handle_sensor_data(data):
     """Receive and broadcast sensor data."""
-    # pragma: no cover - SocketIO event handler, gerçek zamanlı baglanti gerektirir
     from app.database import db
 
     sensor_id = data.get("sensor_id")
@@ -294,7 +290,9 @@ def handle_sensor_data(data):
         "timestamp": timestamp,
         "received_at": datetime.now(UTC).isoformat(),
     }
-    db.sensor_readings.insert_one(reading)
+    # PyMongo insert_one dokümana _id (ObjectId) ekler; o hâliyle emit
+    # edilirse json.dumps patlar ve yayın/eşik alarmı hiç çalışmaz.
+    db.sensor_readings.insert_one(dict(reading))
 
     # Update last reading cache
     _sensor_last_reading[sensor_id] = reading
