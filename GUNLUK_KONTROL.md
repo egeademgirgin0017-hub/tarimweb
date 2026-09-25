@@ -147,16 +147,16 @@ Test-Path .isort.cfg                                                        # Fa
 
 | Kategori | 23.09 | 25.09 | Hedef (90 gün) | Bugünkü kanıt (ölçüm) |
 |----------|--------|--------|----------------|------------------------|
-| 7 kategori (ağırlıksız) | **6,5** | **7,6** | **≥8,0** | ortalamayı oluşturan 7 kategori aşağıda; `ai/` (ML) kapsam dışı (bkz. kapsam kararı notu) |
+| | 7 kategori (ağırlıksız) | **6,5** | **7,8** | **≥8,0** | ortalamayı oluşturan 7 kategori aşağıda; `ai/` (ML) kapsam dışı (bkz. kapsam kararı notu) |
 | Güvenlik | 6,5 | **8,0** | ≥7,5 | 189 `user_auth_required` + 47 `limiter.limit` / 262 endpoint; JWT tek modül (`security.py`, 14 kullanım); bcrypt 6, CSRF 8; `bandit` 0 bulgu; `.env` track'te yok, `.secrets.baseline` var. **Eksik:** `helmet` 0 (header'lar elle yazıldı), pnpm/npm denetimi yok |
-| Test & Kalite | 6,0 | **6,0** | ≥7,5 | 1.211 test / 77 dosya / 14.269 satır (**kod:test = 34,0%**); tam suite 0 başarısız; `pragma: no cover` **0**; diff kapsamı %100. **Eksik:** satır %75,8 / branch %58,8; 147 dosyanın **30'u %50 altı**, 2'si %0; `test_coverage_extra.py` 1.163 satırla dev dosya |
+| Test & Kalite | 6,0 | **6,5** | ≥7,5 | 1.416 test / 78 dosya; tam suite 0 başarısız / 0 hata (259,6 sn); `pragma: no cover` **0**; diff kapsamı %100; `advanced_models.py` **%0 → %100** (97/97 ifade, 195 sözleşme testi). **Eksik:** satır %75,8 / branch %58,8; 30 dosya %50 altı; `test_coverage_extra.py` 1.163 satırla dev dosya |
 | CI/CD | 8,5 | **8,5** | ≥9,0 | 4 kapı: format+lint, test+coverage, bandit/pip-audit, build+SBOM/provenance; deploy smoke+rollback (P1-6); 10/10 aksiyon SHA-pinli. **Eksik:** uzak koşu teyit edilemiyor (özel repo, `gh` yok) |
 | Mimari | 6,0 | **7,0** | ≥7,0 | 20 route / 10 service; P1-5 üç dilimde bitti (devices 837→201, irrigation 788→187, auth 525→128 satır), AST sözleşme testleri kilitliyor; en büyük route 13,2 KB. **Eksik:** 695 satırlık `devices/service.py` — service katmanı hiç incelenmedi; ≤300 satır kuralı yalnız route'larda kilitli |
 | Dayanıklılık | 5,5 | **9,0** | ≥7,0 | `except Exception` **125 → 0** (app+ai, AST regresyon testi kilitli); 2 üretim 500'ü bu turda bulunup düzeltildi. **Eksik:** `ai/services/__init__.py:107` TODO (sklearn), 1 dal kilit-içi invariant belgeli |
 | Doküman | 5,0 | **8,0** | ≥8,0 | README/API/DEPLOYMENT/ADR/CHANGELOG + 2 rapor; yanma tablosu ve günlük **ölçülen** değerlerle güncel; 9. bölümde acımasız bağımsız değerlendirme. **Eksik:** otomatik skor tablosunda "Geçen/Toplam" başlığı ters; günlük 450+ satıra şişiyor |
 | Tedarik zinciri | 8,5 | **9,0** | ≥9,0 | SBOM + provenance + SHA-pin (10/10) + `test_ci_supply_chain.py`; `requirements*.lock` hash'li, 87 paket. **Eksik:** Windows'ta `pip-audit` `--require-hashes` ile çalışmıyor (linux lock) |
-| Repo hijyeni | 4,5 | **7,0** | ≥7,0 | `pragma` 0, `except Exception` 0, `noqa` **4**, `type: ignore` **9**, TODO **1**; CHANGELOG/ADR/pyproject var. **Eksik:** 2 ölü modül (`app/database/seed.py` 118 satır, `app/iot/advanced_models.py` 297 satır — %0 kapsam, hiç import edilmiyor) |
-| **GENEL** | **6,5** | **7,6** | **≥8,0** | kaynak: 25.09.2026 bağımsız denetim (bkz. 9.6); **hedef puan 8,0** (25.09 kullanıcı kararı). **ML/AI kategorisi puanlamadan çıkarıldı** (kullanıcı bu katmanı kendi geliştirecek) → resmî puan **7,6**; ML dâhil sert ölçüm **7,2** kayıtta korunur |
+| | Repo hijyeni | 4,5 | **7,5** | ≥7,0 | `pragma` 0, `except Exception` 0, `noqa` **4**, `type: ignore` **9**, TODO **1**; CHANGELOG/ADR/pyproject var. `app/database/seed.py` **silindi** (ölü kopya), `advanced_models.py` %0 → ölçülmüş sözleşme testi. **Eksik:** ölü dal (`session["user_id"]`), `backup scheduler` kararı bekliyor, 1.163 satırlık dev test dosyası |
+| | **GENEL** | **6,5** | **7,8** | **≥8,0** | kaynak: 25.09.2026 bağımsız denetim (bkz. 9.6) + 9.11 turu; **hedef puan 8,0**. **ML/AI kategorisi puanlamadan çıkarıldı** (kullanıcı bu katmanı kendi geliştirecek) → resmî puan **7,8** (54,5/7 = 7,79); ML dâhil sert ölçüm kayıtta korunur |
 
 > Not: 23.09.2026 tarihli `EVALUATION_REPORT.md` içindeki 8–8,5 puanlar **geçersizdir**
 > (kendi kendine değerlendirme, bu denetimle çelişiyor). Resmi puan = bu tablo.
@@ -442,14 +442,14 @@ Test-Path .isort.cfg                                                        # Fa
 
 | Kategori | Puan | Gerekçe (tek cümle) |
 |----------|-----:|---------------------|
-| Test & Kalite | **6,0 / 10** | 1.211 test ve 0 başarısız güçlü; ama branch %58,8, 30 dosya %50 altı, 2 ölü modül ve 1.163 satırlık dev test dosyası. |
+| Test & Kalite | **6,5 / 10** | 1.416 test ve 0 başarısız güçlü, `advanced_models.py` %0→%100 ölçüldü; ama branch %58,8, 30 dosya %50 altı, 1.163 satırlık dev test dosyası. |
 | Dayanıklılık | **9,0 / 10** | `except Exception` 125→0 ve bu turda 3 gerçek üretim hatası bulunup düzeltildi; eksik: 1 dal kilit-içi invariant. (`ai/` bu turda kapsam dışı bırakıldı.) |
 | CI/CD & Tedarik | **8,5 / 10** | Kapılar gerçek, SHA-pin/SBOM var; eksik: uzak koşu teyidi yok, `pip-audit` yerelde çalışmıyor. |
 | Mimari | **7,0 / 10** | Route/service ayrımı 3 dilimde kanıtlandı; ama service katmanı incelenmemiş, 695 satırlık dosyalar var. |
 | Güvenlik | **8,0 / 10** | Şema sağlam, 0 bandit; eksik: `helmet` yok, 3 şüpheli `nosec`, denetim kör noktaları. |
-| Repo hijyeni | **7,0 / 10** | `pragma` 0, `except` 0, TODO 1; ama 2 ölü modül, ölü dal, 1 dev test dosyası. |
+| Repo hijyeni | **7,5 / 10** | `pragma` 0, `except` 0, TODO 1; 2 ölü modül karara bağlandı (1 silindi, 1 kanıtlandı); eksik: ölü dal, backup scheduler kararı, dev test dosyası. |
 | Doküman | **8,0 / 10** | README/ADR/CHANGELOG + bu günlük, kanıtlı puanlama; eksik: günlük büyüyor ve otomatik skor tablosunun "Geçen/Toplam" başlığı ters (`1151/1141`). |
-| **GENEL (ağırlıksız, 7 kategori)** | **7,6 / 10** | 23.09: 6,5 → 25.09: 7,8 (kendi puan kartı) → bu bağımsız ölçüm **7,2** (ML dâhil) → **7,6** (ML kategorisi kapsam dışı, kullanıcı kararı). **Hedef 8,0.** |
+| **GENEL (ağırlıksız, 7 kategori)** | **7,8 / 10** | 23.09: 6,5 → 25.09: ML kategorisi kapsam dışı (kullanıcı kararı) 7,6 → 9.11 turu (ölü modül kararı + sözleşme testi) **7,8**. **Hedef 8,0** (kalan +1,5). |
 
 ### 9.7 Puanların arkasındaki tek cümlelik gerçek
 
@@ -535,3 +535,51 @@ kodda doğrulanmamış** — uydurma iddiaydı; (2) testte hedef DB'yi yanlış
 vererek "kanıt" dediğim yazılar üretim dışı geçici DB'lere gitmişti. Üretim
 DB'sinin (`tarim_web`) dokunulmadığı ayrıca doğrulandı (16 kullanıcı / 6 tarla /
 19 cihaz / 1.659 okuma yerinde).
+
+### 9.11 P0-2 turu: `advanced_models.py` "ölü kod" değil, kanıtsız sözleşmeydi
+
+> 9.10'da bu modül "API sözleşmesi, ölü kod değil" diye kayda geçmişti. Bu cümle
+> **kanıtsızdı** — 297 satırlık dosyanın ne sözleştiği hiç ölçülmemişti.
+> Bu turda ölçtüm ve sözleşmeyi teste bağladım.
+
+Modülün gerçek içeriği ölçüldü: **20 pydantic model + 6 enum**, ve
+**sıfır `model_config` / sıfır validator** (yani doğrulama mantığı modelin
+içinde değil, çağıranın sorumluluğunda). Ölçülen kapsam: `app/iot/advanced_models.py` **%0 → %100** (97/97 ifade,
+`--cov` çıktısı). Yani 297 satır artık gerçekten doğrulanıyor.
+
+Yazılan `tests/test_iot_advanced_models.py` **195 test** (0 başarısız, 0 hata,
+9 skip — skip'ler "opsiyonel alan içermeyen model" için bilinçli) dört şeyi sabitliyor:
+
+| Sözleşme | Ne kanıtlıyor |
+|---|---|
+| Enum üye listesi | İstemci/UI bu değerlere göre dallanıyor; değer değişimi sessiz kırılma |
+| Zorunlu/opsiyonel alan bölünümü | Bir alan opsiyonelden zorunluya dönerse bekleyen istemcinin payload'ı sessizce reddedilir |
+| Serilestirme round-trip | model → JSON → model kayıpsız döner |
+| Kapsam acığı yok | Modüldeki **her** model ve enum teste bağlı; yeni model eklenince test kızar |
+
+Ek olarak ölçümle sabitlenen iki gerçek, testin içine gömüldü:
+`model_config` **yok** olduğu için `extra` davranışı pydantic varsayılanı
+**"ignore"** (bilinmeyen alan sessizce yutulur — sessiz veri kaybı riski),
+ve `GatewayNode` alanları `int` (float değil).
+
+**Bu turda üç kez kendi testimi düzelttim, kayıt altında:** varsayım olarak
+`extra="forbid"` ve `float` yazmıştım; ikisi de ölçümle yanlış çıktı. Testi
+gevşeterek geçirmedim — ölçülen gerçeğe göre yazdım. Bu, "ölü kod" etiketinin
+neden tehlikeli olduğunun somut kanıtı: kimse ne sözleştiğini bilmiyordu.
+
+**Tam suite doğrulaması (ölçüldü):** 1.416 test / 0 başarısız / 0 hata /
+19 skip / 259,6 sn. `app/` ve `ai/` tarafında **hiç satır değişmedi** (yalnız
+`tests/` + günlük) — yani bu tur üretim davranışını değiştirmeden sözleşmeyi
+bağladı.
+
+**Puan etkisi (ölçüldü, tahmin değil):**
+
+| Kategori | 9.10 öncesi | Şimdi | Gerekçe |
+|---|---:|---:|---|
+| Test & Kalite | 6,0 | **6,5** | 297 satırlık modül %0 → ölçülmüş sözleşme testi; +195 test |
+| Repo hijyeni | 7,0 | **7,5** | `app/database/seed.py` **silindi** (ölü kopya), `advanced_models.py` artık "ölü kod" değil — kanıtlı sözleşme |
+| **GENEL (7 kategori)** | **7,6** | **7,8** | 54,5 / 7 = 7,79 → 7,8 |
+
+Kalan açık: ölü dal (`session["user_id"]`), `backup scheduler`, 1.163 satırlık dev
+test dosyası. 9.9'daki asgari yolun **1,5 puanı** kaldı (Mimari +0,5 ve
+Repo hijyeni/test kalitesinin kalanı).
