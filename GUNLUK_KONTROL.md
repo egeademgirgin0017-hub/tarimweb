@@ -374,6 +374,11 @@ Test-Path .isort.cfg                                                        # Fa
 | 6 | flake8 (kritik seçim) / black / isort | **0 / 0 / 0** | 0 | ✅ |
 | 7 | Satır kapsam | **%75,8** (8038/10608) | ≥%75 | ✅ |
 | 8 | Branch kapsam | **%58,8** (1460/2482) | ≥%65 | ❌ |
+| 9 | Diff kapsamı (CI kapısı) | **%100** (14/14) | ≥%80 | ✅ |
+| 10 | TODO/FIXME/HACK | **1** | 0 | ❌ |
+| 11 | Ölü modül (%0 kapsam, hiç import edilmiyor) | **2** (415 satır) | 0 | ❌ |
+| 12 | Uzak CI koşusu teyidi | **Yok** (özel repo, `gh` yok) | Yeşil | ⚠️ |
+| 13 | `pip-audit` yerelde | **Çalışmıyor** (linux lock) | Çalışır | ⚠️ |
 
 ### 9.2 Test & kapsam — acımasız
 
@@ -410,6 +415,11 @@ Test-Path .isort.cfg                                                        # Fa
 | Konu | Durum | Not |
 |------|-------|-----|
 | JWT tek modül, bcrypt, CSRF; 262 endpoint'in 189'u `user_auth_required`, 47'si limit | ✅ | Şema geneli sağlam. |
+| `bandit` 0 | ✅ | Ama 3 dosyada `# nosec B105` **uyarı** üretiyor (`nosec`'te eşleşen test yok) — etiketler gerçekten gerekli mi, artık ölü mü, doğrulanmadı. |
+| SBOM + provenance + 10/10 SHA-pin | ✅ | Tedarik zincirinde gerçekten ileri. |
+| **`pip-audit` yerelde çalışmıyor** | ⚠️ | Lock linux için üretilmiş; Windows'ta `--require-hashes` kırılıyor → **bağımlılık zafiyet taraması bu makinede sessizce atlanıyor.** CI'da (ubuntu) çalışıyor, ama yerel denetimde kör nokta. |
+| **`.venv` bayat** | ⚠️ | 41 denetim bulgusu lock'u temsil etmiyor; yanlış güven yaratma riski. |
+| `helmet` yok (header'lar elle) | 🟠 | Elle yazılmış CSP/HSTS doğru görünüyor ama kütüphane güncellemeleri (yeni header'lar) otomatik gelmiyor. |
 
 ### 9.6 Puan kartı (bağımsız, ağırlıksız ortalama)
 
@@ -421,7 +431,9 @@ Test-Path .isort.cfg                                                        # Fa
 | Mimari | **7,0 / 10** | Route/service ayrımı 3 dilimde kanıtlandı; ama service katmanı incelenmemiş, 695 satırlık dosyalar var. |
 | Güvenlik | **8,0 / 10** | Şema sağlam, 0 bandit; eksik: `helmet` yok, 3 şüpheli `nosec`, denetim kör noktaları. |
 | Repo hijyeni | **7,0 / 10** | `pragma` 0, `except` 0, TODO 1; ama 2 ölü modül, ölü dal, 1 dev test dosyası. |
-| Doküman | **8,0 / 10** | README/ADR/CHANGELOG + bu günlük, kanıtlı puanlama; eksik: günlük büyüyor (350 satır) ve otomatik skor tablosunun "Geçen/Toplam" başlığı ters (`1151/1141`). |
+| Doküman | **8,0 / 10** | README/ADR/CHANGELOG + bu günlük, kanıtlı puanlama; eksik: günlük büyüyor ve otomatik skor tablosunun "Geçen/Toplam" başlığı ters (`1151/1141`). |
+| ML/AI hazırlığı | **4,0 / 10** | `ai/` kapsamı %20–24, TODO, model artifact doğrulanmamış — en zayıf kategori. |
+| **GENEL (ağırlıksız)** | **7,2 / 10** | 23.09: 6,5 → 25.09 kendi puan kartı: 7,8 → bu bağımsız ölçüm **7,2**. Farkın kaynağı: ML kategorisi eklendi ve şişkin puanlar sert ölçümle aşağı çekildi. |
 
 ### 9.7 Puanların arkasındaki tek cümlelik gerçek
 
@@ -449,20 +461,3 @@ dosyalar test edilmeden bırakılırsa altlarında gizli 500'ler kalır.
 | 🟡 P2 | `nosec B105` etiketlerini gerekçelendir veya kaldır; `session["user_id"]` ölü dalını sil; `backup scheduler`'ı bağla/sil | Küçük ama biriken ölü kod. |
 | 🟡 P2 | `pip-audit`'u Windows'ta da çalıştır; `.venv`'i lock'a göre yenile | Yerel denetimde kör nokta. |
 | 🟡 P2 | Otomatik skor tablosunda "Geçen/Toplam" başlığını ters çevir (`1151/1141`) | Ölçüm sunumu yanıltıcı. |
-
-| ML/AI hazırlığı | **4,0 / 10** | `ai/` kapsamı %20–24, TODO, model artifact doğrulanmamış — en zayıf kategori. |
-| **GENEL (ağırlıksız)** | **7,2 / 10** | 23.09: 6,5 → 25.09 kendi puan kartı: 7,8 → bu bağımsız ölçüm **7,2**. Farkın kaynağı: ML kategorisi eklendi ve şişkin puanlar sert ölçümle aşağı çekildi. |
-
-| `bandit` 0 | ✅ | Ama 3 dosyada `# nosec B105` **uyarı** üretiyor (`nosec`'te eşleşen test yok) — etiketler gerçekten gerekli mi, artık ölü mü, doğrulanmadı. |
-| SBOM + provenance + 10/10 SHA-pin | ✅ | Tedarik zincirinde gerçekten ileri. |
-| **`pip-audit` yerelde çalışmıyor** | ⚠️ | Lock linux için üretilmiş; Windows'ta `--require-hashes` kırılıyor → **bağımlılık zafiyet taraması bu makinede sessizce atlanıyor.** CI'da (ubuntu) çalışıyor, ama yerel denetimde kör nokta. |
-| **`.venv` bayat** | ⚠️ | 41 denetim bulgusu lock'u temsil etmiyor; yanlış güven yaratma riski. |
-| `helmet` yok (header'lar elle) | 🟠 | Elle yazılmış CSP/HSTS doğru görünüyor ama kütüphane güncellemeleri (yeni header'lar) otomatik gelmiyor. |
-
-
-
-| 9 | Diff kapsamı (CI kapısı) | **%100** (14/14) | ≥%80 | ✅ |
-| 10 | TODO/FIXME/HACK | **1** | 0 | ❌ |
-| 11 | Ölü modül (%0 kapsam, hiç import edilmiyor) | **2** (415 satır) | 0 | ❌ |
-| 12 | Uzak CI koşusu teyidi | **Yok** (özel repo, `gh` yok) | Yeşil | ⚠️ |
-| 13 | `pip-audit` yerelde | **Çalışmıyor** (linux lock) | Çalışır | ⚠️ |
