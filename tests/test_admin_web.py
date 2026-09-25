@@ -1,0 +1,272 @@
+"""Admin web UI (/admin/*) sayfa testleri — app/admin/web.py kapsamı.
+
+admin_web_bp yalnız app/routes.py üzerinden kayıtlıdır; test client prod
+kayıtlı blueprint'lerle çalışır. Guard (web_admin_required) Bearer JWT ile
+admin yetkisini canlı DB'den doğrular.
+"""
+
+from datetime import datetime
+from types import SimpleNamespace
+
+import pytest
+from pymongo.errors import ConnectionFailure
+from pymongo.errors import PyMongoError
+from redis.exceptions import RedisError
+
+from tests.conftest import auth_headers
+from tests.conftest import login_and_token
+from tests.conftest import register_user
+
+
+def _login_headers(client, mongodb, role="admin"):
+    """Kullanıcı kaydı + giriş yapar; istenirse rolü DB'den yükseltir."""
+    register_user(client)
+    token = login_and_token(client)
+    if role != "user":
+        mongodb.users.update_one({"email": "test@ciftci.com"}, {"$set": {"role": role}})
+    return auth_headers(token)
+
+
+class TestAdminWebGuard:
+    """web_admin_required koruması."""
+
+    def test_anonymous_redirects_to_login(self, client):
+        resp = client.get("/admin/dashboard")
+        assert resp.status_code == 302
+        assert resp.headers["Location"] == "/admin/login"
+
+    def test_non_admin_redirects_to_login(self, client):
+        headers = _login_headers(client, None, role="user")
+        resp = client.get("/admin/dashboard", headers=headers)
+        assert resp.status_code == 302
+        assert resp.headers["Location"] == "/admin/login"
+
+    def test_logout_clears_jwt_cookie(self, client):
+        resp = client.get("/admin/logout")
+        assert resp.status_code == 302
+        assert resp.headers["Location"] == "/admin/login"
+
+
+class TestAdminWebPages:
+    """Admin sayfalarının render'ı (pragma: no cover kaldırma kanıtı)."""
+
+    def test_dashboard_renders_for_admin(self, client, mongodb):
+        headers = _login_headers(client, mongodb)
+        resp = client.get("/admin/dashboard", headers=headers)
+        assert resp.status_code == 200
+        assert b"admin" in resp.data.lower()
+
+    def test_users_page_renders(self, client, mongodb):
+        headers = _login_headers(client, mongodb)
+        resp = client.get("/admin/users", headers=headers)
+        assert resp.status_code == 200
+
+    def test_audit_page_renders_with_action_filter(self, client, mongodb):
+        headers = _login_headers(client, mongodb)
+        resp = client.get("/admin/audit?page=1&action=login", headers=headers)
+        assert resp.status_code == 200
+
+    def test_audit_page_invalid_page_falls_back(self, client, mongodb):
+        headers = _login_headers(client, mongodb)
+        resp = client.get("/admin/audit?page=abc", headers=headers)
+        assert resp.status_code == 200
+
+    def test_health_page_renders(self, client, mongodb):
+        headers = _login_headers(client, mongodb)
+        resp = client.get("/admin/health", headers=headers)
+        assert resp.status_code == 200
+
+    def test_health_api_returns_json(self, client):
+        resp = client.get("/admin/api/health")
+        assert resp.status_code == 200
+        body = resp.get_json()
+        assert body["mongo"] in ("ok", "down")
+        assert "devices" in body
+
+    def test_audit_page_with_log_without_user_id(self, client, mongodb):
+        """user_id'siz denetim kaydı da render edilir (şablon güvenliği)."""
+        headers = _login_headers(client, mongodb)
+        mongodb.audit_logs.insert_one(
+            {"action": "unit_test_no_user", "timestamp": datetime.utcnow()}
+        )
+        resp = client.get("/admin/audit?action=unit_test_no_user", headers=headers)
+        assert resp.status_code == 200
+
+
+class TestAdminWebLoginAndSecondaryPages:
+    """Login sayfası, oturum yolu ve ikincil admin sayfaları."""
+
+    def test_login_page_renders_for_anonymous(self, client):
+        resp = client.get("/admin/login")
+        assert resp.status_code == 200
+        assert b"admin" in resp.data.lower()
+
+    def test_login_page_redirects_when_admin_in_session(
+        self, client, mongodb, monkeypatch
+    ):
+        """Flask oturumundaki user_id admin kaydına çözülürse dashboard'a gider."""
+        _login_headers(client, mongodb)
+        user = mongodb.users.find_one({"email": "test@ciftci.com"})
+
+        class _Users:
+            @staticmethod
+            def find_one(_query):
+                return user
+
+        # Flask oturumu JSON tabanlıdır: ObjectId taşıyamaz; üretimde de
+        # user_id oturumda string olarak beklenir (bkz. app/services/session.py).
+        monkeypatch.setattr("app.admin.web.db", SimpleNamespace(users=_Users()))
+        with client.session_transaction() as sess:
+            sess["user_id"] = "session-user-id"
+
+        resp = client.get("/admin/login")
+
+        assert resp.status_code == 302
+        assert resp.headers["Location"] == "/admin/dashboard"
+
+    def test_login_page_falls_back_to_jwt_when_session_read_fails(
+        self, client, mongodb, monkeypatch
+    ):
+        """Oturum kaydı okunamazsa JWT cookie/Bearer fallback'i devreye girer."""
+        headers = _login_headers(client, mongodb)
+
+        class _Users:
+            @staticmethod
+            def find_one(_query):
+                raise PyMongoError("session read failed")
+
+        monkeypatch.setattr("app.admin.web.db", SimpleNamespace(users=_Users()))
+        with client.session_transaction() as sess:
+            sess["user_id"] = "session-user-id"
+
+        resp = client.get("/admin/login", headers=headers)
+
+        assert resp.status_code == 302
+        assert resp.headers["Location"] == "/admin/dashboard"
+
+    def test_invalid_cookie_token_redirects_to_login(self, client):
+        client.set_cookie("token", "not-a-jwt")
+        resp = client.get("/admin/dashboard")
+        assert resp.status_code == 302
+        assert resp.headers["Location"] == "/admin/login"
+
+    @pytest.mark.parametrize(
+        "path",
+        ["/admin/farms", "/admin/devices", "/admin/analytics", "/admin/backup"],
+    )
+    def test_secondary_pages_render(self, client, mongodb, path):
+        headers = _login_headers(client, mongodb)
+        resp = client.get(path, headers=headers)
+        assert resp.status_code == 200
+
+
+class TestAdminWebHealthFallbacks:
+    """_health_payload hata yolları: mongo/redis/cihaz sorgusu erişilemezse."""
+
+    def test_mongo_client_missing_reports_down(self, client, monkeypatch):
+        monkeypatch.setattr("app.admin.web.db_instance.client", None)
+        resp = client.get("/admin/api/health")
+        assert resp.status_code == 200
+        assert resp.get_json()["mongo"] == "down"
+
+    def test_mongo_ping_failure_reports_down(self, client, monkeypatch):
+        class _FailingAdmin:
+            @staticmethod
+            def command(*args, **kwargs):
+                raise ConnectionFailure("ping failed")
+
+        class _FailingClient:
+            admin = _FailingAdmin()
+
+        monkeypatch.setattr("app.admin.web.db_instance.client", _FailingClient())
+        resp = client.get("/admin/api/health")
+        assert resp.get_json()["mongo"] == "down"
+
+    def test_redis_failure_reports_down(self, client, monkeypatch):
+        class _FailingRedis:
+            @staticmethod
+            def ping():
+                raise RedisError("redis down")
+
+        from app.services.cache import cache
+
+        monkeypatch.setattr(cache, "_redis", _FailingRedis())
+        resp = client.get("/admin/api/health")
+        assert resp.get_json()["redis"] == "down"
+
+    def test_device_query_failure_defaults_to_zero(self, client, monkeypatch):
+        import app.database as database_module
+
+        class _FailingDevices:
+            @staticmethod
+            def count_documents(_query):
+                raise PyMongoError("device query failed")
+
+        monkeypatch.setattr(
+            database_module, "db", SimpleNamespace(devices=_FailingDevices())
+        )
+        resp = client.get("/admin/api/health")
+        assert resp.get_json()["devices"] == {
+            "total": 0,
+            "online_15m": 0,
+            "offline": 0,
+        }
+
+
+class TestAdminWebRateLimitStats:
+    """_rate_limit_stats: Redis LIMITER anahtar taraması ve üst sınır."""
+
+    @staticmethod
+    def _purge_limiter_keys(redis_conn):
+        """LIMITER* anahtarlarını sil (tarama sonucunu deterministik yapar)."""
+        keys = list(redis_conn.scan_iter("LIMITER*", count=200))
+        if keys:
+            redis_conn.delete(*keys)
+
+    def test_unavailable_without_redis_url(self, app, monkeypatch):
+        from app.admin.web import _rate_limit_stats
+
+        monkeypatch.setitem(app.config, "RATELIMIT_STORAGE_URI", "")
+        monkeypatch.setitem(app.config, "REDIS_URL", "")
+        with app.app_context():
+            assert _rate_limit_stats() == {"available": False, "entries": []}
+
+    def test_unavailable_for_invalid_redis_url(self, app, monkeypatch):
+        """Geçersiz Redis URL'i (ValueError) istatistiği boş bırakır."""
+        from app.admin.web import _rate_limit_stats
+
+        monkeypatch.setitem(app.config, "RATELIMIT_STORAGE_URI", "not-a-valid-url")
+        with app.app_context():
+            assert _rate_limit_stats() == {"available": False, "entries": []}
+
+    def test_reads_limiter_keys_and_caps_at_50(self, app):
+        import redis as redis_module
+
+        from app.admin.web import _rate_limit_stats
+
+        with app.app_context():
+            url = app.config.get("RATELIMIT_STORAGE_URI") or app.config.get("REDIS_URL")
+            redis_conn = redis_module.Redis.from_url(url, decode_responses=True)
+            try:
+                redis_conn.ping()
+            except RedisError:
+                redis_conn.close()
+                pytest.skip("Redis erisilemiyor")
+            try:
+                # 1) Sayacı 0 olan anahtar → zcount yolu denenir (WRONGTYPE → 0)
+                self._purge_limiter_keys(redis_conn)
+                redis_conn.set("LIMITER_unit_zero", "0")
+                zero_stats = _rate_limit_stats()
+
+                # 2) 50+ sayaç → liste 50 kayıtta kesilir (break yolu)
+                self._purge_limiter_keys(redis_conn)
+                for i in range(52):
+                    redis_conn.set(f"LIMITER_unit_{i}", "3")
+                bulk_stats = _rate_limit_stats()
+            finally:
+                self._purge_limiter_keys(redis_conn)
+                redis_conn.close()
+
+        assert zero_stats == {"available": True, "entries": []}
+        assert bulk_stats["available"] is True
+        assert len(bulk_stats["entries"]) == 50

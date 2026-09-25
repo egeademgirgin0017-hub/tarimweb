@@ -76,14 +76,18 @@ def test_admin_health_payload_uses_dependency_fallbacks(app):
     from app.admin.web import _health_payload
 
     fake_db = MagicMock()
-    fake_db.client.admin.command.side_effect = PyMongoError("mongo down")
     fake_db.devices.count_documents.side_effect = PyMongoError("mongo down")
+    # `db` bir Collections whitelist proxy'sidir; gerçek client ayrı durur
+    # (app.database.db_instance.client) — ping hata yolu oradan sınanır.
+    fake_client = MagicMock()
+    fake_client.admin.command.side_effect = PyMongoError("mongo down")
     fake_redis = MagicMock()
     fake_redis.ping.side_effect = RedisError("redis down")
 
     with (
         app.app_context(),
         patch("app.database.db", fake_db),
+        patch("app.admin.web.db_instance.client", fake_client),
         patch("app.services.cache.cache._redis", fake_redis),
     ):
         payload = _health_payload()

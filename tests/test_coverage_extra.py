@@ -126,6 +126,50 @@ class TestWeatherApi:
         assert resp.status_code == 400
         assert "Hava durumu" in resp.get_json()["error"]
 
+    def test_current_non_json_error_body(self, client):
+        """JSON olmayan (HTML) hata gövdesi suffix'siz hata mesajı üretir."""
+        register_user(client)
+        token = login_and_token(client)
+        headers = auth_headers(token)
+
+        fake_response = MagicMock()
+        fake_response.status_code = 503
+        fake_response.json.side_effect = ValueError("not json")
+
+        with (
+            patch("app.weather.api.Config") as fake_config,
+            patch("app.weather.api.requests.get", return_value=fake_response),
+        ):
+            fake_config.WEATHER_API_KEY = "test-key"
+            fake_config.WEATHER_API_URL = "https://api.openweathermap.org/data/2.5"
+            resp = client.get("/api/weather-api/current?city=Konya", headers=headers)
+
+        assert resp.status_code == 502
+        assert resp.get_json()["error"] == (
+            "Hava durumu servisi gecici olarak kullanilamiyor (503)"
+        )
+
+    def test_current_error_body_non_dict_json(self, client):
+        """JSON dict olmayan hata gövdesi detail eklenmeden işlenir."""
+        register_user(client)
+        token = login_and_token(client)
+        headers = auth_headers(token)
+
+        fake_response = MagicMock()
+        fake_response.status_code = 400
+        fake_response.json.return_value = "oops"
+
+        with (
+            patch("app.weather.api.Config") as fake_config,
+            patch("app.weather.api.requests.get", return_value=fake_response),
+        ):
+            fake_config.WEATHER_API_KEY = "test-key"
+            fake_config.WEATHER_API_URL = "https://api.openweathermap.org/data/2.5"
+            resp = client.get("/api/weather-api/current?city=Konya", headers=headers)
+
+        assert resp.status_code == 400
+        assert resp.get_json()["error"] == "Hava durumu istegi basarisiz (400)"
+
     def test_forecast_mock_data(self, client):
         """Forecast mock data 5 elemanli olmali."""
         register_user(client)

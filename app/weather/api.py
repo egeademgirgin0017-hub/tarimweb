@@ -61,11 +61,7 @@ def _check_response(response, label: str) -> None:
         payload = response.json()
         if isinstance(payload, dict):
             detail = payload.get("message", "") or ""
-    except (
-        ValueError,
-        TypeError,
-        AttributeError,
-    ):  # pragma: no cover - JSON olmayan hata gövdesi
+    except (ValueError, TypeError, AttributeError):
         detail = ""
 
     suffix = f": {detail}" if detail else ""

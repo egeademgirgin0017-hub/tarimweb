@@ -20,6 +20,7 @@ from redis.exceptions import RedisError
 from app.admin import _require_admin
 from app.core.security import decode_token
 from app.database import db
+from app.database import db_instance
 
 admin_web_bp = Blueprint("admin_web", __name__, url_prefix="/admin")
 
@@ -82,7 +83,6 @@ def admin_login_page():
 @web_admin_required
 def admin_dashboard(user):
     """Admin dashboard sayfası."""
-    # pragma: no cover - Admin page with web_admin_required decorator
 
     # İstatistikler
     total_users = db.users.count_documents({})
@@ -109,7 +109,6 @@ def _admin_page(template):
 
     @web_admin_required
     def _view(user):
-        # pragma: no cover - Admin page renderer with decorator
         return render_template(template, user=user)
 
     return _view
@@ -184,7 +183,6 @@ def _rate_limit_stats():
 @web_admin_required
 def admin_audit_page(user):
     """Admin denetim kayıtları + rate limit panosu."""
-    # pragma: no cover - Admin page with web_admin_required decorator
     try:
         page = max(int(request.args.get("page", 1)), 1)
     except (TypeError, ValueError):
@@ -242,11 +240,17 @@ def _health_payload():
         "redis": "down",
         "devices": [],
     }
-    try:
-        db.client.admin.command("ping")
-        status["mongo"] = "ok"
-    except PyMongoError:
+    # Not: `db` bir Collections whitelist proxy'sidir; `.client` erişimi
+    # AttributeError fırlatır (AttributeError → 500, yakalanmıyordu).
+    client = db_instance.client
+    if client is None:
         status["mongo"] = "down"
+    else:
+        try:
+            client.admin.command("ping")
+            status["mongo"] = "ok"
+        except PyMongoError:
+            status["mongo"] = "down"
     try:
         from app.services.cache import cache
 
@@ -272,7 +276,6 @@ def _health_payload():
 @web_admin_required
 def admin_health_page(user):
     """Canli sistem saglik panosu."""
-    # pragma: no cover - Admin page with web_admin_required decorator
     return render_template("admin_health.html", user=user, health=_health_payload())
 
 
