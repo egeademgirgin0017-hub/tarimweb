@@ -147,6 +147,7 @@ Test-Path .isort.cfg                                                        # Fa
 
 | Kategori | 23.09 | 25.09 | Hedef (90 gün) | Bugünkü kanıt (ölçüm) |
 |----------|--------|--------|----------------|------------------------|
+| 7 kategori (ağırlıksız) | **6,5** | **7,6** | **≥8,0** | ortalamayı oluşturan 7 kategori aşağıda; `ai/` (ML) kapsam dışı (bkz. kapsam kararı notu) |
 | Güvenlik | 6,5 | **8,0** | ≥7,5 | 189 `user_auth_required` + 47 `limiter.limit` / 262 endpoint; JWT tek modül (`security.py`, 14 kullanım); bcrypt 6, CSRF 8; `bandit` 0 bulgu; `.env` track'te yok, `.secrets.baseline` var. **Eksik:** `helmet` 0 (header'lar elle yazıldı), pnpm/npm denetimi yok |
 | Test & Kalite | 6,0 | **6,0** | ≥7,5 | 1.211 test / 77 dosya / 14.269 satır (**kod:test = 34,0%**); tam suite 0 başarısız; `pragma: no cover` **0**; diff kapsamı %100. **Eksik:** satır %75,8 / branch %58,8; 147 dosyanın **30'u %50 altı**, 2'si %0; `test_coverage_extra.py` 1.163 satırla dev dosya |
 | CI/CD | 8,5 | **8,5** | ≥9,0 | 4 kapı: format+lint, test+coverage, bandit/pip-audit, build+SBOM/provenance; deploy smoke+rollback (P1-6); 10/10 aksiyon SHA-pinli. **Eksik:** uzak koşu teyit edilemiyor (özel repo, `gh` yok) |
@@ -155,11 +156,21 @@ Test-Path .isort.cfg                                                        # Fa
 | Doküman | 5,0 | **8,0** | ≥8,0 | README/API/DEPLOYMENT/ADR/CHANGELOG + 2 rapor; yanma tablosu ve günlük **ölçülen** değerlerle güncel; 9. bölümde acımasız bağımsız değerlendirme. **Eksik:** otomatik skor tablosunda "Geçen/Toplam" başlığı ters; günlük 450+ satıra şişiyor |
 | Tedarik zinciri | 8,5 | **9,0** | ≥9,0 | SBOM + provenance + SHA-pin (10/10) + `test_ci_supply_chain.py`; `requirements*.lock` hash'li, 87 paket. **Eksik:** Windows'ta `pip-audit` `--require-hashes` ile çalışmıyor (linux lock) |
 | Repo hijyeni | 4,5 | **7,0** | ≥7,0 | `pragma` 0, `except Exception` 0, `noqa` **4**, `type: ignore` **9**, TODO **1**; CHANGELOG/ADR/pyproject var. **Eksik:** 2 ölü modül (`app/database/seed.py` 118 satır, `app/iot/advanced_models.py` 297 satır — %0 kapsam, hiç import edilmiyor) |
-| ML/AI hazırlığı | — | **4,0** | ≥7,0 | `ai/services/__init__.py` %20,4 + satır 107 TODO (sklearn), `ai/api/dashboard.py` %24,3. **Eksik:** `models/*.pkl` + `registry.json` yeniden üretilebilirliği doğrulanmamış; artifact'ler sürüm kontrolünde mi belirsiz |
-| **GENEL** | **6,5** | **7,8** | **≥7,5** | ağırlıklı ortalama; kaynak: 25.09.2026 bağımsız denetim (bu bölüm). **Ağırlıksız ve ML kategorisi dâhil sert ölçüm: 7,2 → resmî puan 7,2 (bkz. 9.6)** |
+| **GENEL** | **6,5** | **7,6** | **≥8,0** | kaynak: 25.09.2026 bağımsız denetim (bkz. 9.6); **hedef puan 8,0** (25.09 kullanıcı kararı). **ML/AI kategorisi puanlamadan çıkarıldı** (kullanıcı bu katmanı kendi geliştirecek) → resmî puan **7,6**; ML dâhil sert ölçüm **7,2** kayıtta korunur |
 
 > Not: 23.09.2026 tarihli `EVALUATION_REPORT.md` içindeki 8–8,5 puanlar **geçersizdir**
 > (kendi kendine değerlendirme, bu denetimle çelişiyor). Resmi puan = bu tablo.
+
+> **Kapsam kararı (25.09, kullanıcı):** `ai/` (ML) katmanı **puanlamaya dâhil
+> edilmiyor** — kullanıcı bu modülü kendi geliştirecek. 9. bölümde bu katmanın
+> ölçülen gerçekleri (kapsam %20–24, TODO, doğrulanmamış model artifact) **kayıt
+> altında durmaya devam eder**; yalnız puan tablosundan çıkarıldı.
+>
+> ⚠️ **Dürüstlüktür notu:** Bu karar projeyi iyileştirmedi, **ortalama yüzdesini
+> değiştirdi**. 8 kategoride 4,0 puanlık ML kategorisi ortalamayı ~0,4 puan aşağı
+> çekiyordu; çıkarılması puanı yapay olarak yükseltir. Bu yüzden iki puan yan yana
+> duruyor: **ML dâhil sert ölçüm 7,2** (dürüst taban çizgisi) ve **kullanıcı
+> kapsamıyla resmî puan 7,6**. Hedef **8,0** her ikisi içinde de geçerli.
 
 ### 7.1 Günlük otomatik kanıt skoru (resmi aylık puan değildir)
 
@@ -345,6 +356,12 @@ Test-Path .isort.cfg                                                        # Fa
   Not: `diff-cover` CI'a özel bağımlılık, `.venv`/global ortamda kurulu değildi;
   ölçüm için kuruldu. Elle yazılan benzer metrik **yanlış** sonuç veriyordu
   (yorum satırlarını sayıp %56 gösteriyordu) — araçla ölçmek esastır.
+- Karar (kullanıcı, 25.09): **hedef puan 8,0**; `ai/` (ML) katmanı **puanlamadan
+  çıkarıldı** — kullanıcı bu modülü kendi geliştirecek. 7 kategorinin ağırlıksız
+  ortalaması **7,64 → resmî 7,6** (ML dâhil sert ölçüm **7,19 → 7,2** kayıtta
+  korunuyor). Bu karar projeyi iyileştirmedi, **ortalamayı değiştirdi**; günlüğe
+  dürüstlük notuyla yazıldı (bkz. 7. bölüm). 9.8b'ye **asgari yol** eklendi:
+  8,0 için +2,5 puan gerekiyor; üç kalem gerçekten kapanırsa yeter.
 - Yarın: `app/iot/routes.py` (heartbeat dışı endpoint'ler: commands/get_command/
   pending/ack) ve `app/push/utils.py` (VAPID/gerçek gönderim) altında kapsam
   burndown'una devam; `WebSocketStats` kilidi içindeki **1 branch** için karar —
@@ -399,7 +416,7 @@ Test-Path .isort.cfg                                                        # Fa
 | **Bu iki günde 3 gerçek üretim 500'ü bulundu** | 🔴 Yüksek | `/admin/api/health` `AttributeError` (500), `handle_sensor_data` `json.dumps(ObjectId)` → sensör yayını + eşik alarmı **tamamen ölü**, `_owns_farm` şema uyuşmazlığı → tarla aboneliği **hiç gerçekleşmiyor** | Üçü de **kapsam burndown'unun yan ürünü** olarak çıktı. Rutin kontrolle **hiçbiri yakalanmadı**. Aynı tür hataların kalan modüllerde de olduğu kanıtlanabilir (bkz. %0 kapsamlı dosyalar). |
 | **Lojik katman ayrımı yarım kaldı** | 🟠 Orta | P1-5'te 3 dilim bitti (devices/irrigation/auth); en büyük dosyalar hâlâ: `devices/service.py` 695 satır, `irrigation/service.py` 572, `database/__init__.py` 553, `api/spec.py` 518 | Route'lar incelendi, **service'ler incelenmedi**. 695 satırlık service = yeni sınır ihlali; ≤300 satır kuralı yalnız route'larda kilitli. |
 | **`api/spec.py` 518 satır** | 🟠 Orta | Swagger şeması; `app/__init__.py` `except` bloğu bunu yutuyor | Şema üretimi sessizce başarısız olabilir; testler yalnız fallback yolunu doğruluyor. |
-| **ML katmanı test dışı** | 🟠 Orta | `ai/services/__init__.py` **%20,4** + satır 107 TODO (sklearn), `ai/api/dashboard.py` %24,3 | `ai/models/*.pkl` üretimde mevcut mu, sürüm kontrolünde mi, yoksa testlerde geçici dizinde mi belirsiz. `registry.json` yeniden üretilebilirliği doğrulanmamış. |
+| **ML katmanı test dışı** (kapsam dışı — kullanıcı sahipliğinde) | 🟠 Orta | `ai/services/__init__.py` **%20,4** + satır 107 TODO (sklearn), `ai/api/dashboard.py` %24,3 | `ai/models/*.pkl` üretimde mevcut mu, sürüm kontrolünde mi, yoksa testlerde geçici dizinde mi belirsiz. `registry.json` yeniden üretilebilirliği doğrulanmamış. **25.09 kullanıcı kararı:** puanlamaya dâhil edilmiyor, kullanıcı bu katmanı kendi geliştirecek. |
 
 ### 9.4 Ölü kod — acımasız
 
@@ -426,21 +443,21 @@ Test-Path .isort.cfg                                                        # Fa
 | Kategori | Puan | Gerekçe (tek cümle) |
 |----------|-----:|---------------------|
 | Test & Kalite | **6,0 / 10** | 1.211 test ve 0 başarısız güçlü; ama branch %58,8, 30 dosya %50 altı, 2 ölü modül ve 1.163 satırlık dev test dosyası. |
-| Dayanıklılık | **9,0 / 10** | `except Exception` 125→0 ve bu turda 3 gerçek üretim hatası bulunup düzeltildi; eksik yalnız ML katmanı. |
+| Dayanıklılık | **9,0 / 10** | `except Exception` 125→0 ve bu turda 3 gerçek üretim hatası bulunup düzeltildi; eksik: 1 dal kilit-içi invariant. (`ai/` bu turda kapsam dışı bırakıldı.) |
 | CI/CD & Tedarik | **8,5 / 10** | Kapılar gerçek, SHA-pin/SBOM var; eksik: uzak koşu teyidi yok, `pip-audit` yerelde çalışmıyor. |
 | Mimari | **7,0 / 10** | Route/service ayrımı 3 dilimde kanıtlandı; ama service katmanı incelenmemiş, 695 satırlık dosyalar var. |
 | Güvenlik | **8,0 / 10** | Şema sağlam, 0 bandit; eksik: `helmet` yok, 3 şüpheli `nosec`, denetim kör noktaları. |
 | Repo hijyeni | **7,0 / 10** | `pragma` 0, `except` 0, TODO 1; ama 2 ölü modül, ölü dal, 1 dev test dosyası. |
 | Doküman | **8,0 / 10** | README/ADR/CHANGELOG + bu günlük, kanıtlı puanlama; eksik: günlük büyüyor ve otomatik skor tablosunun "Geçen/Toplam" başlığı ters (`1151/1141`). |
-| ML/AI hazırlığı | **4,0 / 10** | `ai/` kapsamı %20–24, TODO, model artifact doğrulanmamış — en zayıf kategori. |
-| **GENEL (ağırlıksız)** | **7,2 / 10** | 23.09: 6,5 → 25.09 kendi puan kartı: 7,8 → bu bağımsız ölçüm **7,2**. Farkın kaynağı: ML kategorisi eklendi ve şişkin puanlar sert ölçümle aşağı çekildi. |
+| **GENEL (ağırlıksız, 7 kategori)** | **7,6 / 10** | 23.09: 6,5 → 25.09: 7,8 (kendi puan kartı) → bu bağımsız ölçüm **7,2** (ML dâhil) → **7,6** (ML kategorisi kapsam dışı, kullanıcı kararı). **Hedef 8,0.** |
 
 ### 9.7 Puanların arkasındaki tek cümlelik gerçek
 
 Bu repo **disiplinli ve dürüst olmayan değil**; ancak **dağınık**. En iyi iş, kalıcı
 enstrümantasyon (CI kapıları, AST regresyon testleri, SHA-pin, günlük ölçüm) — bu
 sürdürülebilir ve kanıtlı. En zayıf iş, **dağınık yardımcı katmanın test
-edilmemişliği**: 30 dosya %50 altı, 2 modül tamamen ölü, ML katmanı %20.
+edilmemişliği**: 30 dosya %50 altı, 2 modül tamamen ölü. (`ai/` katmanı
+kullanıcı sorumluluğuna devredildiği için puanlamaya girmiyor; gerçekleri kayıtta.)
 
 Kritik uyarı: **bu iki günde bulunan 3 üretim hatasının üçü de kapsam
 burndown'unun yan ürünüydü** — hiçbiri rutin kontrolle yakalanmadı. Kapsam
@@ -454,10 +471,33 @@ dosyalar test edilmeden bırakılırsa altlarında gizli 500'ler kalır.
 |---------|-----|---------|
 | 🔴 P0 | `app/iot/advanced_models.py` (297 satır): **sil veya bağla + test** | En büyük ölü kod. Karar verilmezse kalıcı belirsizlik. |
 | 🔴 P0 | `app/database/seed.py` (118 satır): **test et veya CLI'ye bağla** | Kurulum/demo yolu doğrulanmamış. |
-| 🔴 P0 | `ai/` kapsamı (%20): TODO'yu kapat, `models/*.pkl` + `registry.json` yeniden üretilebilirliğini test et | En zayıf kategori (4,0). Model yoksa AI endpoint'leri patlar. |
+| ⚪ Kapsam dışı | ~~`ai/` kapsamı (%20)~~ | **Kullanıcı sorumluluğuna devredildi (25.09)** — puanlamaya dâhil edilmiyor; puan kartından çıkarıldı. Gerçekler kayıtta (bkz. 9.3). |
 | 🟠 P1 | %50 altı 30 dosyayı kapsam sırasına göre yükselt (**branch** odaklı) | Branch %58,8 → ≥%65 hedefi; en büyük 90 günlük açık. |
 | 🟠 P1 | `test_coverage_extra.py`'yi konuya böl (1.163 satır) | Dev dosya; bakımı zorlaştırıyor. |
 | 🟠 P1 | `devices/service.py` (695) + `irrigation/service.py` (572) incele; ≤300 satır kuralını service'e genişlet | Mimari borç; kural route'ta kilitli, service'te değil. |
 | 🟡 P2 | `nosec B105` etiketlerini gerekçelendir veya kaldır; `session["user_id"]` ölü dalını sil; `backup scheduler`'ı bağla/sil | Küçük ama biriken ölü kod. |
+| 🟡 P2 | `pip-audit`'u Windows'ta da çalıştır; `.venv`'i lock'a göre yenile | Yerel denetimde kör nokta. |
+| 🟡 P2 | Otomatik skor tablosunda "Geçen/Toplam" başlığını ters çevir (`1151/1141`) | Ölçüm sunumu yanıltıcı. |
+
+### 9.9 Hedefe giden asgari yol: 7,6 → 8,0 (+2,5 puan)
+
+> 7 kategoride 8,0 için gereken toplam **56,0**; mevcut toplam **53,5** → **+2,5 puan**
+> gerekiyor. Doğrulama: `python -c "s=[6.0,9.0,8.5,7.0,8.0,7.0,8.0];print(sum(s), round(sum(s)/7,2))"` → `53.5 7.64`.
+
+| Kalem | Puan → | +Δ | Tamamlanınca ne gerçekten değişir |
+|-------|--------:|---:|-------------------------------|
+| **Test & Kalite** | 6,0 → **7,0** | +1,0 | Branch %58,8 → ≥%62; `advanced_models.py` ve `seed.py` %0'dan çıkar; %50 altı 30 dosyanın yarısı %60'ı aşar. |
+| **Repo hijyeni** | 7,0 → **8,0** | +1,0 | 2 ölü modül silinir/bağlanır, `session["user_id"]` ölü dalı ve `backup scheduler` kararı verilir, TODO → 0. |
+| **Mimari** | 7,0 → **7,5** | +0,5 | `devices/service.py` (695) ve `irrigation/service.py` (572) incelenir; ≤300 satır kuralı service'e genişler. |
+
+**Yedek (asgari yol yetmezse):** Dayanıklılık 9,0→9,5 (kilit-içi invariant),
+CI/CD 8,5→9,0 (uzak koşu teyidi, Windows'ta `pip-audit`), Güvenlik 8,0→8,5
+(`helmet`, `nosec` gerekçelendirme).
+
+⚠️ **Bu yol puanı yükseltmek için yapılacak iş değil.** Puanı ucuza yükseltecek
+kısayollar vardı ve **bilinçli olarak listelenmedi**: `nosec` etiketlerini
+süslemek, puan kartına yeni madde eklemek, kapsamı ölçümden çıkarmak (ML
+kategorisi zaten çıkarıldı — bu yüzden 7,2 yan yana duruyor). Puan kanıtın
+fonksiyonudur, kanıt puanın değil.
 | 🟡 P2 | `pip-audit`'u Windows'ta da çalıştır; `.venv`'i lock'a göre yenile | Yerel denetimde kör nokta. |
 | 🟡 P2 | Otomatik skor tablosunda "Geçen/Toplam" başlığını ters çevir (`1151/1141`) | Ölçüm sunumu yanıltıcı. |
