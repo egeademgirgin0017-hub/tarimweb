@@ -251,3 +251,47 @@ Test-Path .isort.cfg                                                        # Fa
 - On üçüncü tur (aynı gün): **P0-2/P0-7 altıncı dilimi ilerledi** — compare, automation rules, monitoring ve utilities akışlarındaki **9 doğrudan + 3 tuple içinde gizli** broad catch kaldırıldı. Payload/ObjectId doğrulaması 400, PyMongo/Redis runtime hataları 500/503 sınırlandı; monitoring’in var olmayan `cache.redis_client` erişimi gerçek salt-okunur property ile düzeltildi. AST regresyonu tuple içindeki `Exception` değerini de yakalıyor. Kümülatif **29 hedef dosyada semantik broad catch 0**, repo **25 → 16**. Odaklı test **30/30 + 149/149**; tam suite **1.135 toplanan / 1.125 geçer / 10 skip / 0 başarısız**; satır %73,0, branch %55,2, kombine %69,6. P0-2 açık; kalan 16 catch sınıflandırılacak.
 - On dördüncü tur (aynı gün): **P0-7 kapandı** — startup/IoT/push/sensor/analytics/audit/EventBus/WebSocket akışlarındaki kalan **16** semantik broad catch domain sınıflarına indirildi. `scheduler_config` yalnız loglayıp yuttuğu için yeniden fırlatma yapısı kaldırıldı; push/EventBus gibi non-critical akışlarda `RuntimeError` gibi programlama hataları görünür kalırken ağ/veri/dependency hataları fallback veriyor. `tests/test_error_boundaries.py` artık tüm `app/` + `ai/` ağacını AST ile tarıyor; 43 hedef dosya + repo-geneli regresyon kilitli. Repo **16 → 0** (toplam **125 → 0**); 90 günlük ≤60 hedefi aşıldı. Odaklı test **40/40 + 169/169**; tam suite **1.145 toplanan / 1.135 geçer / 10 skip / 0 başarısız**; satır %73,6, branch %55,6, kombine %70,2.
 - On beşinci tur (aynı gün): **CI mypy kapısı düzeltildi** — `app/push/utils.py` içinde opsiyonel `pywebpush` importu tek `ModuleType` referansına indirildi; `WebPushException` fallback tanımı ayrı sınıf olarak ayrıldı. Böylece `python -m mypy app --ignore-missing-imports` **139 dosyada 0 hata** veriyor. `pywebpush` kurulu değilken kontrollü `False` fallback’i ve mock’lu programlama hatasının görünür kalması regresyon testleriyle korundu. Tam suite **1.151 toplanan / 1.141 geçer / 10 skip / 0 başarısız**; satır %73,7, branch %55,6; günlük kanıt skoru **9,4/10**.
+### 2026-09-25
+- CI: uzak koşu teyit edilemedi (özel repo; yerel `gh` CLI yok) — yerel kapılar yeşil:
+  `flake8 app tests scripts --select=E9,F63,F7,F82` **0**, black **198 dosya** +
+  isort **0 hata**, `mypy app --ignore-missing-imports` **139 dosya / 0 hata**,
+  `bandit -r app -c pyproject.toml` **0 bulgu (exit 0)**, tam suite **1.178 toplanan /
+  1.168 geçer / 10 skip / 0 başarısız**; satır **%74,5**, branch **%56,8**
+  (dün: 1.151/1.141, %73,7 / %55,6).
+- Yapıldı: **kapsam burndown — `pragma: no cover` temizliği + kapsam kilidi** —
+  `app/admin/web.py` (dashboard, `_admin_page` renderer, audit, health sayfası) ve
+  `app/weather/api.py` (`_check_response` JSON olmayan gövde) içindeki **5 pragma**
+  kaldırıldı; kapsam gerçek testlerle kanıtlandı: `app/admin/web.py` **%100 satır +
+  %100 branch**, `app/weather/api.py` eksik satır **0** (yalnız `234->232` branch
+  kısmi). `tests/test_admin_web.py` **11 → 27 test**: login sayfası + oturum/JWT
+  fallback, farms/devices/analytics/backup render, health hata yolları (client `None` /
+  ping hatası / Redis hatası / cihaz sorgu hatası), `LIMITER*` taraması + 50 kayıt üst
+  sınırı, boş ve geçersiz Redis URL'i; odaklı koşu **124/124 geçer**.
+- Bulgu (üretim, düzeltildi): `/admin/api/health` **500** dönüyordu — `_health_payload`
+  `db.client.admin.command("ping")` çağırıyordu; `db` bir `Collections` whitelist
+  proxy'sidir ve `.client` erişimi **AttributeError** fırlatır (yakalanmıyordu). Artık
+  `app.database.db_instance.client` kullanılıyor; client `None` ise `"down"` döner.
+  Sahte `db.client` yolunu mock'layan `tests/test_domain_error_boundaries.py` testi
+  güncellendi; hata yolları 4 yeni testle kilitlendi.
+- Bulgu (CI kırığı, düzeltildi): `bandit -r app` **exit 1** veriyordu —
+  dünkü `5b77b2e` (P1-5 auth refactor) `"$unset": {"pending_2fa_secret": ""}` satırını
+  `app/core/security.py`'den `app/authentication/service.py`'ye taşırken
+  `# nosec B105` + `gerekce:` satırını düşürmüş; B105 bulgusu "Security scan (bandit)"
+  adımını kırıyordu. Etiket geri eklendi → **0 bulgu / exit 0**.
+- Bulgu (ortam): `pip-audit -r requirements-dev.lock` Windows'ta `--require-hashes`
+  hatası veriyor — lock `uv pip compile --python-version 3.12 --python-platform linux`
+  ile üretildiği için Windows'a özel transitive `colorama` (bandit→click) pinlenmemiş;
+  CI ubuntu'da marker aktif olmadığından etkilenmiyor. Yerel `.venv` ise **bayat**
+  (authlib/nltk gibi artık lock'ta olmayan paketler; eventlet 0.35.1 vs lock 0.41.2,
+  pillow 10.2.0 vs 12.3.0, pytest 8.0.0 vs 9.1.1, black 24.1.1 vs 26.5.1) → `.venv`
+  denetimindeki 41 bulgu lock'u temsil etmiyor.
+- Bulgu (ölü dal): `_get_current_user` içindeki `session["user_id"]` dalı üretimde hiç
+  yazılmıyor (`session[...]` yazan tek yer yok; `admin_logout` yalnız `clear` çağırır);
+  gerçek mekanizma JWT cookie/Bearer yolu. Dal savunma amaçlı korundu ve stub'lı testle
+  (%100 kapsam için) kilitlendi.
+- Temizlik (F401, P2): `tests/conftest.py` (`db_instance`), `tests/test_auth.py`
+  (`create_test_user`), `tests/test_iot_comms.py` (`json`, `Mock`, `EventSeverity`)
+  içinde **5 kullanılmayan import** kaldırıldı.
+- Yarın: kalan **14 pragma**'yı (`app/services/websocket.py` 9, `app/iot/routes.py` 3,
+  `app/push/utils.py` 1, `app/__init__.py` 1) gerçek testlerle kapatıp aynı kanıt
+  formatında raporlamak.
