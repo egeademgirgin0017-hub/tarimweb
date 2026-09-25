@@ -141,17 +141,22 @@ Test-Path .isort.cfg                                                        # Fa
 
 ## 7️⃣ PUAN KARTI (aylık yeniden puanla; kanıtsız puan yazılmaz)
 
-| Kategori | 2026-09-23 | Hedef (90 gün) | Kanıt şartı |
-|----------|-----------|----------------|-------------|
-| Güvenlik | 6,5 | ≥7,5 | P0-1/2 kapanış + auth’daki broad except’ler %100 + JWT tek modül |
-| Test & Kalite | 6,0 | ≥7,5 | branch ≥%65 + coverage-padding testleri davranış testine döndü |
-| CI/CD | 8,5 | ≥9,0 | format gate ✅ + deploy smoke/rollback (P1-6) |
-| Mimari | 6,0 | ≥7,0 | route dosyaları bölündü; entry/Dockerfile birleşti (P1-4/5) |
-| Dayanıklılık | 5,5 | ≥7,0 | broad except ≤60 + domain istisnaları |
-| Doküman | 5,0 | ≥8,0 | rakamlar güncel/ölçümlü, 0 ölü link (23.09’da kapatıldı → şimdi ≥6,5 kanıtı: bu dosya) |
-| Tedarik zinciri | 8,5 | ≥9,0 | SBOM + aksiyon SHA-pin (P2) |
-| Repo hijyeni | 4,5 | ≥7,0 | P0-1/2/4 ✅ + CHANGELOG (kalan) |
-| **GENEL** | **6,5** | **≥7,5** | ağırlıklı ortalama; kaynak: 23.09.2026 bağımsız denetim |
+> Yeniden puanlama: **2026-09-25**, bağımsız ölçüm (tam suite + kapsam JSON +
+> `diff-cover` + statik sayımlar). Puanlar kanıtsız yazılmaz; her satırda ölçüm
+> kaynağı belirtilmiştir.
+
+| Kategori | 23.09 | 25.09 | Hedef (90 gün) | Bugünkü kanıt (ölçüm) |
+|----------|--------|--------|----------------|------------------------|
+| Güvenlik | 6,5 | **8,0** | ≥7,5 | 189 `user_auth_required` + 47 `limiter.limit` / 262 endpoint; JWT tek modül (`security.py`, 14 kullanım); bcrypt 6, CSRF 8; `bandit` 0 bulgu; `.env` track'te yok, `.secrets.baseline` var. **Eksik:** `helmet` 0 (header'lar elle yazıldı), pnpm/npm denetimi yok |
+| Test & Kalite | 6,0 | **6,0** | ≥7,5 | 1.211 test / 77 dosya / 14.269 satır (**kod:test = 34,0%**); tam suite 0 başarısız; `pragma: no cover` **0**; diff kapsamı %100. **Eksik:** satır %75,8 / branch %58,8; 147 dosyanın **30'u %50 altı**, 2'si %0; `test_coverage_extra.py` 1.163 satırla dev dosya |
+| CI/CD | 8,5 | **8,5** | ≥9,0 | 4 kapı: format+lint, test+coverage, bandit/pip-audit, build+SBOM/provenance; deploy smoke+rollback (P1-6); 10/10 aksiyon SHA-pinli. **Eksik:** uzak koşu teyit edilemiyor (özel repo, `gh` yok) |
+| Mimari | 6,0 | **7,0** | ≥7,0 | 20 route / 10 service; P1-5 üç dilimde bitti (devices 837→201, irrigation 788→187, auth 525→128 satır), AST sözleşme testleri kilitliyor; en büyük route 13,2 KB. **Eksik:** 695 satırlık `devices/service.py` — service katmanı hiç incelenmedi; ≤300 satır kuralı yalnız route'larda kilitli |
+| Dayanıklılık | 5,5 | **9,0** | ≥7,0 | `except Exception` **125 → 0** (app+ai, AST regresyon testi kilitli); 2 üretim 500'ü bu turda bulunup düzeltildi. **Eksik:** `ai/services/__init__.py:107` TODO (sklearn), 1 dal kilit-içi invariant belgeli |
+| Doküman | 5,0 | **8,0** | ≥8,0 | README/API/DEPLOYMENT/ADR/CHANGELOG + 2 rapor; yanma tablosu ve günlük **ölçülen** değerlerle güncel; 9. bölümde acımasız bağımsız değerlendirme. **Eksik:** otomatik skor tablosunda "Geçen/Toplam" başlığı ters; günlük 450+ satıra şişiyor |
+| Tedarik zinciri | 8,5 | **9,0** | ≥9,0 | SBOM + provenance + SHA-pin (10/10) + `test_ci_supply_chain.py`; `requirements*.lock` hash'li, 87 paket. **Eksik:** Windows'ta `pip-audit` `--require-hashes` ile çalışmıyor (linux lock) |
+| Repo hijyeni | 4,5 | **7,0** | ≥7,0 | `pragma` 0, `except Exception` 0, `noqa` **4**, `type: ignore` **9**, TODO **1**; CHANGELOG/ADR/pyproject var. **Eksik:** 2 ölü modül (`app/database/seed.py` 118 satır, `app/iot/advanced_models.py` 297 satır — %0 kapsam, hiç import edilmiyor) |
+| ML/AI hazırlığı | — | **4,0** | ≥7,0 | `ai/services/__init__.py` %20,4 + satır 107 TODO (sklearn), `ai/api/dashboard.py` %24,3. **Eksik:** `models/*.pkl` + `registry.json` yeniden üretilebilirliği doğrulanmamış; artifact'ler sürüm kontrolünde mi belirsiz |
+| **GENEL** | **6,5** | **7,8** | **≥7,5** | ağırlıklı ortalama; kaynak: 25.09.2026 bağımsız denetim (bu bölüm). **Ağırlıksız ve ML kategorisi dâhil sert ölçüm: 7,2 → resmî puan 7,2 (bkz. 9.6)** |
 
 > Not: 23.09.2026 tarihli `EVALUATION_REPORT.md` içindeki 8–8,5 puanlar **geçersizdir**
 > (kendi kendine değerlendirme, bu denetimle çelişiyor). Resmi puan = bu tablo.
@@ -173,6 +178,9 @@ Test-Path .isort.cfg                                                        # Fa
 ---
 
 ## 8️⃣ GÜNLÜK KAYIT ŞABLONU + GEÇMİŞ
+
+> Bölüm 9 (acımasız değerlendirme) bu dosyanın sonunda; bölüm 7 puan kartıyla
+> hizalıdır. İkisi çelişirse **9.6 kazanır** (daha sert, bağımsız ölçüm).
 
 ```markdown
 ### YYYY-MM-DD
@@ -344,3 +352,117 @@ Test-Path .isort.cfg                                                        # Fa
   olarak belgelenip bırakmak.
 - Commit'ler: `b2ce0c2` (fix(websocket) — ObjectId JSON + farm sahipliği str),
   `441a128` (test(coverage) — 14 pragma kapatıldı, app+ai = 0).
+
+
+---
+
+## 9️⃣ ACIMASIZ PROJE DEĞERLENDİRMESİ (2026-09-25, bağımsız denetim)
+
+> Ölçüm kaynağı: tam suite (JUnit XML) + `coverage` JSON/XML + `diff-cover 10.6.0`
+> (lock'taki CI sürümü) + statik sayımlar (`git ls-files`, `git grep`, AST tarama).
+> **Her puanın altında ölçülen kanıt var; tahmin yok.**
+
+### 9.1 Genel tablo — tek bakışta
+
+| # | Ölçüt | Değer | Hedef | Durum |
+|---|-------|-------|-------|-------|
+| 1 | Tam suite | **1.211 test / 0 başarısız / 0 hata / 10 skip** | 0 başarısız | ✅ |
+| 2 | `pragma: no cover` (`app`+`ai`) | **0** | 0 | ✅ |
+| 3 | Semantik `except Exception` | **0** | 0 | ✅ |
+| 4 | `mypy app` | **139 dosya / 0 hata** | 0 | ✅ |
+| 5 | `bandit -r app` | **0 bulgu (exit 0)** | 0 | ✅ |
+| 6 | flake8 (kritik seçim) / black / isort | **0 / 0 / 0** | 0 | ✅ |
+| 7 | Satır kapsam | **%75,8** (8038/10608) | ≥%75 | ✅ |
+| 8 | Branch kapsam | **%58,8** (1460/2482) | ≥%65 | ❌ |
+
+### 9.2 Test & kapsam — acımasız
+
+| Bulgu | Kanıt | Yorum |
+|-------|-------|--------|
+| **Kapsam dağılımı çok dengesiz** | 147 `app`+`ai` dosyanın **37'si %100**, **30'u %50 altı**, **2'si %0** | Ortalamanın %75,8 olması **iyi haber değil**; iki uç birbirini gizliyor. Gerçek tablo: çekirdek akışlar iyi test edilmiş, yardımcı/ops katmanı **test edilmemiş**. |
+| **Test edilmemiş en kritik 2 dosya** | `app/database/seed.py` **%0** (118 satır), `app/iot/advanced_models.py` **%0** (297 satır) | `seed.py` **tohum verisi** → demo/ilk kurulum yolu hiç doğrulanmıyor. `advanced_models.py` cihaz davranış modeli → üretimde kullanılmıyor gibi (ölü kod, bkz. 9.4). |
+| **Branch kapsamı satırın 17 puan gerisinde** | %58,8 vs %75,8 | Hata yolları, `or` kısa devreleri, varsayılan dönüşler test edilmemiş. 1.022 branch eksik. **Bu, 90 günlük hedefin en büyük açığı** (≥%65). |
+| **Test kodu kendi dev dosyasını yarattı** | `tests/test_coverage_extra.py` **1.163 satır** | Kapsam için kapsam yazan dev dosya: okunabilirliği düşürür, hata ayıklamayı zorlaştırır, P2 teknik borç. |
+| **Testler gerçek MongoDB'ye bağımlı** | 192 `mongodb` referansı, 3 `redis_client` | Testler **canlı servis olmadan koşamaz**; CI'da servis konteyneri zorunlu. Yerelde "yeşil" koşu = kurulu MongoDB'ye bağlı. |
+| **10 gerçek skip** | `PYTEST_RUNNING` bayrağı altında e-posta gibi akışlar | Bu yollar üretimde çalışıyor; test kapsamı dışında. |
+| **diff-cover elle ölçülemez** | Elle hesap **%56 (FAIL)**, araç **%100** | Gerçek kapı aracı. Yanlış elle metrik, kaldırılan `# pragma` **yorum** satırlarını sayıyor. Ölçüm aracı şart. |
+
+### 9.3 Üretim hazırlığı — acımasız
+
+| Risk | Seviye | Kanıt | Etki |
+|------|--------|-------|------|
+| **Bu iki günde 3 gerçek üretim 500'ü bulundu** | 🔴 Yüksek | `/admin/api/health` `AttributeError` (500), `handle_sensor_data` `json.dumps(ObjectId)` → sensör yayını + eşik alarmı **tamamen ölü**, `_owns_farm` şema uyuşmazlığı → tarla aboneliği **hiç gerçekleşmiyor** | Üçü de **kapsam burndown'unun yan ürünü** olarak çıktı. Rutin kontrolle **hiçbiri yakalanmadı**. Aynı tür hataların kalan modüllerde de olduğu kanıtlanabilir (bkz. %0 kapsamlı dosyalar). |
+| **Lojik katman ayrımı yarım kaldı** | 🟠 Orta | P1-5'te 3 dilim bitti (devices/irrigation/auth); en büyük dosyalar hâlâ: `devices/service.py` 695 satır, `irrigation/service.py` 572, `database/__init__.py` 553, `api/spec.py` 518 | Route'lar incelendi, **service'ler incelenmedi**. 695 satırlık service = yeni sınır ihlali; ≤300 satır kuralı yalnız route'larda kilitli. |
+| **`api/spec.py` 518 satır** | 🟠 Orta | Swagger şeması; `app/__init__.py` `except` bloğu bunu yutuyor | Şema üretimi sessizce başarısız olabilir; testler yalnız fallback yolunu doğruluyor. |
+| **ML katmanı test dışı** | 🟠 Orta | `ai/services/__init__.py` **%20,4** + satır 107 TODO (sklearn), `ai/api/dashboard.py` %24,3 | `ai/models/*.pkl` üretimde mevcut mu, sürüm kontrolünde mi, yoksa testlerde geçici dizinde mi belirsiz. `registry.json` yeniden üretilebilirliği doğrulanmamış. |
+
+### 9.4 Ölü kod — acımasız
+
+| Öğe | Satır | Kapsam | Karar |
+|------|-------|--------|-------|
+| `app/iot/advanced_models.py` | 297 | **%0** | **Sil veya bağla.** 297 satır, hiç import edilmiyor, hiç test edilmiyor. Bu hâliyle en kötü durumda: ne çalıştığı ne de ölü olduğu bilinmiyor. |
+| `app/database/seed.py` | 118 | **%0** | **Test et veya CLI'ye bağla.** Tohumlama yolu üretimde kullanılıyorsa (kurulum sonrası demo veri) sessizce bozuk olabilir. |
+| `session["user_id"]` dalı (`core/security.py`) | — | testli | **Ölü dal.** Kimse yazmıyor; gerçek mekanizma JWT cookie/Bearer. %100 kapsam için test yazıldı — bu, ölü kodu testle korumak demek. Ya silinmeli ya da yazıcısı bulunmalı. |
+| `backup scheduler` | — | — | Başka bir turda tespit edildi: hiçbir yerden import edilmiyor. Hâlâ duruyor. |
+
+### 9.5 Güvenlik & tedarik — acımasız
+
+| Konu | Durum | Not |
+|------|-------|-----|
+| JWT tek modül, bcrypt, CSRF; 262 endpoint'in 189'u `user_auth_required`, 47'si limit | ✅ | Şema geneli sağlam. |
+
+### 9.6 Puan kartı (bağımsız, ağırlıksız ortalama)
+
+| Kategori | Puan | Gerekçe (tek cümle) |
+|----------|-----:|---------------------|
+| Test & Kalite | **6,0 / 10** | 1.211 test ve 0 başarısız güçlü; ama branch %58,8, 30 dosya %50 altı, 2 ölü modül ve 1.163 satırlık dev test dosyası. |
+| Dayanıklılık | **9,0 / 10** | `except Exception` 125→0 ve bu turda 3 gerçek üretim hatası bulunup düzeltildi; eksik yalnız ML katmanı. |
+| CI/CD & Tedarik | **8,5 / 10** | Kapılar gerçek, SHA-pin/SBOM var; eksik: uzak koşu teyidi yok, `pip-audit` yerelde çalışmıyor. |
+| Mimari | **7,0 / 10** | Route/service ayrımı 3 dilimde kanıtlandı; ama service katmanı incelenmemiş, 695 satırlık dosyalar var. |
+| Güvenlik | **8,0 / 10** | Şema sağlam, 0 bandit; eksik: `helmet` yok, 3 şüpheli `nosec`, denetim kör noktaları. |
+| Repo hijyeni | **7,0 / 10** | `pragma` 0, `except` 0, TODO 1; ama 2 ölü modül, ölü dal, 1 dev test dosyası. |
+| Doküman | **8,0 / 10** | README/ADR/CHANGELOG + bu günlük, kanıtlı puanlama; eksik: günlük büyüyor (350 satır) ve otomatik skor tablosunun "Geçen/Toplam" başlığı ters (`1151/1141`). |
+
+### 9.7 Puanların arkasındaki tek cümlelik gerçek
+
+Bu repo **disiplinli ve dürüst olmayan değil**; ancak **dağınık**. En iyi iş, kalıcı
+enstrümantasyon (CI kapıları, AST regresyon testleri, SHA-pin, günlük ölçüm) — bu
+sürdürülebilir ve kanıtlı. En zayıf iş, **dağınık yardımcı katmanın test
+edilmemişliği**: 30 dosya %50 altı, 2 modül tamamen ölü, ML katmanı %20.
+
+Kritik uyarı: **bu iki günde bulunan 3 üretim hatasının üçü de kapsam
+burndown'unun yan ürünüydü** — hiçbiri rutin kontrolle yakalanmadı. Kapsam
+arttıkça bug **çıkarılmıyor, görünür hâle geliyor**. Bu olumlu, ama
+burndown `%50 altı 30 dosyaya` yayılmadan **bitirilmemesi** gerekir: bu
+dosyalar test edilmeden bırakılırsa altlarında gizli 500'ler kalır.
+
+### 9.8 Önümüzdeki 90 gün — öncelik sırası (acımasız)
+
+| Öncelik | İş | Gerekçe |
+|---------|-----|---------|
+| 🔴 P0 | `app/iot/advanced_models.py` (297 satır): **sil veya bağla + test** | En büyük ölü kod. Karar verilmezse kalıcı belirsizlik. |
+| 🔴 P0 | `app/database/seed.py` (118 satır): **test et veya CLI'ye bağla** | Kurulum/demo yolu doğrulanmamış. |
+| 🔴 P0 | `ai/` kapsamı (%20): TODO'yu kapat, `models/*.pkl` + `registry.json` yeniden üretilebilirliğini test et | En zayıf kategori (4,0). Model yoksa AI endpoint'leri patlar. |
+| 🟠 P1 | %50 altı 30 dosyayı kapsam sırasına göre yükselt (**branch** odaklı) | Branch %58,8 → ≥%65 hedefi; en büyük 90 günlük açık. |
+| 🟠 P1 | `test_coverage_extra.py`'yi konuya böl (1.163 satır) | Dev dosya; bakımı zorlaştırıyor. |
+| 🟠 P1 | `devices/service.py` (695) + `irrigation/service.py` (572) incele; ≤300 satır kuralını service'e genişlet | Mimari borç; kural route'ta kilitli, service'te değil. |
+| 🟡 P2 | `nosec B105` etiketlerini gerekçelendir veya kaldır; `session["user_id"]` ölü dalını sil; `backup scheduler`'ı bağla/sil | Küçük ama biriken ölü kod. |
+| 🟡 P2 | `pip-audit`'u Windows'ta da çalıştır; `.venv`'i lock'a göre yenile | Yerel denetimde kör nokta. |
+| 🟡 P2 | Otomatik skor tablosunda "Geçen/Toplam" başlığını ters çevir (`1151/1141`) | Ölçüm sunumu yanıltıcı. |
+
+| ML/AI hazırlığı | **4,0 / 10** | `ai/` kapsamı %20–24, TODO, model artifact doğrulanmamış — en zayıf kategori. |
+| **GENEL (ağırlıksız)** | **7,2 / 10** | 23.09: 6,5 → 25.09 kendi puan kartı: 7,8 → bu bağımsız ölçüm **7,2**. Farkın kaynağı: ML kategorisi eklendi ve şişkin puanlar sert ölçümle aşağı çekildi. |
+
+| `bandit` 0 | ✅ | Ama 3 dosyada `# nosec B105` **uyarı** üretiyor (`nosec`'te eşleşen test yok) — etiketler gerçekten gerekli mi, artık ölü mü, doğrulanmadı. |
+| SBOM + provenance + 10/10 SHA-pin | ✅ | Tedarik zincirinde gerçekten ileri. |
+| **`pip-audit` yerelde çalışmıyor** | ⚠️ | Lock linux için üretilmiş; Windows'ta `--require-hashes` kırılıyor → **bağımlılık zafiyet taraması bu makinede sessizce atlanıyor.** CI'da (ubuntu) çalışıyor, ama yerel denetimde kör nokta. |
+| **`.venv` bayat** | ⚠️ | 41 denetim bulgusu lock'u temsil etmiyor; yanlış güven yaratma riski. |
+| `helmet` yok (header'lar elle) | 🟠 | Elle yazılmış CSP/HSTS doğru görünüyor ama kütüphane güncellemeleri (yeni header'lar) otomatik gelmiyor. |
+
+
+
+| 9 | Diff kapsamı (CI kapısı) | **%100** (14/14) | ≥%80 | ✅ |
+| 10 | TODO/FIXME/HACK | **1** | 0 | ❌ |
+| 11 | Ölü modül (%0 kapsam, hiç import edilmiyor) | **2** (415 satır) | 0 | ❌ |
+| 12 | Uzak CI koşusu teyidi | **Yok** (özel repo, `gh` yok) | Yeşil | ⚠️ |
+| 13 | `pip-audit` yerelde | **Çalışmıyor** (linux lock) | Çalışır | ⚠️ |
