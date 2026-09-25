@@ -169,7 +169,7 @@ def create_app():
         RuntimeError,
         TypeError,
         ValueError,
-    ) as _exc:  # pragma: no cover - non-critical
+    ) as _exc:
         app.logger.warning("Swagger init atlandı: %s", _exc)
 
     # Initialize WebSocket (SocketIO) - gerçek zamanlı veri akışı

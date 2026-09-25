@@ -27,7 +27,7 @@ class _PyWebPushUnavailableError(Exception):
 _pywebpush: ModuleType | None
 try:  # Modül seviyesinde import: testlerde mock edilebilir.
     _pywebpush = importlib.import_module("pywebpush")
-except ImportError:  # pragma: no cover - paket yoksa servis degrade olur
+except ImportError:  # pywebpush kurulu değilse servis degrade olur
     _pywebpush = None
 
 if _pywebpush is None:

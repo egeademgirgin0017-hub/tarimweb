@@ -49,7 +49,6 @@ def _ensure_device_registered(device_id, device_type="esp32", **extra):
 @limiter.limit("60 per minute")
 def heartbeat():
     """Cihaz heartbeat — otomatik kayıt + yetkilendirme kontrolü."""
-    # pragma: no cover - IoT endpoint, gerçek cihaz requests'i veya mock test gerektirir
     data = request.get_json()
     if not data:
         return (
@@ -313,7 +312,6 @@ def send_command(device_id):
 @role_required("admin")
 def iot_stats():
     """IoT istatistikleri (yalnızca admin)."""
-    # pragma: no cover - Admin-only endpoint, requires auth + role
     return jsonify(ApiResponse(success=True, data=iot_manager.get_stats()).__dict__)
 
 
@@ -321,7 +319,6 @@ def iot_stats():
 @user_auth_required
 def iot_health():
     """IoT modülü sağlık durumu"""
-    # pragma: no cover - Auth endpoint, mock test gerektiren admin endpointi
     stats = iot_manager.get_stats()
     stale_devices = iot_manager.check_stale_devices()
 

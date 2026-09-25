@@ -99,3 +99,26 @@ def test_record_anomaly_no_subscribers(app_ctx, fake_db):
     assert anomaly["severity"] == "critical"
 
     assert anomaly["anomaly"] if "anomaly" in anomaly else True
+
+
+def test_pywebpush_missing_falls_back_to_degraded_mode(monkeypatch):
+    """pywebpush kurulu değilse import fallback'i devreye girer, push atlanır."""
+    import importlib
+
+    real_import = importlib.import_module
+
+    def _fake_import(name, *args, **kwargs):
+        if name == "pywebpush":
+            raise ImportError("pywebpush yok")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(importlib, "import_module", _fake_import)
+    try:
+        reloaded = importlib.reload(push_mod)
+        assert reloaded.webpush is None
+        assert reloaded._web_push_error is reloaded._PyWebPushUnavailableError
+        # Degrade modunda gönderim denemesi sessizce False döner.
+        assert reloaded._send_one({"endpoint": "https://push.example/1"}, None) is False
+    finally:
+        monkeypatch.undo()
+        importlib.reload(push_mod)

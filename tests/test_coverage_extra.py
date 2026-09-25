@@ -1464,3 +1464,17 @@ class TestApiSchemas:
         assert ok["status"] == "completed"
         with pytest.raises(ValidationError):
             ExportHistorySchema().load({"status": "cancelled"})
+
+
+class TestAppStartupFallbacks:
+    """create_app: opsiyonel bileşen hataları uygulamayı düşürmemeli."""
+
+    def test_swagger_init_failure_is_logged_not_raised(self):
+        from app import create_app
+
+        with patch(
+            "app.api.spec.init_swagger", side_effect=RuntimeError("flasgger yok")
+        ):
+            test_app = create_app()
+
+        assert test_app is not None
