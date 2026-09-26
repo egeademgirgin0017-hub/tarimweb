@@ -441,11 +441,30 @@ def test_optional_fields_keep_declared_default(model_name):
 
 @pytest.mark.parametrize("model_name", MODEL_NAMES)
 def test_optional_fields_accept_explicit_values(model_name):
-    """Opsiyonel alanlar verildiginde saklanmali (yoksa veri kaybi olur)."""
+    """Opsiyonel alanlar verildiginde saklanmali (yoksa veri kaybi olur).
+
+    Opsiyonel alani hic bulunmayan model icin bu test bos gecmez: ayni
+    sozlesmenin "kapali sema" yuzu dogrulanir — her alan zorunludur, yani
+    eksik alanla kurulum reddedilir. Boylece opsiyonel alan eklenmeye
+    baslayan model bu testte aninda yakalanir.
+    """
     model_cls = getattr(m, model_name)
     optional = [k for k, f in model_cls.model_fields.items() if not f.is_required()]
     if not optional:
-        pytest.skip(f"{model_name} opsiyonel alan icermiyor")
+        # Kapali sema: hicbir alan opsiyonel degil. Bu durumda sozlesmenin
+        # diger yuzunu dogrulariz — bir alan gercekten zorunlu, yani payload'dan
+        # cikarilinca kurulum reddedilir. Boylece test bos gecmez; opsiyonel
+        # alan eklenirse dallanma degistirir ve test yine ise yarar.
+        payload = dict(PAYLOADS[model_name])
+        required_in_payload = [k for k in payload if k in model_cls.model_fields]
+        assert (
+            required_in_payload
+        ), f"{model_name} payload'i hicbir tanimli alana denk gelmiyor"
+        for name in required_in_payload:
+            broken = {k: v for k, v in payload.items() if k != name}
+            with pytest.raises(ValidationError):
+                model_cls(**broken)
+        return
     # Ilk opsiyonel alan List/Dict/enum/datetime/bytes olabilir; her turu
     # annotation'a gore deger uretiyoruz (varsayilan "gonderilen-deger" yazmak
     # List[Dict] gibi alanlarda dogrulanamaz).

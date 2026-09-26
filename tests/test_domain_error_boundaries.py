@@ -369,18 +369,38 @@ def test_optional_blueprint_registration_errors_are_non_critical(monkeypatch):
     assert failed == {"email", "ai_dashboard"}
 
 
-def test_scheduler_start_failure_is_not_hidden(monkeypatch):
-    from app.core import scheduler_config
+def test_scheduler_start_failure_is_not_hidden(app, monkeypatch, caplog):
+    """Canli scheduler'da ``start()`` hatasi hem yutulmaz hem yarim kayit birakmaz.
 
-    fake_scheduler = MagicMock()
-    fake_scheduler.running = False
-    fake_scheduler.start.side_effect = RuntimeError("scheduler bug")
-    monkeypatch.setattr(scheduler_config, "scheduler", fake_scheduler)
-    app = MagicMock()
-    app.config = {"TESTING": False}
+    Onceki regresyon testi silinen ``app/core/scheduler_config.py`` icindi ve o
+    modulun fail-fast (``except: raise``) davranisini kilitliyordu. Yedekleme
+    ise zaten ``app/services/scheduler.py`` ile canliydi, dolayisiyla endise
+    canli yola tasindi: isler kaydedilip ``start()`` patlarsa uygulama
+    ayakta kalmali, hataci "Scheduler baslatilamadi" uyarisiyla bildirmeli ve
+    ``app.extensions["scheduler"]`` YAZILMAMALI -- yoksa ucuz kazanan her
+    istek, hicbir zaman calismayan bir zamanlayiciya guvenir.
+    """
+    from app.services.scheduler import start_scheduler
 
-    with pytest.raises(RuntimeError, match="scheduler bug"):
-        scheduler_config.init_scheduler(app)
+    class _Boom:
+        def __init__(self, *args, **kwargs):
+            self.jobs = []
+
+        def add_job(self, *args, **kwargs):
+            self.jobs.append(kwargs.get("id"))
+
+        def start(self):
+            raise RuntimeError("scheduler bug")
+
+    monkeypatch.setattr("apscheduler.schedulers.background.BackgroundScheduler", _Boom)
+    app.extensions.pop("scheduler", None)
+
+    start_scheduler(app)
+
+    assert "scheduler" not in app.extensions
+    assert any(
+        "Scheduler baslatilamadi" in rec.getMessage() for rec in caplog.records
+    ), "start() hatasi sessizce yutulmamali"
 
 
 def test_ota_invalid_version_is_ignored():

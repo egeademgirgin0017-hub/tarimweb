@@ -35,7 +35,6 @@ TARGETS = (
     ROOT / "app" / "monitoring" / "routes.py",
     ROOT / "app" / "utilities" / "routes.py",
     ROOT / "app" / "routes.py",
-    ROOT / "app" / "core" / "scheduler_config.py",
     ROOT / "app" / "database" / "__init__.py",
     ROOT / "app" / "iot" / "anomaly_detector.py",
     ROOT / "app" / "iot" / "ota.py",

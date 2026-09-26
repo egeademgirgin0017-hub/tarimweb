@@ -3,7 +3,6 @@ TOPRAK - Admin Web UI Blueprint (/admin/*)
 Admin paneli HTML sayfaları.
 """
 
-import logging
 from datetime import timedelta
 from functools import wraps
 
@@ -23,8 +22,6 @@ from app.database import db
 from app.database import db_instance
 
 admin_web_bp = Blueprint("admin_web", __name__, url_prefix="/admin")
-
-logger = logging.getLogger(__name__)
 
 
 def _current_admin_from_request():
@@ -57,14 +54,14 @@ def web_admin_required(f):
 
 
 def _get_current_user():
-    """Oturumdaki kullanıcıyı getir (session veya JWT cookie)."""
-    user_id = session.get("user_id")
-    if user_id:
-        try:
-            return db.users.find_one({"_id": user_id})
-        except (PyMongoError, TypeError, ValueError) as e:
-            logger.debug("Session kullanici okunamadi, JWT fallback: %s", e)
-    # Session yoksa JWT cookie fallback
+    """Admin kullanıcısını getir.
+
+    Yalnız JWT cookie / Bearer header okunur. Flask ``session`` bir zamanlar
+    burada bir kaynak daha gibi ele alınıyordu, ancak ``session["user_id"]``
+    yazan hiçbir üretim yolu yoktu: dal her istekte JWT'ye düşüyor, ``user_id``
+    ham string taşıdığı için MongoDB'de geçersiz ``_id`` filtresi üretiyordu
+    ve yetki kararını iki farklı kimlik kaynağına bölüyordu. Tek kaynak: JWT.
+    """
     return _current_admin_from_request()
 
 

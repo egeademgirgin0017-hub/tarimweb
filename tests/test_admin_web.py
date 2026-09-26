@@ -101,39 +101,59 @@ class TestAdminWebLoginAndSecondaryPages:
         assert resp.status_code == 200
         assert b"admin" in resp.data.lower()
 
-    def test_login_page_redirects_when_admin_in_session(
+    def test_session_user_id_alone_does_not_grant_admin_access(
         self, client, mongodb, monkeypatch
     ):
-        """Flask oturumundaki user_id admin kaydına çözülürse dashboard'a gider."""
-        _login_headers(client, mongodb)
-        user = mongodb.users.find_one({"email": "test@ciftci.com"})
+        """Oturumdaki user_id tek başına erişim sağlamaz; JWT tek kimlik kaynağıdır.
+
+        Ölü dal kaldırılmadan önce ``_get_current_user`` session'ı bir kaynak
+        daha gibi ele alıyordu. ``session["user_id"]`` yazan hiçbir üretim yolu
+        olmadığı için dal her istekte JWT'ye düşüyordu; yine de yetki kararı
+        iki kaynağa bölünmüştü.
+
+        Burada JWT **kasıtlı olarak yok**: oturum tek başına duruyor. Kanıt
+        gözlenen davranış değil, session yoluna hiç girilmediğidir —
+        ``db.users.find_one`` çağrılırsa test bilerek patlar.
+        """
+        register_user(client)
 
         class _Users:
             @staticmethod
             def find_one(_query):
-                return user
+                raise AssertionError("session yoluna gidilmemeli")
 
-        # Flask oturumu JSON tabanlıdır: ObjectId taşıyamaz; üretimde de
-        # user_id oturumda string olarak beklenir (bkz. app/services/session.py).
         monkeypatch.setattr("app.admin.web.db", SimpleNamespace(users=_Users()))
         with client.session_transaction() as sess:
             sess["user_id"] = "session-user-id"
 
         resp = client.get("/admin/login")
 
+        assert resp.status_code == 200
+        assert b"admin" in resp.data.lower()
+
+    def test_login_page_redirects_for_jwt_admin(self, client, mongodb):
+        """JWT ile giriş yapan admin oturum alanı boşken de dashboard'a gider."""
+        headers = _login_headers(client, mongodb)
+
+        resp = client.get("/admin/login", headers=headers)
+
         assert resp.status_code == 302
         assert resp.headers["Location"] == "/admin/dashboard"
 
-    def test_login_page_falls_back_to_jwt_when_session_read_fails(
+    def test_stale_session_does_not_shadow_jwt_admin(
         self, client, mongodb, monkeypatch
     ):
-        """Oturum kaydı okunamazsa JWT cookie/Bearer fallback'i devreye girer."""
+        """Session okunmaya çalılmaz; JWT admin tek başına tanınır.
+
+        Eski dal, session kaydı okunurken hata olursa JWT'ye düşüyordu. Artık
+        hiç denenmiyor: ``db.users.find_one`` çağrılırsa test bilerek patlar.
+        """
         headers = _login_headers(client, mongodb)
 
         class _Users:
             @staticmethod
             def find_one(_query):
-                raise PyMongoError("session read failed")
+                raise AssertionError("session yoluna gidilmemeli")
 
         monkeypatch.setattr("app.admin.web.db", SimpleNamespace(users=_Users()))
         with client.session_transaction() as sess:
