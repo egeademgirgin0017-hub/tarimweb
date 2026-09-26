@@ -767,3 +767,19 @@ GENEL **7,9** → **7,9** değişmedi (55,1/7 = 7,87).
 puanla ölçülmüyor; asıl 8,0 hedefi **branch kapsamı (%59,4)** ve incelenmemiş
 service katmanıyla açık. Bunu gizlemek yerine yazıyorum: ölü kod tarafı bitti,
 **ölçülebilir iş şimdi branch'te**.
+
+**Ölçüm tuzağı 3 — `diff-cover` ölçülebilir satır bulamayabilir (bu turun kanıtı):**
+Bu turun son commit'i (`796b884`) yalnız `import` ve docstring değiştirdiği için
+`diff-cover` **hiç ölçülebilir satır bulamadı** ve rapor üretmedi. Ölçümü elle
+yorumlayıp "geçti" yazmak riskliydi; bu yüzden CI'ın gerçek komutu
+(`--compare-branch=HEAD~1`, `--fail-under=80`) çalıştırıldı:
+
+| Ölçüm | Sonuç |
+|---|---|
+| Ölçülebilir satır | **0** (yalnız import/docstring) |
+| `diff-cover` çıkış kodu | **0 → kapı geçti, düşmedi** |
+
+Yani "ölçülebilir satır yok" durumunda CI kapısı **düşmüyor**, geçiyor — bu bir
+kötüye kullanım alanı değil, ama 9.1'deki 9. satırın (%100, 14/14) **önceki 7
+commit'in** ölçümü olduğunu ve bu turun commit'i için ölçüm yapılamadığını
+ayırt etmek gerekiyor. İki rakamı tek satırda göstermek yanıltıcı olurdu.
