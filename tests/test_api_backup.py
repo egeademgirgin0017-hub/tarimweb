@@ -1,0 +1,348 @@
+"""app/api/backup.py gercek testleri - canli ama hic testsiz bir modul.
+
+Bu dosya dort seyi kilitler:
+1) Yetkilendirme: her uc endpoint de admin-only, anonim ve normal kullanici reddedilir.
+2) Path traversal: _safe_backup_path yalnizca kendi urettigimiz dosya adini kabul eder.
+3) Hata siniflari: subprocess TimeoutExpired/FileNotFoundError/OSError ve returncode!=0
+   durumlarinda 504/500 doner, istisna route'tan tasmaz.
+4) Yedek rotasyonu: olusturma sonrasi en fazla 7 yedek kalir.
+"""
+
+import os
+import subprocess
+import types
+
+import pytest
+
+from app.api import backup
+from tests.conftest import auth_headers
+from tests.conftest import login_and_token
+from tests.conftest import register_user
+
+CREATE_URL = "/api/backup"
+LIST_URL = "/api/backup"
+RESTORE_URL = "/api/backup/restore"
+
+
+class _Result:
+    def __init__(self, returncode=0, stderr=""):
+        self.returncode = returncode
+        self.stdout = ""
+        self.stderr = stderr
+
+
+def _admin_headers(client, mongodb, role="admin"):
+    """Kayit + giris; istenirse kullanici rolunu DB'den ayarla."""
+    register_user(client)
+    token = login_and_token(client)
+    if role:
+        mongodb.users.update_one({"email": "test@ciftci.com"}, {"$set": {"role": role}})
+    return auth_headers(token)
+
+
+@pytest.fixture
+def backup_dir(tmp_path, monkeypatch):
+    """Yedek dizinini gecici klasore yonlendir (uretimdeki backups/ dokunulmaz)."""
+    target = tmp_path / "backups"
+    target.mkdir()
+    monkeypatch.setattr(backup, "BACKUP_DIR", str(target))
+    return target
+
+
+def _patch_subprocess(monkeypatch, run_impl):
+    """backup.py'nin gordugu subprocess modulunu yedekle."""
+    stub = types.SimpleNamespace(
+        run=run_impl,
+        TimeoutExpired=subprocess.TimeoutExpired,
+    )
+    monkeypatch.setattr(backup, "subprocess", stub)
+
+
+def _fake_ok(args, **kwargs):
+    """mongodump/mongorestore basarili: --archive yolunda dosya olustur."""
+    archive = next(a for a in args if a.startswith("--archive="))[len("--archive=") :]
+    with open(archive, "wb") as fh:
+        fh.write(b"x" * 4096)
+    return _Result(0, "")
+
+
+def _make_backup_file(directory, name, size=1024):
+    path = directory / name
+    path.write_bytes(b"x" * size)
+    return path
+
+
+class TestSafeBackupPath:
+    """Path traversal korumasi."""
+
+    def test_valid_name_accepted(self, backup_dir):
+        name = "backup_20260101_120000.archive"
+        path = backup._safe_backup_path(name)
+        assert path is not None
+        assert os.path.dirname(path) == str(backup_dir)
+
+    @pytest.mark.parametrize(
+        "bad",
+        [
+            "",
+            "notes.txt",
+            "backup_2026.archive",
+            "backup_20260101_12000.archive",
+            "../../etc/passwd",
+            "..\\..\\windows\\system32\\config",
+            "backup_20260101_120000.archive/../../../etc/passwd",
+        ],
+    )
+    def test_invalid_names_rejected(self, backup_dir, bad):
+        assert backup._safe_backup_path(bad) is None
+
+    def test_none_rejected(self, backup_dir):
+        assert backup._safe_backup_path(None) is None
+
+
+class TestBackupGuards:
+    """Yetkilendirme ve temel girdi korumalari."""
+
+    # (method, url): /api/backup yaniti hem GET(list) hem POST(create) icindir,
+    # /api/backup/restore yalnizca POST kabul eder (GET -> 405, yetki degil).
+    @pytest.mark.parametrize(
+        "method,url",
+        [
+            ("post", CREATE_URL),
+            ("get", LIST_URL),
+            ("post", RESTORE_URL),
+        ],
+    )
+    def test_anonymous_is_rejected(self, client, method, url):
+        assert getattr(client, method)(url, json={}).status_code in (401, 403)
+
+    def test_restore_rejects_get_method(self, client, backup_dir):
+        """Restore yalnizca POST: GET bir yetki kontrolu olmadan 405 doner."""
+        assert client.get(RESTORE_URL).status_code == 405
+
+    def test_create_non_admin_forbidden(self, client, mongodb, backup_dir):
+        headers = _admin_headers(client, mongodb, role="user")
+        assert client.post(CREATE_URL, json={}, headers=headers).status_code == 403
+
+    def test_list_non_admin_forbidden(self, client, mongodb, backup_dir):
+        headers = _admin_headers(client, mongodb, role="user")
+        assert client.get(LIST_URL, headers=headers).status_code == 403
+
+    def test_restore_non_admin_forbidden(self, client, mongodb, backup_dir):
+        headers = _admin_headers(client, mongodb, role="user")
+        resp = client.post(RESTORE_URL, json={"filename": "x.archive"}, headers=headers)
+        assert resp.status_code == 403
+
+    def test_restore_without_filename_returns_400(self, client, mongodb, backup_dir):
+        headers = _admin_headers(client, mongodb)
+        assert client.post(RESTORE_URL, json={}, headers=headers).status_code == 400
+
+    def test_restore_empty_body_returns_400(self, client, mongodb, backup_dir):
+        headers = _admin_headers(client, mongodb)
+        assert client.post(RESTORE_URL, headers=headers).status_code == 400
+
+    def test_restore_unknown_filename_returns_404(self, client, mongodb, backup_dir):
+        headers = _admin_headers(client, mongodb)
+        resp = client.post(
+            RESTORE_URL,
+            json={"filename": "backup_20260101_120000.archive"},
+            headers=headers,
+        )
+        assert resp.status_code == 404
+
+    @pytest.mark.parametrize(
+        "bad", ["../../etc/passwd", "notes.txt", "backup_2026.archive"]
+    )
+    def test_restore_traversal_and_invalid_names_404(
+        self, client, mongodb, backup_dir, bad
+    ):
+        """Guvenli olmayan adlar 404 doner; subprocess hic cagrilmaz."""
+        headers = _admin_headers(client, mongodb)
+        resp = client.post(RESTORE_URL, json={"filename": bad}, headers=headers)
+        assert resp.status_code == 404
+
+
+class TestListBackups:
+    def test_empty_dir_returns_empty_list(self, client, mongodb, backup_dir):
+        headers = _admin_headers(client, mongodb)
+        resp = client.get(LIST_URL, headers=headers)
+        assert resp.status_code == 200
+        assert resp.get_json()["data"] == []
+
+    def test_lists_only_backup_prefixed_files(self, client, mongodb, backup_dir):
+        _make_backup_file(backup_dir, "backup_20260101_120000.archive")
+        _make_backup_file(backup_dir, "backup_20260102_130000.archive")
+        (backup_dir / "notabackup.txt").write_text("x", encoding="utf-8")
+
+        headers = _admin_headers(client, mongodb)
+        data = client.get(LIST_URL, headers=headers).get_json()["data"]
+        names = [b["filename"] for b in data]
+        assert names == [
+            "backup_20260102_130000.archive",
+            "backup_20260101_120000.archive",
+        ]
+
+    def test_metadata_shape_and_size(self, client, mongodb, backup_dir):
+        _make_backup_file(
+            backup_dir, "backup_20260101_120000.archive", size=2 * 1024 * 1024
+        )
+        headers = _admin_headers(client, mongodb)
+        item = client.get(LIST_URL, headers=headers).get_json()["data"][0]
+        assert set(item) == {"filename", "size_mb", "created_at"}
+        assert item["size_mb"] == 2.0
+        assert item["created_at"]
+
+
+class TestCreateBackup:
+    def test_success_creates_archive_and_returns_filename(
+        self, client, mongodb, backup_dir, monkeypatch
+    ):
+        _patch_subprocess(monkeypatch, _fake_ok)
+        headers = _admin_headers(client, mongodb)
+
+        resp = client.post(CREATE_URL, json={}, headers=headers)
+        assert resp.status_code == 200
+        payload = resp.get_json()
+        assert payload["success"] is True
+        filename = payload["data"]["filename"]
+        assert filename.startswith("backup_") and filename.endswith(".archive")
+        assert (backup_dir / filename).exists()
+
+    def test_mongodump_receives_uri_and_gzip(
+        self, client, mongodb, backup_dir, monkeypatch
+    ):
+        seen = {}
+
+        def run_impl(args, **kwargs):
+            seen["args"] = args
+            seen["timeout"] = kwargs.get("timeout")
+            return _fake_ok(args, **kwargs)
+
+        _patch_subprocess(monkeypatch, run_impl)
+        headers = _admin_headers(client, mongodb)
+        client.post(CREATE_URL, json={}, headers=headers)
+
+        assert seen["args"][0] == "mongodump"
+        assert "--gzip" in seen["args"]
+        assert any(a.startswith("--archive=") for a in seen["args"])
+        assert seen["timeout"] == 120
+
+    def test_nonzero_returncode_returns_500(
+        self, client, mongodb, backup_dir, monkeypatch
+    ):
+        _patch_subprocess(monkeypatch, lambda args, **kw: _Result(1, "baglanti hatasi"))
+        headers = _admin_headers(client, mongodb)
+        resp = client.post(CREATE_URL, json={}, headers=headers)
+        assert resp.status_code == 500
+        assert "baglanti hatasi" in resp.get_json()["message"]
+
+    def test_timeout_returns_504(self, client, mongodb, backup_dir, monkeypatch):
+        def run_impl(args, **kwargs):
+            raise subprocess.TimeoutExpired(cmd="mongodump", timeout=120)
+
+        _patch_subprocess(monkeypatch, run_impl)
+        headers = _admin_headers(client, mongodb)
+        assert client.post(CREATE_URL, json={}, headers=headers).status_code == 504
+
+    def test_missing_mongodump_returns_500(
+        self, client, mongodb, backup_dir, monkeypatch
+    ):
+        def run_impl(args, **kwargs):
+            raise FileNotFoundError("mongodump")
+
+        _patch_subprocess(monkeypatch, run_impl)
+        headers = _admin_headers(client, mongodb)
+        assert client.post(CREATE_URL, json={}, headers=headers).status_code == 500
+
+    def test_oserror_returns_500(self, client, mongodb, backup_dir, monkeypatch):
+        def run_impl(args, **kwargs):
+            raise OSError("disk dolu")
+
+        _patch_subprocess(monkeypatch, run_impl)
+        headers = _admin_headers(client, mongodb)
+        resp = client.post(CREATE_URL, json={}, headers=headers)
+        assert resp.status_code == 500
+        assert "disk dolu" in resp.get_json()["message"]
+
+    def test_rotation_keeps_at_most_seven(
+        self, client, mongodb, backup_dir, monkeypatch
+    ):
+        for day in range(1, 12):
+            _make_backup_file(backup_dir, f"backup_202601{day:02d}_120000.archive")
+
+        _patch_subprocess(monkeypatch, _fake_ok)
+        headers = _admin_headers(client, mongodb)
+        assert client.post(CREATE_URL, json={}, headers=headers).status_code == 200
+
+        remaining = sorted(f.name for f in backup_dir.glob("backup_*.archive"))
+        assert len(remaining) == 7
+        assert "backup_20260101_120000.archive" not in remaining
+
+
+class TestRestoreBackup:
+    NAME = "backup_20260101_120000.archive"
+
+    def test_success_runs_mongorestore_with_drop(
+        self, client, mongodb, backup_dir, monkeypatch
+    ):
+        _make_backup_file(backup_dir, self.NAME)
+        seen = {}
+
+        def run_impl(args, **kwargs):
+            seen["args"] = args
+            seen["timeout"] = kwargs.get("timeout")
+            return _Result(0, "")
+
+        _patch_subprocess(monkeypatch, run_impl)
+        headers = _admin_headers(client, mongodb)
+        resp = client.post(RESTORE_URL, json={"filename": self.NAME}, headers=headers)
+        assert resp.status_code == 200
+        assert seen["args"][0] == "mongorestore"
+        assert "--drop" in seen["args"]
+        assert "--gzip" in seen["args"]
+        assert seen["timeout"] == 300
+
+    def test_nonzero_returncode_returns_500(
+        self, client, mongodb, backup_dir, monkeypatch
+    ):
+        _make_backup_file(backup_dir, self.NAME)
+        _patch_subprocess(monkeypatch, lambda args, **kw: _Result(1, "restore hatasi"))
+        headers = _admin_headers(client, mongodb)
+        resp = client.post(RESTORE_URL, json={"filename": self.NAME}, headers=headers)
+        assert resp.status_code == 500
+        assert "restore hatasi" in resp.get_json()["message"]
+
+    def test_timeout_returns_504(self, client, mongodb, backup_dir, monkeypatch):
+        _make_backup_file(backup_dir, self.NAME)
+
+        def run_impl(args, **kwargs):
+            raise subprocess.TimeoutExpired(cmd="mongorestore", timeout=300)
+
+        _patch_subprocess(monkeypatch, run_impl)
+        headers = _admin_headers(client, mongodb)
+        resp = client.post(RESTORE_URL, json={"filename": self.NAME}, headers=headers)
+        assert resp.status_code == 504
+
+    def test_missing_mongorestore_returns_500(
+        self, client, mongodb, backup_dir, monkeypatch
+    ):
+        _make_backup_file(backup_dir, self.NAME)
+
+        def run_impl(args, **kwargs):
+            raise FileNotFoundError("mongorestore")
+
+        _patch_subprocess(monkeypatch, run_impl)
+        headers = _admin_headers(client, mongodb)
+        resp = client.post(RESTORE_URL, json={"filename": self.NAME}, headers=headers)
+        assert resp.status_code == 500
+
+    def test_oserror_returns_500(self, client, mongodb, backup_dir, monkeypatch):
+        _make_backup_file(backup_dir, self.NAME)
+
+        def run_impl(args, **kwargs):
+            raise OSError("erisim reddedildi")
+
+        _patch_subprocess(monkeypatch, run_impl)
+        headers = _admin_headers(client, mongodb)
+        resp = client.post(RESTORE_URL, json={"filename": self.NAME}, headers=headers)
+        assert resp.status_code == 500

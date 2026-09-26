@@ -147,11 +147,6 @@ class TestUsersModules:
 
         assert schemas is not None
 
-    def test_users_services_import(self):
-        from app.users import services
-
-        assert services is not None
-
     def test_users_profile_import(self):
         from app.users import profile
 
