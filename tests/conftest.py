@@ -209,12 +209,23 @@ class FarmFactory:
     """Generate test farms."""
 
     @staticmethod
-    def create(mongodb, owner_id, **kwargs):
-        """Create a test farm."""
+    def create(mongodb, user_id=None, owner_id=None, **kwargs):
+        """Create a test farm with the *production* field names.
+
+        Onceki surum ``owner_id`` yaziyordu; uretimde tarla ``user_id`` ile
+        saklaniyor (``app/farms/routes.py:126`` ve 14 ayri ``farms.find_one``
+        sorgusu ``user_id`` ile filtreliyor). Bu fark yuzden bu fabrikayla
+        kurulan tarla uretim sorgusuna 404 donuyordu; testler de gevsek
+        assert'lerle (``in [200, 404]``) yesil gorunuyordu. Artik ``user_id``
+        yaziliyor; ``owner_id`` verilirse geriye donuk uyum icin kabul edilir.
+        """
+        uid = user_id if user_id is not None else owner_id
+        if uid is None:
+            raise ValueError("FarmFactory.create icin user_id zorunludur")
         farm = {
             "name": kwargs.get("name", f"{fake.word()} Farm"),
             "description": kwargs.get("description", fake.sentence()),
-            "owner_id": owner_id,
+            "user_id": uid,
             "location": kwargs.get(
                 "location",
                 {

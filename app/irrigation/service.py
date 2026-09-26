@@ -89,13 +89,17 @@ def validate_schedule_payload(data):
         if not all((isinstance(d, str) and d in WEEK_DAYS for d in days_of_week)):
             return ("days_of_week gecersiz gun iceriyor", 400)
     interval_days = data.get("interval_days")
-    if frequency == "custom":
+    if interval_days is not None:
+        # frequency ne olursa olsun deger verilmisse gecerli olmali: create ve
+        # update her zaman int() cagirir, "abc" ValueError -> 500 veriyordu.
         if (
             not isinstance(interval_days, (int, float))
             or isinstance(interval_days, bool)
             or int(interval_days) < 1
         ):
-            return ("custom frequency icin interval_days >= 1 olmalidir", 400)
+            return ("interval_days pozitif sayi olmalidir", 400)
+    elif frequency == "custom":
+        return ("custom frequency icin interval_days >= 1 olmalidir", 400)
     return None
 
 
