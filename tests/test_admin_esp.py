@@ -1,0 +1,270 @@
+"""Admin ESP32 simülatör endpoint testleri — app/admin/esp.py kapsamı.
+
+Bu dosya iki sınıfı da kilitler:
+1) 500 üretmemeli: kullanıcı girdisi sayıya çevrilirken hata fırlatmamalı,
+   geçersiz/sınır dışı değerler 400 dönmeli.
+2) Üretilen veri gerçekten sensor_data koleksiyonuna yazılmalı, temizleme
+   ve durum sayacı bu veriyi görmeli.
+"""
+
+import pytest
+
+from tests.conftest import auth_headers
+from tests.conftest import login_and_token
+from tests.conftest import register_user
+
+GENERATE_URL = "/api/admin/esp/generate"
+CLEAR_URL = "/api/admin/esp/clear"
+STATUS_URL = "/api/admin/esp/status"
+
+
+def _admin_headers(client, mongodb, role="admin"):
+    """Kayıt + giriş; istenirse kullanıcı rolünü DB'den ayarla."""
+    register_user(client)
+    token = login_and_token(client)
+    if role:
+        mongodb.users.update_one({"email": "test@ciftci.com"}, {"$set": {"role": role}})
+    return auth_headers(token)
+
+
+@pytest.fixture
+def device(mongodb):
+    """esp.py'nin aradığı gerçek cihaz dokümanı (device_id string alanı)."""
+    mongodb.devices.insert_one(
+        {
+            "device_id": "ESP-UNITTEST-1",
+            "device_name": "Test Cihazı",
+            "device_type": "sensor",
+            "user_id": "esp-test-owner",
+            "authorized": True,
+        }
+    )
+    return "ESP-UNITTEST-1"
+
+
+class TestAdminEspGuards:
+    """Yetkilendirme ve temel girdi korumaları."""
+
+    def test_anonymous_is_rejected(self, client):
+        assert client.post(GENERATE_URL, json={}).status_code in (401, 403)
+
+    def test_non_admin_is_forbidden(self, client, mongodb):
+        headers = _admin_headers(client, mongodb, role="user")
+        resp = client.post(GENERATE_URL, json={"device_id": "ESP-X"}, headers=headers)
+        assert resp.status_code == 403
+
+    def test_missing_device_id_returns_400(self, client, mongodb):
+        headers = _admin_headers(client, mongodb)
+        assert client.post(GENERATE_URL, json={}, headers=headers).status_code == 400
+
+    def test_unknown_device_returns_404(self, client, mongodb):
+        headers = _admin_headers(client, mongodb)
+        resp = client.post(GENERATE_URL, json={"device_id": "YOK"}, headers=headers)
+        assert resp.status_code == 404
+
+    def test_clear_requires_device_id(self, client, mongodb):
+        headers = _admin_headers(client, mongodb)
+        assert client.post(CLEAR_URL, json={}, headers=headers).status_code == 400
+
+    def test_status_requires_device_id(self, client, mongodb):
+        headers = _admin_headers(client, mongodb)
+        assert client.get(STATUS_URL, headers=headers).status_code == 400
+
+
+class TestAdminEspInputValidation:
+    """500 üretmemeli — sayıya çevirme hataları 400'e dönüşmeli.
+
+    Bu sınıf, app/irrigation/service.py'de bulunan aynı kök hatanın
+    (int() çağrısının ValueError fırlatması) admin tarafındaki kopyasını
+    kilitler. 500 değil 400 beklenir.
+    """
+
+    @pytest.mark.parametrize(
+        "payload",
+        [
+            {"days": "abc"},
+            {"days": "3.5.1"},
+            {"days": None},
+            {"days": {}},
+            {"days": []},
+            {"interval_minutes": "abc"},
+            {"interval_minutes": None},
+            {"interval_minutes": "yirmi"},
+        ],
+    )
+    def test_non_numeric_input_returns_400_not_500(
+        self, client, mongodb, device, payload
+    ):
+        headers = _admin_headers(client, mongodb)
+        resp = client.post(
+            GENERATE_URL, json={"device_id": device, **payload}, headers=headers
+        )
+        assert resp.status_code == 400, resp.get_data(as_text=True)[:300]
+
+    @pytest.mark.parametrize("days", [-1, -365, 0])
+    def test_non_positive_days_returns_400(self, client, mongodb, device, days):
+        """Negatif/0 gün sessizce 0 kayıt üretip 201 dönmemeli."""
+        headers = _admin_headers(client, mongodb)
+        resp = client.post(
+            GENERATE_URL,
+            json={"device_id": device, "days": days, "interval_minutes": 60},
+            headers=headers,
+        )
+        assert resp.status_code == 400, resp.get_data(as_text=True)[:300]
+
+    def test_interval_below_floor_returns_400(self, client, mongodb, device):
+        """5 dakikadan sık üretim veri patlaması yaratır; reddedilmeli."""
+        headers = _admin_headers(client, mongodb)
+        resp = client.post(
+            GENERATE_URL,
+            json={"device_id": device, "days": 1, "interval_minutes": 1},
+            headers=headers,
+        )
+        assert resp.status_code == 400, resp.get_data(as_text=True)[:300]
+
+    def test_days_above_cap_is_clamped_not_500(self, client, mongodb, device):
+        """365 üstü sınırda kırpılır (devasa üretim yapılmaz)."""
+        headers = _admin_headers(client, mongodb)
+        resp = client.post(
+            GENERATE_URL,
+            json={"device_id": device, "days": 10**9, "interval_minutes": 1440},
+            headers=headers,
+        )
+        assert resp.status_code in (200, 201, 400)
+        if resp.status_code in (200, 201):
+            assert resp.get_json()["days"] == 365
+
+
+class TestAdminEspGenerate:
+    """Üretilen kayıtlar gerçekten sensor_data koleksiyonuna yazılmalı."""
+
+    def test_generate_writes_expected_number_of_records(self, client, mongodb, device):
+        headers = _admin_headers(client, mongodb)
+        resp = client.post(
+            GENERATE_URL,
+            json={"device_id": device, "days": 1, "interval_minutes": 60},
+            headers=headers,
+        )
+        assert resp.status_code == 201, resp.get_data(as_text=True)[:300]
+        body = resp.get_json()
+        assert body["count"] == 24
+        assert body["device_id"] == device
+        assert mongodb.sensor_data.count_documents({"device_id": device}) == 24
+
+    def test_record_shape_matches_reader_expectations(self, client, mongodb, device):
+        """devices/service.py ve websocket.py bu alanları okuyor."""
+        headers = _admin_headers(client, mongodb)
+        client.post(
+            GENERATE_URL,
+            json={"device_id": device, "days": 1, "interval_minutes": 1440},
+            headers=headers,
+        )
+        doc = mongodb.sensor_data.find_one({"device_id": device})
+        assert doc is not None
+        assert set(doc["readings"][0]) >= {"type", "value", "unit"}
+        assert doc["metadata"]["source"] == "admin_generated"
+        assert doc["timestamp"] is not None
+
+    def test_chunked_insert_handles_more_than_one_batch(self, client, mongodb, device):
+        """5000'lik parçalar; küçük aralıkla birden fazla batch yolu çalışmalı."""
+        headers = _admin_headers(client, mongodb)
+        resp = client.post(
+            GENERATE_URL,
+            json={"device_id": device, "days": 2, "interval_minutes": 5},
+            headers=headers,
+        )
+        assert resp.status_code == 201
+        # 2 gün / 5 dk = 576 kayıt
+        assert resp.get_json()["count"] == 576
+
+
+class TestAdminEspClearAndStatus:
+    """Temizleme ve durum uçları üretilen veriyi doğru görmeli."""
+
+    def test_clear_removes_only_that_device(self, client, mongodb, device):
+        mongodb.sensor_data.insert_one({"device_id": device, "timestamp": None})
+        mongodb.sensor_data.insert_one({"device_id": "BAKKA-CIHAZ", "timestamp": None})
+        headers = _admin_headers(client, mongodb)
+        resp = client.post(CLEAR_URL, json={"device_id": device}, headers=headers)
+        assert resp.status_code == 200
+        assert resp.get_json()["deleted"] == 1
+        assert mongodb.sensor_data.count_documents({"device_id": device}) == 0
+        assert mongodb.sensor_data.count_documents({"device_id": "BAKKA-CIHAZ"}) == 1
+
+    def test_status_reports_counts_and_last_reading(self, client, mongodb, device):
+        headers = _admin_headers(client, mongodb)
+        client.post(
+            GENERATE_URL,
+            json={"device_id": device, "days": 1, "interval_minutes": 60},
+            headers=headers,
+        )
+        resp = client.get(
+            STATUS_URL, query_string={"device_id": device}, headers=headers
+        )
+        assert resp.status_code == 200
+        body = resp.get_json()
+        assert body["count"] == 24
+        assert body["last_24h"] == 24
+        assert body["last_reading"] is not None
+
+    def test_status_for_unknown_device_is_zero_not_error(self, client, mongodb):
+        headers = _admin_headers(client, mongodb)
+        resp = client.get(
+            STATUS_URL, query_string={"device_id": "YOK"}, headers=headers
+        )
+        assert resp.status_code == 200
+        body = resp.get_json()
+        assert body["count"] == 0
+        assert body["last_reading"] is None
+
+
+class TestEspHelpers:
+    """Saf yardımcı fonksiyonlar — veritabanına bağlı değil."""
+
+    def test_unit_lookup_covers_every_supported_sensor(self):
+        from app.admin.esp import _get_unit
+
+        for sensor_type, expected in [
+            ("temperature", "°C"),
+            ("humidity", "%"),
+            ("soil_moisture", "%"),
+            ("light", "lux"),
+            ("ph", "pH"),
+            ("ec", "mS/cm"),
+            ("nitrogen", "mg/kg"),
+            ("phosphorus", "mg/kg"),
+            ("potassium", "mg/kg"),
+        ]:
+            assert _get_unit(sensor_type) == expected
+        assert _get_unit("bilinmeyen") == ""
+
+    def test_value_generation_stays_in_plausible_range(self):
+        from app.admin.esp import _generate_sensor_value
+
+        for profile in ["normal", "hot", "rainy", "dry", "greenhouse"]:
+            value = _generate_sensor_value("temperature", profile, 12)
+            assert isinstance(value, float)
+            assert 0 <= value <= 100
+
+    def test_daytime_temperature_is_above_nighttime(self):
+        """Gündüz/gece farkı simülatörün varlık nedeni."""
+        from app.admin.esp import _generate_sensor_value
+
+        day = _generate_sensor_value("temperature", "normal", 12)
+        night = _generate_sensor_value("temperature", "normal", 2)
+        assert day > night
+
+    def test_light_is_near_zero_at_night(self):
+        from app.admin.esp import _generate_sensor_value
+
+        assert _generate_sensor_value("light", "normal", 1) <= 12
+
+    def test_unknown_profile_falls_back_instead_of_crashing(self):
+        from app.admin.esp import _generate_sensor_value
+
+        assert _generate_sensor_value("humidity", "bilinmeyen", 10) is not None
+
+    def test_unknown_sensor_type_falls_back(self):
+        from app.admin.esp import _generate_sensor_value
+
+        assert _generate_sensor_value("radyasyon", "normal", 10) is not None

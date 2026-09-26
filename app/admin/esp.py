@@ -67,6 +67,43 @@ def _generate_sensor_value(sensor_type, profile, hour):
     return round(base + random.uniform(-base * 0.1, base * 0.1), 2)
 
 
+DAYS_MIN = 1
+DAYS_MAX = 365
+INTERVAL_MINUTES_MIN = 5
+INTERVAL_MINUTES_MAX = 1440
+
+# Alanın hiç gönderilmemiş olması ile açıkça `null` gönderilmesi ayırt edilir.
+# data.get(key, None) ikisini birbirine karıştırırdı.
+ESP_MISSING = object()
+
+
+def _coerce_int(value, default, field, minimum, maximum):
+    """Girdiyi güvenli şekilde tam sayıya çevir; geçersizse 400 fırlat.
+
+    Önceden `int(value)` çağrıları ValueError/TypeError fırlatıp 500 üretiyordu.
+    Burada sınır ihlali de 400'e dönüşür: `min()`/`max()` ile sessizce
+    düzeltmek, çağıranın ne gönderdiğini bildiği yanlış bir izlenim bırakıyordu
+    (ör. days=-1 -> "0 kayıt oluşturuldu", 201).
+
+    `default`, alanın hiç gönderilmemiş olması durumunda uygulanır; çağıranın
+    açıkça `null` göndermesi ise hata sayılır (bkz. `ESP_MISSING`).
+    """
+    if value is ESP_MISSING:
+        value = default
+    if isinstance(value, bool) or value is None:
+        return jsonify({"error": f"{field} sayısal olmalı"}), 400
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return jsonify({"error": f"{field} sayısal olmalı"}), 400
+    if number < minimum or number > maximum:
+        return (
+            jsonify({"error": f"{field} {minimum}-{maximum} aralığında olmalı"}),
+            400,
+        )
+    return number
+
+
 @admin_bp.route("/esp/generate", methods=["POST"])
 @user_auth_required
 def esp_generate_data():
@@ -76,12 +113,23 @@ def esp_generate_data():
 
     data = request.get_json(silent=True) or {}
     device_id = data.get("device_id")
-    days = min(int(data.get("days", 7)), 365)
-    interval_minutes = max(int(data.get("interval_minutes", 60)), 5)
     profile = data.get("profile", "normal")
 
     if not device_id:
         return jsonify({"error": "device_id gerekli"}), 400
+
+    days = _coerce_int(data.get("days", ESP_MISSING), 7, "days", DAYS_MIN, DAYS_MAX)
+    if isinstance(days, tuple):
+        return days
+    interval_minutes = _coerce_int(
+        data.get("interval_minutes", ESP_MISSING),
+        60,
+        "interval_minutes",
+        INTERVAL_MINUTES_MIN,
+        INTERVAL_MINUTES_MAX,
+    )
+    if isinstance(interval_minutes, tuple):
+        return interval_minutes
 
     # Cihaz var mı kontrol et
     device = db.devices.find_one({"device_id": device_id})

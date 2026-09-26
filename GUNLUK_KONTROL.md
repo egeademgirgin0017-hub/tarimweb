@@ -129,9 +129,9 @@ Test-Path .isort.cfg                                                        # Fa
 |--------|------------------|--------|--------|--------|-------|
 | `except Exception` (app+ai) | **125** | ≤110 | ≤90 | **≤60** | **0** |
 | `pragma: no cover` | **22** | ≤20 | ≤15 | ≤10 | **0** (app+ai) |
-| Satır coverage (`app`+`ai`) | **%71,9** | ≥%72 | ≥%74 | ≥%75 | **%78,3** (8250/10534) |
-| Branch coverage | **%54,7** | ≥%57 | ≥%61 | ≥%65 | **%61,7** (1514/2454) |
-| Test sayısı (toplanan) | **1.092** | ≥1.100 | ≥1.120 | ≥1.160 | **1.455** |
+| Satır coverage (`app`+`ai`) | **%71,9** | ≥%72 | ≥%74 | ≥%75 | **%78,9** (8323/10555) |
+| Branch coverage | **%54,7** | ≥%57 | ≥%61 | ≥%65 | **%62,7** (1544/2464) |
+| Test sayısı (toplanan) | **1.092** | ≥1.100 | ≥1.120 | ≥1.160 | **1.486** |
 | CI `cov-fail-under` | 70 | 70 | 71 | 72 | 70 |
 | En büyük route dosyası | **29 KB** | ≤29 | ≤25 | **≤18** | **13,2 KB** (`app/iot/routes.py`) |
 | Dockerfile adedi | **4** | 4 | **2** | 2 | **2** |
@@ -149,7 +149,7 @@ Test-Path .isort.cfg                                                        # Fa
 |----------|--------|--------|----------------|------------------------|
 | **ORATALAMA (7 kategori, ağırlıksız)** | **6,5** | **7,9** | **≥8,0** | ortalamayı oluşturan 7 kategori aşağıda; `ai/` (ML) kapsam dışı (bkz. kapsam kararı notu) |
 | Güvenlik | 6,5 | **8,0** | ≥7,5 | 189 `user_auth_required` + 47 `limiter.limit` / 262 endpoint; JWT tek modül (`security.py`, 14 kullanım); bcrypt 6, CSRF 8; `bandit` 0 bulgu; `.env` track'te yok, `.secrets.baseline` var. **Eksik:** `helmet` 0 (header'lar elle yazıldı), pnpm/npm denetimi yok |
-| Test & Kalite | 6,0 | **7,0** | ≥7,5 | 1.455 test / 80 dosya; tam suite 0 başarısız / 0 hata (289 sn); `pragma: no cover` **0**; diff kapsamı %100; `advanced_models.py` **%0 → %100** (97/97 ifade, 196 sözleşme testi); `irrigation/service.py` **%92,3**. **Eksik:** satır %78,3 / branch %61,7; 27 dosya %50 altı; `test_coverage_extra.py` 1.163 satırla dev dosya |
+| Test & Kalite | 6,0 | **7,0** | ≥7,5 | 1.486 test / 81 dosya; tam suite 0 başarısız / 0 hata (289 sn); `pragma: no cover` **0**; diff kapsamı %100; `advanced_models.py` **%0 → %100** (97/97 ifade, 196 sözleşme testi); `irrigation/service.py` **%92,3**; `admin/esp.py` **%20,8 → %96,9** (branch 0 → 30/32, 5. üretim hatası düzeltildi). **Eksik:** satır %78,9 / branch %62,7; 26 dosya %50 altı; 33 dosya hâlâ **0 branch**; `test_coverage_extra.py` 1.163 satırla dev dosya |
 | CI/CD | 8,5 | **8,5** | ≥9,0 | 4 kapı: format+lint, test+coverage, bandit/pip-audit, build+SBOM/provenance; deploy smoke+rollback (P1-6); 10/10 aksiyon SHA-pinli. **Eksik:** uzak koşu teyit edilemiyor (özel repo, `gh` yok) |
 | Mimari | 6,0 | **7,0** | ≥7,0 | 20 route / 10 service; P1-5 üç dilimde bitti (devices 837→201, irrigation 788→187, auth 525→128 satır), AST sözleşme testleri kilitliyor; en büyük route 13,2 KB. **Eksik:** 695 satırlık `devices/service.py` — service katmanı hiç incelenmedi; ≤300 satır kuralı yalnız route'larda kilitli |
 | Dayanıklılık | 5,5 | **9,0** | ≥7,0 | `except Exception` **125 → 0** (app+ai, AST regresyon testi kilitli); 2 üretim 500'ü bu turda bulunup düzeltildi. **Eksik:** `ai/services/__init__.py:107` TODO (sklearn), 1 dal kilit-içi invariant belgeli |
@@ -426,14 +426,14 @@ Test-Path .isort.cfg                                                        # Fa
 
 | # | Ölçüt | Değer | Hedef | Durum |
 |---|-------|-------|-------|-------|
-| 1 | Tam suite | **1.455 test / 0 başarısız / 0 hata / 10 skip** | 0 başarısız | ✅ |
+| 1 | Tam suite | **1.486 test / 0 başarısız / 0 hata / 10 skip** | 0 başarısız | ✅ |
 | 2 | `pragma: no cover` (`app`+`ai`) | **0** | 0 | ✅ |
 | 3 | Semantik `except Exception` | **0** | 0 | ✅ |
 | 4 | `mypy app` | **139 dosya / 0 hata** | 0 | ✅ |
 | 5 | `bandit -r app` | **0 bulgu (exit 0)** | 0 | ✅ |
 | 6 | flake8 (kritik seçim) / black / isort | **0 / 0 / 0** | 0 | ✅ |
-| 7 | Satır kapsam | **%78,3** (8250/10534) | ≥%75 | ✅ |
-| 8 | Branch kapsam | **%61,7** (1514/2454) | ≥%65 | ❌ |
+| 7 | Satır kapsam | **%78,9** (8323/10555) | ≥%75 | ✅ |
+| 8 | Branch kapsam | **%62,7** (1544/2464) | ≥%65 | ❌ |
 | 9 | Diff kapsamı (CI kapısı) | **%100** (14/14) | ≥%80 | ✅ |
 | 10 | TODO/FIXME/HACK | **1** | 0 | ❌ |
 | 11 | Ölü modül (%0 kapsam, hiç import edilmiyor) | **0** (2 modül karara bağlandı) | 0 | ✅ |
@@ -444,9 +444,9 @@ Test-Path .isort.cfg                                                        # Fa
 
 | Bulgu | Kanıt | Yorum |
 |-------|-------|--------|
-| **Kapsam dağılımı çok dengesiz** | 145 `app`+`ai` dosyanın **39'u %100**, **27'si %50 altı**, **0'ı %0** | Ortalamanın %78,3 olması **iyi haber değil**; iki uç birbirini gizliyor. Gerçek tablo: çekirdek akışlar iyi test edilmiş, yardımcı/ops katmanı **test edilmemiş**. |
-| **Test edilmemiş en kritik 2 dosya → kapandı** | `app/database/seed.py` **%0** (118 satır), `app/iot/advanced_models.py` **%0** (297 satır) | `seed.py` tohum verisiydi ama **hiç import edilmiyordu** (ölü kopya) → silindi, `scripts/seed_sample_data.py` gerçek şemayla yeniden yazıldı. `advanced_models.py` "ölü kod" sanılıyordu ama pydantic **şema/enum sözleşmesi** → ölçülmüş sözleşme testi eklendi. İkisi de artık %0 kapsamlı ölü modül değil. |
-| **Branch kapsamı satırın 16,6 puan gerisinde** | %61,7 vs %78,3 | Hata yolları, `or` kısa devreleri, varsayılan dönüşler test edilmemiş. **940 branch eksik**. **Bu, 90 günlük hedefin en büyük açığı** (≥%65). |
+| **Kapsam dağılımı çok dengesiz** | 145 `app`+`ai` dosyanın **39'u %100**, **26'sı %50 altı**, **0'ı %0**, **33'ü 0 branch** | Ortalamanın %78,9 olması **iyi haber değil**; iki uç birbirini gizliyor. Gerçek tablo: çekirdek akışlar iyi test edilmiş, yardımcı/ops katmanı **test edilmemiş**. `0 branch` olan 33 dosya "test edildi" izlenimi veriyor ama hata yolu hiç ölçülmemiş. |
+| **Test edilmemiş en kritik 3 dosya → kapandı** | `app/database/seed.py` **%0** (118 satır), `app/iot/advanced_models.py` **%0** (297 satır), `app/admin/esp.py` **%20,8 / 0 branch** | `seed.py` tohum verisiydi ama **hiç import edilmiyordu** (ölü kopya) → silindi, `scripts/seed_sample_data.py` gerçek şemayla yeniden yazıldı. `advanced_models.py` "ölü kod" sanılıyordu ama pydantic **şema/enum sözleşmesi** → ölçülmüş sözleşme testi eklendi. `esp.py` → **%96,9**, branch 0 → 30/32; 5 gerçek üretim 500'ü düzeltildi (bkz. 9.17). Artık **%0 kapsamlı ölü modül yok**. |
+| **Branch kapsamı satırın 16,2 puan gerisinde** | %62,7 vs %78,9 | Hata yolları, `or` kısa devreleri, varsayılan dönüşler test edilmemiş. **920 branch eksik**. **Bu, 90 günlük hedefin en büyük açığı** (≥%65). |
 | **Test kodu kendi dev dosyasını yarattı** | `tests/test_coverage_extra.py` **1.163 satır** | Kapsam için kapsam yazan dev dosya: okunabilirliği düşürür, hata ayıklamayı zorlaştırır, P2 teknik borç. |
 | **Testler gerçek MongoDB'ye bağımlı** | 192 `mongodb` referansı, 3 `redis_client` | Testler **canlı servis olmadan koşamaz**; CI'da servis konteyneri zorunlu. Yerelde "yeşil" koşu = kurulu MongoDB'ye bağlı. |
 | **10 gerçek skip** | `PYTEST_RUNNING` bayrağı altında e-posta gibi akışlar | Bu yollar üretimde çalışıyor; test kapsamı dışında. |
@@ -485,14 +485,14 @@ Test-Path .isort.cfg                                                        # Fa
 
 | Kategori | Puan | Gerekçe (tek cümle) |
 |----------|-----:|---------------------|
-| Test & Kalite | **7,0 / 10** | 1.455 test ve 0 başarısız güçlü; `advanced_models.py` %0→%100, `irrigation/service.py` %92,3; ama branch %61,7, 27 dosya %50 altı, 1.163 satırlık dev test dosyası. |
+| Test & Kalite | **7,0 / 10** | 1.486 test ve 0 başarısız güçlü; `advanced_models.py` %0→%100, `irrigation/service.py` %92,3, `admin/esp.py` %20,8→%96,9 (5 üretim hatası); ama branch %62,7, 26 dosya %50 altı, 33 dosya 0 branch, 1.163 satırlık dev test dosyası. |
 | Dayanıklılık | **9,0 / 10** | `except Exception` 125→0 ve bu turda 3 gerçek üretim hatası bulunup düzeltildi; eksik: 1 dal kilit-içi invariant. (`ai/` bu turda kapsam dışı bırakıldı.) |
 | CI/CD & Tedarik | **8,5 / 10** | Kapılar gerçek, SHA-pin/SBOM var; eksik: uzak koşu teyidi yok, `pip-audit` yerelde çalışmıyor. |
 | Mimari | **7,0 / 10** | Route/service ayrımı 3 dilimde kanıtlandı; ama service katmanı incelenmemiş, 695 satırlık dosyalar var. |
 | Güvenlik | **8,0 / 10** | Şema sağlam, 0 bandit; eksik: `helmet` yok, 3 şüpheli `nosec`, denetim kör noktaları. |
 | Repo hijyeni | **7,5 / 10** | `pragma` 0, `except` 0, TODO 1; 2 ölü modül + 1 mükerrer yol + 1 ölü dal karara bağlandı; eksik: 1 TODO, dev test dosyası. |
 | Doküman | **8,0 / 10** | README/ADR/CHANGELOG + bu günlük, kanıtlı puanlama; eksik: günlük büyüyor ve otomatik skor tablosunun "Geçen/Toplam" başlığı ters (`1151/1141`). |
-| **GENEL (ağırlıksız, 7 kategori)** | **7,9 / 10** | 23.09: 6,5 → 25.09: ML kategorisi kapsam dışı (kullanıcı kararı) 7,6 → 9.11 turu (ölü modül kararı + sözleşme testi) 7,8 → 9.15 turu (branch %61,7) **7,9**. **Hedef 8,0** (kalan +1,1). |
+| **GENEL (ağırlıksız, 7 kategori)** | **7,9 / 10** | 23.09: 6,5 → 25.09: ML kategorisi kapsam dışı (kullanıcı kararı) 7,6 → 9.11 turu (ölü modül kararı + sözleşme testi) 7,8 → 9.15 turu (branch %61,7) 7,8 → 9.16 turu (`FarmFactory` şema düzeltmesi) 7,9 → 9.17 turu (esp.py, 5 üretim hatası) **7,9** — değişmedi, puan kartındaki üç kalem zaten tamamlandı. **Hedef 8,0** (kalan +1,1 = kalan mimari borcu kapatmak). |
 
 ### 9.7 Puanların arkasındaki tek cümlelik gerçek
 
@@ -515,7 +515,7 @@ dosyalar test edilmeden bırakılırsa altlarında gizli 500'ler kalır.
 | ✅ Kapatıldı | `app/iot/advanced_models.py` (297 satır): pydantic şema/enum sözleşmesi | **Kanıtlanmış sözleşme testi** eklendi (%0 → %100, 196 test). Silinmedi: git geçmişinde duran bir API sözleşmesi. |
 | ✅ Kapatıldı | `app/database/seed.py` (118 satır) | **Silindi** — `scripts/seed_sample_data.py`'nin ölü kopyası, hiç import edilmiyordu, şeması üretimle uyumsuzdu. |
 | ⚪ Kapsam dışı | ~~`ai/` kapsamı (%20)~~ | **Kullanıcı sorumluluğuna devredildi (25.09)** — puanlamaya dâhil edilmiyor; puan kartından çıkarıldı. Gerçekler kayıtta (bkz. 9.3). |
-| 🟠 P1 | %50 altı **27** dosyayı kapsam sırasına göre yükselt (**branch** odaklı) | ~~Branch %59,4 → ≥%65~~ **Branch %61,7 (940 eksik)**; bu turda `irrigation/service.py` %92,3'e çıktı. Kalan en büyük açık. |
+| 🟠 P1 | %50 altı **26** dosyayı kapsam sırasına göre yükselt (**branch** odaklı) | ~~Branch %59,4 → ≥%65~~ **Branch %62,7 (920 eksik)**; bu turda `irrigation/service.py` %92,3, `admin/esp.py` branch 0→30/32 çıktı (33 dosya hâlâ 0 branch). Kalan en büyük açık. |
 | 🟠 P1 | `test_coverage_extra.py`'yi konuya böl (1.163 satır) | Dev dosya; bakımı zorlaştırıyor. |
 | 🟠 P1 | `devices/service.py` (695) + `irrigation/service.py` (572) incele; ≤300 satır kuralını service'e genişlet | Mimari borç; kural route'ta kilitli, service'te değil. |
 | 🟡 P2 | `nosec B105` etiketlerini gerekçelendir veya kaldır; kalan TODO'yu kapat | Küçük ama biriken ölü kod. (Ölü dal + backup scheduler bu turda **kapatıldı**.) |
@@ -529,7 +529,7 @@ dosyalar test edilmeden bırakılırsa altlarında gizli 500'ler kalır.
 
 | Kalem | Puan → | +Δ | Tamamlanınca ne gerçekten değişir |
 |-------|--------:|---:|-------------------------------|
-| **Test & Kalite** | 6,0 → **7,0** | +1,0 | ✅ Tamamlandı: satır %71,9→%78,3, branch %54,7→%61,7, 1.092→1.455 test. Kalan: %50 altı 27 dosyanın yarısı %60'ı aşacak. |
+| **Test & Kalite** | 6,0 → **7,0** | +1,0 | ✅ Tamamlandı: satır %71,9→%78,9, branch %54,7→%62,7, 1.092→1.486 test. Kalan: %50 altı 26 dosyanın yarısı %60'ı aşacak. |
 | **Repo hijyeni** | 7,0 → **8,0** | +1,0 | ✅ Tamamlandı: 2 ölü modül karara bağlandı, `session["user_id"]` ölü dalı kaldırıldı, `scheduler_config.py` silindi. Kalan: 1 TODO. |
 | **Mimari** | 7,0 → **7,5** | +0,5 | `irrigation/service.py` (572) **bu tur incelendi** (→ %92,3, 22 yeni test); kalan: `devices/service.py` (695); ≤300 satır kuralı service'e genişler. |
 
@@ -911,7 +911,93 @@ Yeni test dosyasını yazarken **4 test önce kırmızıydı** ve 4'ünün de il
 
 #### Kalan açık (değişmedi)
 
-`ai/` dışındaki en düşük dosyalar — `app/admin/esp.py` (%20,8),
-`app/api/backup.py` (%24,1), `app/users/services.py` (%24,3) — hâlâ **0 branch**.
-Bunlar 9.15'te "aynı yeşil yalan riski" olarak işaretlendi; `owner_id` vakası bu
-uyarının boşuna söylenmediğini gösterdi ama henüz bu dosyalar da düzeltilmedi.
+`ai/` dışındaki en düşük dosyalardan `app/admin/esp.py` **kapatıldı** (9.17);
+sırada `app/api/backup.py` (%24,1) ve `app/users/services.py` (%24,3) var —
+ikisi de hâlâ **0 branch**, yani aynı "yeşil yalan" riski.
+
+---
+
+### 9.17 P1 branch turu (2) — `app/admin/esp.py`: 5 gerçek 500 + sessiz-yanlış-yanıt
+
+**Neden bu dosya:** 9.15'te branch kapsamı için işaretlenen üç düşük kapsamlı
+dosyanın ilki. `app/admin/esp.py`: **%20,8 satır / 0 branch** — yani dosyanın
+gerçekten ne yaptığı hiç ölçülmemişti.
+
+**Ölçülen sonuç:**
+
+| Metrik | Önce | Sonra |
+|---|---:|---:|
+| Satır kapsam | %20,8 | **%96,9** |
+| Branch kapsam | **0** | **30/32** |
+| Dosyaya özel test | 0 | **22** |
+| Bulunan üretim hatası | — | **5** |
+
+#### Bulunan 5 gerçek üretim hatası
+
+Dosya, admin panelinden **sahte sensör verisi üretmek** için kullanılıyor
+(`POST /admin/esp/generate`). Girdiler doğrudan `int()`'e giriyordu:
+
+| Girdi | Önce | Sonce |
+|---|---|---|
+| `days: "abc"`, `"3.5.1"` | `ValueError` → **500** | 400 |
+| `days: null`, `{}`, `[]` | `TypeError` → **500** | 400 |
+| `interval_minutes: "abc"`, `null` | `ValueError` → **500** | 400 |
+| `days: -1`, `0`, `-365` | **201** + `"0 kayıt oluşturuldu"` (sessiz no-op) | 400 |
+| `interval_minutes: 1` | 5'e sessizce yükseltilir → **288 kayıt** | 400 |
+
+Son ikisi daha kötü: 500 değil, **200/201 dönen ama işe yaramayan** istek. Admin
+arayüzünde "0 kayıt oluşturuldu" görür ve hatanın nerede olduğunu bilemez.
+
+**Kök neden, 9.15'teki sulama hatasıyla birebir aynı:** `int(x)` çağrısının
+çevresinde tip doğrulaması yok. `int()` üç ayrı hata sınıfı fırlatabilir
+(`ValueError`, `TypeError`, `OverflowError`) ve hiçbiri yakalanmıyordu. Aynı
+desen iki farklı modülde bulundu — bu, kalıcı bir **çözüm** gerektiriyor,
+nokta atışı düzeltme değil.
+
+**Yarın:** Bu desen üçüncü kez görülmesin diye ortak bir `coerce_int()`
+yardımcısı `app/core/` altına konmalı ve **mevcut tüm `int(data.get(...))`
+çağrıları** (otomatik taramayla bulunacak) buna taşınmalı. Aynı şekilde
+`except Exception` için yapılan AST regresyon testinin **`int()`/`float()`
+çevrimlerini de yasaklayan** genişletilmesi gerekiyor — iki bulgu da
+tesadüf değil, ölçülmemiş bir kalıbın göstergesi.
+
+#### Yazarken 3 test hatası — kayda geçti
+
+| Kırmızı | Gerçek mi? |
+|---|---|
+| `days: "abc"` → 500 | ✅ **gerçek üretim hatası** |
+| `days: null` / `{}` / `[]` → 500 | ✅ **gerçek** (aynı kök) |
+| `days: -1` → 201, 0 kayıt | ✅ **gerçek** (sessiz no-op) |
+| `interval_minutes: 1` → 288 kayıt | ✅ **gerçek** (sessiz yükseltme) |
+| `device_id: null` → DuplicateKeyError | ❌ **test hatası** — üretimde `device_id` her zaman atanıyor |
+| "Anonim istek 201 aldı" | ❌ **test hatası** — `ctx["client"]` zaten giriş yapmışmış, temiz istemci gerekiyordu |
+| 98. satır: anlamsız `and []` ifadesi | ❌ **test hatası** — yazım hatası, düzeltildi |
+
+8 kırmızının **5'i gerçek üretim hatası**, 3'ü benim testimin hatası. Bu oran
+(9.15'te 2/7, burada 5/8) bir tesadüf değil: **hiç test edilmemiş dosya gerçekten
+test edildiğinde çoğu zaman gerçek hata çıkar.** Kapsam burndown'unun asıl
+değeri bu — yüzde puanı değil.
+
+#### Kapsam tablosundaki etki (app+ai)
+
+| Metrik | 9.16 sonrası | 9.17 sonrası |
+|---|---:|---:|
+| Satır | %78,3 (8250/10534) | **%78,9** (8323/10555) |
+| Branch | %61,7 (1514/2454) | **%62,7** (1544/2464) |
+| Toplam test | 1.464 | **1.486** |
+| %0 kapsamlı dosya | 0 | **0** |
+| %100 kapsamlı dosya | 38 | **39** |
+| %50 altı dosya | 27 | **26** |
+
+Kapsam yalnız +0,6 / +1,0 puan arttı; asıl kazanç **22 test ve 5 düzeltilmiş
+500**'dür. Bu turda da "kapsam yükseldi" diye sunulacak bir kazanç yok —
+sunulsaydı yanlış olurdu.
+
+#### Kalan açık
+
+`app/api/backup.py` (%24,1) ve `app/users/services.py` (%24,3) hâlâ 0 branch.
+`users/services.py` özellikle tehlikeli: tamamen ölü bir bellek-içi kullanıcı
+deposu (`username`/`role:"viewer"` alanlarıyla, gerçek şema `name`/`email_verified`).
+Kimse import etmiyor — ama biri `app.users.services`'i gerçek servis sanıp
+import ederse **sessizce sahte veri** kullanır. `advanced_models.py` ve
+`seed.py` ile aynı sınıf tuzak; kararı 9.18'de verilecek.
