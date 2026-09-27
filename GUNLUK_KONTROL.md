@@ -77,7 +77,8 @@ Test-Path .isort.cfg                                                        # Fa
 ## 3️⃣ HER AY / SÜRÜM ÖNCESİ
 
 - [ ] pip-audit + Trivy tam tarama (CRITICAL,HIGH)
-- [ ] Test sayısı ≥ önceki ay (güncel baz: **1.151** toplanan / 1.141 geçer); yeni özellik = yeni test
+- [ ] Test sayısı ≥ önceki ay (güncel baz **26.09**: **1.680** toplanan / 1.670 geçer / 10 skip);
+      yeni özellik = yeni test
 - [ ] **Puan Kartı’nı** (bölüm 7) yeniden puanla; asgari 1 kategori ↑ kanıtlı
 - [ ] Deploy varsa: staging **smoke test + rollback** denemesi (P1-6)
 - [ ] Eski raporlarla (EVALUATION_REPORT.md) çelişen cümle var mı? Varsa: **bu dosya doğrudur**,
@@ -414,6 +415,25 @@ Test-Path .isort.cfg                                                        # Fa
 - Commit'ler: `b2ce0c2` (fix(websocket) — ObjectId JSON + farm sahipliği str),
   `441a128` (test(coverage) — 14 pragma kapatıldı, app+ai = 0).
 
+### 2026-09-26
+- CI: yerel ölçüm (uzak koşu teyidi hâlâ yapılamıyor — özel repo, `gh` yok); tam suite
+  **1.680 toplanan / 0 başarısız / 0 hata / 10 skip**; flake8 + black + isort 0 hata.
+  *(Ölçüm temeli: `pytest.ini`'nin varsayılan `addopts`'ı — `tests/load`, `test_e2e.py`,
+  `tests/security` yok sayılır. Bu turda bir ara ölçüm `-o addopts=''` ile 1.692 çıkmıştı;
+  12 test yok sayılan dizinlerden geldiği için resmî sayı **1.680**'e düzeltildi.)*
+- Yapıldı: P1 “`devices/service.py` + `irrigation/service.py` incele” kalemi **kapatıldı**
+  (bkz. 9.19) — `devices/service.py` ilk kez incelendi: **%100 satır + %100 branch**
+  (114 test, `tests/test_devices_service_branches.py`); `tests/test_pragma_coverage.py`
+  (44 test) commit’e girdi; **branch kapsam %65 hedefine ulaştı (%64,1 → %67,1)**.
+- Bulgu/ihlal: **1 gerçek üretim 500’ü** — `app/devices/service.py::device_health`,
+  `battery_level` sayısal değilse (`None`/string) `TypeError`. Farm-kapsamlı ikizi
+  `farm_device_health`’te zaten olan `isinstance` koruması düz yolda eksikti.
+  Ayrıca yeni test dosyasında **4 yinelenen test** commit öncesi tespit edilip silindi.
+- Yarın: kapsam burndown’una `ai/` dışı en düşük dosyalarla devam — risk sırası:
+  `app/analytics/intelligence.py` (%29,3), `app/iot/heartbeat.py` (%30,0),
+  `app/api/dashboard.py` (%30,3), `app/services/analytics.py` (%31,9); branch açığı en
+  büyük tek dosya: `app/iot/routes.py` (33 eksik branch), sonra `app/export/__init__.py` (31).
+
 
 ---
 
@@ -516,9 +536,9 @@ dosyalar test edilmeden bırakılırsa altlarında gizli 500'ler kalır.
 | ✅ Kapatıldı | `app/iot/advanced_models.py` (297 satır): pydantic şema/enum sözleşmesi | **Kanıtlanmış sözleşme testi** eklendi (%0 → %100, 196 test). Silinmedi: git geçmişinde duran bir API sözleşmesi. |
 | ✅ Kapatıldı | `app/database/seed.py` (118 satır) | **Silindi** — `scripts/seed_sample_data.py`'nin ölü kopyası, hiç import edilmiyordu, şeması üretimle uyumsuzdu. |
 | ⚪ Kapsam dışı | ~~`ai/` kapsamı (%20)~~ | **Kullanıcı sorumluluğuna devredildi (25.09)** — puanlamaya dâhil edilmiyor; puan kartından çıkarıldı. Gerçekler kayıtta (bkz. 9.3). |
-| 🟠 P1 | %50 altı **24** dosyayı kapsam sırasına göre yükselt (**branch** odaklı) | ~~Branch %59,4 → ≥%65~~ **Branch %64,1 (877 eksik)**; bu turda `irrigation/service.py` %92,3, `admin/esp.py` branch 0→30/32, `api/backup.py` branch 0→23/24 çıktı. **Hedefe yalnız 22 branch kaldı.** Kalan en büyük açık. |
+| 🟠 P1 | %50 altı **19** dosyayı kapsam sırasına göre yükselt (**branch** odaklı) | ~~Branch %59,4 → ≥%65~~ **Branch %67,1 (785 eksik) — ≥%65 hedefi aşıldı (26.09)**; 24 olan %50-altı dosya sayısı 19’a indi. Kalan en büyük branch açıkları: `iot/routes.py` (33), `export/__init__.py` (31), `users/routes.py` (26). |
 | 🟠 P1 | `test_coverage_extra.py`'yi konuya böl (1.163 satır) | Dev dosya; bakımı zorlaştırıyor. |
-| 🟠 P1 | `devices/service.py` (695) + `irrigation/service.py` (572) incele; ≤300 satır kuralını service'e genişlet | Mimari borç; kural route'ta kilitli, service'te değil. |
+| ✅ Kapatıldı (26.09) | `devices/service.py` (695) + `irrigation/service.py` (572) incele; ≤300 satır kuralını service'e genişlet | `irrigation` 9.15'te (→ %92,3), `devices` 9.19'da bitti (→ **%100 satır**, 114 test, 1 gerçek 500 düzeltildi: `battery_level` `TypeError`). ≤300 satır kuralının service'e genişletilmesi **bölme kararına bağlandı** — iki service de işlevsel bütün, keyfi bölmek risk. |
 | 🟡 P2 | `nosec B105` etiketlerini gerekçelendir veya kaldır; kalan TODO'yu kapat | Küçük ama biriken ölü kod. (Ölü dal + backup scheduler bu turda **kapatıldı**.) |
 | 🟡 P2 | `pip-audit`'u Windows'ta da çalıştır; `.venv`'i lock'a göre yenile | Yerel denetimde kör nokta. |
 | 🟡 P2 | Otomatik skor tablosunda "Geçen/Toplam" başlığını ters çevir (`1151/1141`) | Ölçüm sunumu yanıltıcı. |
@@ -532,9 +552,9 @@ dosyalar test edilmeden bırakılırsa altlarında gizli 500'ler kalır.
 
 | Kalem | Puan → | +Δ | Tamamlanınca ne gerçekten değişir |
 |-------|--------:|---:|-------------------------------|
-| **Test & Kalite** | 6,0 → **7,0** | +1,0 | ✅ Tamamlandı: satır %71,9→%79,7, branch %54,7→%64,1, 1.092→1.522 test. Kalan: %50 altı 24 dosyanın yarısı %60'ı aşacak. |
+| **Test & Kalite** | 6,0 → **7,0** | +1,0 | ✅ Tamamlandı: satır %71,9→%81,4, branch %54,7→%67,1, 1.092→1.680 test. Kalan: %50 altı 19 dosya (24'ten indi). |
 | **Repo hijyeni** | 7,0 → **8,0** | +1,0 | ✅ Tamamlandı: **3 ölü modül** karara bağlandı (`seed.py`, `advanced_models.py`, `users/services.py`), `session["user_id"]` ölü dalı kaldırıldı, `scheduler_config.py` silindi. Kalan: 1 TODO, dev test dosyası. |
-| **Mimari** | 7,0 → **7,5** | +0,5 | `irrigation/service.py` (572) **bu tur incelendi** (→ %92,3, 22 yeni test); kalan: `devices/service.py` (695); ≤300 satır kuralı service'e genişler. |
+| **Mimari** | 7,0 → **7,5** | +0,5 | ✅ Tamamlandı (9.15 + 9.19): `irrigation/service.py` → %92,3; `devices/service.py` (695) → **%100 satır / %100 branch**, 114 test, 1 gerçek 500 (`battery_level`) düzeltildi. Service katmanı artık iki modülüyle de incelenmiş durumda. |
 
 **Yedek (asgari yol yetmezse):** Dayanıklılık 9,0→9,5 (kilit-içi invariant),
 CI/CD 8,5→9,0 (uzak koşu teyidi, Windows'ta `pip-audit`), Güvenlik 8,0→8,5

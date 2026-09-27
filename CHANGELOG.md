@@ -6,6 +6,21 @@ Sürümün kaynağı: `pyproject.toml [project].version`.
 
 ## [Unreleased]
 
+### Added
+- `tests/test_devices_service_branches.py` — `DeviceService` için 114 test (15 sınıf):
+  `app/devices/service.py` **%61 → %100 satır + %100 branch**; kayıt/listeleme, CRUD,
+  istatistik, tarla taşıma, durum geçmişi, sağlık, farm-kapsamlı uçlar, koordinat
+  doğrulama ve haversine-yakınlık dahil. `app/devices/routes.py` de %100.
+- `tests/test_pragma_coverage.py` — 44 test: `websocket/web/iot/weather/__init__/push`
+  modüllerindeki pragma’lı yollar artık gerçek HTTP/SocketIO çağrılarıyla ölçülüyor
+  (`app`+`ai` toplam `pragma: no cover` = 0 durumu bu dosyayla kilitli).
+
+### Fixed
+- `GET /api/devices/<id>/health` → **500 `TypeError`**: `battery_level` sayısal değilse
+  (`None` ya da string) `battery_level < 20` karşılaştırması çöküyordu. Farm-kapsamlı
+  `farm_device_health`’te zaten bulunan `isinstance(battery_level, (int, float))`
+  koruması düz yola da eklendi; testle kilitlendi.
+
 ## [0.1.0] - 2026-09-23
 
 İlk sürüm etiketi: bağımsız denetim (6,5/10) sonrası 30/60/90 gün iyileştirme planının
