@@ -11,6 +11,7 @@ from app.admin import admin_bp
 from app.admin.helpers import _require_admin
 from app.core.security import user_auth_required
 from app.database import db
+from app.utilities import parse_object_id
 
 
 def _generate_sensor_value(sensor_type, profile, hour):
@@ -131,44 +132,59 @@ def esp_generate_data():
     if isinstance(interval_minutes, tuple):
         return interval_minutes
 
-    # Cihaz var mı kontrol et
-    device = db.devices.find_one({"device_id": device_id})
+    # Cihaz var mı kontrol et. Arama KANONİK kimliği (`str(_id)`) esas alır;
+    # eski kayıtlar `device_id` alanı taşıyor olabilir, ikisi de kapsanır.
+    # (Daha önce yalnız `device_id` alanı aranıyordu; üretim `str(oid)`
+    # yazdığı için cihazın çoğu "bulunamıyor" görünüyordu — 9.20.)
+    device = db.devices.find_one(
+        {"$or": [{"device_id": device_id}, {"_id": parse_object_id(device_id)}]}
+    )
     if not device:
         return jsonify({"error": "Cihaz bulunamadı"}), 404
 
-    sensor_types = ["temperature", "humidity", "soil_moisture", "light", "ph", "ec"]
+    sensor_types = ["temperature", "humidity", "soil_moisture", "light"]
     readings = []
     now = datetime.now(UTC).replace(tzinfo=None)
     # Sahiplik zorunlu: user_id taşımayan kayıtlar GDPR dışa aktarma ve
     # hesap silmede görünmez/silinmez (bkz. api/gdpr.py:70,123).
     owner_id = request.user_id
 
+    # KANONİK ŞEMA (`sensor_readings`): dashboard/istatistik/rapor/export
+    # katmanlarının hepsi bu koleksiyonu okuyor. `ph`/`ec` kanonik alan
+    # değil; bunlar `metadata.extra` altında saklanır (okuyucu yutuyor,
+    # veri kaybolmuyor). Önceki hâlde `db.sensor_data`'ya yazılıyordu ve
+    # IoT akışının okuduğu koleksiyona hiç girmiyordu — admin'in ürettiği veri
+    # hiçbir kullanıcı yüzeyinde görünmüyordu (9.20 / P0-8 kök hastalığı).
+    canonical_id = str(device["_id"])
+
     total_intervals = int((days * 24 * 60) / interval_minutes)
     for i in range(total_intervals):
         ts = now - timedelta(minutes=i * interval_minutes)
         hour = ts.hour
-        reading = {
-            "device_id": device_id,
-            "user_id": owner_id,
-            "timestamp": ts,
-            "readings": [
-                {
-                    "type": st,
-                    "value": _generate_sensor_value(st, profile, hour),
-                    "unit": _get_unit(st),
-                }
-                for st in sensor_types
-            ],
-            "metadata": {"source": "admin_generated", "profile": profile},
-        }
-        readings.append(reading)
+        values = {st: _generate_sensor_value(st, profile, hour) for st in sensor_types}
+        extra = {st: _generate_sensor_value(st, profile, hour) for st in ("ph", "ec")}
+        units = {st: _get_unit(st) for st in (*sensor_types, "ph", "ec")}
+        readings.append(
+            {
+                "timestamp": ts,
+                "metadata": {
+                    "device_id": canonical_id,
+                    "user_id": owner_id,
+                    "source": "admin_generated",
+                    "profile": profile,
+                    "units": units,
+                    "extra": extra,
+                },
+                **values,
+            }
+        )
 
     # Parçalı batch insert: büyük veri setlerinde (365 gün x 5dk = 105k kayıt)
     # tek istekte bellek/limit sorunlarını önler.
     inserted = 0
     CHUNK_SIZE = 5000
     for start in range(0, len(readings), CHUNK_SIZE):
-        db.sensor_data.insert_many(readings[start : start + CHUNK_SIZE])
+        db.sensor_readings.insert_many(readings[start : start + CHUNK_SIZE])
         inserted += min(CHUNK_SIZE, len(readings) - start)
 
     return (
@@ -198,12 +214,16 @@ def esp_clear_data():
     if not device_id:
         return jsonify({"error": "device_id gerekli"}), 400
 
-    result = db.sensor_data.delete_many({"device_id": device_id})
+    # Kanonik kimlik `str(_id)` (bkz. esp_generate_data). Girdi `device_id`
+    # alanı ya da `_id` olabilir; ikisini de kapsayacak şekilde sil.
+    deleted = 0
+    for key in ({"device_id": device_id}, {"metadata.device_id": device_id}):
+        deleted += db.sensor_readings.delete_many(key).deleted_count
     return (
         jsonify(
             {
-                "message": f"{result.deleted_count} kayıt silindi",
-                "deleted": result.deleted_count,
+                "message": f"{deleted} kayıt silindi",
+                "deleted": deleted,
                 "device_id": device_id,
             }
         ),
@@ -222,11 +242,13 @@ def esp_status():
     if not device_id:
         return jsonify({"error": "device_id gerekli"}), 400
 
-    count = db.sensor_data.count_documents({"device_id": device_id})
-    last = db.sensor_data.find_one({"device_id": device_id}, sort=[("timestamp", -1)])
-    last_24h = db.sensor_data.count_documents(
+    count = db.sensor_readings.count_documents({"metadata.device_id": device_id})
+    last = db.sensor_readings.find_one(
+        {"metadata.device_id": device_id}, sort=[("timestamp", -1)]
+    )
+    last_24h = db.sensor_readings.count_documents(
         {
-            "device_id": device_id,
+            "metadata.device_id": device_id,
             "timestamp": {
                 "$gte": datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=24)
             },
@@ -238,7 +260,11 @@ def esp_status():
             {
                 "count": count,
                 "last_24h": last_24h,
-                "last_reading": last["timestamp"] if last else None,
+                "last_reading": (
+                    last["timestamp"].isoformat() + "Z"
+                    if last and last.get("timestamp")
+                    else None
+                ),
                 "device_id": device_id,
             }
         ),

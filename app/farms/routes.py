@@ -25,6 +25,11 @@ def _norm_name(value):
 
 farms_bp = Blueprint("farms", __name__, url_prefix="/api/farms")
 
+# Tarla silinince temizlenecek bağlı koleksiyonlar (CASCADE).
+# `farm_id` hepsinde STRING saklanıyor — bkz. crops/routes.py:55,
+# fields/__init__.py:59, devices/service.py:51, irrigation/service.py:165.
+CASCADE_COLLECTIONS = ("crops", "fields", "irrigation", "irrigation_schedules")
+
 
 @farms_bp.route("", methods=["POST"])
 @user_auth_required
@@ -248,7 +253,38 @@ def delete_farm(farm_id):
     result = db.farms.delete_one({"_id": oid, "user_id": request.user_id})
     if result.deleted_count == 0:
         return jsonify({"error": "Tarla bulunamadı"}), 404
-    return jsonify({"message": "Tarla silindi"}), 200
+
+    # CASCADE: Tarla silinince bağlı kayıtlar da silinir. Önceden yalnız
+    # `farms` siliniyordu; `crops`/`irrigation` `farm_id`'siyle birlikte
+    # ölü kayıt olarak kalıyordu ve kullanıcı "çiftliğim temiz" sanıyordu
+    # (9.24 / veri bütünlüğü açığı).
+    #
+    # `farm_id` her yazıcıda STRING saklanıyor (crops/routes.py:55,
+    # fields/__init__.py:59, devices/service.py:51, irrigation/service.py:165)
+    # → silme de string eşleşmesiyle yapılır. Cihazlar SİLİNMEZ: cihaz
+    # kullanıcının envanterindedir, yalnız tarla bağı çözülür.
+    farm_key = str(oid)
+    cascade = {}
+    for collection in CASCADE_COLLECTIONS:
+        cascade[collection] = (
+            getattr(db, collection).delete_many({"farm_id": farm_key}).deleted_count
+        )
+
+    released = db.devices.update_many(
+        {"farm_id": farm_key}, {"$set": {"farm_id": None, "field_id": None}}
+    ).modified_count
+    cascade["devices_released"] = released
+
+    return (
+        jsonify(
+            {
+                "message": "Tarla silindi",
+                "cascade": cascade,
+                "total_removed": sum(cascade.values()),
+            }
+        ),
+        200,
+    )
 
 
 @farms_bp.route("/<farm_id>/stats", methods=["GET"])

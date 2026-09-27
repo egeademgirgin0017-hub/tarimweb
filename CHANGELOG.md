@@ -87,10 +87,12 @@ Sürümün kaynağı: `pyproject.toml [project].version`.
   kapsamı dışında kalıyordu.
 
 ### Known Issues (açık — düzeltilmedi)
-- 🟠 **Cascade yok → tarla silinince ölü kayıt kalıyor** —
-  `DELETE /api/farms/{id}` 200 "Tarla silindi" dönerken `crops`, `fields`,
-  `irrigation` ve `devices` kayıtları `farm_id`'siyle birlikte kalıyor.
-  Güvenlik açığı değil, **veri bütünlüğü** açığı. Kanıt: `GUNLUK_KONTROL.md` 9.24.
+- **Cascade eklendi → tarla silinince ölü kayıt kalmıyor** — `DELETE /api/farms/{id}`
+  artık `crops`, `fields`, `irrigation`, `irrigation_schedules` kayıtlarını da
+  siliyor ve gövdede `cascade` sayacıyla neyin silindiğini bildiriyor.
+  Cihazlar **silinmiyor** (kullanıcının envanteri), yalnız `farm_id`/`field_id`
+  bağı çözülüyor. Kilit: `TestFarmDeleteCascade` (5 test — başka kullanıcının
+  verisi korunuyor, yabancı tarla 404).
 - 🟡 **Testlerin bir kısmı hâlâ yalnız HTTP kodu kontrol ediyor** — 9.26'da
   ölçülen sayının geri kalanı (P0-15'in kapatılmamış kısmı): Excel/Rapor
   testleri düzeltildi, ancak diğer uç testlerinde gövde doğrulaması hâlâ
@@ -101,10 +103,11 @@ Sürümün kaynağı: `pyproject.toml [project].version`.
   üretim modülünden import edilmiyor (tek referans bir testin "import
   edilebilir" kontrolü). Sorguları artık gerçek şemayla hizalı, ama ya bir
   route'a bağlanmalı ya da silinmeli. Kanıt: `GUNLUK_KONTROL.md` 9.20.
-- ⚠️ `app/admin/esp.py` ve `app/iot/comms_api.py` hâlâ `db.sensor_data`
-  koleksiyonuna yazıyor; IoT akışı `sensor_readings` okuyor → admin üretimi
-  sahte veri gerçek akışa girmiyor. (Bu kayıtlara artık `user_id` eklendi,
-  yani GDPR kapsamındalar.)
+- ⚠️ `app/admin/esp.py` artık kanonik `sensor_readings` şemasına yazıyor;
+  `app/iot/comms_api.py` ise paket arşivini `sensor_data`da tutmaya **devam
+  ediyor** (battery/firmware/signal taşır) ama ölçümleri **ayrıca** kanonik
+  satır olarak da yazıyor (`_write_canonical_reading`). İkisinin de
+  `user_id` alanı taşıyor (GDPR kapsamı).
 - ✅ **Çok kiracılı yetkilendirme 13/13 temiz** — B kullanıcısının token'ıyla
   A'nin tarlasını/ekinini/vanasını okuma-silme denemelerinin **tamamı**
   reddedildi (404 / `count:0`); mass-assignment denemesinde gövdeye yazılan

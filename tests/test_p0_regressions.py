@@ -11,6 +11,7 @@ from datetime import UTC
 from datetime import datetime
 
 import pytest
+from bson import ObjectId
 
 from tests.conftest import auth_headers
 from tests.conftest import login_and_token
@@ -337,6 +338,119 @@ class TestP08EmptyExportIsHonest:
         ).read_text(encoding="utf-8")
         assert "X-Data-Rows" in html, "arayüz veri satırı sayısını kontrol etmiyor"
         assert "Number(rows) === 0" in html, "boş gövde reddedilmiyor"
+
+
+# ---------------------------------------------------------------------------
+# P1 — Cascade: tarla silinince bağlı kayıtlar kalıyordu
+# ---------------------------------------------------------------------------
+
+
+class TestFarmDeleteCascade:
+    """`DELETE /api/farms/{id}` bağlı kayıtları da temizlemeli.
+
+    Önceden yalnız `farms` siliniyordu; `crops`/`irrigation` `farm_id`'siyle
+    birlikte ölü kayıt olarak kalıyor, kullanıcı "çiftliğim temiz" sanıyordu
+    (9.24 açık 2 — veri bütünlüğü).
+    """
+
+    @pytest.fixture()
+    def farm_ctx(self, client, mongodb):
+        email = f"p0-cascade-{uuid_suffix()}@ciftci.com"
+        register_user(client, email=email)
+        headers = auth_headers(login_and_token(client, email=email))
+        user_id = str(mongodb.users.find_one({"email": email})["_id"])
+        farm_id = str(
+            mongodb.farms.insert_one(
+                {"user_id": user_id, "name": "Silinecek Tarla", "city": "Konya"}
+            ).inserted_id
+        )
+        mongodb.crops.insert_one(
+            {"user_id": user_id, "farm_id": farm_id, "crop_name": "Buğday"}
+        )
+        mongodb.fields.insert_one(
+            {"user_id": user_id, "farm_id": farm_id, "name": "Kuzey"}
+        )
+        mongodb.irrigation.insert_one(
+            {"user_id": user_id, "farm_id": farm_id, "name": "Vana 1"}
+        )
+        mongodb.irrigation_schedules.insert_one(
+            {"user_id": user_id, "farm_id": farm_id, "name": "Plan 1"}
+        )
+        return {
+            "client": client,
+            "mongodb": mongodb,
+            "headers": headers,
+            "farm_id": farm_id,
+            "user_id": user_id,
+        }
+
+    def test_bagli_kayitlar_silinir(self, farm_ctx):
+        resp = farm_ctx["client"].delete(
+            f"/api/farms/{farm_ctx['farm_id']}", headers=farm_ctx["headers"]
+        )
+        assert resp.status_code == 200, resp.get_data(as_text=True)
+        mongodb, farm_id = farm_ctx["mongodb"], farm_ctx["farm_id"]
+        for collection in ("crops", "fields", "irrigation", "irrigation_schedules"):
+            assert (
+                mongodb[collection].count_documents({"farm_id": farm_id}) == 0
+            ), f"{collection} kaydı kaldı — ölü kayıt"
+        assert mongodb.farms.count_documents({"_id": ObjectId(farm_id)}) == 0
+
+    def test_sayim_govdeye_yansir(self, farm_ctx):
+        """Kullanıcı neyin silindiğini görmeli (şeffaflık)."""
+        resp = farm_ctx["client"].delete(
+            f"/api/farms/{farm_ctx['farm_id']}", headers=farm_ctx["headers"]
+        )
+        body = resp.get_json()
+        assert body["cascade"]["crops"] == 1
+        assert body["cascade"]["fields"] == 1
+        assert body["cascade"]["irrigation"] == 1
+        assert body["cascade"]["irrigation_schedules"] == 1
+
+    def test_cihazlar_silinmez_bagi_cozulur(self, farm_ctx):
+        """Cihaz kullanıcının envanterindedir; silinmez, yalnız bağı çözülür."""
+        mongodb = farm_ctx["mongodb"]
+        device_id = mongodb.devices.insert_one(
+            {
+                "user_id": farm_ctx["user_id"],
+                "farm_id": farm_ctx["farm_id"],
+                "device_name": "Kuyu Sensörü",
+                "status": "offline",
+            }
+        ).inserted_id
+        farm_ctx["client"].delete(
+            f"/api/farms/{farm_ctx['farm_id']}", headers=farm_ctx["headers"]
+        )
+        cihaz = mongodb.devices.find_one({"_id": device_id})
+        assert cihaz is not None, "cihaz silinmemeli"
+        assert cihaz["farm_id"] is None, "tarla bağı çözülmeli"
+        assert cihaz["field_id"] is None
+
+    def test_baska_kullanicinin_tarlasi_etkilenmez(self, farm_ctx):
+        """Cascade yalnız silinen tarla bağlı kayıtları temizlemeli."""
+        mongodb = farm_ctx["mongodb"]
+        other_farm = str(
+            mongodb.farms.insert_one(
+                {"user_id": "baska-kullanici", "name": "Başka Tarla"}
+            ).inserted_id
+        )
+        mongodb.crops.insert_one(
+            {"user_id": "baska-kullanici", "farm_id": other_farm, "crop_name": "Arpa"}
+        )
+        farm_ctx["client"].delete(
+            f"/api/farms/{farm_ctx['farm_id']}", headers=farm_ctx["headers"]
+        )
+        assert (
+            mongodb.crops.count_documents({"farm_id": other_farm}) == 1
+        ), "başka kullanıcının verisi silinmemeli"
+
+    def test_yabanci_tarla_404_ve_veri_bozulmaz(self, farm_ctx):
+        resp = farm_ctx["client"].delete(
+            "/api/farms/000000000000000000000000", headers=farm_ctx["headers"]
+        )
+        assert resp.status_code == 404
+        mongodb, farm_id = farm_ctx["mongodb"], farm_ctx["farm_id"]
+        assert mongodb.crops.count_documents({"farm_id": farm_id}) == 1
 
 
 # ---------------------------------------------------------------------------

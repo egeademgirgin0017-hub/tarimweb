@@ -16,6 +16,52 @@ from app.database import db
 
 iot_bp = Blueprint("iot_comms", __name__, url_prefix="/api/iot")
 
+# Kanonik okuma şeması (bkz. iot/routes.py:182-212). `sensor_data` paket
+# arşivi olarak kalır; okuma değerleri ayrıca buraya da yazılır.
+CANONICAL_TYPES = ("temperature", "humidity", "soil_moisture", "light")
+
+
+def _write_canonical_reading(measurement, user_id, device_doc=None):
+    """`sensor_data` paketinden kanonik `sensor_readings` satırı üretir.
+
+    Cihaz paketi `{readings: [{type, value}, …]}` biçimindedir; kanonik şema
+    `{metadata:{device_id,user_id}, temperature, humidity, soil_moisture,
+    light, timestamp}` geniş satırıdır. Dönüşüm sessiz başarısız olmamalı:
+    tanınmayan türler atlanır, geçerli hiçbiri yoksa kayıt yazılmaz.
+
+    `device_id` kanonik kimliktir (`str(_id)`); `device_doc` verilirse o
+    dokümandan alınır.
+    """
+    if device_doc is None:
+        device_doc = request.device or {}
+    canonical_id = str(device_doc.get("_id") or measurement.get("device_id") or "")
+
+    values = {}
+    for reading in measurement.get("readings") or []:
+        if not isinstance(reading, dict):
+            continue
+        rtype = reading.get("type")
+        value = reading.get("value")
+        if rtype not in CANONICAL_TYPES:
+            continue
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            continue
+        values[rtype] = value
+
+    if not values:
+        return None
+
+    document = {
+        "timestamp": measurement.get("timestamp") or datetime.utcnow(),
+        "metadata": {
+            "device_id": canonical_id,
+            "user_id": user_id,
+            "source": "comms_api",
+        },
+        **{key: values.get(key) for key in CANONICAL_TYPES},
+    }
+    return db.sensor_readings.insert_one(document)
+
 
 # ===== NORMAL ÖLÇÜM KAYITI =====
 
@@ -53,6 +99,13 @@ def record_measurement():
         }
 
         result = db.sensor_data.insert_one(measurement)
+
+        # AYRICA kanonik okuma satırı yaz: dashboard/istatistik/rapor/export
+        # katmanları `sensor_readings` koleksiyonunu okuyor. `sensor_data`
+        # bir paket arşividir (battery/firmware/signal taşır) ve bu
+        # yüzeylerin hiçbiri onu okumuyordu — yani cihazın gönderdiği
+        # ölçümler hiçbir yerde görünmüyordu (9.20 / P0-8 kök hastalığı).
+        _write_canonical_reading(measurement, user_id)
         return jsonify({"status": "success", "id": str(result.inserted_id)}), 201
 
     except (
@@ -211,6 +264,8 @@ def sync_batch_data():
                 m["synced_at"] = datetime.utcnow()
                 m["created_at"] = datetime.utcnow()
                 db.sensor_data.insert_one(m)
+                # Kanonik okuma satırı da yaz (bkz. _write_canonical_reading).
+                _write_canonical_reading(m, user_id)
                 processed_measurements += 1
             except (
                 BadRequest,

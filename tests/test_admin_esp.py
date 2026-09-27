@@ -28,18 +28,30 @@ def _admin_headers(client, mongodb, role="admin"):
 
 
 @pytest.fixture
-def device(mongodb):
-    """esp.py'nin aradığı gerçek cihaz dokümanı (device_id string alanı)."""
-    mongodb.devices.insert_one(
+def device(mongodb, client):
+    """esp.py'nin aradığı gerçek cihaz + kanonik kimliği.
+
+    Döndürdüğü değer `metadata.device_id` alanına yazılacak **kanonik**
+    kimliktir (`str(_id)`, bkz. iot/routes.py:185). `user_id` GERÇEK
+    kullanıcıya bağlıdır: `device_stats` sahiplik filtresi uygular.
+    """
+    register_user(client)
+    user = mongodb.users.find_one({"email": "test@ciftci.com"})
+    oid = mongodb.devices.insert_one(
         {
             "device_id": "ESP-UNITTEST-1",
             "device_name": "Test Cihazı",
             "device_type": "sensor",
-            "user_id": "esp-test-owner",
+            "user_id": str(user["_id"]),
             "authorized": True,
         }
-    )
-    return "ESP-UNITTEST-1"
+    ).inserted_id
+    return str(oid)
+
+
+def _user_token(client):
+    """Fixture'ın kaydettiği kullanıcının token'ı (cihazın sahibi)."""
+    return login_and_token(client)
 
 
 class TestAdminEspGuards:
@@ -136,9 +148,15 @@ class TestAdminEspInputValidation:
 
 
 class TestAdminEspGenerate:
-    """Üretilen kayıtlar gerçekten sensor_data koleksiyonuna yazılmalı."""
+    """Üretilen kayıtlar gerçek `sensor_readings` koleksiyonuna yazılmalı.
+
+    Önce `db.sensor_data`'ya yazılıyordu; dashboard/istatistik/rapor/export
+    katmanlarının hiçbiri o koleksiyonu okumuyor — admin'in ürettiği veri
+    hiçbir kullanıcı yüzeyinde görünmüyordu (9.20).
+    """
 
     def test_generate_writes_expected_number_of_records(self, client, mongodb, device):
+        """`device` fixture'ı kanonik `str(_id)` döndürür."""
         headers = _admin_headers(client, mongodb)
         resp = client.post(
             GENERATE_URL,
@@ -149,21 +167,65 @@ class TestAdminEspGenerate:
         body = resp.get_json()
         assert body["count"] == 24
         assert body["device_id"] == device
-        assert mongodb.sensor_data.count_documents({"device_id": device}) == 24
+        assert (
+            mongodb.sensor_readings.count_documents({"metadata.device_id": device})
+            == 24
+        )
 
-    def test_record_shape_matches_reader_expectations(self, client, mongodb, device):
-        """devices/service.py ve websocket.py bu alanları okuyor."""
+    def test_uretilen_kayit_kanonik_kimlikle_yaziliyor(self, client, mongodb, device):
+        """Eski `device_id` alanı yazılmamalı — okuyucular `metadata.device_id` arıyor."""
         headers = _admin_headers(client, mongodb)
         client.post(
             GENERATE_URL,
             json={"device_id": device, "days": 1, "interval_minutes": 1440},
             headers=headers,
         )
-        doc = mongodb.sensor_data.find_one({"device_id": device})
+        doc = mongodb.sensor_readings.find_one({"metadata.device_id": device})
         assert doc is not None
-        assert set(doc["readings"][0]) >= {"type", "value", "unit"}
+        assert doc["metadata"]["user_id"], "sahiplik zorunludur (GDPR)"
+
+    def test_record_shape_matches_reader_expectations(self, client, mongodb, device):
+        """Kanonik şema: geniş satır + metadata (bkz. iot/routes.py:206).
+
+        `devices/service.py` (`device_stats`), `excel_export` ve `reports`
+        hepsi `metadata.device_id` + düz alanlar arıyor.
+        """
+        headers = _admin_headers(client, mongodb)
+        client.post(
+            GENERATE_URL,
+            json={"device_id": device, "days": 1, "interval_minutes": 1440},
+            headers=headers,
+        )
+        doc = mongodb.sensor_readings.find_one({"metadata.device_id": device})
+        assert doc is not None
+        assert {"temperature", "humidity", "soil_moisture", "light"} <= set(doc)
         assert doc["metadata"]["source"] == "admin_generated"
+        assert doc["metadata"]["units"]["soil_moisture"] == "%"
+        # Ölü şema alanları geri gelmemeli
+        assert "readings" not in doc, "ölü şema alanı geri gelmemeli"
+        assert "sensor_type" not in doc, "ölü şema alanı geri gelmemeli"
         assert doc["timestamp"] is not None
+
+    def test_uretilen_veri_gercek_akista_gorunur(self, client, mongodb, device):
+        """KİLİT: admin ürettiği veri istatistik ucunda görünmeli.
+
+        Önce `sensor_data`'ya yazılıyordu → `total_readings` 0 dönüyordu,
+        yani test/demo verisi üretiliyordu ama hiçbir yerde görünmüyordu.
+        """
+        headers = _admin_headers(client, mongodb)
+        assert (
+            client.post(
+                GENERATE_URL,
+                json={"device_id": device, "days": 1, "interval_minutes": 1440},
+                headers=headers,
+            ).status_code
+            == 201
+        )
+        stats = client.get(
+            f"/api/devices/{device}/stats", headers=auth_headers(_user_token(client))
+        ).get_json()
+        assert stats["total_readings"] >= 1
+        assert stats["soil_moisture"]["avg"] is not None
 
     def test_chunked_insert_handles_more_than_one_batch(self, client, mongodb, device):
         """5000'lik parçalar; küçük aralıkla birden fazla batch yolu çalışmalı."""
@@ -182,14 +244,25 @@ class TestAdminEspClearAndStatus:
     """Temizleme ve durum uçları üretilen veriyi doğru görmeli."""
 
     def test_clear_removes_only_that_device(self, client, mongodb, device):
-        mongodb.sensor_data.insert_one({"device_id": device, "timestamp": None})
-        mongodb.sensor_data.insert_one({"device_id": "BAKKA-CIHAZ", "timestamp": None})
+        mongodb.sensor_readings.insert_one(
+            {"metadata": {"device_id": device}, "timestamp": None}
+        )
+        mongodb.sensor_readings.insert_one(
+            {"metadata": {"device_id": "BAKKA-CIHAZ"}, "timestamp": None}
+        )
         headers = _admin_headers(client, mongodb)
         resp = client.post(CLEAR_URL, json={"device_id": device}, headers=headers)
         assert resp.status_code == 200
         assert resp.get_json()["deleted"] == 1
-        assert mongodb.sensor_data.count_documents({"device_id": device}) == 0
-        assert mongodb.sensor_data.count_documents({"device_id": "BAKKA-CIHAZ"}) == 1
+        assert (
+            mongodb.sensor_readings.count_documents({"metadata.device_id": device}) == 0
+        )
+        assert (
+            mongodb.sensor_readings.count_documents(
+                {"metadata.device_id": "BAKKA-CIHAZ"}
+            )
+            == 1
+        )
 
     def test_status_reports_counts_and_last_reading(self, client, mongodb, device):
         headers = _admin_headers(client, mongodb)

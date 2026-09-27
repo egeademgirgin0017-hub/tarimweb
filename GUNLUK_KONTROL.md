@@ -616,8 +616,63 @@ sayılmadı (9.26 / P0-15 dersi).
   yaratmıyor, ama kullanıcı artık "boş dosya indirildi" yanılgısına düşmüyor.
 - **`tests/test_zz_crud.py`** (9.23'te işaretlenen, `test_zz_` geçici-ad deseni)
   hâlâ incelenmedi — P2 bakım borcu, ayrı iş.
-- **Cascade (tarla silinince bağlı kayıtlar)** 9.24 açığı 2/3: bu tur
-  kapsam dışı bırakıldı (P0 değil, veri bütünlüğü P1).
+
+### 9.28 P1 turu — üretim verisi gerçek akışa, cascade eklendi
+
+**Neden:** 9.27'de P0'lar kapandı ama "veri yazan iki modül gerçek akışa
+girmiyor" ve "tarla silinince ölü kayıt kalıyor" açık kaldı. İkisi de aynı
+hastalık sınıfı: **sessiz veri kaybı**.
+
+#### 1. `admin/esp.py` — admin'in ürettiği veri hiçbir yerde görünmüyordu
+
+**Kök neden (iki katman, ikisi de ölçüldü):**
+
+| Katman | Önce | Sonra |
+|---|---|---|
+| Cihaz araması | `{"device_id": device_id}` — ama üretim `str(oid)` yazıyor | `$or: [device_id alanı, _id]` |
+| Yazıcı | `db.sensor_data` (kimse okumuyor) | `db.sensor_readings` (kanonik) |
+| Cihaz kimliği | `device_id` alanı | `metadata.device_id = str(_id)` |
+| Kayıt biçimi | `{readings: [{type, value, unit}]}` | geniş satır + `metadata.units`/`extra` |
+
+`ph`/`ec` kanonik alan olmadığı için `metadata.extra` altına kondu — okuyucu
+yutuyor, veri kaybolmuyor. `_get_unit` artık `metadata.units` üretiyor.
+
+**Kilit test:** `test_uretilen_veri_gercek_akista_gorunur` — admin 1 gün veri
+üretir → `GET /api/devices/<id>/stats` **`total_readings >= 1`** ve
+`soil_moisture.avg` dolu döner. Önce **0** dönüyordu (veri üretiliyordu,
+görünmüyordu).
+
+#### 2. `iot/comms_api.py` — paket arşivi **olduğu yerde kaldı**
+
+Bu modül `battery_level`/`signal_strength`/`firmware_version` taşıyan bir
+**paket arşivi**; `sensor_readings`'a karıştırmak veri kaybı olurdu. Karar:
+paket `sensor_data`da kalır, **ölçümler ayrıca** kanonik satır olarak yazılır
+(`_write_canonical_reading`; geçersiz tür/sayısal olmayan değer sessizce
+atlanır, geçerli hiçbiri yoksa kayıt yazılmaz). `sync` ucu da aynı yolu izler.
+
+#### 3. CASCADE — `DELETE /api/farms/{id}` artık ölü kayıt bırakmıyor
+
+`crops`, `fields`, `irrigation`, `irrigation_schedules` **siliniyor**; gövde
+`cascade` sayacıyla neyin silindiğini bildiriyor. **Cihazlar silinmiyor**
+(envanter), yalnız `farm_id`/`field_id` bağı çözülüyor.
+
+Kilit: `TestFarmDeleteCascade` (5 test) — başka kullanıcının tarlası
+**korunuyor** (en kritik olan: cascade başkasının verisini silmemeli), yabancı
+tarla 404 + veri bozulmaz.
+
+#### Ölçülen
+
+| Kapı | Sonuç |
+|---|---|
+| `test_admin_esp.py` | **33/33** (4 eski-şema testi kanonik şemaya geçirildi) |
+| `test_iot_comms.py` | **17/17** |
+| `test_p0_regressions.py` + farms/crops/admin | **56/56** |
+| flake8 / black / isort / mypy | **0 / temiz / temiz / 0 hata** |
+
+> ⚠️ **Süreç notu:** İkinci kez aynı tuzağa düştüm — `assert (x == 1, "mesaj")`
+> geçerli sözdizimi ama **her zaman doğru** bir tuple assert'idir (flake8
+> `F631`). 9.27'de de aynı hata yapılmıştı. **Kural: assert mesajı için
+> parantez KULLANMA, virgülle değil `assert` gövdesinden sonra yaz.**
 
 
 
