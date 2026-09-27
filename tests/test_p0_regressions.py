@@ -572,8 +572,121 @@ class TestAnalyticsServiceIsReachable:
 
 
 # ---------------------------------------------------------------------------
-# P0-13 — device_token_hash üç uçtan da sızıyordu
+# P0-16 — arama: ikinci (ölü) modül + kaçışsız regex (ReDoS) + bozuk limit
 # ---------------------------------------------------------------------------
+
+
+class TestSearchSchemaAndSafety:
+    """`app/search/` — üç hata 9.31'de düzeltildi.
+
+    1. **İki arama modülü vardı.** `engine.py` ikinci bir blueprint
+       tanımlıyordu ama **hiçbir yerde kaydedilmemişti** — yani
+       `/api/search/all` ucu **404** veriyordu. Kalan iki test yalnız
+       "import edilebiliyor" kontrolüydü (9.26'nın sahte yeşili).
+       `engine.py` silindi; tek kaynak `app.search.search_bp`.
+    2. **Kullanıcı metni doğrudan `$regex`'e** konuyordu: geçersiz regex
+       500, zararlı desen (ReDoS) sorguyu kilitler.
+    3. `?limit=abc` `int()` hatasıyla **500** veriyordu.
+    """
+
+    @pytest.fixture()
+    def ctx(self, client, mongodb):
+        from tests.conftest import auth_headers
+        from tests.conftest import login_and_token
+        from tests.conftest import register_user
+        from tests.conftest import uuid_suffix
+
+        email = f"p016-{uuid_suffix()}@ciftci.com"
+        register_user(client, email=email)
+        token = login_and_token(client, email=email)
+        user_id = str(mongodb.users.find_one({"email": email})["_id"])
+        return {
+            "client": client,
+            "mongodb": mongodb,
+            "headers": auth_headers(token),
+            "user_id": user_id,
+        }
+
+    def test_olu_modul_silindi(self):
+        """`app.search.engine` ikinci arama modülüydü; geri gelmemeli."""
+        import importlib
+
+        with pytest.raises(ModuleNotFoundError):
+            importlib.import_module("app.search.engine")
+
+    def test_arama_ucu_kayitli(self, app):
+        from app.search import search_bp
+
+        assert any(
+            search_bp.name == bp.name for bp in app.blueprints.values()
+        ), "arama blueprint'i uygulamaya kaydedilmemiş"
+
+    def test_mahmul_arama_calisiyor(self, ctx):
+        """KİLİT: `crop_name` ile yazılan ekin aramada BULUNMALI."""
+        farm_id = str(
+            ctx["mongodb"]
+            .farms.insert_one({"user_id": ctx["user_id"], "name": "Arama Çiftliği"})
+            .inserted_id
+        )
+        ctx["mongodb"].crops.insert_one(
+            {
+                "user_id": ctx["user_id"],
+                "farm_id": farm_id,
+                "crop_name": "Buğday",
+                "status": "Planlandı",
+            }
+        )
+        resp = ctx["client"].get(
+            "/api/search", query_string={"q": "Buğday"}, headers=ctx["headers"]
+        )
+        assert resp.status_code == 200, resp.get_data(as_text=True)
+        body = resp.get_json()
+        assert body["count"] == 1, f"mahmul bulunamadı: {body}"
+        assert body["results"]["crops"][0]["name"] == "Buğday"
+
+    def test_gecersiz_regex_500_dondurmez(self, ctx):
+        """`q=[` gibi geçersiz regex sorguyu 500 yapmamalı."""
+        for payload in ("[", "(", "a(b", "\\"):
+            for path in ("/api/search", "/api/search/suggest"):
+                resp = ctx["client"].get(
+                    path, query_string={"q": payload}, headers=ctx["headers"]
+                )
+                assert (
+                    resp.status_code == 200
+                ), f"{path} {payload!r} -> {resp.status_code}"
+
+    def test_redos_girdisi_guvenli(self, ctx):
+        """Kötü niyetli desen mongos'u kilitlememeli (ReDoS koruması)."""
+        resp = ctx["client"].get(
+            "/api/search", query_string={"q": "(a+)+$"}, headers=ctx["headers"]
+        )
+        assert resp.status_code == 200
+        assert resp.get_json()["count"] == 0
+
+    def test_bozuk_limit_500_dondurmez(self, ctx):
+        """`?limit=abc` 500 vermemeli, güvenli varsayılana dönmeli."""
+        for payload in ("abc", "", "999", "-5", "1.5"):
+            resp = ctx["client"].get(
+                "/api/search",
+                query_string={"q": "a", "limit": payload},
+                headers=ctx["headers"],
+            )
+            assert resp.status_code == 200, f"limit={payload!r} -> {resp.status_code}"
+
+    def test_bos_sorgu_200_bos_sonuc(self, ctx):
+        resp = ctx["client"].get("/api/search", headers=ctx["headers"])
+        assert resp.status_code == 200
+        assert resp.get_json()["count"] == 0
+
+    def test_yabanci_kullanici_verisi_gorunmez(self, ctx):
+        """Arama **sahiplik filtresi** uygulamalı."""
+        ctx["mongodb"].farms.insert_one({"user_id": "baskasi", "name": "Gizli Çiftlik"})
+        for path in ("/api/search", "/api/search/suggest"):
+            resp = ctx["client"].get(
+                path, query_string={"q": "Gizli"}, headers=ctx["headers"]
+            )
+            assert resp.get_json().get("count", 0) == 0, path
+
 
 _HASH_SENTINEL = "HASH_SIZDI"
 _HASH_YOLLARI = ("list_devices", "get_device", "update_device", "list_farm_devices")

@@ -60,12 +60,11 @@ def _user_settings(user_id):
     return user.get("settings") or {}
 
 
-# Esik degerleri ve sinirlari (users modulunden bagimsiz tutulur)
-DEFAULT_THRESHOLDS = {
-    "soil_low": 25,  # toprak nemi bu degerin altina duserse uyari (%)
-    "high_temp": 40,  # sicaklik bu degerin ustune cikarsa uyari (°C)
-    "low_light": 50,  # isik bu degerin altina duserse uyari (lux x)
-}
+# Esik sinirlari (varsayilan degerler ALERT_TYPES[...]["threshold"] icinde)
+# 9.31: `DEFAULT_THRESHOLDS` silindi — `check_threshold_alerts` kaldirilinca
+# kullanicisi kalmadi ve `_user_thresholds` varsayilani zaten
+# `ALERT_TYPES[...]["threshold"]` alanindan okuyor. Iki kaynakli esik
+# dogmasini onleyen tek kaynak ilkesi (bkz. 9.18).
 THRESHOLD_LIMITS = {
     "soil_low": (5, 80),
     "high_temp": (25, 60),
@@ -289,53 +288,6 @@ def create_notification(
         )
 
     return result
-
-
-def check_threshold_alerts(readings):
-    """Eski API: okuma listesini varsayılan eşiklerle karşılaştırır.
-
-    Her okuma ``sensor_type`` (soil_moisture, temperature, light),
-    ``value`` ve ``owner_id`` (veya ``user_id``) alanlarını içermelidir.
-    Eşik aşılırsa ``type: "warning"`` bildirimi oluşturulur ve mesaj
-    içinde ölçülen değer geçer. Bilinmeyen sensör tipleri yok sayılır.
-
-    Dönüş: oluşturulan bildirim ID'lerinin listesi.
-    """
-    sensor_map = {
-        "soil_moisture": ("soil_low", DEFAULT_THRESHOLDS["soil_low"], "low"),
-        "temperature": ("high_temp", DEFAULT_THRESHOLDS["high_temp"], "high"),
-        "light": ("low_light", DEFAULT_THRESHOLDS["low_light"], "low"),
-    }
-
-    created = []
-    for reading in readings or []:
-        sensor_type = reading.get("sensor_type")
-        if sensor_type not in sensor_map:
-            continue
-        ntype, threshold, direction = sensor_map[sensor_type]
-        value = reading.get("value")
-        if not isinstance(value, (int, float)) or isinstance(value, bool):
-            continue
-        triggered = value < threshold if direction == "low" else value > threshold
-        if not triggered:
-            continue
-        user_id = reading.get("owner_id") or reading.get("user_id")
-        if user_id is None:
-            continue
-
-        template = ALERT_TYPES[ntype]
-        doc = {
-            "user_id": user_id,
-            "type": "warning",
-            "title": template["title"],
-            "message": f"{template['message']} Ölçülen değer: {value}",
-            "severity": "warning",
-            "read": False,
-            "created_at": datetime.now(UTC).replace(tzinfo=None),
-        }
-        db.notifications.insert_one(doc)
-        created.append(doc)
-    return created
 
 
 def _cooldown_passed(user_id, ntype, device_id):

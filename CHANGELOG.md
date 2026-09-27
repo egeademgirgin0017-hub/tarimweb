@@ -16,6 +16,11 @@ Sürümün kaynağı: `pyproject.toml [project].version`.
   (`app`+`ai` toplam `pragma: no cover` = 0 durumu bu dosyayla kilitli).
 
 ### Fixed
+- **Arama uçlarında ReDoS ve 500 riski kapandı** (`app/search/__init__.py`).
+  Kullanıcı metni doğrudan `$regex`'e konuyordu: `?q=[` **500** veriyordu,
+  `(a+)+$` gibi bir desen sorguyu kilitleyebilirdi. Artık `re.escape` ile
+  kaçışlanıyor. Ayrıca `?limit=abc` `int()` hatasıyla 500 yerine güvenli
+  varsayılana (10, 1–20 arasına kırpılmış) döner.
 - **"Boş ama 200" — 9 uç artık gerçek veri döndürüyor.** `GET /api/excel/*` (5 uç)
   ve `GET /api/reports/*` (4 uç) gerçek şemayı okuyor: `owner_id` → **`user_id`**,
   `db.sensor_data` → **`sensor_readings`**, `planting_date` → `plant_date`,
@@ -85,6 +90,27 @@ Sürümün kaynağı: `pyproject.toml [project].version`.
 - `app/admin/esp.py` ve `app/iot/comms_api.py` yazdığı kayıtlara `user_id`
   ekliyor — bu kayıtlar aksi halde GDPR dışa aktarımı ve hesap silme
   kapsamı dışında kalıyordu.
+
+### Removed
+- **`app/search/engine.py` silindi** — ikinci bir arama modülüydü ve
+  blueprint'i (`/api/search/all`, `/farms`, `/devices`) **hiçbir yerde
+  kaydedilmemişti**; yani o uçlar hiç çalışmamış, Flask 404 döndürmüş.
+  `app/search/__init__.py` (`search_bp`) tek kaynak olarak kaldı.
+  Buna rağmen iki test "modül import edilebiliyor" diye **yeşil** geçiyordu —
+  P0-15'in tanımladığı sahte yeşilin en saf örneği; ikisi de artık
+  `app.blueprints` kayıt defterine bakıyor.
+- **`check_threshold_alerts(readings)` ve `DEFAULT_THRESHOLDS` kaldırıldı**
+  (`app/services/notifications.py`). İkisi de `{sensor_type, value}`
+  biçimindeki **ölü şemayı** bekliyordu ve **hiçbir üretim modülü
+  çağırmıyordu** — yalnız 12 test çağırıyordu. Yaşayan ve üstelik daha
+  yetkin karşılığı `evaluate_reading`: kullanıcı eşik ayarlarını ve
+  **cooldown**'u uygular, `type` alanını doğru yazar, bildirimi
+  `create_notification` ile üretir (push/WebSocket). Ölü yol bu üç
+  eksiğiyle birlikte duruyordu ve yanlış şemayla çağrılırsa sessizce
+  0 bildirim üretirdi. 12 ölü test de kaldırıldı; ölçtükleri davranışların
+  karşılığı `TestEvaluateReading`'de kanonik şemayla zaten test ediliyor.
+  Kilit: 3 yeni test — fonksiyon/sözlük geri gelirse ve üretim yollarında
+  `"sensor_type"` sabiti görünürse FAIL.
 
 ### Known Issues (açık — düzeltilmedi)
 - **Cascade eklendi → tarla silinince ölü kayıt kalmıyor** — `DELETE /api/farms/{id}`

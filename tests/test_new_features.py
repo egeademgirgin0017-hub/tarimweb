@@ -106,19 +106,42 @@ class TestAutomationRules:
 
 
 class TestSearchEngine:
-    """Arama motoru testleri."""
+    """Arama motoru testleri.
 
-    def test_search_module_exists(self):
-        """Arama modülü mevcut mu?"""
-        from app.search import engine
+    9.31: `app/search/engine.py` ikinci bir arama modülüydü ve **hiçbir
+    yerde kaydedilmemişti** — `/api/search/all` ucu 404 veriyordu. Silindi.
+    """
 
-        assert engine is not None
+    def test_search_module_exists(self, app):
+        """Arama **kayıtlı** modülü mevcut olmalı (ölü `engine` değil).
 
-    def test_search_blueprint(self):
-        """Arama blueprint'i var mı?"""
-        from app.search.engine import search_service_bp
+        Önce `from app.search import engine` + `is not None` diyordu; o
+        modül kayıtsız olduğu için bu test **yanlış güvence** üretiyordu.
+        Artık doğrudan uygulamanın kayıt defterine bakılıyor.
+        """
+        from app.search import search_bp
 
-        assert search_service_bp is not None
+        registered = {bp.name for bp in app.blueprints.values()}
+        assert search_bp.name in registered, "arama blueprint'i kayıtlı değil"
+
+    def test_search_blueprint(self, client):
+        """Arama ucu **gerçekten kayıtlı** ve yanıt vermeli.
+
+        Önce `app.search.engine`'den `search_service_bp` import edip
+        `is not None` diyordu — ama o blueprint **hiçbir yerde
+        kaydedilmemişti** (ölü modül, 9.31'de silindi). "Import
+        edilebiliyor" kanıt değildir; 9.26 / P0-15'in tanımladığı sahte
+        yeşilin tipik örneği. Artık gerçek uc çağrılıyor.
+        """
+        from tests.conftest import auth_headers
+        from tests.conftest import login_and_token
+        from tests.conftest import register_user
+
+        register_user(client)
+        headers = auth_headers(login_and_token(client))
+        resp = client.get("/api/search?q=bulunamayacak", headers=headers)
+        assert resp.status_code == 200, resp.get_data(as_text=True)
+        assert "results" in resp.get_json()
 
 
 class TestCompareAnalytics:

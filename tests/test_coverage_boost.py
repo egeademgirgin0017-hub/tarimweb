@@ -157,10 +157,19 @@ class TestSearchModules:
 
         assert services is not None
 
-    def test_search_engine_import(self):
-        from app.search import engine
+    def test_search_blueprint_kayitli(self, app):
+        """Kayıtlı arama blueprint'i `app.search` paketinde olmalı.
 
-        assert engine is not None
+        9.31: `app/search/engine.py` ikinci bir (ölü) arama modülüydü —
+        blueprint'i hiçbir yerde kaydedilmemişti. Silindi; tek kaynak
+        `app.search.search_bp` (app/routes.py:70'de kayıtlı).
+        """
+        from app.search import search_bp
+
+        assert search_bp.name == "search"
+        assert any(
+            search_bp.name == bp.name for bp in app.blueprints.values()
+        ), "arama blueprint'i uygulamaya kaydedilmemiş"
 
 
 class TestUsersModules:

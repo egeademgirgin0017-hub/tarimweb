@@ -327,60 +327,60 @@ class TestCreateNotification:
 
 
 # ---------------------------------------------------------------------------
-# check_threshold_alerts (eski API)
+# check_threshold_alerts (eski API) — 9.31'de KALDIRILDI
 # ---------------------------------------------------------------------------
-class TestCheckThresholdAlerts:
-    def test_creates_for_triggered_reading(self, user):
-        created = notif.check_threshold_alerts(
-            [
-                {
-                    "sensor_type": "soil_moisture",
-                    "value": 10.0,
-                    "owner_id": str(user["_id"]),
-                }
-            ]
-        )
-        assert len(created) == 1
-        assert created[0]["type"] == "warning"
-        assert "10.0" in created[0]["message"]
+# Fonksiyon `{sensor_type, value}` (ölü şema) bekliyordu ve hiçbir üretim
+# yolu çağırmıyordu; yaşayan karşılığı `evaluate_reading` (kullanıcı
+# eşiği + cooldown uygular). Buradaki 8 test yalnız o ölü yolu ölçtüğü
+# için silindi; karşılığı olan TestEvaluateReading zaten geniş kapsamlı.
+# Kapatılan davranışlar: "eşik aşılınca bildirim oluşur", "bool/string
+# değer yok sayılır", "user_id yoksa atlanır" — hepsi evaluate_reading
+# testlerinde kanonik şemayla zaten var.
 
-    def test_user_id_field_also_accepted(self, user):
-        created = notif.check_threshold_alerts(
-            [{"sensor_type": "temperature", "value": 45.0, "user_id": str(user["_id"])}]
-        )
-        assert len(created) == 1
 
-    def test_skips_unknown_sensor_type(self, user):
-        assert (
-            notif.check_threshold_alerts(
-                [{"sensor_type": "bilinmeyen", "value": 1, "user_id": "u"}]
-            )
-            == []
-        )
+class TestDeadSchemaRemoved:
+    """9.31: ölü şema yolları yeniden gelmemeli.
 
-    def test_skips_non_numeric_value(self, user):
-        readings = [{"sensor_type": "soil_moisture", "value": "cok", "user_id": "u"}]
-        assert notif.check_threshold_alerts(readings) == []
+    `check_threshold_alerts` ve `DEFAULT_THRESHOLDS` kaldırıldı: ikisi de
+    `{sensor_type, value}` biçimindeki **ölü şemayı** bekliyordu ve hiçbir
+    üretim yolu çağırmıyordu. Yanlış şemayla import edilip çağrılırsa
+    sessizce 0 bildirim üretirdi (9.20'nin hastalık sınıfı).
+    """
 
-    def test_skips_boolean_value(self, user):
-        readings = [{"sensor_type": "soil_moisture", "value": True, "user_id": "u"}]
-        assert notif.check_threshold_alerts(readings) == []
+    def test_check_threshold_alerts_yok(self):
+        assert not hasattr(
+            notif, "check_threshold_alerts"
+        ), "ölü şema fonksiyonu geri geldi — hiçbir üretim yolu çağırmıyor"
 
-    def test_skips_without_user_id(self, user):
-        assert (
-            notif.check_threshold_alerts(
-                [{"sensor_type": "soil_moisture", "value": 5.0}]
-            )
-            == []
-        )
+    def test_default_thresholds_yok(self):
+        """Eşik varsayılanı tek kaynaktan gelmeli (`ALERT_TYPES[...]["threshold"]`).
 
-    def test_not_triggered_returns_empty(self, user):
-        readings = [{"sensor_type": "soil_moisture", "value": 80.0, "user_id": "u"}]
-        assert notif.check_threshold_alerts(readings) == []
+        İki ayrı eşik sözlüğü, biri diğerini sessizce geçersiz kılabilirdi.
+        """
+        assert not hasattr(
+            notif, "DEFAULT_THRESHOLDS"
+        ), "ikincil eşik kaynağı geri geldi"
+        for ntype, template in notif.ALERT_TYPES.items():
+            assert "threshold" in template, f"{ntype} için eşik tanımlı değil"
 
-    def test_empty_or_none_input(self, user):
-        assert notif.check_threshold_alerts(None) == []
-        assert notif.check_threshold_alerts([]) == []
+    def test_uretim_yollari_sensor_type_kullanmiyor(self):
+        """Üretim yolları `sensor_type` alanını kullanmamalı (ölü şema).
+
+        Kanonik şema geniş satırdır: `soil_moisture`/`temperature`/`light`.
+        """
+        import ast
+        import inspect
+
+        from app.iot import routes as iot_routes
+        from app.sensors import routes as sensors_routes
+
+        for module in (notif, iot_routes, sensors_routes):
+            tree = ast.parse(inspect.getsource(module))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Constant) and node.value == "sensor_type":
+                    pytest.fail(
+                        f"{module.__name__} ölü şema alanını kullanıyor: sensor_type"
+                    )
 
 
 # ---------------------------------------------------------------------------

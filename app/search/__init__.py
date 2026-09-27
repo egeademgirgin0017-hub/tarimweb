@@ -17,6 +17,19 @@ from app.database import db
 search_bp = Blueprint("search", __name__, url_prefix="/api/search")
 
 
+def _regex(query):
+    """Kullanıcı metnini güvenli regex'e çevirir.
+
+    Ham `$regex` iki sorun doğurur:
+      1. **ReDoS**: `(a+)+$` gibi bir girdi mongos'u kilitleyebilir.
+      2. Geçersiz regex (`[`, `(`) sorguyu **500** yapar.
+    `re.escape` ikisini birden çözer; `i` seçeneği korunur.
+    """
+    import re
+
+    return {"$regex": re.escape(query or ""), "$options": "i"}
+
+
 @search_bp.route("", methods=["GET"])
 @user_auth_required
 def global_search():
@@ -25,9 +38,14 @@ def global_search():
     if not query:
         return jsonify({"count": 0, "results": {}}), 200
 
-    regex = {"$regex": query, "$options": "i"}
+    regex = _regex(query)
     user_id = request.user_id
-    limit = min(max(int(request.args.get("limit", 10)), 1), 20)
+    # `?limit=abc` → 500 idi; bozuk/taşan girdi güvenli varsayılana döner.
+    try:
+        limit = int(request.args.get("limit", 10))
+    except (TypeError, ValueError):
+        limit = 10
+    limit = min(max(limit, 1), 20)
 
     # Cihazlarda ara
     devices = list(
@@ -159,7 +177,7 @@ def suggest():
     if not query:
         return jsonify({"suggestions": []}), 200
 
-    regex = {"$regex": query, "$options": "i"}
+    regex = _regex(query)
     user_id = request.user_id
     suggestions = []
 

@@ -82,46 +82,15 @@ def test_create_notification(mock_db):
     assert doc["title"] == "Düşük Toprak Nemi Uyarısı"
 
 
-def test_check_threshold_alerts_low_soil(mock_db):
-    """Toprak nemi eşik altında → bildirim oluşmalı."""
-    user_id = ObjectId("6161c31c66b0c98abcf4c0f0")
-    readings = [{"sensor_type": "soil_moisture", "value": 10, "owner_id": user_id}]
-    notifications.check_threshold_alerts(readings)
-
-    assert mock_db.notifications.count_documents({"type": "warning"}) == 1
-    doc = mock_db.notifications.find_one({"type": "warning"})
-    assert "10" in doc["message"]
-
-
-def test_check_threshold_alerts_high_temp(mock_db):
-    """Sıcaklık eşik üstünde → bildirim oluşmalı."""
-    user_id = ObjectId("6161c31c66b0c98abcf4c0f0")
-    readings = [{"sensor_type": "temperature", "value": 50, "owner_id": user_id}]
-    notifications.check_threshold_alerts(readings)
-
-    assert mock_db.notifications.count_documents({"type": "warning"}) == 1
-
-
-def test_check_threshold_alerts_normal_no_alert(mock_db):
-    """Normal değerler → bildirim oluşmamalı."""
-    user_id = ObjectId("6161c31c66b0c98abcf4c0f0")
-    readings = [
-        {"sensor_type": "soil_moisture", "value": 45, "owner_id": user_id},
-        {"sensor_type": "temperature", "value": 25, "owner_id": user_id},
-        {"sensor_type": "humidity", "value": 60, "owner_id": user_id},
-    ]
-    notifications.check_threshold_alerts(readings)
-
-    assert mock_db.notifications.count_documents({}) == 0
-
-
-def test_check_threshold_alerts_unknown_sensor(mock_db):
-    """Bilinmeyen sensör tipi görmezden gelinmeli."""
-    user_id = ObjectId("6161c31c66b0c98abcf4c0f0")
-    readings = [{"sensor_type": "unknown_type", "value": -999, "owner_id": user_id}]
-    notifications.check_threshold_alerts(readings)
-
-    assert mock_db.notifications.count_documents({}) == 0
+# ---------------------------------------------------------------------------
+# check_threshold_alerts — 9.31'de KALDIRILDI
+# ---------------------------------------------------------------------------
+# Bu dört test yalnız `{sensor_type, value}` bekleyen ÖLÜ şema yolunu
+# ölçtü. Üretim yolları kanonik geniş satır yazıyor
+# (`{soil_moisture, temperature, light}`), hiçbir modül
+# `check_threshold_alerts`'ı çağırmıyordu. Yaşayan karşılığı
+# `evaluate_reading` — `tests/test_notifications_service.py::
+# TestEvaluateReading` tarafından, kanonik şemayla test ediliyor.
 
 
 def test_irrigation_advice_rain_expected():

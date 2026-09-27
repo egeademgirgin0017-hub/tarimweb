@@ -155,6 +155,7 @@ Test-Path .isort.cfg                                                        # Fa
 | **Doğrulamasız test sayısı** (yeni, 27.09) | — | — | — | **0** | ✅ **0** (`scripts/assert_quality.py`) — 9.30'da 12'si ölçülebilir hale getirildi, CI eşiği `--max-no-assert 0` |
 | **Yalnız HTTP kodu kontrol eden test** (yeni, 27.09) | — | — | — | — | 🟡 **136** (9.26: 301 → 9.30'da kriter düzeltildi) — CI'da aşağı gösterge **200**; en yoğun: `test_utils.py` (25), `test_irrigation.py` (18), `test_auth.py` (13) |
 | **Yanıltıcı yeşil test** (yeni, 27.09) | — | — | — | 0 | ✅ `test_zz_crud.py` silindi — tek başına **FAILED** idi, tam suite'te yanlışlıkla yeşildi (9.29) |
+| **Ölü şema yolu** (yeni, 27.09) | — | — | — | 0 | ✅ `check_threshold_alerts` + `DEFAULT_THRESHOLDS` kaldırıldı (9.31): `{sensor_type, value}` bekliyordu, hiçbir üretim yolu çağırmıyordu; AST kilidi eklendi |
 
 ---
 
@@ -860,6 +861,87 @@ yanlış işaretliydi**. İki hata, ikisi de araçta:
 **Son ölçüm:** 1.537 fonksiyon · **0** doğrulamasız · **136** yalnız-HTTP.
 CI eşikleri: `--max-no-assert 0` · `--max-status-only 200` (doğrulandı:
 exit 0; `--max-status-only 100` → exit 1).
+
+### 9.31 Ölü şema taraması — `check_threshold_alerts` kaldırıldı
+
+9.20'den beri "ölü şema + sahte çalışıyor izlenimi" sınıfındaki
+**son örneğin** kapatılması. Yöntem: `sensor_type`/`value` bekleyen her
+yolu taradım.
+
+#### Bulgu
+
+| Ölü yol | Durum |
+|---|---|
+| `check_threshold_alerts(readings)` | `{sensor_type, value}` bekliyor, hiçbir üretim modülü çağırmıyor — **yalnız 12 test** çağırıyordu |
+| `DEFAULT_THRESHOLDS` | Fonksiyonla birlikte kullanıcısız kaldı; `_user_thresholds` zaten `ALERT_TYPES[...]["threshold"]` okuyor |
+
+**Karar: sil** (9.18'de `users/services.py` için konulan kararın aynısı).
+Kanonik karşılığı `evaluate_reading` — üstelik **daha yetkin**:
+
+| | `check_threshold_alerts` (ölü) | `evaluate_reading` (yaşayan) |
+|---|---|---|
+| Kullanıcı eşik ayarı | ❌ yok | ✅ `_setting_enabled` |
+| Cooldown | ❌ yok | ✅ `_cooldown_passed` |
+| `type` alanı | `"warning"` (yanlış) | doğru `soil_low`/`high_temp`/… |
+| Bildirim kaydı | elle `insert_one` | `create_notification` (push/WS) |
+
+Yani ölü yol **üç eksiğiyle** birlikte duruyordu; yanlış şemayla
+çağrılsa sessizce 0 bildirim üretirdi.
+
+**12 test silindi** (8 `test_notifications_service`, 4
+`test_utilities_services`) — hepsi yalnız ölü yolu ölçüyordu; ölçtükleri
+davranışların karşılığı `TestEvaluateReading`'de kanonik şemayla zaten var.
+Silinen yere ne kaldığı **yorumla** kaydedildi.
+
+**Kilit (AST + varlık testleri, 3 yeni):** fonksiyon ve
+`DEFAULT_THRESHOLDS` geri gelirse FAIL; `notifications`/`iot.routes`/
+`sensors.routes` içinde `"sensor_type"` sabiti varsa FAIL (ölü şema
+üretim yoluna sızamaz).
+
+### 9.32 Arama denetimi — **404 uc** + ikinci ölü modül + ReDoS
+
+Düşük kapsamlı dosyaları taradım (`app/search/engine.py` %36) ve
+**orada hiçbir yüzeyin erişemediği bir uç** buldum.
+
+#### En ağır bulgu: `/api/search/all` **404** dönüyordu
+
+`app/search/` içinde **iki ayrı arama modülü** vardı:
+
+| Modül | Blueprint | Kayıtlı mı? |
+|---|---|---|
+| `app/search/__init__.py` | `search_bp` (`/api/search`) | ✅ `app/routes.py:70` |
+| `app/search/engine.py` | `search_service_bp` (`/api/search`) | ❌ **hiçbir yerde** |
+
+`engine.py`'nin 3 ucu (`/all`, `/farms`, `/devices`) **hiçbir yerde
+kaydedilmemiş** → Flask 404 döndürüyordu. Yani o uçlar **hiç çalışmamış**.
+
+**Bunu nasıl buldum:** yazdığım kilit test `GET /api/search/all` →
+**404** döndü. Yani "arama özelliği çalışıyor" sanılan bir yüzey
+aslında yoktu.
+
+**Kanıt zinciri (9.26'nın tam tarif ettiği sahte yeşil):**
+- `tests/test_new_features.py::test_search_blueprint` → `from
+  app.search.engine import search_service_bp` + `is not None` ✅ yeşil
+- `tests/test_coverage_boost.py::test_search_engine_import` → `from app
+  search import engine` + `is not None` ✅ yeşil
+- **İkisi de kayıtsız bir blueprint'i kanıtlıyordu.** "Import edilebiliyor"
+  ≠ "çalışıyor" — P0-15'in tanımladığı hastalığın en saf örneği.
+
+#### Karar ve düzeltmeler
+
+`engine.py` **silindi** (9.18 kararı). Kalan çalışan modülde üç düzeltme:
+
+1. **ReDoS + geçersiz regex:** kullanıcı metni doğrudan `$regex`'e
+   konuyordu → `q=[` **500**, `(a+)+$` sorguyu kilitleyebilir. Artık
+   `re.escape` ile kaçışlanıyor (`_regex` yardımcısı).
+2. **`?limit=abc` 500** veriyordu (`int()` korumasız) → güvenli varsayılan.
+3. **Sahte testler gerçek uca** bağlandı: `app.blueprints` kayıt
+   defterine bakılıyor, artık `is not None` ile "blueprint var" denmiyor.
+
+Kilit: `TestSearchSchemaAndSafety` (8 test) — ölü modül geri gelmez,
+blueprint kayıtlıdır, mahsul `crop_name` ile **bulunur**, 4 geçersiz
+regex girdisi 200 döner, ReDoS deseni kilitlemez, 5 bozuk `limit`
+200 döner, yabancının verisi görünmez.
 
 
 
