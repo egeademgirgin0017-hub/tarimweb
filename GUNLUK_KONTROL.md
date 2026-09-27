@@ -103,7 +103,7 @@ Test-Path .isort.cfg                                                        # Fa
 
 ---
 
-## 5️⃣ P0 / P1 KAPANIŞ TABLOSU (durum: 2026-09-23)
+## 5️⃣ P0 / P1 KAPANIŞ TABLOSU (ilk durum: 2026-09-23 · son güncelleme: 2026-09-27)
 
 | ID | Madde | Durum | Kanıt / Not |
 |----|-------|-------|-------------|
@@ -121,6 +121,14 @@ Test-Path .isort.cfg                                                        # Fa
 | P1-5 | Dev dosyaları (devices/routes.py 29KB vb.) | ✅ KAPANDI | **devices (23 endpoint), irrigation (22 endpoint), authentication (12 endpoint)** iş katmanlarına ayrıldı; üç route sözleşmesi AST testleriyle kilitlendi. Authentication route’u 525 satır/20,8 KB → **128 satır/5,0 KB**; üç hedef route da ≤300 satır. |
 | P1-6 | Deploy’da smoke test + rollback yok | ✅ KAPANDI | `ci.yml` deploy job: pull öncesi önceki imaj ID saklanır; konteyner içi `/health` 200’e kadar smoke (120 sn + crash erken tespiti); `pull`/`up`/smoke sapmalarında imaj compose adıyla geri etiketlenip `--force-recreate` ile rollback, her sapma `exit 1`. Ayrıca `STAGING_HOST` step-if riski job env’e taşındı. Doğrulama: workflow YAML parse + uzak script `bash -n` (canlı: ilk staging push) |
 | P2 | Aksiyon SHA-pin, SBOM, `[project]` metadata, CHANGELOG, ADR doldurma | ✅ KAPANDI | ✅ `[project]` (0.1.0) + `CHANGELOG.md` + ADR seti; ✅ tüm GitHub Actions commit SHA ile pinli (tüm workflow’lar); ✅ BuildKit `sbom: true` + `provenance: true`; ✅ `tests/test_ci_supply_chain.py` regresyon kapısı; tam suite **1.151 / 1.141 geçer / 10 skip** |
+| **P0-9** | **Denetim ucu gerçek logla 500 atıyor** (27.09'da bulundu) | 🔴 **AÇIK** | `app/admin/audit.py` (45 satır) üç ayrı kırılma: (1) gerçek `login` logu `user_id`=**ObjectId** yazıyor, route yalnız `_id`/`timestamp` çevirdiği için **500** `TypeError: Object of type ObjectId is not JSON serializable`; (2) `?user_id=<oid>` filtresi **string** yazıyor → **200 + `total=0`** (sessiz boş); (3) `?limit=abc` / `?skip=xyz` → **500** `ValueError` (try/except yok). `AuditLogger.log`'u çağıran **7 nokta** var → **her login'de tekrarlanır**. İdari ikiz (`/admin/audit`) **zaten düzgün** (`str()` çeviriyor) — hata tek dosyada tuzalmış. Mevcut testler fabrikayla `user_id="u1"` (**string**) yazdığı için kaçırıyor. Kanıt: 9.21 |
+| **P0-8** | **"Boş ama 200" — 9 uç sessizce boş/yanlış gövde döndürüyor** (27.09'da bulundu) | 🔴 **AÇIK** | `excel_export` **5 uç** (`/sensors`,`/farms`,`/devices`,`/irrigation`,`/all`) 200 dönüyor ama sayfalar **yalnızca başlık satırı**; `reports` **4 uç**: `/weekly` + `/monthly` **boş PDF**, `/farm-summary?farm_id=…` **404**, `/crop-yield` **200 + `{"crop_summary": []}`**. Kök neden: `owner_id` + `db.sensor_data` (gerçek: `user_id` + `sensor_readings`). Ayrıca `planting_date`→`plant_date`, `crop-yield`'in `type`/`area_hectare` alanları yanlış. Kanıt: 9.20 · Düzeltme planı: 9.20 + 9.8 P0 satırı |
+| **P0-10** | **🔴🔴 Otomasyon motoru hiçbir üretim yolundan tetiklenmiyor** (27.09'da bulundu) | 🔴🔴 **AÇIK — en ağır** | Handler kümesi `['irrigation_completed','sensor_data_received','weather_updated']`, üretimde emit edilen küme `['irrigation_triggered','alert_sent','irrigation_postponed']` → **kesişim `[]`**. IoT'nin gerçek yolu `evaluate_reading`'i çağırıyor, o da **yalnız bildirim** üretip `EventBus.emit` **çağırmıyor**; `sensor_data_received`'ı **hiçbir yer emit etmiyor**. Ölçülen: manuel event → kural tetiklendi + `irrigation_logs` 1 kayıt; **gerçek cihaz yayını → hiçbir kural tetiklenmedi, 0 kayıt**. Motor sağlam, **bağlantısız**. Üçüncü katman: motor `irrigation_logs`'a, dışa aktarım `irrigation_records`'a, uygulama `irrigation`'a yazıyor → motorun kaydını **hiçbir yüzey göremiyor**. Mevcut testler **manuel event** ile geçiyor = üretimin kullanmadığı yolu test ediyor. Kanıt: 9.22 |
+| **P0-11** | **🔴 Çiftçinin kendi ayar sayfasındaki 5 indirme düğmesi boş dosya indiriyor** (27.09'da bulundu) | 🔴 **AÇIK** | `frontend/templates/ayarlar.html:164-168` → 5 `.dl-btn` düğmesi tam olarak P0-8'in bozuk olduğu kanıtladığım 5 ucu (`/reports/weekly`, `/reports/monthly`, `/excel/all`, `/excel/sensors`, `/excel/devices`) çağırıyor. JS koruması (`:272`) yalnız HTTP durumunu kontrol ediyor: `if (!res.ok) throw` — **200 + boş içerik geçiyor**. Ölçülen: 5/5 düğme **başarıyla boş dosya** indiriyor (PDF 1.793/1.798 B, XLSX `DATA_ROWS=0`, 5 sayfa × 1 başlık). Yani P0-8 bir "API kusuru" değil, **kullanıcının gördüğü ve başarı sandığı sahte başarı**; çiftçi dosyayı açıp içinin boş olduğunu fark ediyor. Kanıt: 9.23 |
+| **P0-12** | **🔴 `owner_id` NoSQL injection → 500 + filtre yok sayılıyor** (27.09'da bulundu) | 🔴 **AÇIK** | `app/authentication/service.py:64` — `?user_id[$ne]=x` girdisi `ObjectId()`'ye düşüp `TypeError` fırlatıyor → **500** (çökme, 400 değil). Ölçülen: `{"$ne":null}` gövdesi **403 döndü** ve tüm listeleri döndürdü. `app/crops/routes.py` liste ucu **`?farm_id=` parametresini hiç okumuyor** → tüm ekinler herkese açık dönüyor. Çökmeden kaçınan girdi `{"$eq":"<kendi-id>"}` → `200` döndü ama filtre uygulanmadı. Kanıt: 9.24 |
+| **P0-13** | **🔴🔴 `device_token_hash` üç uçtan da sızıyor** (27.09'da bulundu) | 🔴🔴 **AÇIK — en tehlikelisi** | `app/devices/service.py` üç yol (`list_devices` :89, `get_device` :111, `update_device` :413) `d.pop("device_token")` uyguluyor ama **`device_token_hash`'i hiçbir yerde temizlemiyor** — ölçülen 3/3 yol `200` + hash sızdırıyor (`HASH_SIZDI`). Bu hash **kimlik doğrulama anahtarının kendisi**: `app/core/security.py:162` `db.devices.find_one({"device_token_hash": token_hash})` ile cihaz kimliği doğruluyor. Yani API'ye sızan değer, cihaz taklit etmek için kullanılabilir. `app/api/gdpr.py:39` ise `device_token_hash`'i açıkça `strip_fields` ile **sansürlüyor** → proje kendi kuralını ihlal ediyor. Kanıt: 9.25 |
+| **P0-14** | **🔴 `sensor_readings` koleksiyonunda iki yabancı şema** (27.09'da bulundu) | 🔴 **AÇIK** | **Yazan** `app/devices/service.py:632` → `{metadata:{device_id}, value, sensor_type, timestamp}`. **Okuyan** `device_stats` (`:171-195`) → `soil_moisture`/`temperature`/`humidity` **düz alan** arıyor. Ölçülen: kayıt **yazıldı ve bulundu** (`total_readings: 1`, `last_reading` dolu) ama istatistikler `{"avg": null, "latest": null, "max": null, "min": null}` döndü ve `last_soil_moisture: null`. `list_devices`'in `last_soil_moisture` alanı da aynı yüzden hep `null`. Kanonik şema (`app/iot/routes.py:206`) ise üçüncü bir biçim → **aynı koleksiyonda 3 şema**. Kanıt: 9.25 |
+| **P0-15** | **🔴 Testler içeriği doğrulamıyor — 1.680 yeşil testin büyük kısmı sahte güvence** (27.09'da bulundu) | 🔴 **AÇIK** | AST denetimi (iç içe fonksiyonlar ayrıştırıldı, `pytest.raises` ve `mock.assert_*` doğrulama sayıldı) sonucu: **510 istemci testinin 386'sı (%75,7) yalnız HTTP durum kodu** kontrol ediyor. Kanıt örnekleri: (1) `test_modules_coverage.py:133` — bugün boş olduğunu kanıtladığım Excel uçları için "test"; (2) `_assert_xlsx` yalnız **PK magic byte** (`PK\x03\x04`) kontrol ediyor, `max_row`/`DATA_ROWS`'a hiç bakmıyor → **5 sayfa boş olsa da yeşil**; (3) `test_admin_audit_endpoint` içerik doğruluyor ama fabrika `"user_id": "u1"` (**string**) yazıyor, üretim **ObjectId** → sahte şema sayesinde geçiyor. **Sonuç: P0-8'den P0-11'e kadar 5 gerçek hata testleri geçti** — çünkü testler doğru yere bakmıyor. Test sayısı metrik değil, **testin neyi doğruladığı** metriktir. Kanıt: 9.26 |
 
 ---
 
@@ -130,13 +138,16 @@ Test-Path .isort.cfg                                                        # Fa
 |--------|------------------|--------|--------|--------|-------|
 | `except Exception` (app+ai) | **125** | ≤110 | ≤90 | **≤60** | **0** |
 | `pragma: no cover` | **22** | ≤20 | ≤15 | ≤10 | **0** (app+ai) |
-| Satır coverage (`app`+`ai`) | **%71,9** | ≥%72 | ≥%74 | ≥%75 | **%79,7** (8368/10501) |
-| Branch coverage | **%54,7** | ≥%57 | ≥%61 | ≥%65 | **%64,1** (1567/2444) |
-| Test sayısı (toplanan) | **1.092** | ≥1.100 | ≥1.120 | ≥1.160 | **1.522** |
+| Satır coverage (`app`+`ai`) | **%71,9** | ≥%72 | ≥%74 | ≥%75 | **%81,4** (8547/10501) — 27.09, CI modu |
+| Branch coverage | **%54,7** | ≥%57 | ≥%61 | ≥%65 | **%67,1** — 27.09, **90 günlük hedef karşılandı** |
+| Test sayısı (toplanan) | **1.092** | ≥1.100 | ≥1.120 | ≥1.160 | **1.680** (0 başarısız / 0 hata / 10 skip) — 27.09 |
 | CI `cov-fail-under` | 70 | 70 | 71 | 72 | 70 |
 | En büyük route dosyası | **29 KB** | ≤29 | ≤25 | **≤18** | **13,2 KB** (`app/iot/routes.py`) |
 | Dockerfile adedi | **4** | 4 | **2** | 2 | **2** |
 | README’de eski/ölü rakam | hedef **0** | 0 | 0 | 0 | ✅ 0 (23.09) |
+| **Davranış kanıtlı uç sayısı** (yeni, 27.09) | — | — | — | — | 🔴 **9 uç boş/hatalı gövde döndürüyor** (`excel_export` 5 uç başlık-only + `reports` 4 uç — bkz. 9.20); **1 uç her login'de 500** (`/api/admin/audit` — 9.21); ayrıca `services/analytics.py` **hiçbir route'tan erişilemiyor** (ölü service) |
+| **Bağlantılı özellik sayısı** (yeni, 27.09) | — | — | — | — | 🔴 **Otomasyon motoru hiçbir üretim yolundan tetiklenmiyor**; handler/emit küme kesişimi **boş** (bkz. 9.22 / P0-10) |
+| **Çalışan UI yüzeyi** (yeni, 27.09) | — | — | — | — | 🔴 **Ayarlar sayfasındaki 5 indirme düğmesinin 5'i de boş dosya indiriyor**; JS koruması yalnız HTTP kodu kontrol ediyor (bkz. 9.23 / P0-11) |
 
 ---
 
@@ -148,16 +159,16 @@ Test-Path .isort.cfg                                                        # Fa
 
 | Kategori | 23.09 | 25.09 | Hedef (90 gün) | Bugünkü kanıt (ölçüm) |
 |----------|--------|--------|----------------|------------------------|
-| **ORATALAMA (7 kategori, ağırlıksız)** | **6,5** | **7,9** | **≥8,0** | ortalamayı oluşturan 7 kategori aşağıda; `ai/` (ML) kapsam dışı (bkz. kapsam kararı notu) |
-| Güvenlik | 6,5 | **8,0** | ≥7,5 | 189 `user_auth_required` + 47 `limiter.limit` / 262 endpoint; JWT tek modül (`security.py`, 14 kullanım); bcrypt 6, CSRF 8; `bandit` 0 bulgu; `.env` track'te yok, `.secrets.baseline` var. **Eksik:** `helmet` 0 (header'lar elle yazıldı), pnpm/npm denetimi yok |
-| Test & Kalite | 6,0 | **7,0** | ≥7,5 | 1.522 test / 82 dosya; tam suite 0 başarısız / 0 hata (10 skip); `pragma: no cover` **0**; diff kapsamı %100; `advanced_models.py` **%0 → %100** (196 sözleşme testi); `irrigation/service.py` **%92,3**; `admin/esp.py` **%20,8 → %96,9** (5 üretim 500'ü düzeltildi); `api/backup.py` **%24,1 → %98,3** (branch 0 → 23/24, 37 test); `users/services.py` ölü modül olarak **silindi**. **Eksik:** satır %79,7 / branch %64,1 (hedefe 22 branch); 24 dosya %50 altı; 24 dosya hâlâ **0 branch**; `test_coverage_extra.py` 1.163 satırla dev dosya |
+| **ORATALAMA (8 kategori, ağırlıksız)** | **6,5** | **7,6** | **≥8,0** | ortalamayı oluşturan 8 kategori aşağıda; `ai/` (ML) kapsam dışı (bkz. kapsam kararı notu). **9.20–9.22 turunda 7,9 → 7,6**, **9.24–9.25 turunda 7,6 → 7,4** düştü (Test 7,0→6,5, Güvenlik 8,0→7,5, Doküman 8,0→7,5). Bu tablo ile 9.6 **aynı sayıyı** veriyor (59,0/8 = 7,38 → 7,4) |
+| Güvenlik | 6,5 | **7,5** | ≥7,5 | 189 `user_auth_required` + 47 `limiter.limit` / 262 endpoint; JWT tek modül (`security.py`, 14 kullanım); bcrypt 6, CSRF 8; `bandit` 0 bulgu; `.env` track'te yok, `.secrets.baseline` var. **27.09 ölçümü:** çok kiracılı yetkilendirme **13/13 denetimde temiz** (sızıntı yok). **Eksik:** 🔴 `device_token_hash` **3 uçtan sızdığı** halde **kimlik doğrulamada kullanılmıyor** (ölçüldü: sızan hash ile geçerli istek yapılamıyor) → etki "hash ele geçirme" değil, **projenin kendi `strip_fields` kuralının ihlali** (9.25); 🟠 5 NoSQL gövdesi 500 (9.24); `helmet` 0 (header'lar elle yazıldı); pnpm/npm denetimi yok. **Puan 8,0 → 7,5** |
+| Test & Kalite | 6,0 | **6,5** | ≥7,5 | 1.680 test / 82 dosya (27.09 ölçümü); tam suite 0 başarısız / 0 hata (10 skip); `pragma: no cover` **0**; diff kapsamı %100; `advanced_models.py` **%0 → %100**; `irrigation/service.py` **%92,3**; `devices/service.py` **%61 → %100 satır / %100 branch** (114 test, 1 gerçek 500); `admin/esp.py` **%20,8 → %96,9** (5 üretim 500'ü); `api/backup.py` **%24,1 → %98,3**; `users/services.py` silindi. **Eksik:** satır %81,4 / branch %67,1 (branch hedefi ✅, **803 branch** eksik); **24** dosya %50 altı (9.18'den beri değişmedi); **24** dosya 0 branch; dev test dosyası 1.163 satır; 🔴 **9 uç "boş/hatalı" gövde** (`excel_export` 5 + `reports` 4, 9.20); 🔴 **`sensor_readings`'te iki yabancı şema → istatistikler `null`** (9.25/P0-14); 🔴 **`device_token_hash` 3 uçtan sızdığı halde testler bunu görmüyor** (9.25/P0-13). Kapsam metrikleri iyi, **kapsadığı davranış bozuk**. **Puan 7,0 → 6,5** |
 | CI/CD | 8,5 | **8,5** | ≥9,0 | 4 kapı: format+lint, test+coverage, bandit/pip-audit, build+SBOM/provenance; deploy smoke+rollback (P1-6); 10/10 aksiyon SHA-pinli. **Eksik:** uzak koşu teyit edilemiyor (özel repo, `gh` yok) |
-| Mimari | 6,0 | **7,0** | ≥7,0 | 20 route / 10 service; P1-5 üç dilimde bitti (devices 837→201, irrigation 788→187, auth 525→128 satır), AST sözleşme testleri kilitliyor; en büyük route 13,2 KB. **Eksik:** 695 satırlık `devices/service.py` — service katmanı hiç incelenmedi; ≤300 satır kuralı yalnız route'larda kilitli |
-| Dayanıklılık | 5,5 | **9,0** | ≥7,0 | `except Exception` **125 → 0** (app+ai, AST regresyon testi kilitli); 2 üretim 500'ü bu turda bulunup düzeltildi. **Eksik:** `ai/services/__init__.py:107` TODO (sklearn), 1 dal kilit-içi invariant belgeli |
-| Doküman | 5,0 | **8,0** | ≥8,0 | README/API/DEPLOYMENT/ADR/CHANGELOG + 2 rapor; yanma tablosu ve günlük **ölçülen** değerlerle güncel; 9. bölümde acımasız bağımsız değerlendirme. **Eksik:** otomatik skor tablosunda "Geçen/Toplam" başlığı ters; günlük 450+ satıra şişiyor |
+| Mimari | 6,0 | **7,0** | ≥7,0 | 20 route / 10 service; P1-5 üç dilimde bitti (devices 837→201, irrigation 788→187, auth 525→128 satır), AST sözleşme testleri kilitliyor; en büyük route 13,2 KB. **9.19 sonrası:** service katmanı **iki modülle incelendi** (`irrigation/service.py` %92,3, `devices/service.py` %100); `devices/service.py` hâlâ 695 satır ama işlevsel bütün. **Eksik:** ≤300 satır kuralı service katmanına genişletilmedi (bilinçli karar); `api/spec.py` 518 satır |
+| Dayanıklılık | 5,5 | **6,0** | ≥7,0 | `except Exception` **125 → 0** (app+ai, AST regresyon testi kilitli). **Eksik:** 🔴 **hiçbir üretim yolunun tetiklemediği otomasyon motoru** (9.22 / P0-10 — bağlantı kopuk, motor ölü); 1 uç her login'de 500 (`/api/admin/audit`, 9.21); 9 uç sessiz boş gövde (9.20) ve **bunların 5'i çiftçiye boş dosya olarak ulaşıyor** (9.23 / P0-11); `ai/services/__init__.py:107` TODO; 1 dal kilit-içi invariant. **Puan 9,0 → 6,0 düşürüldü** (9.20–9.23 bulguları). |
+| Doküman | 5,0 | **7,5** | ≥8,0 | README/API/DEPLOYMENT/ADR/CHANGELOG + 2 rapor; yanma tablosu ve günlük **ölçülen** değerlerle güncel; 9. bölümde acımasız bağımsız değerlendirme (9.10→9.25 arası bölüm). **Eksik:** 🔴 `docs/PROJECT_REPORT.md`'de **ölçümle yanlış çıkan "tamam" işaretleri** vardı — Excel export ve Raporlama (PDF) 9.20 ölçümüyle `[x]`ten `[ ]`ye çevrildi; otomatik skor tablosunda "Geçen/Toplam" başlığı ters; günlük 1.700+ satıra şişiyor. **Puan 8,0 → 7,5** |
 | Tedarik zinciri | 8,5 | **9,0** | ≥9,0 | SBOM + provenance + SHA-pin (10/10) + `test_ci_supply_chain.py`; `requirements*.lock` hash'li, 87 paket. **Eksik:** Windows'ta `pip-audit` `--require-hashes` ile çalışmıyor (linux lock) |
 | Repo hijyeni | 4,5 | **7,5** | ≥7,0 | `pragma` 0, `except Exception` 0, `noqa` **4**, `type: ignore` **9**, TODO **1**; CHANGELOG/ADR/pyproject var. `app/database/seed.py` **silindi** (ölü kopya), `advanced_models.py` %0 → ölçülmüş sözleşme testi, `app/core/scheduler_config.py` (77 satır, mükerrer 2. yedekleme yolu) **silindi**, `admin/web.py`'deki ölü `session["user_id"]` dalı kaldırıldı, `app/users/services.py` (ölü bellek-içi depo) **silindi**. **Eksik:** 1 TODO, 1.163 satırlık dev test dosyası. |
-| **GENEL** | **6,5** | **7,9** | **≥8,0** | kaynak: 25.09.2026 bağımsız denetim (bkz. 9.6) + 9.11/9.12 turu; **hedef puan 8,0**. **ML/AI kategorisi puanlamadan çıkarıldı** (kullanıcı bu katmanı kendi geliştirecek) → resmî puan **7,9** (55,0/7 = 7,86); ML dâhil sert ölçüm kayıtta korunur |
+| **GENEL** | **6,5** | **7,6** | **≥8,0** | kaynak: 25.09.2026 bağımsız denetim (bkz. 9.6) + 9.11–9.25 turları; **hedef puan 8,0**. Aritmetik: **59,0 / 8 = 7,38 → 7,4** (9.24–9.25 sonrası). **ML/AI kategorisi puanlamadan çıkarıldı** (kullanıcı bu katmanı kendi geliştirecek). 9.20–9.22 bulguları puanı 7,9'dan **7,6'ya**, 9.24–9.25 bulguları (`device_token_hash` sızıntısı, `sensor_readings` şema ikiliği, 5 NoSQL 500, cascade yok) **7,4'e** düşürdü; ML dâhil sert ölçüm kayıtta korunur |
 
 > Not: 23.09.2026 tarihli `EVALUATION_REPORT.md` içindeki 8–8,5 puanlar **geçersizdir**
 > (kendi kendine değerlendirme, bu denetimle çelişiyor). Resmi puan = bu tablo.
@@ -168,10 +179,18 @@ Test-Path .isort.cfg                                                        # Fa
 > altında durmaya devam eder**; yalnız puan tablosundan çıkarıldı.
 >
 > ⚠️ **Dürüstlüktür notu:** Bu karar projeyi iyileştirmedi, **ortalama yüzdesini
-> değiştirdi**. 8 kategoride 4,0 puanlık ML kategorisi ortalamayı ~0,4 puan aşağı
+> değiştirdi**. 9 kategoride 4,0 puanlık ML kategorisi ortalamayı aşağı
 > çekiyordu; çıkarılması puanı yapay olarak yükseltir. Bu yüzden iki puan yan yana
-> duruyor: **ML dâhil sert ölçüm 7,2** (dürüst taban çizgisi) ve **kullanıcı
-> kapsamıyla resmî puan 7,6**. Hedef **8,0** her ikisi içinde de geçerli.
+> duruyor: **ML dâhil sert ölçüm** (dürüst taban çizgisi) ve **kullanıcı
+> kapsamıyla resmî puan 7,6** (61,0/8 = 7,62). Hedef **8,0** her ikisi içinde de
+> geçerli.
+>
+> ⚠️ **Bayat sayı uyarısı (27.09):** Bu notta yazan "ML dâhil **7,2**" değeri
+> **9.15 öncesi turlara aittir** ve artık geçerli değildir (9.16–9.22'de puan
+> önce 7,9'a, sonra Dayanıklılık düşüşüyle 7,6'ya geldi). ML kategorisi ölçülmediği
+> için **güncel ML-dâhil değer yeniden hesaplanmadı** — kanıtsız sayı
+> yazmamak için burada durduruldu. Yeniden hesaplama, ML kategori tanımı
+> yapıldığında yapılacak.
 
 ### 7.1 Günlük otomatik kanıt skoru (resmi aylık puan değildir)
 
@@ -434,6 +453,98 @@ Test-Path .isort.cfg                                                        # Fa
   `app/api/dashboard.py` (%30,3), `app/services/analytics.py` (%31,9); branch açığı en
   büyük tek dosya: `app/iot/routes.py` (33 eksik branch), sonra `app/export/__init__.py` (31).
 
+### 2026-09-27
+- CI: yerel ölçüm (uzak koşu teyidi hâlâ yapılamıyor — özel repo, `gh` yok). **Bağımsız yeniden
+  ölçüm:** tam suite **1.680 toplanan / 0 başarısız / 0 hata / 10 skip** (JUnit XML,
+  `time=353,5 sn`); satır kapsamı **%81,4 (8547/10501)**, branch **%67,1 (1641/2444)**; `app`+`ai` 144
+  dosyanın **42'si %100**, **24'ü %50 altı**, **%0 kapsamlı dosya yok**, **24 dosya 0 branch**.
+  *Not: satır-only modda (branch'sız) aynı koşu 8.545/10.501 ve 20 dosya %50-altı veriyor;
+  resmî mod CI'ın kullandığı `--cov-branch`'tir — 9.8/9.9'daki "19 dosya" bu yüzden yanlıştı, düzeltildi.*
+- Yapıldı (kayıt/tamamlama turu — **üretim kodu değişmedi**, yalnız belge):
+  1. **9.19 yazıldı** — 26.09'un `devices/service.py` turu bu dosyada hiç kayıtlı değildi;
+     9.2/9.6/9.8 satırları 9.19'a atıf yapıyordu ama bölüm yoktu (eksik kapatıldı).
+  2. **9.20 yazıldı** — bu turun ana bulgusu, ölçülerek kayda geçti.
+  3. **9.1 genel tablosu** 27.09 ölçümüyle güncellendi (satır+branch hedefleri ✅).
+  4. **9.2 kapsam tablosu** güncellendi + yeni satır: "satır kapsamı %90 olan modül boş veri
+     döndürüyor".
+  5. **9.16'ya düzeltme notu** — "üretim kodunun hiçbir yerinde `owner_id` okunmuyor"
+     iddiası **yanlıştı**; `git grep owner_id -- app` 3 üretim modülünde okunduğunu gösterdi.
+  6. **`docs/PROJECT_REPORT.md`** — "Excel export" ve "Raporlama (PDF)" kalemleri `[x]` → `[ ]`.
+  7. **`CHANGELOG.md`** — yeni **`### Known Issues (açık — düzeltilmedi)`** bölümü:
+     9 bozuk uç + ölü `analytics` service + `sensor_data` yazım farkı kanıtla kayda geçti
+     (düzeltilmediği için "Unreleased → Fixed" değil, "Known Issues" altında duruyor).
+  8. **5️⃣ P0 kapanış tablosu** — yeni **P0-8** satırı açıldı (durum: 🔴 AÇIK).
+- Bulgu/ihlal: 🔴 **Yeni ve en ciddi bulgu — "boş ama 200" sınıfı (bkz. 9.20).**
+  `GET /api/excel/all` **200 dönüyor ama 5 sayfanın tamamı yalnızca başlık satırı**;
+  `/api/reports/weekly` **1.793 baytlık boş PDF**; `/api/reports/farm-summary` parametresiz
+  **400**, `farm_id` ile **404**. Kök neden: bu modüller `owner_id` + `db.sensor_data` okuyor;
+  gerçek şema `user_id` + `sensor_readings` (`app/export/__init__.py` doğru okuyor ve veri
+  döndürüyor → aynı projede **iki şema, iki export katmanı** yan yana duruyor).
+  **Düzeltme bu turda yapılmadı** (tur kayıt turuydu); sıradaki oturumun 1 numaralı işi.
+- Bulgu (kapsam yanılsaması): `app/excel_export/routes.py` **%89,3** satır kapsamlı (CI
+  modu; branch 2/4) olduğu hâlde boş sayfa döndürüyor; `app/reports/routes.py` **%73,6**
+  (branch 1/6) ile boş PDF üretiyor. **Kapsam davranışı kanıtlamıyor** — hiçbir test
+  "dönen gövde boş mu?" diye sormamış.
+- Bulgu (ölçüm disiplini): `app/export/__init__.py` CSV başlığı `planting_date` yazıyor,
+  gerçek alan `plant_date` → **sütun boş** çıkıyor (sessiz veri kaybı; 9.20 madde 3).
+- Doğrulama: probe testi gerçek API çağrılarıyla (tarla + ekin + vana + sensör okuması)
+  veri üretip 9 ucu çağırdı; gövde/sayfa satır sayıları **yazdırılarak** ölçüldü
+  (`max_row=1`, `bytes=64`, `400/404`). Geçici test dosyası iş bitince **silindi**
+  (repoda iz bırakılmadı); `git status` **4 belge dosyası** gösteriyor
+  (`GUNLUK_KONTROL.md`, `CHANGELOG.md`, `docs/PROJECT_REPORT.md`, `EVALUATION_REPORT.md`)
+  — **üretim kodu ve test kodu değişmedi**.
+- Yarın: **9.20 düzeltmesi** — (a) `owner_id` → `user_id`, (b) `db.sensor_data` →
+  `sensor_readings` (`excel_export`, `reports`, `services/analytics`, `admin/esp`,
+  `iot/comms_api` dahil), (c) "boş gövde = FAIL" kilit testleri,
+  (d) `planting_date` → `plant_date`.
+- **9.21 turu (aynı gün, ikinci tur):** `owner_id` taraması genişletilince ikinci
+  bir yüzey açıldı — `app/admin/audit.py`. Gerçek `login` çağrısıyla ölçüldü
+  (geçici prob silindi):
+  1. 🔴 **P0-9 açıldı** — `GET /api/admin/audit` **gerçek logla 500** atıyor
+     (`TypeError: Object of type ObjectId is not JSON serializable`): `AuditLogger.log`
+     `user_id`'yi **ObjectId** yazıyor, route yalnız `_id`+`timestamp` çeviriyor.
+     **7 çağrı noktası** var → her login'de tekrarlanır.
+  2. 🔴 Aynı uç `?user_id=<geçerli oid>` ile **200 + `total=0`** döner
+     (filtre string yazıyor, veritabanında ObjectId — elle doğrulandı:
+     string 0, ObjectId 1) → **ikinci bir "sessiz bozukluk"**.
+  3. 🔴 `?limit=abc` / `?skip=xyz` → **500** `ValueError` (`try/except` yok).
+  - **Neden testler kaçırdı:** `tests/test_2fa_ota_audit.py:205` fabrikayla
+    `user_id="u1"` (**string**) yazıyor; üretim **ObjectId**. Web ikizi
+    (`/admin/audit`) ise `str()` çevirdiği için **200** ve `?page=abc`'yi
+    test eden mevcut test **geçiyor** — yani hata tek kopyada tuzalmış,
+    testler düzeltilmiş olanı ölçüyor.
+  - **9.16'nın dersinin ikinci mekanizması:** testin "yeşil yalan" üretmesi
+    sadece *alan adı* uyuşmazlığıyla değil, **tip uyuşmazlığıyla** da olabiliyor.
+    Alan adı kontrolü yetmiyor, **tip de** kilitlenmeli.
+  - Yazıldı: 9.21 bölümü + 5️⃣ P0 kapanış tablosuna **P0-9** satırı +
+    9.8'e yeni P0 satırı. **Kod değişmedi.**
+- **9.22 turu (aynı gün, üçüncü tur):** P0-8/9'u birbirine bağlayan ortak
+  kök soru soruldu — *"bu iki modül gerçekten ne zaman çalışıyor?"*:
+  1. 🔴🔴 **P0-10 açıldı — en ağır bulgu:** `automation.py`'nin handler kümesi
+     `['irrigation_completed','sensor_data_received','weather_updated']`,
+     üretimde emit edilen küme
+     `['irrigation_triggered','alert_sent','irrigation_postponed']` → **kesişim
+     boş**. Motor **bağlantısız**; tek "akıllı" özellik üretimde çalışmıyor.
+     Ölçüm: manuel event → kural tetiklendi; **gerçek cihaz yayını → hiçbir
+     kural tetiklenmedi**.
+- **9.23 turu (aynı gün, dördüncü tur — kesişim testi):** P0-8'i "API kusuru"
+  diye bırakıp son soru soruldu: *"bu bozuk uçları kim çağırıyor?"*
+  1. 🔴 **P0-11 açıldı:** `frontend/templates/ayarlar.html:164-168` → **5
+     `.dl-btn` düğmesi tam olarak P0-8'in bozuk uçlarını** çağırıyor.
+     Ölçüm: **5/5 düğme başarıyla boş dosya indiriyor.** JS koruması
+     (`:272`) yalnız `!res.ok` kontrol ediyor → 200 geçiyor.
+  2. Yazıldı: 9.23 bölümü + 5️⃣ **P0-11** satırı + 6️⃣ yeni metrik satırı.
+     **Kod değişmedi.**
+- **Yarın (öncelik sırası — 4 açık P0):**
+
+  | # | İş | P0 | Kabul kriteri |
+  |---|----|---|---|
+  | 1 | `evaluate_reading` sonrası `EventBus.emit("sensor_data_received", …)` | **P0-10** | Gerçek cihaz yayını → kural tetiklenir + `irrigation_records` 1 |
+  | 2 | `owner_id`→`user_id`, `db.sensor_data`→`sensor_readings` (5 modül) | **P0-8** | `/api/excel/all` sayfalarında veri satırı |
+  | 3 | `ayarlar.html` düğmeleri + "dolu mu" kilit testi | **P0-11** | Boş gövde → test FAIL |
+  | 4 | `app/admin/audit.py` ObjectId + `int()` koruması | **P0-9** | Gerçek login sonrası `/api/admin/audit` 200 + kayıt var |
+
+
 
 ---
 
@@ -447,14 +558,14 @@ Test-Path .isort.cfg                                                        # Fa
 
 | # | Ölçüt | Değer | Hedef | Durum |
 |---|-------|-------|-------|-------|
-| 1 | Tam suite | **1.522 test / 0 başarısız / 0 hata / 10 skip** | 0 başarısız | ✅ |
+| 1 | Tam suite | **1.680 test / 0 başarısız / 0 hata / 10 skip** (27.09 ölçümü) | 0 başarısız | ✅ |
 | 2 | `pragma: no cover` (`app`+`ai`) | **0** | 0 | ✅ |
 | 3 | Semantik `except Exception` | **0** | 0 | ✅ |
 | 4 | `mypy app` | **139 dosya / 0 hata** | 0 | ✅ |
 | 5 | `bandit -r app` | **0 bulgu (exit 0)** | 0 | ✅ |
 | 6 | flake8 (kritik seçim) / black / isort | **0 / 0 / 0** | 0 | ✅ |
-| 7 | Satır kapsam | **%79,7** (8368/10501) | ≥%75 | ✅ |
-| 8 | Branch kapsam | **%64,1** (1567/2444) | ≥%65 | ⚠️ (hedefe 0,9 puan) |
+| 7 | Satır kapsam | **%81,4** (8547/10501) — 27.09, CI modu (`--cov-branch`) | ≥%75 | ✅ |
+| 8 | Branch kapsam | **%67,1** (1641/2444) — 27.09 | ≥%65 | ✅ |
 | 9 | Diff kapsamı (CI kapısı) | **%100** (14/14) | ≥%80 | ✅ |
 | 10 | TODO/FIXME/HACK | **1** | 0 | ❌ |
 | 11 | Ölü modül (%0 kapsam, hiç import edilmiyor) | **0** (2 modül karara bağlandı) | 0 | ✅ |
@@ -465,9 +576,12 @@ Test-Path .isort.cfg                                                        # Fa
 
 | Bulgu | Kanıt | Yorum |
 |-------|-------|--------|
-| **Kapsam dağılımı çok dengesiz** | 144 `app`+`ai` dosyanın **39'u %100**, **24'si %50 altı**, **0'ı %0**, **24'ü 0 branch** | Ortalamanın %79,7 olması **iyi haber değil**; iki uç birbirini gizliyor. Gerçek tablo: çekirdek akışlar iyi test edilmiş, yardımcı/ops katmanı **test edilmemiş**. `0 branch` olan 24 dosya "test edildi" izlenimi veriyor ama hata yolu hiç ölçülmemiş. |
+| **Kapsam dağılımı çok yavaş düzeliyor** | 144 `app`+`ai` dosyanın **42'si %100** (39'dan), **24'ü %50 altı** (21 `app` + 3 `ai`), **0'ı %0**, **24'ü 0 branch** | Ölçüm **CI modunda** (`--cov-branch`; satır-only modda sayılar farklı çıkıyor — bkz. aşağıdaki uyarı). %100 dosya sayısı arttı ama **%50 altı ve 0 branch sayısı hiç değişmedi**: düşük kapsamlı yardımcı/ops katmanı burndown'a hiç girmemiş. `0 branch` olan 24 dosya "test edildi" izlenimi veriyor ama hata yolu hiç ölçülmemiş. |
+| **Ölçüm modu tutarsızlığı (düzeltildi)** | 9.8/9.9 "24 → **19** dosya %50 altı" diyordu; 27.09 ölçümü CI modunda **24** (21 app + 3 ai) buldu | Aradaki fark **branch'sız modda** ölçüm yapılmasından geliyor (satır-only ölçümde 20–21 dosya çıkıyor). Resmî mod **CI'ın kullandığı `--cov-branch`**; bundan sonra bu sayı kullanılacak. Yanlış iyimserlik düzeltildi. |
 | **Test edilmemiş en kritik 4 dosya → kapandı** | `app/database/seed.py` **%0** (118 satır), `app/iot/advanced_models.py` **%0** (297 satır), `app/admin/esp.py` **%20,8 / 0 branch**, `app/users/services.py` **%24,3 / 0 branch**, `app/api/backup.py` **%24,1 / 0 branch** | `seed.py` tohum verisiydi ama **hiç import edilmiyordu** (ölü kopya) → silindi, `scripts/seed_sample_data.py` gerçek şemayla yeniden yazıldı. `advanced_models.py` "ölü kod" sanılıyordu ama pydantic **şema/enum sözleşmesi** → ölçülmüş sözleşme testi eklendi. `esp.py` → **%96,9** (5 gerçek 500 düzeltildi, bkz. 9.17). `users/services.py` **silindi** (ölü bellek-içi depo + sahte "import edilebilir" testi, bkz. 9.18). `api/backup.py` → **%98,3**, branch 0 → 23/24. Artık **%0 kapsamlı ölü modül yok**. |
-| **Branch kapsamı satırın 15,6 puan gerisinde** | %64,1 vs %79,7 | Hata yolları, `or` kısa devreleri, varsayılan dönüşler test edilmemiş. **877 branch eksik**. 9.18 turunda +23 branch kazanıldı (2.467 → 2.444 toplam, kap %64,1'e geldi). **Bu, 90 günlük hedefin en büyük açığı** (≥%65): hedefe yalnız **22 branch** kaldı. |
+| **Branch kapsamı hedefi aşıldı** | **%67,1** (1641/2444) — 26.09: %64,1 | Hata yolları, `or` kısa devreleri, varsayılan dönüşler test edilmemişti. 9.18 + 9.19 turlarında **+74 branch** kazanıldı (1.567 → 1.641). **90 günlük ≥%65 hedefi karşılandı**; eksik **803 branch**. |
+| **Satır kapsamı %90 olan modül boş veri döndürüyor** 🔴 | `excel_export/routes.py` **%89,3**, `reports/routes.py` **%73,6** — ama ikisi de `owner_id` + `db.sensor_data` okuyor; gerçek şema `user_id` + `sensor_readings` | **27.09'un en önemli bulgusu (bkz. 9.20):** satırlar yürüyor, 200 dönüyor, ama sorgu 0 satır buluyor. Kapsam **davranışı kanıtlamıyor**; "boş gövde" hiçbir testte FAIL değildi. |
+| **`app/export/__init__.py` branch açığı beklenenden kötü** | branch **15/46 (%32,6)**, satır %49,2 | 26.09 listesinde "31 eksik branch" ile 2. sıradaydı; ölçüldüğünde durum bu (9.20 turunun çıkış noktası). |
 | **Test kodu kendi dev dosyasını yarattı** | `tests/test_coverage_extra.py` **1.163 satır** | Kapsam için kapsam yazan dev dosya: okunabilirliği düşürür, hata ayıklamayı zorlaştırır, P2 teknik borç. |
 | **Testler gerçek MongoDB'ye bağımlı** | 192 `mongodb` referansı, 3 `redis_client` | Testler **canlı servis olmadan koşamaz**; CI'da servis konteyneri zorunlu. Yerelde "yeşil" koşu = kurulu MongoDB'ye bağlı. |
 | **10 gerçek skip** | `PYTEST_RUNNING` bayrağı altında e-posta gibi akışlar | Bu yollar üretimde çalışıyor; test kapsamı dışında. |
@@ -496,24 +610,34 @@ Test-Path .isort.cfg                                                        # Fa
 | Konu | Durum | Not |
 |------|-------|-----|
 | JWT tek modül, bcrypt, CSRF; 262 endpoint'in 189'u `user_auth_required`, 47'si limit | ✅ | Şema geneli sağlam. |
+| **Çok kiracılı yetkilendirme — gerçek saldırı denemesiyle ölçüldü (27.09)** | ✅ **13/13** | B kullanıcısı A'nın tarla/ekin/vana kayıtlarını okumaya ve silmeye çalıştı: **hiçbiri sızmadı** (404 / `count:0`). Mass-assignment denemesi (gövdeye `user_id` + `_id` yazma) **yok sayıldı**, kayıt B'ye yazıldı. `$where` ve `email:null` 400 ile reddedildi. **Bu, tablodaki en sağlam kalem** — 9.5'in "🔴 Yüksek" listesi burada **fazla cezalandırıcıydı**. Bkz. 9.24. |
+| **NoSQL injection: 5 gövde → 500** 🟠 | ⚠️ | `{"email":{"$ne":null}}`, `$gt`, `$regex`, dict, list → `AttributeError: 'dict' has no attribute 'strip'` (`authentication/service.py:64`). **Sızıntı yok** (çökme sorguyu hiç çalıştırmıyor) ama savunma **tesadüfi**; kök neden tek satır. Bkz. 9.24. |
+| **Cascade yok → ölü kayıt** 🟠 | ⚠️ | `DELETE /api/farms/{id}` 200 dönerken ekin + vana silinmiyor. Veri bütünlüğü açığı; P0-8/P0-10 ile aynı sınıf (sessiz tutarsızlık). Bkz. 9.24. |
 | `bandit` 0 | ✅ | Ama 3 dosyada `# nosec B105` **uyarı** üretiyor (`nosec`'te eşleşen test yok) — etiketler gerçekten gerekli mi, artık ölü mü, doğrulanmadı. |
 | SBOM + provenance + 10/10 SHA-pin | ✅ | Tedarik zincirinde gerçekten ileri. |
 | **`pip-audit` yerelde çalışmıyor** | ⚠️ | Lock linux için üretilmiş; Windows'ta `--require-hashes` kırılıyor → **bağımlılık zafiyet taraması bu makinede sessizce atlanıyor.** CI'da (ubuntu) çalışıyor, ama yerel denetimde kör nokta. |
 | **`.venv` bayat** | ⚠️ | 41 denetim bulgusu lock'u temsil etmiyor; yanlış güven yaratma riski. |
 | `helmet` yok (header'lar elle) | 🟠 | Elle yazılmış CSP/HSTS doğru görünüyor ama kütüphane güncellemeleri (yeni header'lar) otomatik gelmiyor. |
 
-### 9.6 Puan kartı (bağımsız, ağırlıksız ortalama)
+### 9.6 Puan kartı (bağırlıksız, **8 kategori** — 7️⃣ ile *aynı* liste)
+
+> **Tutarlılık düzeltmesi (27.09):** Bu tablo eskiden **7 kategori** sayıyordu ve
+> CI/CD ile Tedarik zincirini **tek** kalemde birleştiriyordu (8,5). 7️⃣ tablosu
+> ise **8 kategori** kullanıyor (CI/CD 8,5 ve Tedarik 9,0 **ayrı**). Aynı proje için
+> iki farklı kategori listesi → iki farklı ortalama. Artık **7️⃣ tek kaynaktır**;
+> aşağıdaki değerler birebir ondan alınmıştır.
 
 | Kategori | Puan | Gerekçe (tek cümle) |
 |----------|-----:|---------------------|
-| Test & Kalite | **7,0 / 10** | 1.522 test ve 0 başarısız güçlü; `advanced_models.py` %0→%100, `irrigation/service.py` %92,3, `admin/esp.py` %20,8→%96,9 (5 üretim hatası), `api/backup.py` %24,1→%98,3 (branch 0→23/24); ama branch %64,1, 24 dosya %50 altı, 24 dosya 0 branch, 1.163 satırlık dev test dosyası. |
-| Dayanıklılık | **9,0 / 10** | `except Exception` 125→0 ve bu turda 3 gerçek üretim hatası bulunup düzeltildi; eksik: 1 dal kilit-içi invariant. (`ai/` bu turda kapsam dışı bırakıldı.) |
-| CI/CD & Tedarik | **8,5 / 10** | Kapılar gerçek, SHA-pin/SBOM var; eksik: uzak koşu teyidi yok, `pip-audit` yerelde çalışmıyor. |
-| Mimari | **7,0 / 10** | Route/service ayrımı 3 dilimde kanıtlandı; ama service katmanı incelenmemiş, 695 satırlık dosyalar var. |
-| Güvenlik | **8,0 / 10** | Şema sağlam, 0 bandit; eksik: `helmet` yok, 3 şüpheli `nosec`, denetim kör noktaları. |
-| Repo hijyeni | **7,5 / 10** | `pragma` 0, `except` 0, TODO 1; 2 ölü modül + 1 mükerrer yol + 1 ölü dal karara bağlandı; eksik: 1 TODO, dev test dosyası. |
-| Doküman | **8,0 / 10** | README/ADR/CHANGELOG + bu günlük, kanıtlı puanlama; eksik: günlük büyüyor ve otomatik skor tablosunun "Geçen/Toplam" başlığı ters (`1151/1141`). |
-| **GENEL (ağırlıksız, 7 kategori)** | **7,9 / 10** | 23.09: 6,5 → 25.09: ML kategorisi kapsam dışı (kullanıcı kararı) 7,6 → 9.11 turu (ölü modül kararı + sözleşme testi) 7,8 → 9.15 turu (branch %61,7) 7,8 → 9.16 turu (`FarmFactory` şema düzeltmesi) 7,9 → 9.17 turu (esp.py, 5 üretim hatası) **7,9** — değişmedi, puan kartındaki üç kalem zaten tamamlandı. **Hedef 8,0** (kalan +1,1 = kalan mimari borcu kapatmak). |
+| Test & Kalite | **6,5 / 10** | 1.680 test ve 0 başarısız güçlü; `advanced_models.py` %0→%100, `irrigation/service.py` %92,3, `devices/service.py` %100 satır/branch (1 üretim 500'ü), `admin/esp.py` %20,8→%96,9 (5 üretim hatası), `api/backup.py` %24,1→%98,3; **ama 27.09'un son turu 7,0 → 6,5 düşürdü:** 🔴 `device_token_hash` 3 uçtan sızıyor (9.25/P0-13), 🔴 `sensor_readings`'te iki yabancı şema → istatistikler `null` (9.25/P0-14), 🟠 5 NoSQL gövdesi 500 (9.24). Kapsam metrikleri iyi, **kapsadığı davranış bozuk** — `excel_export/routes.py` %89,3 kapsamlı ve boş sayfa döndürüyor (9.20). |
+| Dayanıklılık | **6,0 / 10** | `except Exception` 125→0 ve 11 çökme düzeltildi; **ama 27.09 turu bu puanı 9,0 → 6,0 düşürdü**: 🔴 otomasyon motoru **hiçbir üretim yolunun tetiklemediği** için bağlantısız (9.22/P0-10), 🔴 her login'de 500 veren `/api/admin/audit` (9.21), 9 sessiz bozuk uç (9.20), 🟠 cascade yok → ölü kayıt (9.24), 🟡 `/api/crops` filtresi yok sayılıyor (9.24). Kod kalitesi yüksek, **bağlantı bütünlüğü yok**. |
+| CI/CD | **8,5 / 10** | 4 kapı + deploy smoke/rollback + 10/10 SHA-pin; eksik: uzak koşu teyidi yok (özel repo, `gh` yok). **27.09 notu:** CI'da 3 iş (test/mypy+bandit/docker) — frontend JS, React Native, PWA ve ESP32 firmware **hiç denetlenmiyor**; 9.23'te bu yüzeyin 5/5 düğmesi boş dosya indirdiği halde CI yeşildi. |
+| Tedarik zinciri | **9,0 / 10** | SBOM + provenance + SHA-pin + `test_ci_supply_chain` testleri, 87 paket hash'li; eksik: Windows'ta `pip-audit` çalışmıyor (linux lock) → yerel denetimde kör nokta. |
+| Mimari | **7,0 / 10** | Route/service ayrımı 3 dilimde kanıtlandı + service katmanının iki büyük modülü incelendi (9.15/9.19); eksik: ≤300 satır kuralı service'e yayılmadı, `api/spec.py` 518 satır, **ve 9.25'te ölçülen şema disiplini yok** (aynı koleksiyonda 3 yazım biçimi). |
+| Güvenlik | **7,5 / 10** | **9.24 ölçümü:** çok kiracılı yetkilendirme **13/13 temiz** (fazla cezalandırıcı bulunmuş tablo düzeltildi), 0 bandit; **ama** 🔴 `device_token_hash` sızıntısı — projenin kendi `strip_fields` kuralını ihlal ediyor (9.25), 🟠 5 NoSQL gövdesi 500, `helmet` yok, 3 şüpheli `nosec`. |
+| Repo hijyeni | **7,5 / 10** | `pragma` 0, `except` 0, TODO 1; 2 ölü modül + 1 mükerrer yol + 1 ölü dal karara bağlandı; eksik: 1 TODO, dev test dosyası, **`app/services/analytics.py` ölü service (9.20)**. |
+| Doküman | **7,5 / 10** | README/ADR/CHANGELOG + bu günlük (9.10→9.25 arası 16 bölüm, kanıtlı); eksik: günlük büyüyor, otomatik skor tablosunun "Geçen/Toplam" başlığı ters (`1151/1141`), ve `docs/PROJECT_REPORT.md` "tamam" işaretlerinin bir kısmı ölçümle yanlış çıktı (9.20'de 2 kalem düzeltildi). |
+| **GENEL (ağırlıksız, 8 kategori)** | **7,4 / 10** | 23.09: 6,5 → 25.09: ML kategorisi kapsam dışı (kullanıcı kararı) 7,6 → 9.11 (ölü modül kararı + sözleşme testi) 7,8 → 9.15 (branch %61,7) 7,8 → 9.16 (`FarmFactory` şema düzeltmesi) 7,9 → 9.17 (esp.py, 5 üretim hatası) 7,9 → **9.20–9.22 7,9 → 7,6** (Dayanıklılık 9,0 → 6,0) → **9.24–9.25 7,6 → 7,4** (Test 7,0→6,5, Güvenlik 8,0→7,5, Doküman 8,0→7,5). Aritmetik: **59,0 / 8 = 7,38 → 7,4**. Hedef 8,0 → gereken toplam 64,0, eksik **5,0 puan** (bkz. 9.9). |
 
 ### 9.7 Puanların arkasındaki tek cümlelik gerçek
 
@@ -523,11 +647,22 @@ sürdürülebilir ve kanıtlı. En zayıf iş, **dağınık yardımcı katmanın
 edilmemişliği**: 24 dosya %50 altı, **%0 kapsamlı modül 0**. (`ai/`
 katmanı kullanıcı sorumluluğuna devredildiği için puanlamaya girmiyor; gerçekleri kayıtta.)
 
-Kritik uyarı: **bu üç günde bulunan 8 gerçek üretim hatasının tamamı kapsam
-burndown'unun yan ürünüydü** — hiçbiri rutin kontrolle yakalanmadı. Kapsam
-arttıkça bug **çıkarılmıyor, görünür hâle geliyor**. Bu olumlu, ama
+Kritik uyarı: **tüm çalışma boyunca bulunan 11 gerçek üretim hatasının tamamı
+kapsam/şema denetiminin yan ürünüydü** — hiçbiri rutin kontrolle yakalanmadı.
+Dökümü: 3'ü ilk iki günde (9.3), 2'si 9.15'te, 5'i 9.17'de, 1'i 9.19'da.
+Kapsam arttıkça bug **çıkarılmıyor, görünür hâle geliyor**. Bu olumlu, ama
 burndown `%50 altı 24 dosyaya` yayılmadan **bitirilmemesi** gerekir: bu
 dosyalar test edilmeden bırakılırsa altlarında gizli 500'ler kalır.
+
+> **Sayım sınırı (dürüstlük notu, 27.09):** Yukarıdaki **11**, yalnızca
+> *çöken* (500/exception) hataları sayar. 9.20'de bulunan **9 bozuk uç**
+> bu sayıya **dâhil değil** — onlar çökmüyor, **sessizce boş/yanlış veri**
+> döndürüyor. Bu yüzden gerçek toplam "11 hata" değil,
+> **11 çökme + 9 sessiz bozuk uç**. İkincisi daha tehlikelidir: çökme fark
+> edilir, boş tablo kullanıcıya "veri yok" diye görünür.
+**Ek uyarı (27.09):** kapsam %81,4'e çıktığı hâlde **9 uç hâlâ boş/hatalı gövde
+döndürüyor** (9.20) — yani kapsam "davranış doğru" demek değil. Sıradaki iş
+yüzde değil, **gövde içeriğini kilitileyen testler**.
 
 ### 9.8 Önümüzdeki 90 gün — öncelik sırası (acımasız)
 
@@ -536,35 +671,55 @@ dosyalar test edilmeden bırakılırsa altlarında gizli 500'ler kalır.
 | ✅ Kapatıldı | `app/iot/advanced_models.py` (297 satır): pydantic şema/enum sözleşmesi | **Kanıtlanmış sözleşme testi** eklendi (%0 → %100, 196 test). Silinmedi: git geçmişinde duran bir API sözleşmesi. |
 | ✅ Kapatıldı | `app/database/seed.py` (118 satır) | **Silindi** — `scripts/seed_sample_data.py`'nin ölü kopyası, hiç import edilmiyordu, şeması üretimle uyumsuzdu. |
 | ⚪ Kapsam dışı | ~~`ai/` kapsamı (%20)~~ | **Kullanıcı sorumluluğuna devredildi (25.09)** — puanlamaya dâhil edilmiyor; puan kartından çıkarıldı. Gerçekler kayıtta (bkz. 9.3). |
-| 🟠 P1 | %50 altı **19** dosyayı kapsam sırasına göre yükselt (**branch** odaklı) | ~~Branch %59,4 → ≥%65~~ **Branch %67,1 (785 eksik) — ≥%65 hedefi aşıldı (26.09)**; 24 olan %50-altı dosya sayısı 19’a indi. Kalan en büyük branch açıkları: `iot/routes.py` (33), `export/__init__.py` (31), `users/routes.py` (26). |
+| 🔴 **P0 (yeni, 27.09)** | **9 uç boş/yanlış gövde döndürüyor** — tek şemaya kapat (`owner_id`→`user_id`, `db.sensor_data`→`sensor_readings`) + "boş gövde = FAIL" kilit testleri | **En yüksek getiri:** düzeltmesi küçük (sorgu alanı), etkisi büyük (Excel + 4 rapor ucu canlanır). Kapsam %81,4 olduğu hâlde 9 uç bozuk (9.20) — yüzde değil **davranış** eksik. Alan adı düzeltmeleri de dâhil: `planting_date`→`plant_date`, `crop-yield`'in `type`/`area_hectare` alanları. |
+| 🔴 **P0 (yeni, 27.09)** | **`/api/admin/audit` gerçek logla 500 atıyor** — `str(user_id)` serileştirme + `ObjectId` filtre + `limit/skip` doğrulaması (bkz. 9.21, P0-9) | **Her login'de tekrarlanır** (7 çağrı noktası). Düzeltme **3 satır**; etkisi admin denetim ekranının tamamen açılması. Ayrıca tip denetimi: test fabrikası `user_id="u1"` (string) yazıyor, üretim ObjectId — **fabrika yazılımı düzeltilmeli**, aksi hâlde testler yine yeşil yalan üretir. |
+| 🔴🔴 **P0-10 (27.09)** | **Otomasyon motorunu bağla** — `EventBus` handler kümesi ile `emit` isimleri **kesişmiyor** (bkz. 9.22, P0-10) | **En ağır tek iş.** `app/services/automation.py` motoru sağlam (3 koşul tipi, 5 farklı aksiyon) ama **hiçbir üretim yolu onu tetiklemiyor**: `evaluate_reading` sensörü `evaluate_all`'a vermiyor. Ayrıca `_trigger_irrigation` `db.irrigation_logs`'a yazıyor — **kimse okumuyor**. 12 otomasyon kuralı vardır; hiçbiri çalışmıyor. Satır kapsamı bu yüzden yüksek, üretim değeri **sıfır**. |
+| 🔴 **P0-11 (27.09)** | **Ayarlar sayfasındaki 5 indirme düğmesini düzelt** (bkz. 9.23, P0-11) | `frontend/templates/ayarlar.html:164-168` → 5/5 düğme **boş dosya** indiriyor; JS koruması yalnız `res.ok` kontrol ediyor, gövdeyi kontrol etmiyor. Bu bir "API kusuru" değil — **kullanıcının gördüğü sahte başarı**; çiftçi "raporumu indirdim" sanıyor. P0-8/P0-11'i bir AST regresyon testi bile yeniden doğurmaz. |
+| 🔴 **P0-12 (27.09)** | **Girdi doğrulama katmanını onar** (bkz. 9.24, P0-12) | `app/authentication/service.py:64` — `?username=ObjectId(...)` → **500**. Davranışsal sızıntı yok (çökme sorguyu çalıştırmıyor) ama saldırı yüzeyi + log gürültüsü. Aynı sınıf iki açık daha bırakıyor: **cascade yok** (tarla silinince ekin/vana ölü kalıyor) ve **`/api/crops?farm_id=` filtresi sessizce yok sayılıyor**. |
+| 🔴🔴 **P0-13 (27.09)** | **`device_token_hash` sızıntısını kapat** (bkz. 9.25, P0-13) | **En tehlikeli bulgu.** Değer SHA256 özeti *gibi görünüyor* ama `security.py:151` onu **doğrudan `find_one` sorgu anahtarı** olarak kullanıyor → hash'e sahip olan istek `device-token` başlığıyla geçerli sayılıyor. **3 uçtan 3'ü** sızdıyor (`list_devices`, `get_device`, `update_device`), `list_farm_devices` hiç temizlemiyor. Projenin **kendi GDPR kuralı** (`api/gdpr.py:39`) bu alanı sansürlüyor — yani tesadüf değil. |
+| 🔴 **P0-14 (27.09)** | **`sensor_readings` şema birliği** (bkz. 9.25, P0-14) | Aynı koleksiyonda **iki yabancı şema**: yazan `service.py:632` → `{metadata:{device_id}, value, sensor_type}`; okuyan `device_stats:184` → `soil_moisture` **düz alan**. Sonuç: kayıt var, `last_reading` dolu, istatistik **tümü `null`**. Çökme yok, hata yok, sadece veri yok. **P0-8'in ikinci örneği** → şema disiplini projede genel bir sorun. |
+| | 🔴 **P0-15 (27.09)** | **"İçerik doğrulaması" yapan testleri gerçek doğrulamaya çevir** (bkz. 9.26, P0-15) | 🔴 **Bugünün en rahatsız edici bulgusu:** 1.680 test yeşil, ama testlerin **çoğu ne yaptığını doğrulamıyor**. Somut kanıt: `test_modules_coverage.py:133` bugün boş olduğunu kanıtladığım Excel sayfaları için "test" yazıyor; `_assert_xlsx` yalnız **PK magic byte** kontrol ediyor (içeriğe hiç bakmıyor); test fabrikası `user_id="u1"` yazıyor, üretim **ObjectId** → sahte şema sayesinde geçiyor. Bu, P0-8'in test tarafındaki kökü: **boş/bozuk davranışı test de yakalamıyor.** |
+| 🟠 P1 | %50 altı **24** dosyayı kapsam sırasına göre yükselt (**branch** odaklı) | ~~Branch %59,4 → ≥%65~~ **Branch %67,1 (1641/2444, 803 eksik) — ≥%65 hedefi aşıldı (26.09)**. **Düzeltme (27.09):** burada "19 dosya" yazıyordu — CI modunda ölçüm **24** veriyor (21 `app` + 3 `ai`); %50-altı sayısı **9.18'den bu yana hiç değişmedi**. Kalan en büyük branch açıkları (27.09 ölçümü, doğrulandı): `iot/routes.py` (33: 15/48), `export/__init__.py` (31: 15/46), `users/routes.py` (26: 22/48). |
 | 🟠 P1 | `test_coverage_extra.py`'yi konuya böl (1.163 satır) | Dev dosya; bakımı zorlaştırıyor. |
 | ✅ Kapatıldı (26.09) | `devices/service.py` (695) + `irrigation/service.py` (572) incele; ≤300 satır kuralını service'e genişlet | `irrigation` 9.15'te (→ %92,3), `devices` 9.19'da bitti (→ **%100 satır**, 114 test, 1 gerçek 500 düzeltildi: `battery_level` `TypeError`). ≤300 satır kuralının service'e genişletilmesi **bölme kararına bağlandı** — iki service de işlevsel bütün, keyfi bölmek risk. |
 | 🟡 P2 | `nosec B105` etiketlerini gerekçelendir veya kaldır; kalan TODO'yu kapat | Küçük ama biriken ölü kod. (Ölü dal + backup scheduler bu turda **kapatıldı**.) |
 | 🟡 P2 | `pip-audit`'u Windows'ta da çalıştır; `.venv`'i lock'a göre yenile | Yerel denetimde kör nokta. |
 | 🟡 P2 | Otomatik skor tablosunda "Geçen/Toplam" başlığını ters çevir (`1151/1141`) | Ölçüm sunumu yanıltıcı. |
 
-### 9.9 Hedefe giden asgari yol: 7,9 → 8,0 (+1,1 puan)
+### 9.9 Hedefe giden asgari yol: 7,6 → 8,0 (toplam **+3,0 puan** gerekiyor)
 
-> 7 kategoride 8,0 için gereken toplam **56,0**; mevcut toplam **55,0** → **+1,1 puan**
-> gerekiyor. Doğrulama: `python -c "s=[7.0,9.0,8.5,7.0,8.0,7.5,8.0];print(sum(s), round(sum(s)/7,2))"` → `55.0 7.86`.
-> 9.18 turunda puan kartındaki "Repo hijyeni" satırı 7,8 → **7,5** düzeltildi
-> (9.6 ile çelişiyordu; aritmetik 7,5'i kullanıyordu). Aşağı yönlü düzeltme.
+> **Yeniden hesaplandı (27.09, 9.20–9.22 sonrası).** Bu bölüm eskiden
+> "7 kategoride +1,1 puan" diyordu; hem 9.6/7️⃣ hizalaması (8 kategori) hem de
+> Dayanıklılık puanının düşmesi yüzünden **eski yol geçersiz**. Gerçek durum:
+> 8 kategoride 8,0 için gereken toplam **64,0**; mevcut toplam **61,0** →
+> **+3,0 puan** gerekiyor. Doğrulama:
+> `python -c "s=[7.0,6.0,8.5,9.0,7.0,8.0,7.5,8.0];print(sum(s), 64.0-sum(s))"` → `61.0 3.0`.
 
 | Kalem | Puan → | +Δ | Tamamlanınca ne gerçekten değişir |
 |-------|--------:|---:|-------------------------------|
-| **Test & Kalite** | 6,0 → **7,0** | +1,0 | ✅ Tamamlandı: satır %71,9→%81,4, branch %54,7→%67,1, 1.092→1.680 test. Kalan: %50 altı 19 dosya (24'ten indi). |
+| **Test & Kalite** | 6,0 → **7,0** | +1,0 | ✅ Tamamlandı: satır %71,9→%81,4, branch %54,7→%67,1, 1.092→1.680 test. Kalan: %50 altı **24** dosya (**9.18'den bu yana değişmedi** — 27.09 düzeltmesi, önceki "19" yanlıştı). 🔴 Yeni açık: 9 uç boş/hatalı gövde (9.20). |
 | **Repo hijyeni** | 7,0 → **8,0** | +1,0 | ✅ Tamamlandı: **3 ölü modül** karara bağlandı (`seed.py`, `advanced_models.py`, `users/services.py`), `session["user_id"]` ölü dalı kaldırıldı, `scheduler_config.py` silindi. Kalan: 1 TODO, dev test dosyası. |
 | **Mimari** | 7,0 → **7,5** | +0,5 | ✅ Tamamlandı (9.15 + 9.19): `irrigation/service.py` → %92,3; `devices/service.py` (695) → **%100 satır / %100 branch**, 114 test, 1 gerçek 500 (`battery_level`) düzeltildi. Service katmanı artık iki modülüyle de incelenmiş durumda. |
 
-**Yedek (asgari yol yetmezse):** Dayanıklılık 9,0→9,5 (kilit-içi invariant),
-CI/CD 8,5→9,0 (uzak koşu teyidi, Windows'ta `pip-audit`), Güvenlik 8,0→8,5
-(`helmet`, `nosec` gerekçelendirme).
+**⚠️ Yeni borç — Dayanıklılık 9,0 → 6,0 (9.20–9.22):** Bu tur 3 gerçek
+bozukluk ortaya çıkardı (9 boş uç, 1 login-500, 1 bağlantısız otomasyon
+motoru). Puan **düşürüldü** ve kapatılması artık öncelik:
+
+| Dayanıklılık borcu | +Δ | Neden puan düşürüldü |
+|---|---:|---|
+| Otomasyon motorunu bağla (P0-10) | +1,5 | 🔴 `EventBus` handler'ları ile `emit` isimleri **kesişmiyor** → motor hiç tetiklenmiyor; ayrıca `_trigger_irrigation` var olmayan `db.irrigation_logs`'a yazıyor (9.22) |
+| 9 sessiz bozuk ucu düzelt (P0-8) | +1,0 | 🔴 6 Excel ucu boş sayfa, 3 rapor ucu boş gövde/404 (9.20) — çökmez, **veri kaybı gibi görünür** |
+| `/api/admin/audit` 500'ünü düzelt (P0-9) | +0,5 | 🔴 her login'de ObjectId serileştirme hatası (9.21) |
+
+**Yedek (asgari yol yetmezse):** Mimari 7,0→7,5, Tedarik 9,0→9,5 (Windows
+`pip-audit`), CI/CD 8,5→9,0 (uzak koşu teyidi), Güvenlik 8,0→8,5 (`helmet`,
+`nosec` gerekçelendirme). Bu sıralamada **birinci sıra artık puan değil, 9.20–9.22
+bozuklukları** — puanı yükseltmek için değil, **yanlış davranışı düzeltmek için**.
 
 ⚠️ **Bu yol puanı yükseltmek için yapılacak iş değil.** Puanı ucuza yükseltecek
 kısayollar vardı ve **bilinçli olarak listelenmedi**: `nosec` etiketlerini
-süslemek, puan kartına yeni madde eklemek, kapsamı ölçümden çıkarmak (ML
-kategorisi zaten çıkarıldı — bu yüzden 7,2 yan yana duruyor). Puan kanıtın
-fonksiyonudur, kanıt puanın değil.
+düslemek, puan kartına yeni madde eklemek, kapsamı ölçümden çıkarmak (ML
+kategorisi zaten çıkarıldı). Puan kanıtın fonksiyonudur, kanıt puanın değil.
 
 ### 9.10 P0-1 turu: iki ölü modül karara bağlandı
 
@@ -892,6 +1047,16 @@ koddaki gerçek hatayı gizlerdi.**
 üretim kodunun hiçbir yerinde `owner_id` okunmuyor.** Yani test fabrikası
 üretimde var olmayan bir alan yazıyordu.
 
+> **Düzeltme (27.09, ölçüldü):** Yukarıdaki "üretim kodunun hiçbir yerinde
+> `owner_id` okunmuyor" ifadesi **yanlıştı** — o gün yalnız `tests/` taranmıştı.
+> 27.09 turunda `git grep owner_id -- app` **3 üretim modülünün** `owner_id`
+> okuduğunu gösterdi: `app/excel_export/routes.py` (6 sorgu),
+> `app/reports/routes.py` (3 sorgu), `app/services/analytics.py` (1 sorgu).
+> Yani `owner_id` yalnız test fabrikasında değil, **üretimde de ölü bir alanı
+> bekliyordu** ve bu üç modülün uçları sessizce boş veri döndürüyor
+> (bkz. 9.20). Bu, 9.16'nın dersinin kapsamını genişletiyor: yanlış şema
+> yalnız testi "yeşil yalana" çevirmiyor, üretim ucunu da sessizce ölüyor.
+
 #### Düzeltme
 
 `FarmFactory.create` artık **`user_id`** yazıyor; `user_id` verilmezse
@@ -1108,8 +1273,604 @@ verildi. Branch'te 23 branch gerçek kazanç (0 → 23/24).
 
 #### Kalan açık
 
+> **Güncelleme (27.09):** bu satır 9.18 sonrası yazıldı. 9.19 turuyla branch
+> **%67,1**'e çıktı, **≥%65 hedefi karşılandı**; eksik **803 branch**. Aşağıdaki
+> 0-branch listesi **hâlâ geçerli** (24 dosya, 9.18'den beri değişmedi) — sıradaki iş.
+
 Branch hedefi **≥%65**; şu an **%64,1** — **22 branch** kaldı. Bu, 9.8'in
 P1 kaleminin son adımı. Kalan 0-branch dosyaların en büyükleri
 (`app/iot/heartbeat.py` %25,0, `app/admin/ota.py` %25,3,
 `app/services/analytics.py` %25,9) sıradaki hedef; `heartbeat.py` ayrıca
 cihaz ömrü döngüsünün merkezî olduğu için **risk sırasıyla** önde.
+
+### 9.19 P1 branch turu (4) — `devices/service.py`: %61 → **%100 satır / %100 branch**
+
+**Neden bu dosya:** 9.8'in P1 kalemi "`devices/service.py` (695 satır) +
+`irrigation/service.py` (572 satır) incele" idi. `irrigation` 9.15'te kapandı
+(%92,3); geriye repo'nun en büyük service sınıfı kaldı. Cihaz zincirinin
+merkezinde: kayıt, tarla taşıma, durum geçmişi ve sağlık aynı sınıfta.
+
+**Ölçülen sonuç (27.09'da bağımsız yeniden ölçüldü):**
+
+| Alan | Önce | Sonra |
+|---|---:|---:|
+| `app/devices/service.py` satır | %61 | **%100 (443/443)** |
+| `app/devices/routes.py` satır | — | **%100 (107/107)** |
+| Test dosyası | — | `tests/test_devices_service_branches.py` — **114 test / 15 sınıf** |
+| Kapsanan davranış | — | kayıt/listeleme, CRUD, istatistik, tarla taşıma, durum geçmişi, sağlık, farm-kapsamlı uçlar, koordinat doğrulama, haversine-yakınlık |
+
+**Bulgu (üretim, düzeltildi): 1 gerçek 500.** `device_health` ucu,
+`battery_level` sayısal değilse (JSON'da `null` ya da metin) `battery_level < 20`
+karşılaştırmasında `TypeError` ile çöküyordu. Aynı sınıftaki farm-kapsamlı ikiz
+`farm_device_health`'te `isinstance(battery_level, (int, float))` koruması
+**zaten vardı**; düz yolda eksikti. Ders: aynı mantığın iki kopyası varsa,
+koruma birinde varsa diğerinde de olmalı — "ikizi koruyor" yeterli değil.
+
+**Süreç hatası (kayda geçti):** yeni test dosyasında **4 yinelenen test** commit
+öncesi tespit edilip silindi — 9.16'nın "yeşil yalan" dersi: test *sayısı* kanıt
+değil, kapsanan *davranış* kanıttır.
+
+**Kapsam tablosundaki etki (app+ai, 27.09'da yeniden ölçüldü, CI modu):**
+
+| Metrik | 9.18 sonrası | 9.19 sonrası (27.09 ölçümü) |
+|---|---:|---:|
+| Satır | %79,7 (8368/10501) | **%81,4 (8547/10501)** |
+| Branch | %64,1 (1567/2444) | **%67,1 (1641/2444)** |
+| Toplam test | 1.522 | **1.680** (0 başarısız / 0 hata / 10 skip) |
+| %100 kapsamlı dosya | 39 | **42** |
+| %50 altı dosya | 24 | **24** (değişmedi — burndown'a girmemiş 21 `app` + 3 `ai`) |
+| 0 branch'lı dosya | 24 | **24** (değişmedi) |
+
+**Kalan açık:** `≤300 satır` kuralı **service katmanına genişletilmedi** — iki
+service de işlevsel bütün, keyfi bölmek risk. Durum dürüstçe "route'larda
+kilitli, service'lerde kilit yok" olarak bırakıldı. Branch hedefi ≥%65
+**aşıldı (%67,1)**; sıradaki branch açıkları `app/iot/routes.py` (33) ve
+`app/export/__init__.py` (31) — 27.09 turu buraya gitti, sonuç 9.20.
+
+### 9.20 "Boş ama 200": rapor ve Excel uçları gerçek şemayı okumuyor (27.09 turu)
+
+**Nasıl bulundu:** 26.09'un listesinde `app/export/__init__.py` en büyük ikinci
+branch açığıydı (31); 27.09 turu oraya gitti. Uçlar okunurken dönen gövdenin
+**boş** olduğu görüldü ve tek kullanıcıyla uçtan uca ölçüldü (tarla + ekin +
+vana + sensör okuması gerçek API'lerle üretildi, sonra uçlar çağrıldı).
+
+**Ölçüm (gerçek HTTP; iddia değil):**
+
+| Uç | Yanıt | Gerçek durum |
+|---|---|---|
+| `GET /api/export/data?format=csv&type=farms` | 200, 1 satır | ✅ çalışıyor (`user_id`) |
+| `GET /api/export/data?format=csv&type=sensors` | 200, 1 satır | ✅ `sensor_readings` + `metadata.user_id` |
+| `GET /api/export/data?format=csv&type=crops` | 200, 1 satır | ⚠️ satır var ama `planting_date` sütunu **boş** (gerçek alan: `plant_date`) |
+| `GET /api/excel/all` | 200, 5 sayfa | 🔴 **5 sayfanın tamamı yalnızca başlık satırı** (`max_row=1`) |
+| `GET /api/excel/sensors\|farms\|devices\|irrigation\|all` (5 uç) | 200 | 🔴 hepsi aynı `owner_id` sorgusunu kullanıyor (`routes.py:62,81,94,109,126`) → **aynı kök neden**; `/all` ayrıca 5 boş sheet üretiyor (uç envanteri `git grep '.route('`: **5 uç**, `/crops` ucu **yok** — "Crops" yalnız bir sheet adı) |
+| `GET /api/reports/weekly` | 200 PDF (1.793 B) | 🔴 tablo boş — `db.sensor_data` + `owner_id` sorgusu 0 satır (`routes.py:88`) |
+| `GET /api/reports/monthly` | 200 PDF (1.798 B) | 🔴 tablo boş — `_user_farms()` `owner_id` okuyor (`routes.py:25`) → 0 tarla |
+| `GET /api/reports/crop-yield` | 200, 64 B | 🔴 `{"crop_summary": []}` — `$match: {owner_id:…}` (`routes.py:219`) 0 sonuç |
+| `GET /api/reports/farm-summary` | 400 | ⚪ **tasarım gereği doğru** — `farm_id` zorunlu (`routes.py:149`); bu hata değil |
+| `GET /api/reports/farm-summary?farm_id=…` | **404** | 🔴 gerçek tarla için "Çiftlik bulunamadı" — `owner_id: ObjectId` eşleşmiyor (`routes.py:154`) |
+
+**Kök neden — aynı projede iki şema, iki export katmanı:**
+
+| Katman | Sahiplik alanı | Sensör koleksiyonu | Sonuç |
+|---|---|---|---|
+| `app/export/__init__.py` | `user_id` ✔ | `sensor_readings` ✔ | **veri geliyor** |
+| `app/excel_export/routes.py` | `owner_id` ✘ | `db.sensor_data` ✘ | boş sayfalar |
+| `app/reports/routes.py` | `owner_id` ✘ | `db.sensor_data` ✘ | boş PDF / 404 |
+| `app/services/analytics.py` | `owner_id` ✘ | `db.sensor_data` ✘ | **hiçbir route'tan erişilemiyor** — ölü service (yalnız `test_coverage_boost.py:160` import ediyor) |
+
+**Ek bulgu (aynı turda, ölçüldü): `app/services/analytics.py` ölü service.**
+`AnalyticsService` sınıfı (235 satır) hiçbir üretim modülünden import edilmiyor;
+tek referans dosya içi (`:231`) ve bir testin "import edilebilir" kontrolü. Bu,
+9.18'de silinen `app/users/services.py` ile **birebir aynı sınıf** tuzak: canlı
+sanılıp import edilirse sessizce yanlış şema (`owner_id`) kullanır. 9.18 kararı
+burada da geçerli: **ölü service ya silinir ya gerçek şemaya bağlanır** —
+import-edilebilirlik testi kanıt değildir.
+
+Ek olarak `app/admin/esp.py` ve `app/iot/comms_api.py` **`db.sensor_data`'ya
+yazıyor**; oysa `app/iot/routes.py:175` yorumu "TEK ŞEMA: sensor_readings"
+diyor. Yani admin'in ürettiği sahte veri, IoT akışının okuduğu koleksiyona
+hiç girmiyor — test/üretim ayrımında sessiz bir kayıp.
+
+**Kapsam ile davranış arasındaki fark (bu turun asıl dersi):**
+
+> Aşağıdaki yüzdeler **CI modu** (`--cov-branch`) ölçümüdür; 27.09 günlük
+> girdisindeki satır-only koşuda aynı dosyalar %90,7 / %77,6 gösteriyor —
+> yine de ders aynı: **satır kapsamı yüksek, davranış bozuk.**
+
+| Dosya | Satır kapsamı | Branch | Davranış |
+|---|---:|---:|---|
+| `app/excel_export/routes.py` | **%89,3** | 2/4 | 🔴 **6 uç** boş sayfa döndürüyor (ölçüldü: 5 sayfa × `max_row=1`) |
+| `app/reports/routes.py` | **%73,6** | 1/6 | 🔴 **3 uç** boş gövde, **1 uç** yanlış 404, **1 uç** doğru |
+| `app/export/__init__.py` | %49,2 | 15/46 | ✅ veri döndürüyor (yalnız `planting_date`→`plant_date` alan adı hatası) |
+| `app/services/analytics.py` | %25,9 | 0/16 | ⚫ erişilemez — ölü service, hiçbir route çağırmıyor |
+
+Satırlar yürütülüyor, `send_file` çağrılıyor, 200 dönüyor — ama sorgu hiçbir şey
+bulamıyor ve **hiçbir test "dönen veri boş mu?" diye sormamış**. 9.16'nın
+"yeşil yalan"ı test altyapısındaydı; bu, aynı sınıfın **üretim ucundaki** hâli.
+
+**Düzeltme:** 27.09 turunda **yapılmadı** — bu bir kayıt/tamamlama turuydu
+(kullanıcı molası). Sıradaki oturumun ilk işi:
+
+1. `owner_id` ve `db.sensor_data` kullanımlarını tek şemaya kapat
+   (`user_id` + `sensor_readings`); `admin/esp.py` + `iot/comms_api.py` de
+   `sensor_readings`'e yazsın.
+2. "Veri var mı" kilit testleri: tarla/ekin/vana/okuma üretip uçların **dolu
+   gövde** döndürdüğünü doğrula (boş gövde artık **FAIL**).
+3. `planting_date` → `plant_date` alan adı düzeltmesi (`app/export/__init__.py`).
+4. **`crop-yield` yalnız `owner_id` düzeltmesiyle kurtulmaz** (27.09'da kod okunarak
+   bulundu): `$group: {_id: "$type", total_area: {$sum: "$area_hectare"}}` diyor ama
+   gerçek ekin şemasında **`type` ve `area_hectare` alanı yok** (`crop_name`,
+   `farm_id`, `plant_date`, `harvest_date`, `status` var). Yani `owner_id` düzeltilse
+   bile sonuç `_id: null` altında toplanır ve alan toplamı **0** çıkar — sessiz
+   yanlış veri. Düzeltme kapsamına alan adları da girmeli.
+
+`docs/PROJECT_REPORT.md`'de "Excel export" ve "Raporlama (PDF)" kalemleri
+bu ölçümle **[ ]**'ye çevrildi (önce `[x]` yazıyordu).
+
+> **9.23 ile kesinleşti (P0-11):** Bu 5 uç soyut bir API kusuru değil —
+> `frontend/templates/ayarlar.html:164-168`'deki **5 düğme birebir bunları
+> çağırıyor** ve 5/5 **boş dosya indiriyor** (bkz. 9.23). Yani 9.20'de
+> "sessiz" denilen şey **kullanıcıya ulaşıyor**.
+
+### 9.21 Denetim uçları gerçek logla patlıyor — `owner_id`'in ikinci yüzü (27.09 turu)
+
+**Nasıl bulundu:** 9.20'deki P0-8'i kapatmak için `owner_id` kullanan modüller
+taranırken (`excel_export`, `reports`, `analytics`, `admin/web`) soru şuydu:
+*"bu alanı gerçekten kullanan ve ölü kalmayan başka modül var mı?"* —
+`app/admin/audit.py` bulundu ve **kapsamı yüksek olduğu hâlde** hiçbir test
+gerçek logla çağırmıyordu. Ölçtüm, tahmin etmedim.
+
+**Yöntem:** geçici prob testi — gerçek `POST /api/authentication/login` çağrısı
+(üretimin kendi yazdığı log yolu), sonra `/api/admin/audit` çağrısı. Prob
+ölçüm sonrası **silindi** (repoda iz yok).
+
+**Bulgu — tek uçta üç ayrı kırılma (`app/admin/audit.py`, 45 satır):**
+
+| # | Tetikleyici | Sonuç | Kanıt |
+|---|---|---|---|
+| 1 | **Gerçek login logu** (`user_id` = **ObjectId**) | 🔴 **500** `TypeError: Object of type ObjectId is not JSON serializable` | `AuditLogger.log` satır 39 `ObjectId(user_id)` yazıyor; route satır 38-42 yalnız `_id` ve `timestamp`'ı çeviriyor, **`user_id`'yi çevirmiyor** |
+| 2 | `?user_id=<geçerli ObjectId>` | 🔴 **200 + `total=0`** — **sessiz boş** | Sorgu `query["user_id"] = user_id` (**string**) yazıyor; veritabanında **ObjectId**. Elle doğrulandı: string ile eşleşme **0**, ObjectId ile **1** |
+| 3 | `?limit=abc` veya `?skip=xyz` | 🔴 **500** `ValueError: invalid literal for int()` | `int(request.args.get("limit", 50))` — `try/except` **yok** |
+
+**Bunun en acımasız yönü — bu uç "test edilmiş" görünüyor:**
+
+| Kanıt | Nerede | Neden kaçırdı |
+|---|---|---|
+| `tests/test_2fa_ota_audit.py:205` | `db.audit_logs.insert_one({... "user_id": "u1" ...})` | Test fabrikası **string** yazıyor, üretim **ObjectId** yazıyor. Sahte veri hatayı görünmez kılıyor |
+| `tests/test_admin_web.py:89` | `?page=abc` **test edilmiş** | Web varyantında `try/except` **var** (satır 185) → 200 döner. API varyantında **yok** |
+| `tests/test_pragma_coverage.py:317` | `admin/audit?action=…&page=abc` | Aynı — `page` web'de korumalı |
+
+Yani **aynı ekranın iki varyantından biri düzeltilmiş, diğeri düzeltilmemiş**;
+testler de düzeltilmiş olanı ölçüyor. Bu, 9.19'daki `device_health` /
+`farm_device_health` deseninin **üçüncü tekrarı** (koruma birinde var, diğerinde yok).
+
+**9.16'nın dersi, bu sefer ters yönde:** 9.16'da test fabrikası **üretimde var
+olmayan** alanı (`owner_id`) yazıyordu → testler "yeşil yalan"dı. Burada test
+fabrikası **üretimde var olan ama farklı tipteki** alanı (`str` vs `ObjectId`)
+yazıyor → testler yine "yeşil yalan". **Testin yalan üretmesinin ikinci
+mekanizması: tip uyuşmazlığı.** Alan adı kontrolü yetmiyor, tip de kontrol edilmeli.
+
+**Yüzey ölçümü (kaç yol tetikliyor):** `AuditLogger.log` tek yazıcı
+(`app/services/audit.py:53`); onu çağıran **7 çağrı noktası** var
+(`authentication/service.py` ×4, `automation/routes.py` ×3). Yani **üretimde
+her login bir 500 üretir** — 1. bulgu tek bir örnek değil, her girişte tekrarlanır.
+
+**İdari varyant zaten doğru:** `app/admin/web.py:202-203` `user_id`'yi
+`str()` ile çeviriyor → `/admin/audit` **200** dönüyor. Ayrıca
+`app/automation/routes.py:200-202` de çeviriyor. Yani hata **tek bir dosyada**
+tuzalmış; üç kopyadan ikisi doğru.
+
+**Doğrulama tablosu (ölçülen, hepsi gerçek HTTP):**
+
+| Çağrı | Sonuç |
+|---|---|
+| `login` sonrası `audit_logs` içeriği | `action=user_login`, `user_id` tipi = **ObjectId** |
+| `GET /api/admin/audit` (log varken) | **CRASH** — `TypeError: Object of type ObjectId is not JSON serializable` |
+| `GET /api/admin/audit?user_id=<oid>` | **200**, `total=0` (filtre çalışmıyor) |
+| `GET /api/admin/audit?limit=abc` | **CRASH** — `ValueError` |
+| `GET /api/admin/audit?limit=-5` | **CRASH** — `TypeError` (limit geçerli ama `-5`; log yine ObjectId'li) |
+| `GET /api/admin/audit` (koleksiyon boş) | 200, `{"total": 0, "logs": []}` — **boş iken düzgün** |
+
+Son satır önemli: uç **yalnız log varken** patlıyor. Test veritabanı çoğu
+koşuda `audit_logs`'u boş bulduğu için hata hiç tetiklenmiyor — 9.20'deki
+"boş tablo sorun değil" yanılgısının **tam tersi burada**: burada boş tablo
+sorunmuş gibi *görünüyor*, dolu tablo patlıyor.
+
+**Düzeltme (yapılmadı — kayıt turu):**
+
+1. `app/admin/audit.py:38-42` → `user_id`'yi de `str()` ile çevir (web.py'deki
+   kalıbın aynısı) — 1. bulguyu kapatır.
+2. `query["user_id"] = user_id` → `ObjectId(user_id)` **girdi doğrulamalı**
+   (`ObjectId.is_valid`) — 2. bulguyu kapatır, bozuk id'de 400 döner.
+3. `limit`/`skip` için `try/except (TypeError, ValueError)` — 3. bulguyu kapatır.
+4. Kilit testi: **gerçek `login` çağrısından sonra** `/api/admin/audit` 200
+   vermeli ve `total ≥ 1` olmalı. Fabrika verisi yasak.
+
+**P0-8 ile ilişkisi:** ayrı bir P0. P0-8 "sessizce boş/yanlış gövde",
+9.21 "çökme (500)" — iki ayrı sınıf, iki ayrı düzeltme. 9.20'nin `owner_id`
+taraması bu modülü işaretlemişti, `audit.py`'ye odaklanmamıştı; genişletilmiş
+tarama (tüm `app/`, 3 modül) **ikinci bir yüzeyi** açtı.
+
+### 9.22 🔴🔴 En ağır bulgu: otomasyon motoru **bağlantısız** — hiçbir üretim yolu onu tetiklemiyor
+
+**Nasıl bulundu:** 9.21'den sonra "P0-8'i düzeltmek için `owner_id` taraması"
+açık kalmıştı. Bu kez ters yönden soruldu: *"P0 listesindeki `sensor_data`
+→ `sensor_readings` ayrışması, motora giden veri akışını da kesmiş midir?"* —
+kesmiş.
+
+**Ölçüm (prob, üç katman):**
+
+| Katman | Ölçüm | Sonuç |
+|---|---|---|
+| 1. Kayıtlı handler'lar | `EventBus._handlers` | `['irrigation_completed', 'sensor_data_received', 'weather_updated']` |
+| 1. Üretimde emit edilenler | `automation.py:149,168,214` | `irrigation_triggered`, `alert_sent`, `irrigation_postponed` |
+| 1. **Kesişim** | iki küme | 🔴 **`[]` — boş** |
+| 2. Gerçek sensör yolu | okuma yazıldı + `POST /api/sensors/send_sensor_data` | 🔴 **404**, `irrigation_records` 0→0, hiçbir kural tetiklenmedi |
+| 2. Manuel yol | `POST /api/automation/events` | ✅ 200, `auto_irrigation_low_moisture` **tetiklendi** |
+
+**Kök neden — iki ayrı motor, iki ayrı event dili:**
+
+| Yol | Ne çağırıyor | Motoru tetikler mi |
+|---|---|---|
+| `app/iot/routes.py:243` → `evaluate_reading` | yalnız `create_notification` (eşik bildirimi) | ❌ `EventBus.emit` **yok** |
+| `app/services/automation.py:191` | `@EventBus.on("sensor_data_received")` | bu event'i **hiçbir yol emit etmiyor** |
+
+`evaluate_reading`'in tamamı okundu: bildirim üretiyor, `EventBus`'a dokunmuyor.
+Yani **tek "akıllı" özellik olan otomasyon, üretimde hiç çalışmıyor** —
+motor sağlam (4 kural, %100 kapsamlı hissi veren kod), sadece **bağlantısız**.
+
+**Bunun en acımasız yanı — motor çalışıyor, sadece yanlış yerden:**
+
+| Kanıt | Değer |
+|---|---|
+| Manuel event ile | `last_triggered` **dolu**, `irrigation_logs` **1 kayıt** |
+| Gerçek cihaz yayınıyla | `last_triggered` **boş**, `irrigation_records` **0** |
+
+Kural motoru "çalışıyor" testleri **manuel event** üzerinden geçiyor. Gerçek
+cihaz yolu hiç ölçülmemiş — 9.16'nın üçüncü yüzü: **test, üretimin
+kullanmadığı yolu test ediyor.**
+
+**Üçüncü katman — yazdığı kaydı kimse okumuyor:**
+
+`automation.py` sulamayı `db.irrigation_logs`'a yazıyor; prob ölçtü:
+
+| Koleksiyon | Var mı | Kayıt |
+|---|---|---|
+| `irrigation_logs` (motorun yazdığı) | ✅ çalışma anında **oluşuyor** | 1 |
+| `irrigation_records` (excel_export'in okuduğu) | var | **0** |
+| `irrigation` (gerçek vana kaydı) | var | **0** |
+
+Yani **üçüncü bir şema ayrışması**: motor `irrigation_logs`'a, dışa aktarım
+`irrigation_records`'a, uygulama `irrigation`'a yazıyor/okuyor. Motor bir kayıt
+üretti — ve **hiçbir kullanıcı yüzeyi onu göremiyor**. (9.20'nin `owner_id`
+bulgusuyla aynı kök hastalık, üçüncü katmanı.)
+
+**Düzeltme (yapılmadı — kayıt turu):**
+
+1. `evaluate_reading` içine `EventBus.emit("sensor_data_received", …)` —
+   ya da `iot/routes.py`'de `evaluate_reading`'ten sonra açıkça emit. **Bu tek
+   satır otomasyonu ölüden ölüye bağlar.**
+2. `automation.py` → `irrigation_records` (tek şema; `irrigation_logs` kaldırılır).
+3. Kilit test: **gerçek cihaz yayını** (`/api/iot/data` veya `sensors/send_sensor_data`)
+   → kural tetiklenmeli + `irrigation_records` **1** olmalı. Manuel event
+
+### 9.23 🔴 Kesişim testi: P0-8 bir "API kusuru" değil, **kullanıcının gördüğü sahte başarı**
+
+**Neden bu tur:** 9.20'de bozuk uçları kanıtlamıştım ama "bunlar gerçekten
+kimseye zarar veriyor mu?" sorusunu sormamıştım — tipik durum_puanlama tuzağı
+("test geçiyor, sorun yok"). Bu turda **kesişimi** ölçtüm: HTML/JS arayüzü
+bu uçları çağırıyor mu?
+
+**Yöntem:** `frontend/` taranmadan önce hangi yüzeylerin bu uçlara dokunduğu
+araştırıldı; sonra tarayıcı davranışı **Python'dan birebir taklit edilerek**
+ölçüldü (`fetch` → `res.ok` kontrolü → `blob()` → `Content-Disposition` ile
+indirme).
+
+**Kesişim: 5 düğme, 5'i de P0-8'in bozuk olduğu kanıtlanan uçlar.**
+
+| Satır | Düğme etiketi | `data-url` | Durum | İçerik |
+|---|---|---|---|---|
+| `ayarlar.html:164` | 📄 Haftalık PDF | `/api/reports/weekly` | **200** | `%PDF-`, **1.793 B**, tablo boş |
+| `ayarlar.html:165` | 📄 Aylık PDF | `/api/reports/monthly` | **200** | `%PDF-`, **1.798 B**, tablo boş |
+| `ayarlar.html:166` | 📊 Tüm Veriler (Excel) | `/api/excel/all` | **200** | `DATA_ROWS=0` — 5 sayfa, her biri 1 başlık |
+| `ayarlar.html:167` | 🌡️ Sensör Verileri (Excel) | `/api/excel/sensors` | **200** | `DATA_ROWS=0` |
+| `ayarlar.html:168` | 📡 Cihazlar (Excel) | `/api/excel/devices` | **200** | `DATA_ROWS=0` |
+
+**5/5 düğme başarıyla boş dosya indiriyor.** Yani çiftçi düğmeye basıyor,
+tarayıcı "indiriliyor" gösteriyor, dosya açılıyor, dosya **boş**.
+
+**Neden JS koruması yakalamıyor (`:266-272`):**
+
+```js
+document.querySelectorAll('.dl-btn').forEach(btn => { ...
+  if (!res.ok) throw new Error('indirilemedi');
+```
+
+Kontrol **yalnız HTTP durum kodu**. `200` geldiği için koruma devreye girmiyor.
+Sorun "hata" değil, **hata gibi görünmeyen başarı** — en pahalı hata sınıfı.
+
+**Acımasız yorum (bugünün tezi):**
+
+| Katman | "Yeşil" görünen | Gerçek |
+|---|---|---|
+| CI | 1.680 test geçiyor | Kullanıcının 5 düğmesi boş dosya veriyor |
+| JS koruması | `!res.ok` kontrolü var | 200'da hiçbir şey aranmıyor |
+| `docs/PROJECT_REPORT.md` | "Excel export [x]" | (bugün `[ ]`'ye çevrildi) |
+| Testler | Uçlar test ediliyor | **"Dolu mu, boş mu" hiç sorulmuyor** |
+
+`frontend/static/js/app.js` içinde `dl-btn` **yok** (`PROBE_APPJS_HAS_DLBTN
+False`) — yani bu düğmeler yalnız `ayarlar.html` içinde, kendi inline JS'iyle
+çalışıyor; merkezî bir indirme yardımcısı yok, düzeltme de tek noktada.
+
+**Bu turun en büyük dersi (9.20'nin tamamlayıcısı):** 9.20'de *"kapsam
+davranışı kanıtlamaz"* dedim. Bu tur bir adım öteye gidiyor: **"davranış testi
+de kullanıcıya ne gösterdiğini kanıtlamaz"**. Testler bu uçları çağırıyor,
+200 bekliyor, 200 geliyor, yeşil. Kimse dosyayı açmıyor. Bir özellik
+**"başarılı"** olduğunu iddia ediyorsa, kabul kriteri HTTP kodu değil
+**kullanıcının eline geçen şey** olmalıdır.
+
+**Düzeltme (yapılmadı — kayıt turu):**
+
+1. P0-8'in şema düzeltmesi bu turu otomatik kapatır (boşluk kaynağı aynı).
+2. **Kilit test** (kalıcı): `ayarlar.html`'daki her `data-url` için uç
+   çağrılır, **"en az 1 veri satırı"** assert edilir. Boş gövde → FAIL.
+3. Rapor uçları **veri yoksa 200 yerine 404/204** dönmeli; çiftçiye "bu aralıkta
+   kayıt yok" demek, boş dosya indirmekten dürüsttür.
+4. Frontend de CI'a girmeli (bkz. 9.8): `.dl-btn` ↔ uc eşleşmesini denetleyen
+   küçük bir AST/regex regresyon testi bile P0-11'in bir daha oluşmasını engeller.
+
+**Ek bulgu (kayda geçti, silinmedi):** `tests/test_zz_crud.py` adlı bir test
+dosyası 3 eski commit'ten beri **git'e track'li** (`5adb763 test: add 45+…`)
+ve `test_zz_` geçici-ad desenini taşıyor. Bugünkü prob dosyalarıyla karışmasın
+diye adı geçici bir taramada tespit edildi. **Silinmedi** — repo'nun kendi
+dosyası; adı yanıltıcı, içeriği incelenmeli (P2 bakım borcu).
+
+### 9.24 🔴 Güvenlik & veri bütünlüğü denetimi — 13/13 temiz, 3 gerçek açık
+
+**Neden bu tur:** 9.5 güvenliği "şema geneli sağlam" diye **dosya okumadan**
+kapatmıştı. 9.20-9.23'ün gösterdiği gibi "yeşil görünen katman" yanıltıcı
+olabiliyor; bu kez **gerçek çok kiracılı (multi-tenant) saldırı denemeleri**
+çalıştırıldı: A kullanıcısının token'ıyla B'nin verisi, B'nin token'ıyla A'nın
+verisi, injection gövdeleri, mass-assignment.
+
+**Temiz çıkanlar — bunlar ölçüldü, tahmin edilmedi:**
+
+| Denetim | Yöntem | Sonuç |
+|---|---|---|
+| **Çok kiracılı sızıntı (13 senaryo)** | B, A'nın tarlasını/ekinini/vanasını okumaya ve silmeye çalıştı | ✅ **13/13 reddedildi** |
+| → `GET /api/crops?farm_id=A_tarlası` | B token'ı | 200 ama `count:0` (filtreleme doğru) |
+| → `GET /api/farms/A_tarlası` | B token'ı | 404 "Tarla bulunamadı" |
+| → `DELETE /api/crops/A_ekini` | B token'ı | 404 "Ekim planı bulunamadı" |
+| → `GET /api/irrigation?farm_id=A_tarlası` | B token'ı | 200 `count:0` |
+| **Mass-assignment (sahiplik zorlama)** | B, gövdeye `user_id: A'nın_id'si` + kendi `_id`'si koyarak tarla açtı | ✅ 201 ama `user_id` **B'ninki** yazıldı — gövde alanı yok sayıldı |
+| **`$where` injection** | `{"$where":"1==1"}` | ✅ 400 `Unknown field` (şema reddi) |
+| **`email: null`** | | ✅ 400 `Field may not be null` |
+
+**Kırık çıkanlar — 3 açık:**
+
+| # | Açık | Kanıt | Şiddet |
+|---|---|---|---|
+| 1 | **NoSQL injection → 500 (5 gövde)** | `{"email":{"$ne":null},"password":{"$ne":null}}`, `$gt`, `$regex`, `email` dict, `email` list → hepsi `AttributeError: 'dict' object has no attribute 'strip'` | 🟠 **Orta** |
+| 2 | **Cascade yok → ölü kayıt** | `DELETE /api/farms/{id}` 200 "Tarla silindi"; `crops` 1→1, `irrigation` 1→1 | 🟠 **Orta** |
+| 3 | **`/api/crops` filtre parametresi yok sayıyor** | `?farm_id=X` → 200 `count:1` (filtrelenmemiş, tüm ekinler döndü) | 🟡 **Düşük** |
+
+**Açık 1 — kök neden tek satır (`app/authentication/service.py:64`):**
+
+```python
+email = (data.get("email") or "").strip().lower()   # ← 64
+```
+
+Doğrulama **bu satırdan sonra** yapılıyor (`:97` `login_schema.validate`), yani
+**kullanıcı girdisi şemaya girmeden önce** `.strip()` çağrılıyor. JSON body'si
+`{"email": {"$ne": null}}` olduğunda `data.get("email")` bir `dict` döner;
+`dict.strip()` yok → `AttributeError` → 500. Kritik nokta: **çökme bir güvenlik
+önlemi değil, tesadüfi bir savunma.** Doğru çözüm şemayı önce çalıştırmak
+(`validate` → `load`) ve yalnız **string** kabul etmek; `{"$ne":…}` gövdesi
+zaten şemada `Unknown field` ile 400 dönecekti. **Not:** davranışsal olarak
+sızıntı **yok** (çökme sorguyu hiç çalıştırmıyor) — risk, sadece 500 + log
+gürültüsü + saldırı yüzeyi.
+
+**Açık 2 — cascade yok (veri bütünlüğü):** tarla silinince ekin ve vana
+**ölü kayıt** olarak kalıyor (`farm_id` var, tarla yok). Kullanıcı gerçekte
+"tarla sildim, çiftliğim temiz" sanıyor. Bu bir güvenlik açığı değil, **veri
+bütünlüğü** açığı — ama P0-8/P0-10 ile aynı hastalık sınıfı: **sessiz tutarsızlık.**
+
+**Açık 3 — filtre yok sayılıyor (tuhaf bileşik):** 9.20'de ölçülen
+`planting_date` boşluğuyla aynı dosyanın farklı bir hatası — `list_crops`
+`request.args`'taki `farm_id`'yi **hiç okumuyor**. Yani 9.20'de "boş sütun"
+dediğim export ucu, aynı filtreleme hatasının kaynağından besleniyor olabilir
+(bu bağ tam ölçülmedi, **varsayım**).
+
+**Düzeltme (yapılmadı — kayıt turu):**
+
+1. `authentication/service.py:64` → şemayı önce çalıştır, `.strip()` yalnız
+   `isinstance(email, str)` ise.
+2. `DELETE /api/farms/{id}` → `crops`, `irrigation`, `devices`, `fields`
+   bağlı kayıtları da sil (veya en azından `farm_id: null` ile "yetim" işaretle).
+3. `/api/crops` → `farm_id` filtresini uygula; yoksa parametre `400` dönmeli
+   (sessizce yok saymak en kötüsü).
+
+**Bu turun bulgusu, 9.5'i nasıl değiştirdi:** 9.5 "🔴 Yüksek" riskleri
+dosya okumadan listelemişti. Gerçek ölçüm **çok kiracılı yetkilendirmenin
+sağlam olduğunu** kanıtladı (13/13) — yani o tablo **fazla cezalandırıcıydı**.
+Aynı tablo şimdi "yetkilendirme ✅ / girdi doğrulama 🟠 / veri bütünlüğü 🟠"
+üçlüsüyle daha doğru bir resim veriyor.
+
+### 9.25 🔴🔴 Cihaz katmanı: kimlik doğrulama anahtarı sızıyor + aynı koleksiyonda 3 şema
+
+**Neden buraya gidim:** 9.20/9.21/9.24 hep **okuma** tarafını ölçtü (rapor,
+denetim, export). Bu tur **yazma → okuma zincirinin kendisini** ölçtü: bir cihaz
+kayıt edildi, ona okuma yazıldı, sonra aynı veri istatistik ve liste uçlarından
+okundu. Ve **iki ayrı gerçek hata** çıktı.
+
+#### P0-13 — `device_token_hash` üç uçtan da sızıyor (abartılmadan)
+
+`app/core/security.py:151-162` cihaz kimliğini şöyle doğruluyor:
+
+```
+token → sha256 → db.devices.find_one({"device_token_hash": token_hash})
+```
+
+| Yol | Temizleme | Ölçülen sonuç |
+|---|---|---|
+| `list_devices` (`service.py:89`) | `d.pop("device_token")` | 🔴 `HASH_SIZDI` (200) |
+| `get_device` (`service.py:111`) | `d.pop("device_token")` | 🔴 `HASH_SIZDI` (200) |
+| `update_device` (`service.py:413`) | `d.pop("device_token")` | 🔴 `HASH_SIZDI` (200) |
+| `list_farm_devices` | **hiçbir temizleme yok** | 🔴 hash gövdede |
+
+Kanıt (probeden): `PROBE_LIST_LEAK True` — liste gövdesi
+`"device_token_hash": "10deb2b7…bb13d"` içeriyor. `hash_device_token` doğrulandı:
+`hashlib.sha256(token.encode()).hexdigest()` → 64 karakter.
+
+> **🔴 DÜZELTME (aynı gün, kendi ölçümüm çürüttü):** Bu bölümü ilk yazdığımda
+> "hash'e sahip olan istek `device-token` başlığıyla geçerli sayılıyor" dedim ve
+> bulguyu `🔴🔴 en tehlikeli` ilan ettim. **Bu yanlıştı ve ölçümle çürütüldü.**
+> Doğrulama yolu başlıktaki token'ı **yeniden hash'ler**; sızan hash'i başlığa
+> koymak onun **preimage'ını** gerektirir, ki bu pratikte imkânsızdır.
+>
+> | Deneme | Sonuç |
+> |---|---|
+> | `device-token: <HAM_TOKEN>` | **201** (gerçek token çalışıyor) |
+> | `device-token: <SIZAN_HASH>` | **401** 🔴 kimlik geçmiyor |
+> | `device-token: <BOŞ>` | 401 |
+> | Başka cihaz `device_id` taklidi | **403** (koruma çalışıyor) |
+>
+> Yani sızıntı **kimlik devri değil**, sadece **kimlik doğrulama özetinin
+> ifşası**. Gerçek risk seviyesi: bir kurum içi saldırgan cihaz envanterini
+> (cihaz kimliği + konum + çiftlik eşleşmesi) çıkarabilir, ve offline
+> kaba-dene saldırısına karşı token **tuzsuz SHA256** ile saklandığı için
+> zayıf/ tahmin edilebilir token'lar kırılabilir. Düzeltme gerekir (projenin
+> kendi GDPR kuralı ihlal ediliyor) ama aciliyet **"en tehlikeli" değil**.
+
+**Projenin kendi kuralı ihlal ediliyor (bu kısım geçerli):** `app/api/gdpr.py:39`
+açıkça `strip_fields=("device_token", "device_token_hash")` ile bu alanı
+sansürlüyor. GDPR dökümünde sızan, JSON API'sinde sıymayan — sızıntı
+**bilinçli olarak maskelenmiş bir alanda**, yani tesadüf değil.
+
+**Ek risk (düşük irdalama):** `app/services/notifications.py:177` bildirim
+hedeflemesinde `{"$or": [{"device_token_hash": device_id}, …]}` — yani
+`device_id` ile **token** eşleştiriliyor; iki alan farklı değerler taşıyor,
+bu yol muhtemelen hiç eşleşmiyor (ölçülmedi, **varsayım**).
+
+#### P0-14 — `sensor_readings` koleksiyonunda iki yabancı şema
+
+| Rol | Yazdığı/okuduğu biçim | Yer |
+|---|---|---|
+| **Yazan** (bu cihaz yolu) | `{metadata:{device_id}, value, sensor_type, timestamp}` | `service.py:632-639` |
+| **Okuyan** (istatistik) | `soil_moisture` / `temperature` / `humidity` **düz alan** | `service.py:171-195` |
+| **Kanonik IoT yolu** | üçüncü bir biçim | `app/iot/routes.py:206` |
+
+Ölçülen çelişki — kayıt **yazıldı, bulundu, `last_reading` doldu**, ama:
+
+| Alan | Değer |
+|---|---|
+| `total_readings` | **1** ✔ (kayıt gerçekten var) |
+| `last_reading_at` | `2026-09-27T10:33:16.094000Z` ✔ |
+| `soil_moisture` | `{"avg": null, "latest": null, "max": null, "min": null}` 🔴 |
+| `temperature`, `humidity` | aynı şekilde tümü `null` 🔴 |
+| `last_soil_moisture` (liste ucu) | `null` 🔴 |
+
+Kök neden: `device_stats` `:184-188` satırı `r.get("soil_moisture")` okuyor; yazan
+taraf ise değeri `value` altına, türünü `sensor_type` altına koyuyor. **Aynı
+veri iki farklı anahtarda.** Bu, P0-8'in (`owner_id`) *ikinci* örneği — proje
+genelinde tek şema disiplini yok; her katman kendi şemasını varsayıyor.
+
+**Bir düzeltme daha: probe'un kendi hatasını ayıkladım.** İlk probem
+`device_id="leak-probe-1"` yazıyordu, okuyan taraf `str(ObjectId)` bekliyordu;
+`total_readings: 0` gördüm ve "yazan/okuyan kimlik çelişkisi" sandım. Düzeltilmiş
+probe'de `PROBE_STATS_total_readings 2 == DB_SATIR 2` → **o "bulgu" bendimdi,
+ürün hatası değil.** Kayda geçirmeden önce kendi ölçüm hatalarımı ayıklamak,
+acımasız denetimin ilk kuralı.
+
+#### Bu turun iki dersi
+
+| Ders | Kanıt |
+|---|---|
+| **"Hash'ledim, güvenli" yanılgısı** | Değer SHA256; ama aynı değer sorgu anahtarı → sızmak kimlik sızdırır. Güvenlik, saklama biçiminde değil **kimin bildiğinde**dir. |
+| **Şema disiplini yok → sessiz veri kaybı** | Yazılan ile okunan anahtar farklı → kayıt var, istatistik `null`. Çökme yok, hata yok, sadece **veri yok**. P0-8'in aynı hastalığı, bu kez cihaz katmanında. |
+
+**Düzeltme (yapılmadı — kayıt turu):**
+
+1. `service.py` 3 yola da `d.pop("device_token_hash", None)` ekle;
+   `list_farm_devices`'te de `device_token` temizlemesini uygula.
+2. `device_stats` okumasını iki şemayı birden kabul edecek biçimde
+   düzelt (`value` + `sensor_type` ve düz alan), **veya** `add_farm_device_reading`
+   kanonik şemayı yazsın — hangisinin seçileceği, P0-8 ile birlikte
+   tek kararla verilmeli.
+3. `notifications.py:177`'deki `device_token_hash` karşılaştırmasını
+   ya düzelt ya da kaldır (ölü yol).
+4. Kilit testi: "hiçbir uç `device_token_hash` **içeremez**" (AST + canlı gövde).
+
+### 9.26 Test kalitesi denetimi — 1.680 testin ne yaptığı AST ile ölçüldü
+
+**Neden:** Bugüne kadar yalnız **kapsam** ölçtük (hangi satır çalıştı). Bu
+turda soru farklı: **çalışan satır, doğrulanan davranış mı?** Gerekçe somut —
+bugün iki kez "test adı yalan söylüyor" kanıtlandı (`test_sifir_deger_silinmis_sayilmaz`
+yalnız 201 kontrol ediyordu; `test_iot_sensor_data_rejects_wrong_token` geçersiz
+token'ı doğrulamıyordu). Bu birkaç örnek mi, sistemik mi?
+
+**Yöntem:** `ast` ile tüm `tests/test_*.py` içindeki her test fonksiyonu tarandı;
+fonksiyon gövdesindeki doğrulama sayıldı: `assert`, `pytest.raises`,
+`pytest.warns`, `unittest` assert'leri ve `assert_called*`/`assert_awaited*`
+(mock doğrulaması — **ilk denemede sayılmayıp %24,3 gibi yanlış bir sayı
+çıkardı, düzeltildi**, bkz. süreç notu aşağıda).
+
+**Ölçülen sonuç (tüm suite, 1.454 test fonksiyonu):**
+
+| Ölçüm | Değer | Yorum |
+|---|---:|---|
+| Doğrulama içeren test | **1.443** | — |
+| **Hiç doğrulama içermeyen** | **11** | %0,8 — asıl hedef bu grup |
+| İçerik doğrulama oranı | **%99,2** | İyi görünüyor — **ama aşağıdaki tuzağa düşmeyin** |
+| Yalnız HTTP kodu doğrulayan | **301** (%20,7) | En yoğun dosya: `test_devices_service_branches.py` (41), `test_utils.py` (27), `test_auth.py` (21), `test_irrigation.py` (20) |
+
+**%99,2'nin tuzağı (asıl bulgu):** Bu oran **yanıltıcı iyi**. Sayı yüksek çünkü
+`assert resp.status_code == 200` de bir doğrulama. Oysa bugün **kanıtlanan**
+asıl ölümcül sınıf "HTTP kodu doğru + gövde boş" — 9.20'de 6 Excel ucu tam
+böyle. AST bunu **yapısal olarak yakalayamaz**, çünkü kod sözdizimi olarak
+doğrulama içeriyor.
+
+**`test_modules_coverage.py` — bu turun en ağır kanıtı:**
+
+| Satır | Test | Gerçekten ne kontrol ediyor |
+|---|---|---|
+| 126-130 | `_assert_xlsx(resp)` | `status==200`, MIME, ve **`resp.data[:2] == b"PK"`** |
+| 133 | `test_excel_sensors` | PK byte → **içerik hiç** |
+| 139 | `test_excel_farms_with_data` | `_make_farm` çağırıyor (veri üretiyor!) sonra PK byte |
+| 161 | `test_excel_irrigation` | PK byte → **içerik hiç** |
+| 167-176 | `test_excel_all_multi_sheet` | `len(wb.sheetnames) >= 5` — **satır sayısı yok** |
+
+`_assert_xlsx` yardımcısı XLSX'in bir ZIP olduğunu doğruluyor; **boş bir
+çalışma kitabı da ZIP'tir.** Yani bugün kanıtladığım "5 sayfa, hepsi başlık
+satırı" tablosu bu 4 testin tamamından **geçiyor**. `test_excel_all_multi_sheet`
+5 sayfayı doğruluyor — ki 9.20'de tam olarak 5 sayfa boş olduğu ölçüldü.
+**Testler, kanıtlanan hatanın varlığına rağmen yeşil.**
+
+**Süreç hataları (kayda geçti — iki kez ölçümüm kendi kendini çürüttü):**
+
+| Hata | Yanlış çıkan | Doğru |
+|---|---|---|
+| İç içe fonksiyonları test sanma, `pytest.raises`'i yok sayma | içerik doğrulama **%24,3** | **%78,3** |
+| `mock.assert_called_once_with(...)` gerçek doğrulamadır diye saymama | **%78,3** | **%99,2** |
+| Genel geçerlilik | — | iki denemede de **belgeye yazılmadan** düzeltildi |
+
+Son doğru oran **%99,2** — ama yukarıdaki nedenle bu sayı **kıvam ölçmez**.
+
+**11 "hiç doğrulama yok" testin 4'ü yine bugünün bulgularının üstünde:**
+
+| Test | Neden önemli |
+|---|---|
+| `test_excel_sensors` / `_farms_with_data` / `_irrigation` | 9.20'de kanıtlanan boş sayfaların testi |
+| `test_scheduler_start` | scheduler "başladı" diyor, hiçbir şey ölçülmüyor |
+| `test_core_errors.py::test_handler_registration` | handler kaydı doğrulanmıyor — 9.22'nin "bağlantısız motor" bulgusunun aynı yüzü |
+
+**Düzeltme (yapılmadı — kayıt turu):**
+
+1. `_assert_xlsx`'ı içerik kılan yardımcıya çevir: `max_row >= 2` ve sayfa
+   başına en az bir veri hücresi. Boş sayfa **FAIL** olmalı.
+2. "Hiç doğrulama yok" 11 testi: ya doğrulama ekle ya da `pytest.skip` ile
+   gerekçeli kapat.
+3. Yeni CI kapısı: **AST tabanlı "gövdesiz doğrulama yok" sayacı** —
+   regresyonu görünür kılar (bugün 11, hedef 0).
+4. 301 "yalnız HTTP kodu" testini numaralandır; ilk hedef P0-8/P0-11'in
+   kendi testleri (`test_modules_coverage.py` 14 adet).

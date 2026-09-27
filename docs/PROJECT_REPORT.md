@@ -100,8 +100,13 @@ ai/
 - [x] Monitoring (Prometheus + Grafana)
 - [x] Push bildirimler (Web Push)
 - [x] E-posta bildirimleri
-- [x] Excel export
-- [x] Raporlama (PDF)
+- [ ] Excel export — ⚠️ **27.09.2026 ölçümü: uç 200 dönüyor ama tüm sayfalar yalnızca
+      başlık satırı.** `owner_id` sorgusu gerçek şemadaki `user_id` ile eşleşmiyor;
+      sheet'ler boş geliyor (kanıt: `GUNLUK_KONTROL.md` 9.20). Düzeltilene kadar
+      "tamam" işaretlenemez.
+- [ ] Raporlama (PDF) — ⚠️ **27.09.2026 ölçümü: PDF üretiliyor ama içi boş.**
+      `db.sensor_data` + `owner_id` sorgusu veri bulamıyor; `/api/reports/farm-summary`
+      parametresiz **400**, `farm_id` ile **404** dönüyor (kanıt: `GUNLUK_KONTROL.md` 9.20).
 - [x] Hava durumu entegrasyonu
 - [x] Harita servisleri
 - [x] Arama servisleri

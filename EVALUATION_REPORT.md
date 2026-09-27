@@ -1,4 +1,20 @@
 ================================================================================
+  ⚠️ GEÇERSİZ RAPOR — YALNIZ TARİHSEL KAYIT İÇİN TUTULUYOR
+===============================================================================
+
+Bu dosya **29.08.2026** tarihli eski bir değerlendirmedir ve **8–8,5 aralığında
+puanlar** içerir. 25.09.2026 tarihli bağımsız denetim (bkz. `GUNLUK_KONTROL.md`
+bölüm 9.6) aynı kategorilerde çok daha düşük puanlar ölçtü ve resmî taban puan
+**6,5/10** çıktı; kullanıcı hedefi **8,0** olarak sabitlendi.
+
+- Bu dosyadaki puanlar **bugünkü durumu temsil etmez**; karar, plan veya
+  ilerleme ölçümü için **kullanılmaz**.
+- Resmî puan ve kanıtlı güncel tablo: `GUNLUK_KONTROL.md` bölüm 7 (puan kartı)
+  ve bölüm 9 (acımasız değerlendirme; çelişki hâlinde **9.6 kazanır**).
+- Dosya silinmiyor: sonraki denetimlerle kıyaslanabilir bir tarihsel iz olarak
+  korunuyor.
+
+===============================================================================
   TARIM PLATFORM - DETAYLI DEĞERLENDİRME VE PUANLANDIRMA
 ================================================================================
 
