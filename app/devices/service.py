@@ -345,7 +345,7 @@ class DeviceService:
             health_status = "offline"
         elif dev_status == "maintenance":
             health_status = "maintenance"
-        if battery_level < 20:
+        if isinstance(battery_level, (int, float)) and battery_level < 20:
             health_status = "critical" if health_status == "healthy" else health_status
         return (
             {
