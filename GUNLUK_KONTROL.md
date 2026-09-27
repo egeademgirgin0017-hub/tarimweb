@@ -138,9 +138,9 @@ Test-Path .isort.cfg                                                        # Fa
 |--------|------------------|--------|--------|--------|-------|
 | `except Exception` (app+ai) | **125** | ≤110 | ≤90 | **≤60** | **0** |
 | `pragma: no cover` | **22** | ≤20 | ≤15 | ≤10 | **0** (app+ai) |
-| Satır coverage (`app`+`ai`) | **%71,9** | ≥%72 | ≥%74 | ≥%75 | **%81,9** (8664/10580) — 27.09 gece, CI modu |
-| Branch coverage | **%54,7** | ≥%57 | ≥%61 | ≥%65 | **%68,0** (1690/2484) — 27.09 gece, **hedef 3 puan aşıldı** |
-| Test sayısı (toplanan) | **1.092** | ≥1.100 | ≥1.120 | ≥1.160 | **1.725** (1715 geçti / 0 başarısız / 10 skip) — 27.09 gece |
+| Satır kapsam (`app`+`ai`) | **%71,9** | ≥%72 | ≥%74 | ≥%75 | **%82,3** (8753/10638) — 27.09 gece, CI modu |
+| Branch coverage | **%54,7** | ≥%57 | ≥%61 | ≥%65 | **%68,5** (1715/2504) — 27.09 gece, **hedef 3,5 puan aşıldı** |
+| Test sayısı (toplanan) | **1.092** | ≥1.100 | ≥1.120 | ≥1.160 | **1.696** (1686 geçti / 0 başarısız / 10 skip) — 27.09 gece |
 | CI `cov-fail-under` | 70 | 70 | 71 | 72 | 70 |
 | En büyük route dosyası | **29 KB** | ≤29 | ≤25 | **≤18** | **13,2 KB** (`app/iot/routes.py`) |
 | Dockerfile adedi | **4** | 4 | **2** | 2 | **2** |
@@ -705,6 +705,26 @@ route'a bağlı mı), ObjectId audit kaydı sayılıyor, **başkasının tarlas�
 > korumalı uçlar** için de geçerli — yeni bir açık değil, benim testimin
 > varsayımıydı. Gerçek ölçüm: **hiç giriş yapmamış** client reddediliyor.
 
+#### 9.28 son ölçüm
+
+| Kapı | Değer |
+|---|---|
+| Tam suite | **1.686 geçti / 0 başarısız / 10 skip** |
+| Satır kapsam (CI modu) | **%82,3** (8.753/10.638) — 9.27'de %81,9 |
+| Branch kapsam | **%68,5** (1.715/2.504) — 9.27'de %68,0 |
+| `test_p0_regressions.py` | **38/38** (9.27'de 27 → 9.28'de +11) |
+| flake8 / black / isort / mypy | **0 / temiz / temiz / 0 hata** |
+
+**İki turun toplam etkisi (9.27 + 9.28):**
+- 15 P0'nun **14'ü** kapandı, 1'i kısmen (P0-15) → **0 açık P0**
+- **3 yeni hata** bulundu ve düzeltildi; üçü de "yazıcı ile okuyucu uyuşmuyor"
+  sınıfında: P0-14'ün ikinci yüzü (kimlik uyuşmazlığı), hatayı *kilitleyen*
+  test, `audit_logs` filtre şeması
+- **2 yanlış alarmım** kayda geçti: `F631` assert hatası (2 kez) ve "giriş
+  koruması açığı" (ölçümde çürütüldü)
+- **3 commit**: `6bf3d39` (P0'lar) → `9062236` (veri akışı + cascade) →
+  `9bd8959` (ölü service)
+
 
 
 ---
@@ -719,20 +739,22 @@ route'a bağlı mı), ObjectId audit kaydı sayılıyor, **başkasının tarlas�
 
 | # | Ölçüt | Değer | Hedef | Durum |
 |---|-------|-------|-------|-------|
-| 1 | Tam suite | **1.715 geçti / 0 başarısız / 0 hata / 10 skip** (27.09 gece) | 0 başarısız | ✅ |
+| 1 | Tam suite | **1.686 geçti / 0 başarısız / 0 hata / 10 skip** (27.09 gece) | 0 başarısız | ✅ |
 | 2 | `pragma: no cover` (`app`+`ai`) | **0** | 0 | ✅ |
 | 3 | Semantik `except Exception` | **0** | 0 | ✅ |
 | 4 | `mypy app` | **136 dosya / 0 hata** | 0 | ✅ |
 | 5 | `bandit -r app` | **0 bulgu (exit 0)** | 0 | ✅ |
 | 6 | flake8 (kritik seçim) / black / isort | **0 / 0 / 0** | 0 | ✅ |
-| 7 | Satır kapsam | **%81,9** (8664/10580) — 27.09 gece, CI modu (`--cov-branch`) | ≥%75 | ✅ |
-| 8 | Branch kapsam | **%68,0** (1690/2484) — 27.09 gece | ≥%65 | ✅ |
+| 7 | Satır kapsam | **%82,3** (8753/10638) — 27.09 gece, CI modu (`--cov-branch`) | ≥%75 | ✅ |
+| 8 | Branch kapsam | **%68,5** (1715/2504) — 27.09 gece | ≥%65 | ✅ |
 | 9 | Diff kapsamı (CI kapısı) | **%100** (14/14) | ≥%80 | ✅ |
 | 10 | TODO/FIXME/HACK | **1** | 0 | ❌ |
 | 11 | Ölü modül (%0 kapsam, hiç import edilmiyor) | **0** (2 modül karara bağlandı) | 0 | ✅ |
 | 12 | **Açık P0 sayısı** (yeni, 27.09) | **0** — P0-8…P0-15 kapatıldı (P0-15 kısmen) | 0 | ✅ |
-| 13 | Uzak CI koşusu teyidi | **Yok** (özel repo, `gh` yok) | Yeşil | ⚠️ |
-| 14 | `pip-audit` yerelde | **Çalışmıyor** (linux lock) | Çalışır | ⚠️ |
+| 13 | **Ölü service** (yeni, 27.09) | **0** — `AnalyticsService` route'a bağlandı (9.28) | 0 | ✅ |
+| 14 | **Cascade** (yeni, 27.09) | ✅ `DELETE /api/farms/<id>` bağlı kayıtları siliyor (9.28) | Var | ✅ |
+| 15 | Uzak CI koşusu teyidi | **Yok** (özel repo, `gh` yok) | Yeşil | ⚠️ |
+| 16 | `pip-audit` yerelde | **Çalışmıyor** (linux lock) | Çalışır | ⚠️ |
 
 ### 9.2 Test & kapsam — acımasız
 
