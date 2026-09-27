@@ -88,6 +88,23 @@ def register_blueprints(app: Flask) -> None:
     app.register_blueprint(ws_stats_bp)
     app.register_blueprint(utilities_bp)
 
+    # Cihaz haberleşme uçları (`/api/iot/measurements`, `/events/critical`,
+    # `/sync`, `/devices/<id>/status|sky-history`). 9.33: bu blueprint
+    # **tanımlıydı ama hiçbir yerde kayıtlı değildi** → o 6 uc Flask 404
+    # döndürüyordu, yani hiç çalışmamıştı. 9.20'de IoT haberleşmesi
+    # kanonik okuma şemasına bağlandı (bkz. comms_api._write_canonical_reading);
+    # kayıt unutulduğu için bu düzeltme üretimde hiç görünmemişti.
+    from app.iot.comms_api import iot_bp as iot_comms_bp
+
+    app.register_blueprint(iot_comms_bp)
+
+    # Hava durumu geçmişi (`/api/weather/history`). 9.33: `weather/routes.py`
+    # current/forecast'u veriyor ama **history** ucu yalnız burada ve
+    # blueprint kayıtsızdı → 404.
+    from app.weather.api import weather_api_bp
+
+    app.register_blueprint(weather_api_bp)
+
     # Email şablonu endpoint'leri
     try:
         from app.email_templates.routes import email_bp as _email_bp

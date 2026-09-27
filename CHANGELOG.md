@@ -112,6 +112,43 @@ Sürümün kaynağı: `pyproject.toml [project].version`.
   Kilit: 3 yeni test — fonksiyon/sözlük geri gelirse ve üretim yollarında
   `"sensor_type"` sabiti görünürse FAIL.
 
+- **9.33 — 9 kayıtsız blueprint, ~30 ölü uç kapatıldı.** Diskteki her
+  `Blueprint(...)` tanımı AST ile taranıp kayıt defteriyle karşılaştırıldı:
+  50 tanımın **9'u hiçbir yerde kayıtlı değildi**. İki ayrı sonuç doğdu:
+  - **Kurtarılanlar:** `iot_comms` (`/api/iot/measurements`, `/events/critical`,
+    `/sync`, `/devices/<id>/status|sky-history`) ve `weather_api`
+    (`/api/weather/history`) — bu uçların **hiçbir karşılığı yoktu**, yani
+    hiç çalışmamışlardı. `iot_comms` özellikle önemliydi: 9.20'de bu modülü
+    kanonik okuma şemasına bağladığımız düzeltme, uçlar 404 verdiği için
+    **üretimde hiç görünmemişti**. Artık kayıtlı.
+  - **Silinen ölü kopyalar:** `automation/rules.py`, `compare/analytics.py`,
+    `users/profile.py`, `export/gdpr.py`, `sensors/data.py`,
+    `analytics/optimization.py` (blueprint) ve `api/changelog.py`. Her birinin
+    **KAYITLI** bir karşılığı olduğu tek tek doğrulandı — örn. `users/profile.py`
+    ile `users/routes.py` aynı `/profile` ve `/preferences` yollarını veriyordu,
+    kaydedilseydi çakışırdı. `analytics/optimization.py`'nin **saf hesaplama
+    fonksiyonları korundu** (`calculate_irrigation`,
+    `get_weather_forecast`); yalnız erişilemeyen HTTP katmanı kaldırıldı.
+  - `changelog` ucu ayrıca **uydurma sürümler** döndürüyordu (`3.0.0/2.0.0/1.0.0`);
+    `pyproject.toml`'daki gerçek sürüm **0.1.0**. Kaldırıldı.
+  - **Çakışma fark edildi:** `weather_api` kaydedilince `/current` ve
+    `/forecast` KAYITLI `weather/routes.py` ile aynı yollara düşüyordu; Flask
+    ilk eşleşmeyi çalıştırdığı için ikinci kopya sessizce erişilemez olurdu.
+    Kayıt "düzeltme" gibi görünüyordu ama ikinci bir kopya üretiyordu — bu
+    yüzden yalnız benzersiz `/history` korundu. Aynı sırada `?days=abc`
+    **500** veriyordu, artık **400**.
+  - **Testler geçici prefix'le kaydediyordu:** `sensors_data`,
+    `users_service`, `automation_rules` blueprint'leri test fixture'larında
+    `/api/sensors-data`, `/api/automation-rules-boundary` gibi **izole
+    prefix'lerle** kaydedilmişti. Testler "çalışıyor" sanıyordu; üretimde bu
+    uçlar 404 veriyordu. `is not None` deseninin daha yaygın hâli.
+  - **Yeni kapı `tests/test_blueprint_registration.py`:** kritik blueprint'ler
+    kayıtlı mı, kayıtsız her blueprint gerekçeli mi, `try/except` içindeki
+    kayıt sessizce düşmüş mü ve kayıtlı görünen uç gerçekten HTTP yanıtı
+    veriyor mu — dördü ölçülüyor. Yeni modül kayıt unutulursa kapı düşer.
+  - ~1.000 satır ölü test temizlendi; 14 sahte "import edilebiliyor" testi
+    gerçek davranış testine dönüştü.
+
 ### Known Issues (açık — düzeltilmedi)
 - **Cascade eklendi → tarla silinince ölü kayıt kalmıyor** — `DELETE /api/farms/{id}`
   artık `crops`, `fields`, `irrigation`, `irrigation_schedules` kayıtlarını da

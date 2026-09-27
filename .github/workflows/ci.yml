@@ -157,6 +157,14 @@ jobs:
             --baseline .test-quality-baseline.json \
             --fail-on-regression --max-no-assert 0 --max-status-only 200
 
+      - name: Blueprint registration gate (9.33)
+        # 9.31-9.33: "import edilebiliyor" / "tanimli" testleri, uclari
+        # **kayitli olmadigi icin 404 donen** blueprint'leri yesil gosteriyordu.
+        # Bu adim her tanimli blueprint'in ya kayitli oldugunu ya da gerekceli
+        # olarak kapali oldugunu dogrular (tests/test_blueprint_registration.py).
+        # Yeni modul eklenip kayit unutulursa CI kirilir.
+        run: python -m pytest tests/test_blueprint_registration.py -v
+
   build-and-push:
     name: Build & Push
     needs: lint-test

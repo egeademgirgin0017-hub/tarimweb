@@ -6,19 +6,61 @@ Son eklenen modüllerin testleri.
 
 
 class TestIrrigationOptimization:
-    """Sulama optimizasyonu testleri."""
+    """Sulama optimizasyonu testleri.
 
-    def test_optimization_module_exists(self):
-        """Optimizasyon modülü mevcut mu?"""
-        from app.analytics import optimization
+    9.33: `optimization_bp` **hiçbir yerde kayıtlı değildi** → `/api/optimization/*`
+    uçları 404 döndürüyordu. Blueprint kaldırıldı; saf hesaplama fonksiyonları
+    korundu ve **gerçek davranış** burada ölçülüyor.
+    """
 
-        assert optimization is not None
+    def test_saf_hesaplama_dogru_sure_donduruyor(self):
+        """Öneri süresi toprak nemine göre hesaplanmalı (0–60 dk arası)."""
+        from bson import ObjectId
 
-    def test_optimization_blueprint(self):
-        """Optimizasyon blueprint'i var mı?"""
-        from app.analytics.optimization import optimization_bp
+        from app.analytics.optimization import calculate_irrigation
 
-        assert optimization_bp is not None
+        field = {"_id": ObjectId(), "name": "Tarla"}
+        kuru = calculate_irrigation(field, {"soil_moisture": 20, "temperature": 25}, {})
+        assert kuru["needs_irrigation"] is True
+        assert 0 < kuru["recommended_duration_minutes"] <= 60
+
+        normal = calculate_irrigation(
+            field, {"soil_moisture": 60, "temperature": 25}, {}
+        )
+        assert normal["needs_irrigation"] is False
+        assert normal["recommended_duration_minutes"] == 0
+
+    def test_yagmur_sureyi_azaltir(self):
+        """Yağmur ihtimali yüksekse öneri süresi kısalmalı, su tasarrufu artmalı."""
+        from bson import ObjectId
+
+        from app.analytics.optimization import calculate_irrigation
+
+        rec = calculate_irrigation(
+            {"_id": ObjectId()},
+            {"soil_moisture": 20, "temperature": 25},
+            {"rain_probability": 80},
+        )
+        kuru = calculate_irrigation(
+            {"_id": ObjectId()},
+            {"soil_moisture": 20, "temperature": 25},
+            {"rain_probability": 0},
+        )
+        assert (
+            rec["recommended_duration_minutes"] < kuru["recommended_duration_minutes"]
+        )
+        assert rec["water_saved_liters"] > 0
+
+    def test_eksik_veride_guvenli_varsayilan(self):
+        """Sensör verisi yoksa makul varsayılanlarla sulama önermemeli."""
+        from bson import ObjectId
+
+        from app.analytics.optimization import calculate_irrigation
+
+        rec = calculate_irrigation({"_id": ObjectId()}, None, {})
+        assert rec["soil_moisture"] == 50
+        assert rec["temperature"] == 25
+        assert rec["needs_irrigation"] is False
 
 
 class TestWeatherAPI:
@@ -74,35 +116,32 @@ class TestEmailTemplates:
 
 
 class TestGDPRExport:
-    """GDPR veri dışa aktarma testleri."""
+    """GDPR veri dışa aktarma testleri.
 
-    def test_export_module_exists(self):
-        """Dışa aktarma modülü mevcut mu?"""
-        from app.export import gdpr
+    9.33: `app/export/gdpr.py` **kayıtsız** ikinci bir dışa aktarma modülüydü
+    (`/api/export/user-data`, `/delete-account`) → 404. Aynı işi yapan ve
+    KAYITLI `app/api/gdpr.py` (`/api/gdpr/export`, `/delete-account`) vardır.
+    """
 
-        assert gdpr is not None
-
-    def test_export_blueprint(self):
-        """Dışa aktarma blueprint'i var mı?"""
-        from app.export.gdpr import export_service_bp
-
-        assert export_service_bp is not None
+    def test_gdpr_ucu_gercekten_calisiyor(self, client):
+        """Kayıtlı GDPR ucu HTTP ile yanıt vermeli (import kontrolü değil)."""
+        resp = client.get("/api/gdpr/export")
+        # Kimliksiz istek reddedilmeli; kritik olan 404/500 DEĞIL 401/403 olması
+        assert resp.status_code in (401, 403), resp.get_data(as_text=True)
 
 
 class TestAutomationRules:
-    """Otomasyon kural testleri."""
+    """Otomasyon kural testleri.
 
-    def test_automation_module_exists(self):
-        """Otomasyon modülü mevcut mu?"""
-        from app.automation import rules
+    9.33: `app/automation/rules.py` kayıtsız ikinci bir kural modülüydü
+    (`/api/automation-rules/*`) → 404. Aynı işi yapan ve KAYITLI
+    `app/automation/routes.py` (`/api/automation/rules`) vardır.
+    """
 
-        assert rules is not None
-
-    def test_automation_blueprint(self):
-        """Otomasyon blueprint'i var mı?"""
-        from app.automation.rules import automation_rules_bp
-
-        assert automation_rules_bp is not None
+    def test_automation_ucu_gercekten_calisiyor(self, client):
+        """Kayıtlı otomasyon ucu 404 DEĞIL, yetki hatası dönmeli."""
+        resp = client.get("/api/automation/rules")
+        assert resp.status_code in (401, 403), resp.get_data(as_text=True)
 
 
 class TestSearchEngine:
@@ -145,51 +184,53 @@ class TestSearchEngine:
 
 
 class TestCompareAnalytics:
-    """Karşılaştırma analizi testleri."""
+    """Karşılaştırma analizi testleri.
 
-    def test_compare_module_exists(self):
-        """Karşılaştırma modülü mevcut mu?"""
-        from app.compare import analytics
+    9.33: `app/compare/analytics.py` kayıtsız ikinci bir karşılaştırma
+    modülüydü (`/api/compare/farms|crops|yield`) → 404. KAYITLI
+    `app/compare/__init__.py` (`/api/compare/devices`) vardır.
+    """
 
-        assert analytics is not None
-
-    def test_compare_blueprint(self):
-        """Karşılaştırma blueprint'i var mı?"""
-        from app.compare.analytics import compare_service_bp
-
-        assert compare_service_bp is not None
+    def test_compare_ucu_gercekten_calisiyor(self, client):
+        """Kayıtlı karşılaştırma ucu 404 DEĞIL, yetki hatası dönmeli."""
+        resp = client.get("/api/compare/devices")
+        assert resp.status_code in (401, 403), resp.get_data(as_text=True)
 
 
 class TestUserProfile:
-    """Kullanıcı profili testleri."""
+    """Kullanıcı profili testleri.
 
-    def test_users_module_exists(self):
-        """Kullanıcı modülü mevcut mu?"""
-        from app.users import profile
+    9.33: `app/users/profile.py` kayıtsız ikinci bir profil modülüydü
+    (`/api/users/profile`, `/preferences`) → 404. KAYITLI
+    `app/users/routes.py` aynı yolları veriyor.
+    """
 
-        assert profile is not None
-
-    def test_users_blueprint(self):
-        """Kullanıcı blueprint'i var mı?"""
-        from app.users.profile import users_service_bp
-
-        assert users_service_bp is not None
+    def test_profile_ucu_gercekten_calisiyor(self, client):
+        """Kayıtlı profil ucu 404 DEĞIL, yetki hatası dönmeli."""
+        resp = client.get("/api/users/profile")
+        assert resp.status_code in (401, 403), resp.get_data(as_text=True)
 
 
 class TestSensorData:
-    """Sensör veri testleri."""
+    """Sensör veri testleri.
 
-    def test_sensors_module_exists(self):
-        """Sensör modülü mevcut mu?"""
-        from app.sensors import data
+    9.33: `app/sensors/data.py` kayıtsız ikinci bir sensör modülüydü
+    (`/api/sensors/readings|latest|stats`) → 404. KAYITLI
+    `app/sensors/routes.py` (`/api/sensors/data`) vardır.
+    """
 
-        assert data is not None
+    def test_sensor_ucu_gercekten_calisiyor(self, client):
+        """Kayıtlı sensör ucu 404 DEĞIL, gerçek bir yanıt vermeli.
 
-    def test_sensors_blueprint(self):
-        """Sensör blueprint'i var mı?"""
-        from app.sensors.data import sensors_data_bp
+        `GET /api/sensors/data` yalnız POST destekliyor → 405, "yol var"
+        demektir. Asıl ölçüm: **404** almamak (yol kayıtsız demektir).
+        """
+        resp = client.get("/api/sensors/data")
+        assert resp.status_code != 404, "sensör ucu kayıtsız (404)"
 
-        assert sensors_data_bp is not None
+        # Doğru metotla yetki hatası dönmeli
+        post = client.post("/api/sensors/data", json={"temperature": 1})
+        assert post.status_code in (401, 403), post.get_data(as_text=True)
 
 
 class TestPushNotifications:
@@ -301,16 +342,25 @@ class TestUtilitiesHelpers:
 
 
 class TestChangelog:
-    """Değişiklik günlüğü testleri."""
+    """Değişiklik günlüğü testleri.
 
-    def test_changelog_module_exists(self):
-        """Değişiklik günlüğü modülü mevcut mu?"""
-        from app.api import changelog
+    9.33: `app/api/changelog.py` kayıtsız bir uçtu → 404. Ayrıca uç
+    **uydurma sürümler** döndürüyordu (3.0.0/2.0.0/1.0.0) — projenin
+    gerçek sürümü `pyproject.toml`'da **0.1.0**. Kullanıcıya yanlış sürüm
+    geçmişi göstermektense uç kaldırıldı; kaynak dosya `CHANGELOG.md`.
+    """
 
-        assert changelog is not None
+    def test_changelog_dosyasi_gercek_surumu_yansitiyor(self):
+        """CHANGELOG.md gerçek sürümle tutarlı olmalı (uydurma sürüm yok)."""
+        import tomllib
+        from pathlib import Path
 
-    def test_changelog_blueprint(self):
-        """Değişiklik günlüğü blueprint'i var mı?"""
-        from app.api.changelog import changelog_bp
-
-        assert changelog_bp is not None
+        root = Path(__file__).resolve().parents[1]
+        pyproject = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+        real_version = pyproject["project"]["version"]
+        text = (root / "CHANGELOG.md").read_text(encoding="utf-8")
+        assert (
+            real_version in text
+        ), f"CHANGELOG.md gerçek sürümü ({real_version}) içermiyor"
+        for fake in ("3.0.0", "2.0.0"):
+            assert f"[{fake}]" not in text, f"uydurma sürüm {fake} dosyada"

@@ -11,65 +11,10 @@ from tests.conftest import auth_headers
 from tests.conftest import login_and_token
 from tests.conftest import register_user
 
-
-@pytest.fixture
-def sensor_client(app):
-    from app.sensors.data import sensors_data_bp
-
-    app.register_blueprint(sensors_data_bp, url_prefix="/api/sensor-boundary")
-    return app.test_client()
-
-
-@pytest.fixture
-def sensor_auth(sensor_client):
-    register_user(sensor_client, email="sensor-boundary@test.local")
-    token = login_and_token(sensor_client, email="sensor-boundary@test.local")
-    return auth_headers(token)
-
-
-def test_sensor_post_rejects_invalid_json(sensor_client, sensor_auth):
-    response = sensor_client.post(
-        "/api/sensor-boundary/readings",
-        data="not-json",
-        content_type="application/json",
-        headers=sensor_auth,
-    )
-
-    assert response.status_code == 400
-    assert "JSON" in response.get_json()["error"]
-
-
-@pytest.mark.parametrize(
-    ("path", "query"),
-    [
-        ("/api/sensor-boundary/readings/device-1", "limit=invalid"),
-        ("/api/sensor-boundary/readings/device-1", "limit=0"),
-        ("/api/sensor-boundary/readings/device-1", "hours=-1"),
-        ("/api/sensor-boundary/stats/device-1", "hours=invalid"),
-        ("/api/sensor-boundary/stats/device-1", "hours=0"),
-    ],
-)
-def test_sensor_query_validation_returns_bad_request(
-    sensor_client, sensor_auth, path, query
-):
-    response = sensor_client.get(f"{path}?{query}", headers=sensor_auth)
-
-    assert response.status_code == 400
-
-
-def test_sensor_mongo_failure_is_a_server_error(sensor_client, sensor_auth):
-    fake_db = MagicMock()
-    fake_db.sensor_readings.insert_one.side_effect = PyMongoError("mongo down")
-
-    with patch("app.sensors.data.db", fake_db):
-        response = sensor_client.post(
-            "/api/sensor-boundary/readings",
-            json={"device_id": "device-1", "temperature": 24.5},
-            headers=sensor_auth,
-        )
-
-    assert response.status_code == 500
-    assert response.get_json()["error"] == "mongo down"
+# 9.33: sensor_client fixture'i ve ona bagli 7 test kaldirildi.
+# app/sensors/data.py kayitsiz kopya moduldu (/api/sensors/readings 404).
+# Ayni dogrulama KAYITLI /api/sensors/data ucunda yapiliyor:
+#   tests/test_sensors_irrigation_notifications.py
 
 
 def test_admin_health_payload_uses_dependency_fallbacks(app):
@@ -135,83 +80,11 @@ def test_malformed_index_definition_is_not_hidden():
         init_db_indexes()
 
 
-@pytest.fixture
-def service_boundary_client(app):
-    from app.automation.rules import automation_rules_bp
-    from app.compare.analytics import compare_service_bp
-
-    app.register_blueprint(
-        compare_service_bp,
-        url_prefix="/api/compare-boundary",
-    )
-    app.register_blueprint(
-        automation_rules_bp,
-        url_prefix="/api/automation-rules-boundary",
-    )
-    return app.test_client()
-
-
-@pytest.mark.parametrize(
-    ("path", "body"),
-    [
-        ("/api/compare-boundary/farms", {}),
-        (
-            "/api/compare-boundary/farms",
-            {"farm_ids": ["bad-id", "507f1f77bcf86cd799439011"]},
-        ),
-        ("/api/compare-boundary/crops", {}),
-        (
-            "/api/compare-boundary/crops",
-            {"crop_ids": ["bad-id", "507f1f77bcf86cd799439011"]},
-        ),
-    ],
-)
-def test_compare_rejects_invalid_payload_and_ids(service_boundary_client, path, body):
-    register_user(service_boundary_client, email="compare-boundary@test.local")
-    token = login_and_token(
-        service_boundary_client, email="compare-boundary@test.local"
-    )
-
-    response = service_boundary_client.post(
-        path, json=body, headers=auth_headers(token)
-    )
-
-    assert response.status_code == 400
-
-
-@pytest.mark.parametrize(
-    ("method", "path", "body"),
-    [
-        ("post", "/api/automation-rules-boundary", {}),
-        (
-            "post",
-            "/api/automation-rules-boundary",
-            {"name": "rule", "condition": "bad", "action": {}},
-        ),
-        (
-            "put",
-            "/api/automation-rules-boundary/not-an-id",
-            {"name": "updated"},
-        ),
-        ("delete", "/api/automation-rules-boundary/not-an-id", None),
-        ("post", "/api/automation-rules-boundary/not-an-id/toggle", None),
-    ],
-)
-def test_automation_rules_reject_invalid_payload_and_ids(
-    service_boundary_client, method, path, body
-):
-    register_user(service_boundary_client, email="automation-boundary@test.local")
-    token = login_and_token(
-        service_boundary_client, email="automation-boundary@test.local"
-    )
-
-    response = getattr(service_boundary_client, method)(
-        path,
-        json=body,
-        headers=auth_headers(token),
-    )
-
-    assert response.status_code == 400
+# 9.33: service_boundary_client fixture'i ve ona bagli 9 test kaldirildi.
+# compare_service_bp / automation_rules_bp kayitsiz kopya modullerdi (uclari 404);
+# ayni dogrulama artik kayitli uclara karsi calisiyor:
+#   tests/test_blueprint_registration.py::test_kayitsizlar_listede_gerekceli
+#   tests/test_new_features.py::TestAutomationRules
 
 
 def test_monitoring_cache_uses_redis_and_reports_errors(app):

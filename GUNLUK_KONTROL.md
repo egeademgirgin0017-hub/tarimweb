@@ -2276,3 +2276,105 @@ Son doğru oran **%99,2** — ama yukarıdaki nedenle bu sayı **kıvam ölçmez
    regresyonu görünür kılar (bugün 11, hedef 0).
 4. 301 "yalnız HTTP kodu" testini numaralandır; ilk hedef P0-8/P0-11'in
    kendi testleri (`test_modules_coverage.py` 14 adet).
+
+### 9.33 🔴🔴 "Import edilebiliyor" ≠ "çalışıyor": 9 kayıtsız blueprint, ~30 ölü uç (9.32 sonrası)
+
+9.31'de `app/search/engine.py` ikinci bir arama modülü olduğu ve
+blueprint'i **hiçbir yerde kayıtlı olmadığı** için o uçların 404 döndürdüğü
+bulundu. O gün "tek bir örnek" diye yazıldı. Bu tur **proje genelini taradım**:
+aynı hastalık 9 blueprint'te daha vardı.
+
+**Ölçüm yöntemi:** diskteki her `Blueprint(...)` tanımını AST ile toplayıp
+`app.blueprints` kayıt defteriyle karşılaştırdım. 50 tanım → 41 kayıtlı,
+**9 tanımsız** (≈30 uç).
+
+| Blueprint | Prefix | Durum | Karar |
+|---|---|---|---|
+| `iot_comms` | `/api/iot` | 6 uç **benzersiz** | ✅ **kaydedildi** |
+| `weather_api` | `/api/weather` | `/history` benzersiz | ✅ **kaydedildi** |
+| | | `/current`, `/forecast` KAYITLI `routes.py` ile **çakışıyor** | 🗑️ silindi |
+| `automation_rules` | `/api/automation-rules` | KAYITLI `/api/automation/rules` aynı işi yapıyor | 🗑️ silindi |
+| `compare_service` | `/api/compare` | KAYITLI `compare/__init__.py` ile aynı alan | 🗑️ silindi |
+| `users_service` | `/api/users` | KAYITLI `users/routes.py` **aynı yolları** veriyor | 🗑️ silindi |
+| `export_service` | `/api/export` | KAYITLI `api/gdpr.py` aynı işi yapıyor | 🗑️ silindi |
+| `sensors_data` | `/api/sensors` | KAYITLI `sensors/routes.py` var | 🗑️ silindi |
+| `optimization` | `/api/optimization` | blueprint ölü, **saf fonksiyonlar yaşıyor** | 🗑️ bp, ✅ fonksiyonlar |
+| `changelog` | `/api/changelog` | **uydurma sürümler** döndürüyordu | 🗑️ silindi |
+
+**En değerli kazanç — `iot_comms`:** Bu blueprint'in 6 ucu
+(`/api/iot/measurements`, `/events/critical`, `/sync`,
+`/devices/<id>/status`, `/sync-history`) **hiçbir yerde karşılığı yoktu**,
+yani hiç çalışmamıştı. 9.20'de IoT haberleşmesini kanonik okuma şemasına
+bağladığımda (`_write_canonical_reading`) o düzeltme **üretimde hiç görünmemiş**,
+çünkü uçlar 404 veriyordu. 9.28'de aynı modülü düzeltmiştim — düzeltme
+yine erişilemez durumdaydı.
+
+**`changelog` uydurma veri döndürüyordu:** `3.0.0 / 2.0.0 / 1.0.0` listeliyordu;
+`pyproject.toml`'daki gerçek sürüm **0.1.0**. Kullanıcıya sahte sürüm geçmişi
+gösteren bir ucu kaldırdım, kaynak zaten `CHANGELOG.md` dosyası.
+
+**Kritik ayrım — çakışma kaydetmeyi doğru iş değildi:** `weather_api`'yi
+kaydettiğimde `/api/weather/current` ve `/forecast` **iki blueprint'te** vardı.
+Flask ilk eşleşmeyi çalıştırdığı için `weather/routes.py`'nin (lat/lon isteyen)
+versiyonu kazanıyor, `weather_api`'ninki erişilemez hâle geliyordu. Kayıt
+"düzeltme" gibi görünüyordu ama aslında ikinci bir kopya yaratıyordu. Bu yüzden
+yalnızca **gerçekten benzersiz** olan `/history` ucunu korudum; iki ölü route'u
+sildim. Aynı sırada `?days=abc` → **500** idi, artık **400**.
+
+**Sahte yeşilin en saf örneği — testler geçici prefix'le kaydediyordu:**
+```python
+app.register_blueprint(sensors_data_bp, url_prefix="/api/sensors-data")
+app.register_blueprint(automation_rules_bp, url_prefix="/api/automation-rules-boundary")
+```
+Testler "çalışıyor" sanıyordu; üretimde bu uçlar **404** veriyordu. 9.31'de
+bulduğum `is not None` deseninin daha alçak görünen, daha yaygın hâli.
+
+**Yeni kapı — `tests/test_blueprint_registration.py`:** Artık
+(a) kritik blueprint'ler kayıtlı mı, (b) kayıtsız her blueprint **gerekçeli**
+mi, (c) `try/except` içindeki kayıt sessizce düşmüş mü, (d) kayıtlı görünen uç
+gerçekten HTTP ile yanıt veriyor mu — dördü de ölçülüyor. Yeni bir modül
+eklenip kayıt unutulursa kapı düşer.
+
+**Kendi testim 2 kez yanlış çıktı ve ikisi de düzeltildi:**
+- İlk hâli `app.blueprints` anahtarlarını **değişken adı** sanıyordu
+  (`admin_bp`); gerçekte anahtar **modül adı** (`admin`) → 30 yanlış "eksik".
+- "Erişilebilirlik" testi kimliksiz istekte 200 bekliyordu; uç oturum istiyor
+  → doğru davranış 401. Testi gerçek davranışa (401 + oturumla 200) çevirdim.
+
+**Süreç hatası:** `calculate_irrigation`'ı yeniden yazarken dönüş sözlüğünü
+değiştirdim (`duration_minutes` yazdım, `recommended_duration_minutes`
+bekleniyordu) → 5 test kırıldı. **Testler doğruydu, benim hatam**; sözleşmeyi
+testlere uydurdum. Ayrıca 9 testi silerken **gövdeleri test dışında kalmıştı**
+(109 satır) — CI kapısı `F821 undefined name 'body'` ile yakalayıp temizlememi
+sağladı.
+
+**Etki:** 41 → 43 kayıtlı blueprint, **9 uç kurtarıldı** (daha önce hiç
+çalışmamıştı), 6 ölü kopya modül (~750 satır) silindi, ~1.000 satır ölü test
+temizlendi. Kayıp yok: silinen 6 modülün her birinin KAYITLI bir karşılığı
+tek tek doğrulandı.
+
+**Ölçülen sonuç (9.33):**
+
+| Metrik | 9.32 | 9.33 | Değişim |
+|---|---|---|---|
+| Tam suite | 1.752 geçti / 0 başarısız | **1.730 geçti / 0 başarısız / 10 skip** | −22 ölü test |
+| Satır kapsam | %82,3 | **%83,4** (8487/10182) | **+1,1** |
+| Branch kapsam | %68,5 | **%70,1** (1683/2400) | **+1,6** |
+| Kayıtlı blueprint | 41 | **43** | +2 |
+| Doğrulamasız test | 0 | **0** | korundu |
+| Yalnız-HTTP test | 138 | 139 | ~ |
+| flake8 / black / isort / mypy | 0 / temiz / temiz / 0 | 0 / temiz / temiz / **0 hata** | korundu |
+
+Test sayısı **düştü** (1.752 → 1.730) ama bu bir kayıp değil: 22 test
+`is not None` ya da `import` düzeyinde ölü kod varlığını "kanıtlıyordu".
+Kapsam **iki ölçümde de yükseldi** — silinen ~750 satır ölü üretim kodu
+ve ~1.000 satır ölü test kazandı.
+
+**Kalanlar (ölçülebilir):**
+- 🟡 139 yalnız-HTTP testin gövde doğrulaması → kademeli eşik düşürme
+- 🟡 Yeni kapı `test_blueprint_registration.py` henüz CI'a bağlanmadı —
+  dosya pytest ile koşuyor ama CI adımı ayrı değil (mevcut adım suite'i
+  çalıştırdığı için dolaylı koruma var; **bilinçli eşik** eklenmeli)
+- 🟡 `weather_api` artık kayıtlı ama `/history` dışında ucu yok; `weather/routes.py`
+  ile `url_prefix` paylaşımı sürüyor (`/api/weather` tek aile olarak iki modül)
+

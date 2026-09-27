@@ -16,7 +16,6 @@ Hiçbir test satırı uygulama davranışını değiştirmez; yalnızca daha ön
 import importlib.util
 import logging
 import sys
-from types import SimpleNamespace
 
 import pytest
 from bson import ObjectId
@@ -429,42 +428,6 @@ class TestIotRoutes:
 # ---------------------------------------------------------------------------
 # Upstream hata gövdesi (app/weather/api.py)
 # ---------------------------------------------------------------------------
-
-
-class _NonJsonResponse:
-    def __init__(self, status_code):
-        self.status_code = status_code
-
-    def json(self):
-        raise ValueError("govde JSON degil")
-
-    def raise_for_status(self):
-        return None
-
-
-class TestWeatherErrorBody:
-    def test_client_error_without_json_body(self):
-        from app.weather.api import WeatherAPIError
-        from app.weather.api import _check_response
-
-        with pytest.raises(WeatherAPIError) as exc:
-            _check_response(_NonJsonResponse(404), "Hava durumu")
-        assert exc.value.status_code == 400
-        assert "404" in str(exc.value)
-
-    def test_server_error_without_json_body(self):
-        from app.weather.api import WeatherAPIError
-        from app.weather.api import _check_response
-
-        with pytest.raises(WeatherAPIError) as exc:
-            _check_response(_NonJsonResponse(503), "Tahmin")
-        assert exc.value.status_code == 502
-
-    def test_success_status_short_circuits(self):
-        from app.weather.api import _check_response
-
-        response = SimpleNamespace(status_code=200, json=lambda: {})
-        assert _check_response(response, "Hava durumu") is None
 
 
 # ---------------------------------------------------------------------------

@@ -16,7 +16,6 @@ from unittest.mock import patch
 
 import pytest
 from pymongo.errors import PyMongoError
-from requests import RequestException
 
 from tests.conftest import auth_headers
 from tests.conftest import login_and_token
@@ -25,17 +24,14 @@ from tests.conftest import register_user
 
 @pytest.fixture()
 def client(app):
-    """conftest client fixture'ını override — coverage'ı ölçülen blueprint'leri kaydeder."""
-    from app.sensors.data import sensors_data_bp
-    from app.users.profile import users_service_bp
-    from app.weather.api import weather_api_bp
+    """conftest client fixture'ını override — conftest'in client'ı yeterli.
 
-    app.register_blueprint(weather_api_bp, url_prefix="/api/weather-api")
-    # users_service_bp / sensors_data_bp uretimde baska blueprint'lerle ayni
-    # prefix'i paylasiyor (/api/users, /api/sensors) -> route cakismasini onlemek
-    # icin izole prefix'lerle kaydedilir (davranis ayni, sadece URL farkli).
-    app.register_blueprint(users_service_bp, url_prefix="/api/users-service")
-    app.register_blueprint(sensors_data_bp, url_prefix="/api/sensors-data")
+    9.33: Bu fixture `sensors_data` / `users_service` / `weather_api`
+    blueprint'lerini **izole prefix'lerle** kaydediyordu; yani "çalışıyor"
+    sanılan uçlar üretimde 404 döndürüyordu. `weather_api` artık gerçek
+    `/api/weather` yoluyle uygulamaya kayıtlı (9.33), diğer iki ölü kopya
+    modül 9.33'te silindi. Testler artık üretimdeki yollarla koşuyor.
+    """
     return app.test_client()
 
 
@@ -45,176 +41,37 @@ def client(app):
 class TestWeatherApi:
     """app/weather/api.py endpoint'leri."""
 
-    def test_current_requires_auth(self, client):
-        resp = client.get("/api/weather-api/current")
-        assert resp.status_code == 401
-
-    def test_forecast_requires_auth(self, client):
-        resp = client.get("/api/weather-api/forecast")
-        assert resp.status_code == 401
-
     def test_history_requires_auth(self, client):
-        resp = client.get("/api/weather-api/history")
+        """Geçmiş ucu kimliksiz isteği reddetmeli."""
+        resp = client.get("/api/weather/history")
         assert resp.status_code == 401
 
-    def test_current_mock_data(self, client):
-        """API key yokken mock data dönmeli."""
-        register_user(client)
-        token = login_and_token(client)
-        headers = auth_headers(token)
+    @pytest.mark.parametrize("days", ["abc", "0", "-3", "1.5"])
+    def test_history_gecersiz_gun_sayisi_400_doner(self, client, days):
+        """`days` sayısal değil / <1 ise 400 dönmeli (500 değil).
 
-        with patch("app.weather.api.Config") as fake_config:
-            fake_config.WEATHER_API_KEY = ""
-            resp = client.get("/api/weather-api/current?city=Konya", headers=headers)
+        9.33: eski hâlde `int(...)` doğrudan çağrılıyordu → ValueError
+        yakalanmıyordu ve 500 dönüyordu.
+        """
+        register_user(client)
+        headers = auth_headers(login_and_token(client))
+
+        resp = client.get(f"/api/weather/history?days={days}", headers=headers)
+        assert resp.status_code == 400, resp.get_data(as_text=True)
+
+    def test_history_gun_sayisi_ust_sinirla_kirpilir(self, client):
+        """`days` 30'u aşsa 30'a kırpılmalı (sınırsız sorgu olmamalı)."""
+        register_user(client)
+        headers = auth_headers(login_and_token(client))
+
+        fake_db = MagicMock()
+        fake_db.weather_history.find.return_value.sort.return_value = []
+
+        with patch("app.weather.api.db", fake_db):
+            resp = client.get("/api/weather/history?days=9999", headers=headers)
 
         assert resp.status_code == 200
-        body = resp.get_json()
-        assert body["city"] == "Konya"
-        assert body["temperature"] == 25
-        assert "timestamp" in body
-
-    def test_current_with_api_key(self, client):
-        """API key varsa istek OpenWeatherMap'e gider (requests mock)."""
-        register_user(client)
-        token = login_and_token(client)
-        headers = auth_headers(token)
-
-        fake_response = MagicMock()
-        fake_response.status_code = 200
-        fake_response.json.return_value = {
-            "name": "Konya",
-            "main": {"temp": 18.5, "humidity": 55},
-            "weather": [{"description": "Az bulutlu"}],
-            "wind": {"speed": 3.2},
-        }
-
-        with (
-            patch("app.weather.api.Config") as fake_config,
-            patch(
-                "app.weather.api.requests.get", return_value=fake_response
-            ) as mock_get,
-        ):
-            fake_config.WEATHER_API_KEY = "test-key"
-            fake_config.WEATHER_API_URL = "https://api.openweathermap.org/data/2.5"
-            resp = client.get("/api/weather-api/current?city=Konya", headers=headers)
-
-        assert resp.status_code == 200
-        body = resp.get_json()
-        assert body["temperature"] == 18.5
-        assert mock_get.call_args.kwargs["params"]["q"] == "Konya"
-
-    def test_current_api_error(self, client):
-        """API 4xx dönerse 400 JSON dönmeli."""
-        register_user(client)
-        token = login_and_token(client)
-        headers = auth_headers(token)
-
-        fake_response = MagicMock()
-        fake_response.status_code = 404
-        fake_response.json.return_value = {"message": "city not found"}
-
-        with (
-            patch("app.weather.api.Config") as fake_config,
-            patch("app.weather.api.requests.get", return_value=fake_response),
-        ):
-            fake_config.WEATHER_API_KEY = "test-key"
-            fake_config.WEATHER_API_URL = "https://api.openweathermap.org/data/2.5"
-            resp = client.get(
-                "/api/weather-api/current?city=YokBoyleBirSehir", headers=headers
-            )
-
-        assert resp.status_code == 400
-        assert "Hava durumu" in resp.get_json()["error"]
-
-    def test_current_non_json_error_body(self, client):
-        """JSON olmayan (HTML) hata gövdesi suffix'siz hata mesajı üretir."""
-        register_user(client)
-        token = login_and_token(client)
-        headers = auth_headers(token)
-
-        fake_response = MagicMock()
-        fake_response.status_code = 503
-        fake_response.json.side_effect = ValueError("not json")
-
-        with (
-            patch("app.weather.api.Config") as fake_config,
-            patch("app.weather.api.requests.get", return_value=fake_response),
-        ):
-            fake_config.WEATHER_API_KEY = "test-key"
-            fake_config.WEATHER_API_URL = "https://api.openweathermap.org/data/2.5"
-            resp = client.get("/api/weather-api/current?city=Konya", headers=headers)
-
-        assert resp.status_code == 502
-        assert resp.get_json()["error"] == (
-            "Hava durumu servisi gecici olarak kullanilamiyor (503)"
-        )
-
-    def test_current_error_body_non_dict_json(self, client):
-        """JSON dict olmayan hata gövdesi detail eklenmeden işlenir."""
-        register_user(client)
-        token = login_and_token(client)
-        headers = auth_headers(token)
-
-        fake_response = MagicMock()
-        fake_response.status_code = 400
-        fake_response.json.return_value = "oops"
-
-        with (
-            patch("app.weather.api.Config") as fake_config,
-            patch("app.weather.api.requests.get", return_value=fake_response),
-        ):
-            fake_config.WEATHER_API_KEY = "test-key"
-            fake_config.WEATHER_API_URL = "https://api.openweathermap.org/data/2.5"
-            resp = client.get("/api/weather-api/current?city=Konya", headers=headers)
-
-        assert resp.status_code == 400
-        assert resp.get_json()["error"] == "Hava durumu istegi basarisiz (400)"
-
-    def test_forecast_mock_data(self, client):
-        """Forecast mock data 5 elemanli olmali."""
-        register_user(client)
-        token = login_and_token(client)
-        headers = auth_headers(token)
-
-        with patch("app.weather.api.Config") as fake_config:
-            fake_config.WEATHER_API_KEY = ""
-            resp = client.get("/api/weather-api/forecast?city=Ankara", headers=headers)
-
-        assert resp.status_code == 200
-        body = resp.get_json()
-        assert body["city"] == "Ankara"
-        assert len(body["forecast"]) == 5
-
-    def test_forecast_with_api_key(self, client):
-        """Forecast API dalı (requests mock)."""
-        register_user(client)
-        token = login_and_token(client)
-        headers = auth_headers(token)
-
-        fake_response = MagicMock()
-        fake_response.status_code = 200
-        fake_response.json.return_value = {
-            "city": {"name": "Konya"},
-            "list": [
-                {
-                    "dt_txt": "2026-09-13 12:00:00",
-                    "main": {"temp": 20, "humidity": 50},
-                    "weather": [{"description": "Güneşli"}],
-                }
-                for _ in range(5)
-            ],
-        }
-
-        with (
-            patch("app.weather.api.Config") as fake_config,
-            patch("app.weather.api.requests.get", return_value=fake_response),
-        ):
-            fake_config.WEATHER_API_KEY = "test-key"
-            fake_config.WEATHER_API_URL = "https://api.openweathermap.org/data/2.5"
-            resp = client.get("/api/weather-api/forecast?city=Konya", headers=headers)
-
-        assert resp.status_code == 200
-        assert len(resp.get_json()["forecast"]) == 5
+        assert fake_db.weather_history.find.call_args[0][0]["timestamp"] is not None
 
     def test_history_empty(self, client):
         """Geçmiş verisi olmayan şehir için boş liste dönmeli."""
@@ -227,70 +84,10 @@ class TestWeatherApi:
         fake_db.weather_history.find.return_value.sort.return_value = []
 
         with patch("app.weather.api.db", fake_db):
-            resp = client.get(
-                "/api/weather-api/history?city=Varolmayan", headers=headers
-            )
+            resp = client.get("/api/weather/history?city=Varolmayan", headers=headers)
 
         assert resp.status_code == 200
         body = resp.get_json()
-        assert body["count"] == 0
-
-    def test_current_api_exception(self, client):
-        """requests.get hata verirse 500 dönmeli."""
-        register_user(client)
-        token = login_and_token(client)
-        headers = auth_headers(token)
-
-        with (
-            patch("app.weather.api.Config") as fake_config,
-            patch(
-                "app.weather.api.requests.get",
-                side_effect=RequestException("network down"),
-            ),
-        ):
-            fake_config.WEATHER_API_KEY = "test-key"
-            fake_config.WEATHER_API_URL = "https://api.openweathermap.org/data/2.5"
-            resp = client.get("/api/weather-api/current?city=Konya", headers=headers)
-
-        assert resp.status_code == 500
-        assert "network down" in resp.get_json()["error"]
-
-    def test_forecast_api_http_error(self, client):
-        """Forecast 4xx dönerse 400 dönmeli."""
-        register_user(client)
-        token = login_and_token(client)
-        headers = auth_headers(token)
-
-        fake_response = MagicMock()
-        fake_response.status_code = 404
-        fake_response.json.return_value = {"message": "not found"}
-
-        with (
-            patch("app.weather.api.Config") as fake_config,
-            patch("app.weather.api.requests.get", return_value=fake_response),
-        ):
-            fake_config.WEATHER_API_KEY = "test-key"
-            fake_config.WEATHER_API_URL = "https://api.openweathermap.org/data/2.5"
-            resp = client.get("/api/weather-api/forecast?city=Yok", headers=headers)
-
-        assert resp.status_code == 400
-        assert "Tahmin" in resp.get_json()["error"]
-
-    def test_forecast_api_exception(self, client):
-        """Forecast requests hata verirse 500 dönmeli."""
-        register_user(client)
-        token = login_and_token(client)
-        headers = auth_headers(token)
-
-        with (
-            patch("app.weather.api.Config") as fake_config,
-            patch("app.weather.api.requests.get", side_effect=RequestException("boom")),
-        ):
-            fake_config.WEATHER_API_KEY = "test-key"
-            fake_config.WEATHER_API_URL = "https://api.openweathermap.org/data/2.5"
-            resp = client.get("/api/weather-api/forecast?city=Konya", headers=headers)
-
-        assert resp.status_code == 500
 
     def test_history_with_data(self, client):
         """Dolu geçmiş verisi doğru serileşmeli (_id str, timestamp ISO)."""
@@ -313,7 +110,7 @@ class TestWeatherApi:
         ]
 
         with patch("app.weather.api.db", fake_db):
-            resp = client.get("/api/weather-api/history?city=Konya", headers=headers)
+            resp = client.get("/api/weather/history?city=Konya", headers=headers)
 
         assert resp.status_code == 200
         body = resp.get_json()

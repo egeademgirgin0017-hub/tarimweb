@@ -1,7 +1,5 @@
 """Coverage artırma testleri — düşük coverage'ı olan modüller."""
 
-from unittest.mock import MagicMock
-
 
 class _FakeScheduler:
     """`BackgroundScheduler` yerine geçen sahte — iş kaydını sayar.
@@ -180,10 +178,14 @@ class TestUsersModules:
 
         assert schemas is not None
 
-    def test_users_profile_import(self):
-        from app.users import profile
+    def test_users_routes_import(self):
+        from app.users import routes
 
-        assert profile is not None
+        assert routes is not None
+
+    # 9.33: `test_users_profile_import` kaldırıldı — `app/users/profile.py`
+    # kayıtsız bir kopya modülüydü (uçları 404) ve "import edilebiliyor"
+    # testi çalıştığını kanıtlıyordu. Silindi.
 
 
 class TestServicesModules:
@@ -346,16 +348,6 @@ class TestMapModule:
         assert map_bp is not None
 
 
-class TestAutomationRules:
-    """app/automation/rules/*.py coverage."""
-
-    def test_automation_rules_engine(self):
-        from app.automation import rules
-
-        assert rules is not None
-        assert hasattr(rules, "automation_rules_bp")
-
-
 class TestIotModules:
     """app/iot/*.py coverage."""
 
@@ -402,15 +394,13 @@ class TestPushNotifications:
 class TestExportModules:
     """app/export/*.py coverage."""
 
-    def test_export_gdpr_import(self):
-        from app.export import gdpr
-
-        assert gdpr is not None
-
     def test_export_services_import(self):
         from app.export import services
 
         assert services is not None
+
+    # 9.33: `test_export_gdpr_import` kaldırıldı — `app/export/gdpr.py`
+    # kayıtsız kopya modülüydü; aynı işi yapan `app/api/gdpr.py` KAYITLI.
 
 
 class TestDeviceModules:
@@ -425,10 +415,8 @@ class TestDeviceModules:
 class TestSensorModules:
     """app/sensors/*.py coverage."""
 
-    def test_sensors_data_import(self):
-        from app.sensors import data
-
-        assert data is not None
+    # 9.33: `test_sensors_data_import` kaldırıldı — `app/sensors/data.py`
+    # kayıtsız kopya modülüydü; `app/sensors/routes.py` KAYITLI.
 
     def test_sensors_routes_import(self):
         from app.sensors import routes
