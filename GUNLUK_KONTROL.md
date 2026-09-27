@@ -153,7 +153,7 @@ Test-Path .isort.cfg                                                        # Fa
 | **Veri bütünlüğü** (yeni, 27.09) | — | — | — | — | ✅ **Cascade eklendi** (9.28): `DELETE /api/farms/<id>` bağlı `crops`/`fields`/`irrigation`/`irrigation_schedules` kayıtlarını siliyor, gövdede `cascade` sayacı |
 | **Üretim verisi gerçek akışta** (yeni, 27.09) | — | — | — | — | ✅ `admin/esp.py` kanonik `sensor_readings`'e yazıyor; `iot/comms_api.py` paket arşivini koruyup **ayrıca** kanonik satır yazıyor (9.28) |
 | **Doğrulamasız test sayısı** (yeni, 27.09) | — | — | — | **0** | ✅ **0** (`scripts/assert_quality.py`) — 9.30'da 12'si ölçülebilir hale getirildi, CI eşiği `--max-no-assert 0` |
-| **Yalnız HTTP kodu kontrol eden test** (yeni, 27.09) | — | — | — | — | 🟡 **344** (9.26 ölçümü: 301) — CI'da aşağı gösterge 400 ile sabitlendi; en yoğun: `test_devices_service_branches.py`, `test_utils.py`, `test_auth.py` |
+| **Yalnız HTTP kodu kontrol eden test** (yeni, 27.09) | — | — | — | — | 🟡 **136** (9.26: 301 → 9.30'da kriter düzeltildi) — CI'da aşağı gösterge **200**; en yoğun: `test_utils.py` (25), `test_irrigation.py` (18), `test_auth.py` (13) |
 | **Yanıltıcı yeşil test** (yeni, 27.09) | — | — | — | 0 | ✅ `test_zz_crud.py` silindi — tek başına **FAILED** idi, tam suite'te yanlışlıkla yeşildi (9.29) |
 
 ---
@@ -833,6 +833,33 @@ hepsi ölçülebilir hale getirildi ve **eşik 0'a** çekildi.
 > `_require_admin` bu yanıtları route seviyesinde doğrudan döndürüyor
 > (security.py: 15 ayrı nokta) — **tasarım**, eksiklik değil. Test
 > gerçeği yansıtacak şekilde düzeltildi.
+
+#### 9.30 ikinci yarı — "yalnız HTTP" sayısı 344 → **136** (kriter düzeltildi)
+
+Doğrulamasız testler bittikten sonra 344 "yalnız HTTP" testin **yarısı
+yanlış işaretliydi**. İki hata, ikisi de araçta:
+
+1. **`assert r.status_code == 404` zayıf test DEĞİLDİR.** 404/403/401
+   testlerinde erişim reddi tek başına doğrulanan davranıştır.
+   9.20'nin asıl hastalığı **"200 dönüyor ama gövde boş"** idi → gövde
+   zorunluluğu **yalnız 2xx bekleyen** testlere uygulandı. (344 → 138)
+2. **Doğrulama yardımcıya devredilmişse görünmez.** `_assert_xlsx(resp,
+   expect_rows=1)` çağıran testin gövdesinde assert yok — assert
+   yardımcının içindedir. P0-8 sonrası Excel testleri **gerçekten**
+   doğrulama yapıyor, yanlış işaretlenmemeliydi. (138 → 135)
+
+> 🔎 **Körleşme tuzağı (kayda geçti):** 2. kuralı ilk yazışımda **çok
+> geniş** yazdım — "test/assert öneki olmayan her çağrı yardımcıdır".
+> Bu yüzden `client.get(...)` de yardımcı sayıldı ve sayı **138 → 0**
+> düştü. Sıfır "iyi" görünüyordu ama kapı artık **hiçbir şeyi
+> yakalamıyordu** — düzeltilmiş gibi görünen bir sahte yeşil.
+> Kural `assert/check/verify/expect/validate` işaretçileriyle daraltıldı
+> ve `TestRealRepo::test_kriter_korlesmemis` testi eklendi: kriter 0'a
+> düşerse **o da** FAIL olur.
+
+**Son ölçüm:** 1.537 fonksiyon · **0** doğrulamasız · **136** yalnız-HTTP.
+CI eşikleri: `--max-no-assert 0` · `--max-status-only 200` (doğrulandı:
+exit 0; `--max-status-only 100` → exit 1).
 
 
 

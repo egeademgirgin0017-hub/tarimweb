@@ -144,6 +144,52 @@ class TestAnalyse:
         )
         assert analyse(root)["status_only"] == []
 
+    def test_404_testi_status_only_sayilmaz(self, tmp_path):
+        """`assert r.status_code == 404` **eksik test değildir**.
+
+        Erişim reddi (404/403/401) tek başına doğrulanacak davranıştır;
+        gövde zorunluluğu yalnız 2xx (başarı) testlerinde geçerlidir.
+        9.20'nin asıl hastalığı "200 dönüyor ama gövde boş" idi.
+        """
+        root = self._proje(
+            tmp_path,
+            "test_x.py",
+            "def test_yok(client):\n"
+            "    r = client.get('/x')\n"
+            "    assert r.status_code == 404\n",
+        )
+        assert analyse(root)["status_only"] == []
+
+    def test_yardimci_dogrulama_status_only_degil(self, tmp_path):
+        """Doğrulama yardımcıya devredilmişse de doğrulama sayılır.
+
+        `_assert_xlsx(resp, expect_rows=1)` — assert yardımcının içindedir.
+        """
+        root = self._proje(
+            tmp_path,
+            "test_x.py",
+            "def test_helper(client):\n"
+            "    r = client.get('/x')\n"
+            "    _assert_xlsx(r, expect_rows=1)\n",
+        )
+        assert analyse(root)["status_only"] == []
+
+    def test_istemci_cagrisi_yardimci_sayilmaz(self, tmp_path):
+        """`client.get(...)` doğrulama yardımcısı DEĞİLDİR.
+
+        Bu regresyon bir kez yaşandı: kural çok geniş yazılınca
+        `client.get` de "helper" sayıldı ve tüm 2xx testleri
+        görünmez oldu (138 -> 0).
+        """
+        root = self._proje(
+            tmp_path,
+            "test_x.py",
+            "def test_yalniz(client):\n"
+            "    r = client.get('/x')\n"
+            "    assert r.status_code == 200\n",
+        )
+        assert len(analyse(root)["status_only"]) == 1
+
     def test_yok_sayilan_dizinler(self, tmp_path):
         root = self._proje(tmp_path, "test_x.py", "def test_a():\n    assert 1\n")
         load_dir = root / "tests" / "load"
@@ -212,14 +258,24 @@ class TestRealRepo:
         assert (
             report["total"] > 1500
         ), f"test fonksiyonu sayısı şüpheli: {report['total']}"
-        # 9.26 ölçümü: 11 doğrulamasız test vardı
+        # 9.30: doğrulamasız test 0'a indirildi ve CI eşiği 0 yapıldı
         assert (
-            len(report["no_assert"]) <= 15
-        ), f"9.26'dan ({len(report['no_assert'])}) fazla doğrulamasız test çıktı"
-        # 9.26 ölçümü: 301 yalnız-HTTP test
+            report["no_assert"] == []
+        ), f"doğrulamasız test geri geldi: {report['no_assert']}"
+        # 9.30: kriter daraltıldı (yalnız 2xx + gövdesiz) → 135'e indi
         assert (
-            len(report["status_only"]) <= 400
-        ), f"9.26'dan çok fazla ({len(report['status_only'])}) yalnız-HTTP test"
+            50 <= len(report["status_only"]) <= 200
+        ), f"yalnız-HTTP sayısı beklenti dışı: {len(report['status_only'])}"
+
+    def test_kriter_korlesmemis(self):
+        """Aracın kriteri **görünür** kalmalı (regresyon koruması).
+
+        Bir kural yanlış yazılırsa `status_only` 0'a düşer ve kapı
+        sessizce hiçbir şeyi yakalamaz olur. Bu test, o körleşmeyi
+        yakalar — 9.30'da yaşandı (kural çok geniş yazılınca 138 → 0).
+        """
+        root = Path(__file__).resolve().parents[1]
+        assert analyse(root)["status_only"], "kriter körleşti: hiçbir şey yakalanmıyor"
 
     def test_ara_sayi_almaz(self):
         """Araç kendi test dosyasını da sayıyor olmalı (kendini gizlemez)."""

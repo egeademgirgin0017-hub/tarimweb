@@ -183,7 +183,15 @@ def analyse(root: Path) -> dict[str, Any]:
             # (aksi hâlde test dolaylı olarak "yeşil" olur).
             if not any(_is_verification(child) for child in ast.walk(node)):
                 no_assert.append(where)
-            elif _mentions_status_code(node) and not _verifies_body(node):
+            elif (
+                _mentions_status_code(node)
+                # Gövde zorunluluğu YALNIZ başarı (2xx) bekleyen testlerde:
+                # "200 dönüyor ama gövde boş" 9.20'nin asıl hastalığı.
+                # 404/403/401 testlerinde durum kodu tek başına geçerli
+                # bir doğrulamadır (erişim reddi = doğrulanan davranış).
+                and _expected_success_codes(node)
+                and not (_verifies_body(node) or _calls_assert_helper(node))
+            ):
                 status_only.append(where)
 
     return {
@@ -191,6 +199,66 @@ def analyse(root: Path) -> dict[str, Any]:
         "no_assert": sorted(no_assert),
         "status_only": sorted(status_only),
     }
+
+
+def _expected_success_codes(node: ast.AST) -> set[int]:
+    """Testin **başarı (2xx)** beklediği HTTP kodları.
+
+    Neden ayrım şart: `assert r.status_code == 404` **eksik bir test
+    değildir** — 404'ün gövdesi zaten "kaynak bulunamadı" JSON'udur ve
+    erişim reddi tek başına doğrulama nesnesidir. Sorun, **200** dönen
+    bir uçta yalnız `status_code == 200` denip gövdeye bakılmamasıdır
+    (9.20: "boş ama 200"). Bu yüzden gövde zorunluluğu yalnız 2xx
+    testlerine uygulanır.
+    """
+    codes: set[int] = set()
+    for child in ast.walk(node):
+        if isinstance(child, ast.Constant) and isinstance(child.value, int):
+            if 200 <= child.value < 300:
+                codes.add(child.value)
+    return codes
+
+
+def _is_assert_helper(name: str) -> bool:
+    """`test`/`assert` öneki olmayan, `test_`'den de farklı bir yardımcı mı?
+
+    Gövde kontrolü `_assert_xlsx(resp, expect_rows=1)` gibi bir yardımcıya
+    devredilebilir; o zaman assert yardımcının İÇİNDEDİR ve çağıran
+    testin gövdesinde görünmez (P0-8 sonrası Excel testleri gerçekten
+    doğrulama yapar — yanlış işaretlenmemeleri için gereklidir).
+
+    **Dar tutulur:** `client.get(...)`, `mongodb.foo.find(...)` gibi
+    SÜRÜCÜ/istemci çağrıları yardımcı DEĞİLDİR. Ayırım: isim bir
+    fixture/istemci niteliğiyle (`client`, `mongodb`, `self`, `ctx`,
+    `resp`, `db`) başlamıyorsa ve alt çizgi ya da `assert`/`check`/
+    `verify`/`expect` içeren bir **kelime** varsa yardımcı sayılır.
+    """
+    if name.startswith(("test", "assert")):
+        return False
+    lowered = name.lower()
+    markers = (
+        "_assert",
+        "assert_",
+        "check_",
+        "_check",
+        "verify_",
+        "_verify",
+        "expect_",
+        "_expect",
+        "validate_",
+        "_validate",
+    )
+    return any(marker in lowered for marker in markers)
+
+
+def _calls_assert_helper(node: ast.AST) -> bool:
+    """Gövde, doğrulama yapan bir yardımcı çağırıyor mu?"""
+    for child in ast.walk(node):
+        if isinstance(child, ast.Call):
+            name = _dotted_name(child)
+            if name and _is_assert_helper(name.rsplit(".", 1)[-1]):
+                return True
+    return False
 
 
 def _verifies_body(node: ast.AST) -> bool:
