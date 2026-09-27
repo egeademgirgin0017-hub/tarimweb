@@ -101,16 +101,24 @@ Sürümün kaynağı: `pyproject.toml [project].version`.
   yazıyordu, oysa `AuditLogger` **ObjectId** yazıyor → aktivite özeti her zaman
   0 dönecekti. `_audit_user_filter` ile tek merkezden `parse_object_id`
   uygulandı. Tarla ucunda **sahiplik kontrolü** var (başkasının tarlası 404).
+- **P0-15'in CI kapısı eklendi:** `scripts/assert_quality.py` — AST ile
+  "doğrulama içermeyen" ve "yalnız HTTP durum kodu kontrol eden" testleri
+  sayar; `.github/workflows/ci.yml`'ye `Test quality gate (P0-15)` adımı
+  eklendi ve sayı **artarsa** CI'yi kırar (regresyon kapısı).
+  Ölçüm: 1.927 test fonksiyonu, 12 doğrulamasız, 365 yalnız-HTTP.
+  Aracın **kendi 29 testi** var (`tests/test_assert_quality_tool.py`) —
+  ölçüm aracı doğrulanmazsa yanlış ölçer ve yanlış güvence üretir.
+- **Yararsız test silindi:** `tests/test_zz_crud.py` (6 satır, `test_zz_`
+  geçici-ad deseni, 3 eski commit'ten beri track'li). Adı CRUD ama içeriği
+  `db_instance is not None`; **tek başına koşunca FAILED** idi (tam suite'te
+  başka testler `app`'i ayağa kaldırdığı için yanlışlıkla yeşil görünüyordu).
 - 🟡 **Testlerin bir kısmı hâlâ yalnız HTTP kodu kontrol ediyor** — 9.26'da
-  ölçülen sayının geri kalanı (P0-15'in kapatılmamış kısmı): Excel/Rapor
-  testleri düzeltildi, ancak diğer uç testlerinde gövde doğrulaması hâlâ
-  zayıf. CI'a AST tabanlı "gövdesiz doğrulama yok" sayacı eklenmedi.
-- 🟡 **`tests/test_zz_crud.py`** — 3 eski commit'ten beri track'li, `test_zz_`
-  geçici-ad deseni taşıyor; içeriği incelenmedi (P2 bakım borcu).
-- ⚠️ `app/services/analytics.py` **hâlâ ölü service**: `AnalyticsService` hiçbir
-  üretim modülünden import edilmiyor (tek referans bir testin "import
-  edilebilir" kontrolü). Sorguları artık gerçek şemayla hizalı, ama ya bir
-  route'a bağlanmalı ya da silinmeli. Kanıt: `GUNLUK_KONTROL.md` 9.20.
+  ölçülen sayının geri kalanı: Excel/Rapor testleri düzeltildi ve CI'a
+  `assert_quality.py` kapısı eklendi, ancak **365 test** hâlâ yalnız HTTP
+  durum kodu kontrol ediyor (en yoğun: `test_devices_service_branches.py`,
+  `test_utils.py`, `test_auth.py`, `test_irrigation.py`).
+- ⚠️ `app/services/analytics.py` **artık ölü değil** (9.28'de iki üretim
+  ucuna bağlandı) — kayıt 9.20'den kalmış, güncel.
 - ⚠️ `app/admin/esp.py` artık kanonik `sensor_readings` şemasına yazıyor;
   `app/iot/comms_api.py` ise paket arşivini `sensor_data`da tutmaya **devam
   ediyor** (battery/firmware/signal taşır) ama ölçümleri **ayrıca** kanonik

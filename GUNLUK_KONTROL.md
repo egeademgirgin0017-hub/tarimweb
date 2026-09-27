@@ -128,7 +128,7 @@ Test-Path .isort.cfg                                                        # Fa
 | **P0-12** | **`owner_id` NoSQL injection → 500 + filtre yok sayılıyor** | ✅ **KAPANDI** (9.27) | (1) `authentication/service.py:64` artık yalnız **string** kabul ediyor (`isinstance(raw_email, str)`); `{"$ne": null}` gibi gövdeler şemaya gider → **400** (500 `AttributeError` değil). (2) `crops/routes.py` `?farm_id=` filtresini **uyguluyor**; olmayan/yabancı tarla → **404** (sessizce tüm ekinleri dönmek yerine). Kilit: 4 injection gövdesi + filtre/404 testleri. Kanıt: 9.24 |
 | **P0-13** | **`device_token_hash` üç uçtan da sızıyor** | ✅ **KAPANDI** (9.27) | Dört yolda da `d.pop("device_token_hash", None)` eklendi: `list_devices` (:89), `get_device` (:114), `update_device` (:147), `list_farm_devices` (:419 — burada hiç temizleme yoktu). Kilit: 4 canlı gövde testi (`HASH_SENTINEL` sızıntı avı) + **AST kilidi** (dört yolun hepsi `pop` etmeli, aksi hâlde yeni yol unutulur). Kanıt: 9.25 |
 | **P0-14** | **`sensor_readings` koleksiyonunda iki yabancı şema** | ✅ **KAPANDI** (9.27) — **üç yüzey açıldı** | (1) Yazıcı `add_farm_device_reading` artık **kanonik geniş şemayı** yazıyor (`temperature`/`humidity`/`soil_moisture`/`light` + `metadata`); `value`/`sensor_type` ayrı alanları **yok**; geçersiz tür / sayısal olmayan değer → **400**. (2) **Kanonik cihaz kimliği `str(_id)`** — yazar `"ESP-xxx"` (`device_id`), okuyanlar `str(_id)` arıyordu; `device_health`, `farm_device_health`, `list_farm_devices` ve yazıcı **dördü** hizalandı. (3) `services/analytics.py` + `ml_service` + `intelligence` de `sensor_readings`e bağlandı. Kilit: "yazılan okuma istatistikte görünür" testi + 3 yeni 400 testi. Kanıt: 9.25 |
-| **P0-15** | **Testler içeriği doğrulamıyor** | 🟡 **KISMEN KAPANDI** (9.27) | `_assert_xlsx` artık **veri satırı** ölçüyor (`_xlsx_data_rows`) — PK byte yetmiyor; `X-Data-Rows` header'ıyla tutarlılık da assert ediliyor. Excel testleri artık **gerçek veri üretiyor** (sensör/cihaz/vana kaydı). 301 "yalnız HTTP kodu" testin geri kalanı **açık** — hedef, P0-8/P0-11'in kendi testleriyle başlatıldı. AST tabanlı "gövdesiz doğrulama yok sayacı" CI'a eklenmedi. Kanıt: 9.26 |
+| **P0-15** | **Testler içeriği doğrulamıyor** | 🟡 **KISMEN KAPANDI** (9.27) · **kapı eklendi (9.29)** | `_assert_xlsx` artık **veri satırı** ölçüyor (`_xlsx_data_rows`) — PK byte yetmiyor; `X-Data-Rows` header'ıyla tutarlılığı da assert ediliyor. Excel testleri artık **gerçek veri üretiyor** (sensör/cihaz/vana kaydı). **9.29:** `scripts/assert_quality.py` yazıldı ve CI'a `Test quality gate` adımı eklendi — sayı artarsa CI kırılır (kapı doğrulandı: eşik 3 → exit 1). Ölçüm: 1.927 test fonksiyonu, **12** doğrulamasız, **365** yalnız-HTTP. Aracın **kendi 29 testi** var. **Açık:** 365 yalnız-HTTP testin gövde doğrulaması. Kanıt: 9.26, 9.29 |
 
 ---
 
@@ -152,6 +152,9 @@ Test-Path .isort.cfg                                                        # Fa
 | **Ölü service sayısı** (yeni, 27.09) | — | — | — | 0 | ✅ **`services/analytics.py` route'a bağlandı** (9.28): `AnalyticsService` artık iki üretim ucundan çağrılıyor |
 | **Veri bütünlüğü** (yeni, 27.09) | — | — | — | — | ✅ **Cascade eklendi** (9.28): `DELETE /api/farms/<id>` bağlı `crops`/`fields`/`irrigation`/`irrigation_schedules` kayıtlarını siliyor, gövdede `cascade` sayacı |
 | **Üretim verisi gerçek akışta** (yeni, 27.09) | — | — | — | — | ✅ `admin/esp.py` kanonik `sensor_readings`'e yazıyor; `iot/comms_api.py` paket arşivini koruyup **ayrıca** kanonik satır yazıyor (9.28) |
+| **Doğrulamasız test sayısı** (yeni, 27.09) | — | — | — | **0** | 🟡 **12** (`scripts/assert_quality.py`) — CI kapısı eklendi, sayı artarsa kırılır |
+| **Yalnız HTTP kodu kontrol eden test** (yeni, 27.09) | — | — | — | — | 🟡 **365** (9.26 ölçümü: 301) — en yoğun: `test_devices_service_branches.py`, `test_utils.py`, `test_auth.py` |
+| **Yanıltıcı yeşil test** (yeni, 27.09) | — | — | — | 0 | ✅ `test_zz_crud.py` silindi — tek başına **FAILED** idi, tam suite'te yanlışlıkla yeşildi (9.29) |
 
 ---
 
@@ -165,7 +168,7 @@ Test-Path .isort.cfg                                                        # Fa
 |----------|--------|--------|----------------|------------------------|
 | **ORATALAMA (8 kategori, ağırlıksız)** | **6,5** | **7,6** | **≥8,0** | Ortalamayı oluşturan 8 kategori aşağıda; `ai/` (ML) kapsam dışı. **9.27 düzeltme turundan sonra resmî puan yeniden hesaplanmadı** — puan kartı ay sonunda elle tazelenir. O gün ölçülen kanıt: 15 P0'nin 14'ü kapatıldı, 0 açık P0, 1.715 test, satır %81,9 / branch %68,0 |
 | Güvenlik | 6,5 | **7,5** | ≥7,5 | 189 `user_auth_required` + 47 `limiter.limit`; JWT tek modül; `bandit` 0 bulgu; `.secrets.baseline` var. **27.09 ölçümü:** çok kiracılı yetkilendirme **13/13 temiz**. **27.09 gece düzeltmeleri:** 🔴 `device_token_hash` artık **4 yolda da temizleniyor** (AST kilidi eklendi — projenin kendi `strip_fields` kuralı artık ihlal edilmiyor); 🟠 5 NoSQL gövdesi **400** dönüyor (500 değil); `?farm_id=` filtresi uygulanıyor. **Eksik:** `helmet` 0 (header'lar elle yazıldı); npm denetimi yok |
-| Test & Kalite | 6,0 | **6,5** | ≥7,5 | **1.715 test / 0 başarısız / 10 skip** (27.09 gece); `pragma: no cover` **0**; diff kapsamı %100; `devices/service.py` **%100 satır / %100 branch**. **27.09 gece ölçümü:** satır **%81,9** (8664/10580), branch **%68,0** (1690/2484). **Yeni kilit testleri:** `test_p0_regressions.py` (27 test) + iki "veri bütünlüğü" test dosyası. **Kapananlar:** 🔴 9 uç artık gerçek veri döndürüyor (boş gövde testte FAIL); 🔴 `sensor_readings` tek şemada + kanonik kimlik (`device_stats`/`health` artık `null` dönmüyor); 🔴 `_assert_xlsx` PK byte yerine **veri satırı** ölçüyor. **Eksik:** **24** dosya %50 altı; **24** dosya 0 branch; dev test dosyası 1.163 satır; 🟡 301 "yalnız HTTP kodu" testin geri kalanı |
+| Test & Kalite | 6,0 | **6,5** | ≥7,5 | **1.756 test / 0 başarısız / 10 skip** (27.09 gece); `pragma: no cover` **0**; diff kapsamı %100; `devices/service.py` **%100 satır / %100 branch**. **27.09 gece ölçümü:** satır **%82,3** (8753/10638), branch **%68,5** (1715/2504). **Kapananlar:** 🔴 9 uç artık gerçek veri döndürüyor (boş gövde testte FAIL); 🔴 `sensor_readings` tek şemada + kanonik kimlik; 🔴 `_assert_xlsx` PK byte yerine **veri satırı** ölçüyor; 🟢 **`assert_quality.py` CI kapısı** (9.29): 1.927 test fonksiyonu, 12 doğrulamasız, 365 yalnız-HTTP — sayı artarsa CI kırılır; ✅ `test_zz_crud.py` (yanıltıcı yeşil) silindi. **Eksik:** **24** dosya %50 altı; **24** dosya 0 branch; dev test dosyası 1.163 satır; 🟡 365 yalnız-HTTP testin gövde doğrulaması |
 | CI/CD | 8,5 | **8,5** | ≥9,0 | 4 kapı: format+lint, test+coverage, bandit/pip-audit, build+SBOM/provenance; deploy smoke+rollback (P1-6); 10/10 aksiyon SHA-pinli. **Eksik:** uzak koşu teyit edilemiyor (özel repo, `gh` yok) |
 | Mimari | 6,0 | **7,0** | ≥7,0 | 20 route / 10 service; P1-5 üç dilimde bitti (devices 837→201, irrigation 788→187, auth 525→128 satır), AST sözleşme testleri kilitliyor; en büyük route 13,2 KB. **9.19 sonrası:** service katmanı **iki modülle incelendi** (`irrigation/service.py` %92,3, `devices/service.py` %100); `devices/service.py` hâlâ 695 satır ama işlevsel bütün. **Eksik:** ≤300 satır kuralı service katmanına genişletilmedi (bilinçli karar); `api/spec.py` 518 satır |
 | Dayanıklılık | 5,5 | **6,0** | ≥7,0 | `except Exception` **125 → 0** (app+ai, AST regresyon testi kilitli). **27.09 gece düzeltmeleri:** ✅ 🔴 **otomasyon motoru bağlandı** — `sensor_data_received` artık gerçek cihaz yolundan emit ediliyor (kilit test: nem 12 → kural tetiklendi + kayıt; nem 70 → tetiklenmedi); ✅ 1 uç her login'de 500 atıyordu (`/api/admin/audit`) → **200 + içerik**; ✅ 9 uç sessiz boş gövde → **gerçek veri**; ✅ 5 indirme düğmesi artık **boş dosya indirmiyor** (`X-Data-Rows`). **Eksik:** `admin/esp.py` + `iot/comms_api.py` hâlâ `db.sensor_data`'ya yazıyor (IoT akışı `sensor_readings` okuyor); `services/analytics.py` ölü service; `ai/services/__init__.py:107` TODO |
@@ -724,6 +727,75 @@ route'a bağlı mı), ObjectId audit kaydı sayılıyor, **başkasının tarlas�
   koruması açığı" (ölçümde çürütüldü)
 - **3 commit**: `6bf3d39` (P0'lar) → `9062236` (veri akışı + cascade) →
   `9bd8959` (ölü service)
+
+### 9.29 P2 turu — test kalitesi kapısı CI'a, `test_zz_crud.py` silindi
+
+İki açık P2 kalemi kapatıldı.
+
+#### 1. `scripts/assert_quality.py` — P0-15'in CI kapısı
+
+9.26 "AST ile say" maddesi **rapor olarak kalmıştı**; hiçbir kapı
+regresyonu durdurmuyordu. Artık `ci.yml`'de gerçek bir adım var:
+`Test quality gate (P0-15)`.
+
+**Ölçülen (tüm repo):**
+
+| Metrik | Değer | 9.26 karşılaştırması |
+|---|---:|---|
+| Toplam test fonksiyonu | **1.927** | 1.454 |
+| Doğrulama içermeyen | **12** | 11 |
+| Yalnız HTTP durum kodu | **365** | 301 |
+
+> Farklar normal: 9.26 el ile yazılmış bir AST taramasıydı, bu araç
+> sınıf içi testleri de kapsıyor ve `get_json()`/`["key"]` gibi gövde
+> erişimlerini "gövde kontrolü" sayıyor. **Amaç regresyonu durdurmak**,
+> iki sayayı birebir eşitlemek değil.
+
+**Kapı gerçekten kırıyor mu?** Evet, doğrulandı:
+`--max-no-assert 3` → `::error::… 12 > 3` + **exit 1**;
+`--max-no-assert 12` → **exit 0**. Sahte yeşil üretilmiyor.
+
+#### 2. Bu aracın **kendi testleri** yazıldı (29 test)
+
+Ölçüm aracı test edilmezse "yeşil yalan" sınıfına girer — 9.26'nın tam
+dediği hata. `tests/test_assert_quality_tool.py` her kuralı gerçek kod
+örneğiyle sınıyor.
+
+**Aracı yazarken 3 gerçek hata çıktı (hepsi testle yakalandı):**
+
+| Hata | Sonuç |
+|---|---|
+| `name.startswith("test")` → `testing_helper` de test sayılıyordu | total yanlış |
+| Sınıf içi testler (`self` alan) yok sayılıyordu | total 414 → **1.927** |
+| `_dotted_name` `while isinstance(current, ast.Call)` ile `Name` köküne **hiç girmiyordu** → `pytest.raises` doğrulama sayılmıyordu | **en tehlikelisi**: araç kendi kriterini yanlış sayıyordu |
+
+> 🔎 **Kayda değer:** 3. hata tam olarak 9.26'nın uyarısı — *ölçüm
+> aracının kendisi doğrulanmazsa, yanlış ölçer ve yanlış güvence üretir.*
+
+#### 3. `tests/test_zz_crud.py` silindi
+
+9.23'te işaretlenen `test_zz_` geçici-ad dosyası incelendi:
+- **6 satır, 1 test**, adı CRUD ama içeriği `db_instance is not None`
+- Ne CRUD testi, ne davranış doğrulaması
+- **Tek başına koşunca FAILED**: `db_instance` yalnız `app` fixture'ı
+  çağrıldığında kuruluyor, bu test fixture kullanmıyor
+  → `assert db_instance.client is not None` → `None`
+- Tam suite'te **yanlışlıkla yeşildi** (başka testler `app`'i ayağa
+  kaldırıyor)
+
+Bu, P0-15'in ikinci yüzünün somut örneği: **test var diye ölçüm var
+sanmak**. Silindi; kapsama katkısı yoktu.
+
+#### 9.29 son ölçüm
+
+| Kapı | Değer |
+|---|---|
+| Tam suite | **1.756 geçti / 0 başarısız / 10 skip** |
+| `test_assert_quality_tool.py` | **29/29** |
+| Test kalitesi ölçümü | 1.927 fonksiyon · **12** doğrulamasız · **365** yalnız-HTTP |
+| flake8 / black / isort / mypy | **0 / temiz / temiz / 0 hata** |
+| CI YAML parse | **geçerli** (15 adım, `Test quality gate` eklendi) |
+| Satır / branch kapsam | **%82,3 / %68,5** — 9.28 ile aynı (korundu) |
 
 
 

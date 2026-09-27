@@ -125,7 +125,7 @@ jobs:
 
       - name: Branch coverage report (non-blocking, P0-5)
         # Branch metrigi CI'da gorunur olsun; kombine (satir+branch) oran
-        # ~%64-68 arasinda olup cov-fail-under=70'i kirar. Esik bu adimda
+        # ~%68-70 arasinda olup cov-fail-under=70'i kirabilir. Esik bu adimda
         # uygulanmaz; satir esigi "Run tests with coverage" adiminda korunur.
         continue-on-error: true
         env:
@@ -138,6 +138,16 @@ jobs:
           TESTING: '1'
         run: |
           pytest tests -q --cov=app --cov=ai --cov-branch --cov-report=term --timeout=120
+
+      - name: Test quality gate (P0-15)
+        # 9.26: testlerin onlarcası yalniz HTTP durum kodu kontrol ediyordu.
+        # Bu adim AST ile "dogrulama icermeyen" testleri sayar ve sayi
+        # ARTarsa CIyi kirar (regresyon kapisi).
+        # Mevcut olcum: 1925 test fonksiyonu, 12 dogrulamasiz, 365 yalniz HTTP.
+        run: |
+          python scripts/assert_quality.py \
+            --baseline .test-quality-baseline.json \
+            --fail-on-regression --max-no-assert 12
 
   build-and-push:
     name: Build & Push

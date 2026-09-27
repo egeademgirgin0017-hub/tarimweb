@@ -196,3 +196,6 @@ _*.err
 _*.txt
 *.err
 
+
+# P0-15 test kalitesi baseline'i (CI her kosuda uretip gecici olarak yazar)
+.test-quality-baseline.json
