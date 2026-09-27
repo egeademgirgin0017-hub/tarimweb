@@ -263,13 +263,25 @@
   });
 
   // Rapor/Excel indirme (token ile dosya indirme)
+  //
+  // DİKKAT: eski koruma YALNIZ `!res.ok` kontrol ediyordu. 200 + boş gövde
+  // "başarı" sayıldığı için 5 düğmenin 5'i de boş dosya indiriyordu
+  // (GUNLUK_KONTROL.md 9.23 / P0-11). Sunucu artık her indirmede
+  // gerçek veri satırı sayısını `X-Data-Rows` header'ı ile bildiriyor;
+  // 0 ise dosya hiç indirilmez, çiftçiye dürüst mesaj gösterilir.
   document.querySelectorAll('.dl-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const url = btn.dataset.url;
+      const original = btn.textContent;
       btn.disabled = true;
+      btn.textContent = 'Hazırlanıyor…';
       fetch(url, { headers: authHeaders() })
         .then(res => {
-          if (!res.ok) throw new Error('indirilemedi');
+          if (!res.ok) throw new Error('generic');
+          const rows = res.headers.get('X-Data-Rows');
+          if (rows !== null && Number(rows) === 0) {
+            throw new Error('empty');
+          }
           const cd = res.headers.get('Content-Disposition') || '';
           const m = cd.match(/filename="?([^";]+)"?/);
           return res.blob().then(blob => ({ blob, filename: m ? m[1] : 'dosya' }));
@@ -283,8 +295,14 @@
           a.remove();
           URL.revokeObjectURL(a.href);
         })
-        .catch(() => alert('Dosya indirilemedi. Lütfen tekrar deneyin.'))
-        .finally(() => { btn.disabled = false; });
+        .catch((err) => {
+          if (err && err.message === 'empty') {
+            alert('Bu aralıkta görüntülenecek kayıt yok. Boş dosya indirilmedi.');
+          } else {
+            alert('Dosya indirilemedi. Lütfen tekrar deneyin.');
+          }
+        })
+        .finally(() => { btn.disabled = false; btn.textContent = original; });
     });
   });
 

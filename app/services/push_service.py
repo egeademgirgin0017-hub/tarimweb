@@ -16,7 +16,6 @@ from typing import Dict
 from typing import List
 from typing import cast
 
-from bson.errors import InvalidId
 from pymongo.errors import PyMongoError
 
 from app.database import db

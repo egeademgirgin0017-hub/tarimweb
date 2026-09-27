@@ -61,7 +61,12 @@ class AuthenticationService:
     def login(self, data, ip_address, config, failed_attempts, lockouts):
         """Validate credentials, apply 2FA, and return a token pair payload."""
         data = dict(data or {})
-        email = (data.get("email") or "").strip().lower()
+        # Kullanıcı girdisi şemaya GİRMEDEN önce normalize ediliyordu:
+        # `{"email": {"$ne": null}}` gövdesinde `.strip()` AttributeError
+        # fırlatıp 500 döndürüyordu. Yalnız string kabul et, gerisini şemaya
+        # bırak (şema `Unknown field` ile 400 döner) — 9.24 / P0-12.
+        raw_email = data.get("email")
+        email = raw_email.strip().lower() if isinstance(raw_email, str) else ""
         now = datetime.utcnow()
 
         if email and email in lockouts:

@@ -4,7 +4,6 @@ Normal ölçümler, kritik eventler ve senkronizasyonu yönetir.
 """
 
 from datetime import datetime
-from typing import List
 
 from flask import Blueprint
 from flask import jsonify
@@ -14,12 +13,6 @@ from werkzeug.exceptions import BadRequest
 
 from app.core.security import device_auth_required
 from app.database import db
-from app.iot.models import CommunicationMethod
-from app.iot.models import CriticalEvent
-from app.iot.models import DeviceHealthStatus
-from app.iot.models import NormalMeasurementPacket
-from app.iot.models import SyncAcknowledgement
-from app.iot.models import SyncBatch
 
 iot_bp = Blueprint("iot_comms", __name__, url_prefix="/api/iot")
 
@@ -38,10 +31,15 @@ def record_measurement():
         data = request.get_json()
         device_id = request.device_id
         farm_id = request.farm_id
+        # Sahiplik zorunlu: `sensor_data` kaydı user_id taşımazsa GDPR dışa
+        # aktarma (api/gdpr.py:70) ve hesap silme (satır 123) bu veriyi
+        # göremez/silemez — kullanıcının verisiyle sonsuza kadar kalıyor.
+        user_id = (request.device or {}).get("user_id")
 
         measurement = {
             "device_id": device_id,
             "farm_id": farm_id,
+            "user_id": user_id,
             "packet_id": data.get("packet_id", str(datetime.utcnow().timestamp())),
             "packet_type": "measurement",
             "timestamp": datetime.fromisoformat(data["timestamp"]),
@@ -191,6 +189,9 @@ def sync_batch_data():
         data = request.get_json()
         device_id = request.device_id
         farm_id = request.farm_id
+        # Bkz. record_measurement: user_id olmadan kayıt GDPR silme/dışa
+        # aktarmasının dışında kalıyor.
+        user_id = (request.device or {}).get("user_id")
         sync_id = str(datetime.utcnow().timestamp())
 
         measurements = data.get("measurements", [])
@@ -205,6 +206,7 @@ def sync_batch_data():
             try:
                 m["device_id"] = device_id
                 m["farm_id"] = farm_id
+                m["user_id"] = user_id
                 m["synced"] = True
                 m["synced_at"] = datetime.utcnow()
                 m["created_at"] = datetime.utcnow()

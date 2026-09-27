@@ -48,12 +48,16 @@ INDEX_DEFINITIONS = {
             "keys": [("farm_id", 1), ("created_at", -1)],
             "name": "idx_fields_farm_created",
         },
-        {"keys": [("crop_type", 1)], "name": "idx_fields_crop_type"},
+        # Yazıcı alan adı `crop_name` (fields/__init__.py:63)
+        {"keys": [("crop_name", 1)], "name": "idx_fields_crop_name"},
     ],
     "crops": [
-        {"keys": [("field_id", 1)], "name": "idx_crops_field_id"},
+        # Kod user_id + farm_id (str) ile sorguluyor; field_id/planting_date
+        # alanları hiçbir yazıcı tarafından üretilmiyor (crops/routes.py:53-62).
+        {"keys": [("farm_id", 1)], "name": "idx_crops_farm_id"},
         {"keys": [("user_id", 1)], "name": "idx_crops_user_id"},
-        {"keys": [("planting_date", -1)], "name": "idx_crops_planting_date"},
+        {"keys": [("crop_name", 1)], "name": "idx_crops_crop_name"},
+        {"keys": [("plant_date", -1)], "name": "idx_crops_plant_date"},
         {"keys": [("harvest_date", 1)], "name": "idx_crops_harvest_date"},
         {"keys": [("status", 1)], "name": "idx_crops_status"},
     ],
@@ -115,9 +119,11 @@ INDEX_DEFINITIONS = {
         },
     ],
     "irrigation": [
-        {"keys": [("field_id", 1)], "name": "idx_irrigation_field_id"},
+        # Yazıcı (irrigation/service.py:162-171) farm_id (str) ve schedule
+        # saklıyor; field_id/start_time alanları hiç üretilmiyor.
+        {"keys": [("farm_id", 1)], "name": "idx_irrigation_farm_id"},
         {"keys": [("user_id", 1)], "name": "idx_irrigation_user_id"},
-        {"keys": [("start_time", -1)], "name": "idx_irrigation_start_time"},
+        {"keys": [("created_at", -1)], "name": "idx_irrigation_created_at"},
         {"keys": [("status", 1)], "name": "idx_irrigation_status"},
     ],
     "notifications": [

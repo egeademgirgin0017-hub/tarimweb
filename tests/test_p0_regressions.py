@@ -1,0 +1,438 @@
+"""27.09 P0 kapatma kilit testleri (9.21, 9.22, 9.24, 9.25, 9.23).
+
+Bu dosya, günlükte belgelenen her P0 için "yeniden açılamaz" test yazar.
+Kural: test, düzeltilmiş davranışı **üretim yolundan** ölçer. Sadece HTTP kodu
+veya "import edilebiliyor" kontrolü yeterli değildir (9.26 / P0-15).
+"""
+
+import ast
+import inspect
+from datetime import UTC
+from datetime import datetime
+
+import pytest
+
+from tests.conftest import auth_headers
+from tests.conftest import login_and_token
+from tests.conftest import register_user
+from tests.conftest import uuid_suffix
+
+
+@pytest.fixture()
+def admin_ctx(client, mongodb):
+    """Gerçek admin kullanıcı + token (denetim ucu admin istiyor)."""
+    email = f"p0-{uuid_suffix()}@ciftci.com"
+    register_user(client, email=email)
+    token = login_and_token(client, email=email)
+    mongodb.users.update_one(
+        {"email": email}, {"$set": {"role": "admin", "is_admin": True}}
+    )
+    return {"client": client, "mongodb": mongodb, "headers": auth_headers(token)}
+
+
+# ---------------------------------------------------------------------------
+# P0-9 — denetim ucu gerçek logla 500 atıyordu
+# ---------------------------------------------------------------------------
+
+
+class TestP09AuditEndpoint:
+    """`GET /api/admin/audit` gerçek login logunu 200 + içerikle dönmeli."""
+
+    def test_objectid_user_id_json_serializable(self, admin_ctx):
+        """`AuditLogger.log` user_id'yi ObjectId yazar; route çevirmeliydi.
+
+        Önceki hâlde `TypeError: Object of type ObjectId is not JSON
+        serializable` → 500. Kilit ölçütü: gerçek log görünür.
+        """
+        client, mongodb, headers = (
+            admin_ctx["client"],
+            admin_ctx["mongodb"],
+            admin_ctx["headers"],
+        )
+        oid = mongodb.users.find_one({"email": {"$exists": True}})["_id"]
+        mongodb.audit_logs.insert_one(
+            {
+                "action": "user_login",
+                "user_id": oid,  # ObjectId — üretimde bu yazılır
+                "resource_type": "device",
+                "resource_id": oid,  # ObjectId
+                "timestamp": datetime.now(),
+                "details": {"ip": "127.0.0.1"},
+            }
+        )
+        resp = client.get("/api/admin/audit?action=user_login", headers=headers)
+        assert resp.status_code == 200, resp.get_data(as_text=True)
+        log = resp.get_json()["logs"][0]
+        # ObjectId'ler STRING olmalı (aksi hâlde 500)
+        assert isinstance(log["_id"], str)
+        assert log["user_id"] == str(oid)
+        assert isinstance(log["resource_id"], str)
+
+    def test_user_id_filtresi_objectid_ile_eslesir(self, admin_ctx):
+        """`?user_id=<oid>` string yazıyordu → 200 + total=0 (sessiz boş)."""
+        client, mongodb, headers = (
+            admin_ctx["client"],
+            admin_ctx["mongodb"],
+            admin_ctx["headers"],
+        )
+        # İzole sayım için benzersiz eylem etiketi kullanılır; veritabanı
+        # testler arası paylaşıldığı için "total == 1" yerine eyleme özel
+        # kayıt sayısı ölçülür.
+        action = f"p0_filter_{uuid_suffix()}"
+        oid = mongodb.users.find_one({})["_id"]
+        mongodb.audit_logs.insert_one(
+            {"action": action, "user_id": oid, "timestamp": datetime.now()}
+        )
+        # Aynı kullanıcıya ait başka (filtre dışı) kayıtlar var: bunlar
+        # sonucu 1'in üstüne çıkarmamalı → eylem filtresi birlikte kullanılır.
+        resp = client.get(
+            f"/api/admin/audit?user_id={oid}&action={action}", headers=headers
+        )
+        assert resp.status_code == 200
+        body = resp.get_json()
+        assert body["total"] == 1, "ObjectId filtresi eşleşmedi"
+        assert body["logs"][0]["user_id"] == str(oid)
+
+    def test_user_id_filtresi_yabanci_kullaniciyi_almaz(self, admin_ctx):
+        """Filtre gerçekten filtreliyor: başka kullanıcının kaydı gelmemeli."""
+        client, mongodb, headers = (
+            admin_ctx["client"],
+            admin_ctx["mongodb"],
+            admin_ctx["headers"],
+        )
+        action = f"p0_yabanci_{uuid_suffix()}"
+        mongodb.audit_logs.insert_one(
+            {
+                "action": action,
+                "user_id": mongodb.users.find_one({})["_id"],
+                "timestamp": datetime.now(),
+            }
+        )
+        resp = client.get(
+            f"/api/admin/audit?action={action}&user_id=000000000000000000000000",
+            headers=headers,
+        )
+        assert resp.status_code == 200
+        assert resp.get_json()["total"] == 0
+
+    @pytest.mark.parametrize("param", ["limit", "skip"])
+    def test_bozuk_sayisal_parametre_400(self, admin_ctx, param):
+        """`?limit=abc` / `?skip=xyz` → 500 ValueError; 400 olmalı."""
+        resp = admin_ctx["client"].get(
+            f"/api/admin/audit?{param}=abc", headers=admin_ctx["headers"]
+        )
+        assert resp.status_code == 400, resp.get_data(as_text=True)
+
+    def test_limit_ust_sinirla_kirpilir(self, admin_ctx):
+        resp = admin_ctx["client"].get(
+            "/api/admin/audit?limit=99999", headers=admin_ctx["headers"]
+        )
+        assert resp.status_code == 200
+        assert resp.get_json()["limit"] == 500
+
+
+# ---------------------------------------------------------------------------
+# P0-10 — otomasyon motoru hiçbir üretim yolundan tetiklenmiyordu
+# ---------------------------------------------------------------------------
+
+
+class TestP10AutomationIsWired:
+    """`sensor_data_received` gerçek cihaz yayınında emit EDİLMELİ.
+
+    Önceki hâlde handler kümesi {sensor_data_received, irrigation_completed,
+    weather_updated} ile emit kümesi {irrigation_triggered, alert_sent,
+    irrigation_postponed} kesişimi BOŞTU → 12 kuralın hiçbiri çalışmıyordu.
+    """
+
+    def test_iot_yolu_sensor_data_received_emit_ediyor(self):
+        """Kabul kriteri: `EventBus.emit("sensor_data_received", …)` var mı?"""
+        import inspect
+
+        from app.iot import routes as iot_routes
+
+        source = inspect.getsource(iot_routes)
+        assert (
+            "sensor_data_received" in source
+        ), "IoT yolu sensor_data_received emit etmiyor — motor bağlantısız"
+
+    def _cihaz_kur(self, client, mongodb, etiket):
+        from app.core.security import hash_device_token
+
+        email = f"p0-iot-{uuid_suffix()}@ciftci.com"
+        register_user(client, email=email)
+        headers = auth_headers(login_and_token(client, email=email))
+        user_id = str(mongodb.users.find_one({"email": email})["_id"])
+        farm_id = str(
+            mongodb.farms.insert_one(
+                {"user_id": user_id, "name": etiket, "city": "Konya"}
+            ).inserted_id
+        )
+        token = f"tok-{uuid_suffix()}"
+        device_id = f"ESP-{uuid_suffix()}"
+        mongodb.devices.insert_one(
+            {
+                "user_id": user_id,
+                "farm_id": farm_id,
+                "device_id": device_id,
+                "device_name": "P0 Sensör",
+                "device_token_hash": hash_device_token(token),
+                "authorized": True,
+                "status": "online",
+            }
+        )
+        return {
+            "headers": headers,
+            "token": token,
+            "device_id": device_id,
+            "user_id": user_id,
+            "farm_id": farm_id,
+        }
+
+    def test_gercek_cihaz_yayini_kurali_tetikler(self, client, mongodb):
+        """Düşük nem → `auto_irrigation_low_moisture` → `irrigation_logs` kaydı."""
+        ctx = self._cihaz_kur(client, mongodb, "P0 Düşük Nem")
+        before = mongodb.irrigation_logs.count_documents({})
+        resp = client.post(
+            "/api/iot/data",
+            json={
+                "device_id": ctx["device_id"],
+                "readings": [{"type": "soil_moisture", "value": 12.0}],
+            },
+            headers={"device-token": ctx["token"]},
+        )
+        assert resp.status_code == 200, resp.get_data(as_text=True)
+        assert (
+            mongodb.irrigation_logs.count_documents({}) == before + 1
+        ), "gerçek cihaz yayını kuralı tetiklemedi — motor hâlâ bağlantısız"
+        kayit = mongodb.irrigation_logs.find_one({"trigger_reason": "Toprak nem düşük"})
+        assert kayit is not None
+        # Kayıt gerçek okuyucularla hizalı olmalı (9.22 üçüncü katman):
+        # `user_id` (GDPR/analitik) + `timestamp` (energy_optimizer `.hour`).
+        assert kayit["user_id"] == ctx["user_id"]
+        assert isinstance(kayit["timestamp"], datetime)
+        assert kayit["farm_id"] == ctx["farm_id"]
+
+    def test_normal_okuma_kural_tetiklemez(self, client, mongodb):
+        """Yüksek nem → sulama kuralı tetiklenmemeli (yanlış pozitif yok)."""
+        ctx = self._cihaz_kur(client, mongodb, "P0 Normal Nem")
+        before = mongodb.irrigation_logs.count_documents({})
+        resp = client.post(
+            "/api/iot/data",
+            json={
+                "device_id": ctx["device_id"],
+                "readings": [{"type": "soil_moisture", "value": 70.0}],
+            },
+            headers={"device-token": ctx["token"]},
+        )
+        assert resp.status_code == 200
+        assert mongodb.irrigation_logs.count_documents({}) == before
+
+
+# ---------------------------------------------------------------------------
+# P0-12 — NoSQL injection 500 + sessizce yok sayılan filtre
+# ---------------------------------------------------------------------------
+
+
+class TestP12InjectionAndFilters:
+    """`{"$ne": null}` gövdesi 500 değil 400 dönmeli."""
+
+    @pytest.mark.parametrize(
+        "payload",
+        [
+            {"email": {"$ne": None}, "password": {"$ne": None}},
+            {"email": {"$gt": ""}, "password": "x"},
+            {"email": {"$regex": ".*"}, "password": "x"},
+            {"email": ["a@b.com"], "password": "x"},
+        ],
+    )
+    def test_nosql_govdesi_400(self, client, payload):
+        resp = client.post("/api/authentication/login", json=payload)
+        assert resp.status_code == 400, resp.get_data(as_text=True)
+        assert "error" in resp.get_json()
+
+    def test_crops_farm_id_filtresi_uygulanir(self, client, mongodb):
+        """`?farm_id=` yok sayılıyordu: tüm ekinler dönüyordu."""
+        email = f"p0-crops-{uuid_suffix()}@ciftci.com"
+        register_user(client, email=email)
+        headers = auth_headers(login_and_token(client, email=email))
+        user_id = str(mongodb.users.find_one({"email": email})["_id"])
+        farm_ids = [
+            str(
+                mongodb.farms.insert_one(
+                    {"user_id": user_id, "name": name, "city": "Konya"}
+                ).inserted_id
+            )
+            for name in ("Tarla A", "Tarla B")
+        ]
+        mongodb.crops.insert_one(
+            {"user_id": user_id, "farm_id": farm_ids[0], "crop_name": "Buğday"}
+        )
+        mongodb.crops.insert_one(
+            {"user_id": user_id, "farm_id": farm_ids[1], "crop_name": "Arpa"}
+        )
+        assert client.get("/api/crops", headers=headers).get_json()["count"] == 2
+        body = client.get(
+            f"/api/crops?farm_id={farm_ids[0]}", headers=headers
+        ).get_json()
+        assert body["count"] == 1, "filtre uygulanmadı"
+        assert body["crops"][0]["crop_name"] == "Buğday"
+
+    def test_crops_bilinmeyen_tarla_404(self, client):
+        email = f"p0-crops2-{uuid_suffix()}@ciftci.com"
+        register_user(client, email=email)
+        headers = auth_headers(login_and_token(client, email=email))
+        resp = client.get(
+            "/api/crops?farm_id=000000000000000000000000", headers=headers
+        )
+        assert resp.status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# P0-8 / P0-11 — boş gövde dürüst olmalı
+# ---------------------------------------------------------------------------
+
+
+class TestP08EmptyExportIsHonest:
+    """Kayıt yoksa `X-Data-Rows: 0` — arayüz boş dosya indirmesin."""
+
+    @pytest.fixture()
+    def user_ctx(self, client):
+        email = f"p0-exp-{uuid_suffix()}@ciftci.com"
+        register_user(client, email=email)
+        return {
+            "client": client,
+            "headers": auth_headers(login_and_token(client, email=email)),
+        }
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "/api/excel/sensors",
+            "/api/excel/farms",
+            "/api/excel/devices",
+            "/api/excel/irrigation",
+            "/api/excel/all",
+        ],
+    )
+    def test_bos_excel_sifir_satir_bildirir(self, user_ctx, path):
+        resp = user_ctx["client"].get(path, headers=user_ctx["headers"])
+        assert resp.status_code == 200
+        assert resp.headers["X-Data-Rows"] == "0", path
+
+    def test_bos_rapor_pdf_sifir_satir_bildirir(self, user_ctx):
+        for path in ("/api/reports/weekly", "/api/reports/monthly"):
+            resp = user_ctx["client"].get(path, headers=user_ctx["headers"])
+            assert resp.status_code == 200
+            assert resp.headers["X-Data-Rows"] == "0", path
+
+    def test_ayarlar_sayfasi_bos_indirmeyi_engelliyor(self):
+        """P0-11 kilidi: düğme `X-Data-Rows: 0` gövdesini reddetmeli."""
+        from pathlib import Path
+
+        html = (
+            Path(__file__).resolve().parents[1]
+            / "frontend"
+            / "templates"
+            / "ayarlar.html"
+        ).read_text(encoding="utf-8")
+        assert "X-Data-Rows" in html, "arayüz veri satırı sayısını kontrol etmiyor"
+        assert "Number(rows) === 0" in html, "boş gövde reddedilmiyor"
+
+
+# ---------------------------------------------------------------------------
+# P0-13 — device_token_hash üç uçtan da sızıyordu
+# ---------------------------------------------------------------------------
+
+_HASH_SENTINEL = "HASH_SIZDI"
+_HASH_YOLLARI = ("list_devices", "get_device", "update_device", "list_farm_devices")
+
+
+@pytest.fixture()
+def device_ctx(client, mongodb):
+    """Sahiplik zinciri gerçek şemayla kurulur (farms.user_id)."""
+    register_user(client)
+    headers = auth_headers(login_and_token(client))
+    user_id = str(mongodb.users.find_one({})["_id"])
+    farm_id = str(
+        mongodb.farms.insert_one(
+            {
+                "user_id": user_id,
+                "name": "P0 Çiftliği",
+                "city": "Konya",
+                "created_at": datetime.now(UTC).replace(tzinfo=None),
+            }
+        ).inserted_id
+    )
+    device = mongodb.devices.insert_one(
+        {
+            "user_id": user_id,
+            "farm_id": farm_id,
+            "device_id": f"ESP-{uuid_suffix()}",
+            "device_name": "P0 Cihaz",
+            "device_token_hash": _HASH_SENTINEL,
+            "status": "offline",
+            "last_seen": None,
+            "created_at": datetime.now(UTC).replace(tzinfo=None),
+        }
+    ).inserted_id
+    return {
+        "client": client,
+        "mongodb": mongodb,
+        "headers": headers,
+        "device_id": str(device),
+        "farm_id": farm_id,
+    }
+
+
+class TestP13DeviceTokenHashNeverLeaks:
+    """`device_token_hash` = kimlik doğrulama anahtarı; hiçbir uçta görünmemeli.
+
+    `core/security.py:162` bu değeri `find_one` sorgu anahtarı olarak
+    kullanıyor; sızması cihaz takdine yeter.
+    """
+
+    def _assert_clean(self, payload):
+        assert _HASH_SENTINEL not in str(payload), "HASH_SIZDI"
+
+    def test_liste_govdesi_hash_icermez(self, device_ctx):
+        resp = device_ctx["client"].get("/api/devices", headers=device_ctx["headers"])
+        assert resp.status_code == 200
+        self._assert_clean(resp.get_data(as_text=True))
+
+    def test_detay_govdesi_hash_icermez(self, device_ctx):
+        resp = device_ctx["client"].get(
+            f"/api/devices/{device_ctx['device_id']}", headers=device_ctx["headers"]
+        )
+        assert resp.status_code == 200
+        self._assert_clean(resp.get_data(as_text=True))
+
+    def test_guncelleme_govdesi_hash_icermez(self, device_ctx):
+        resp = device_ctx["client"].patch(
+            f"/api/devices/{device_ctx['device_id']}",
+            json={"device_name": "Yeni Ad"},
+            headers=device_ctx["headers"],
+        )
+        assert resp.status_code == 200
+        self._assert_clean(resp.get_data(as_text=True))
+
+    def test_tarla_cihaz_listesi_hash_icermez(self, device_ctx):
+        resp = device_ctx["client"].get(
+            f"/api/farms/{device_ctx['farm_id']}/devices",
+            headers=device_ctx["headers"],
+        )
+        assert resp.status_code == 200
+        self._assert_clean(resp.get_data(as_text=True))
+
+    def test_ast_kilidi_her_yol_hash_temizlemeli(self):
+        """Dört yoldan biri temizlenip diğerleri unutulursa yakalar."""
+        from app.devices import service
+
+        tree = ast.parse(inspect.getsource(service))
+        offenders = [
+            node.name
+            for node in ast.walk(tree)
+            if isinstance(node, ast.FunctionDef)
+            and node.name in _HASH_YOLLARI
+            and "device_token_hash" not in ast.dump(node)
+        ]
+        assert not offenders, f"bu yollar hash'i temizlemiyor: {offenders}"

@@ -295,22 +295,19 @@ class TestMlRoutes:
 
         now = datetime.now(UTC).replace(tzinfo=None)
         db.devices.insert_one({"device_id": "dev-1", "field_id": "field-1"})
-        db.sensor_data.insert_many(
+        # Gerçek üretim şeması: geniş satır + `metadata.device_id`
+        # (iot/routes.py:204-212). Ölü `sensor_data` taklidi kullanılırsa
+        # uç boş veri görüp varsayılan karara düşüyordu (9.20/P0-8).
+        db.sensor_readings.insert_many(
             [
                 {
-                    "device_id": "dev-1",
-                    "sensor_type": "soil_moisture",
-                    "value": 20,
-                    "valid": True,
                     "timestamp": now,
-                },
-                {
-                    "device_id": "dev-1",
-                    "sensor_type": "temperature",
-                    "value": 30,
-                    "valid": True,
-                    "timestamp": now,
-                },
+                    "metadata": {"device_id": "dev-1", "user_id": "u1"},
+                    "temperature": 30.0,
+                    "humidity": None,
+                    "soil_moisture": 20.0,
+                    "light": None,
+                }
             ]
         )
 

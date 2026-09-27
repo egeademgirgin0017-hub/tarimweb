@@ -139,6 +139,9 @@ def esp_generate_data():
     sensor_types = ["temperature", "humidity", "soil_moisture", "light", "ph", "ec"]
     readings = []
     now = datetime.now(UTC).replace(tzinfo=None)
+    # Sahiplik zorunlu: user_id taşımayan kayıtlar GDPR dışa aktarma ve
+    # hesap silmede görünmez/silinmez (bkz. api/gdpr.py:70,123).
+    owner_id = request.user_id
 
     total_intervals = int((days * 24 * 60) / interval_minutes)
     for i in range(total_intervals):
@@ -146,6 +149,7 @@ def esp_generate_data():
         hour = ts.hour
         reading = {
             "device_id": device_id,
+            "user_id": owner_id,
             "timestamp": ts,
             "readings": [
                 {

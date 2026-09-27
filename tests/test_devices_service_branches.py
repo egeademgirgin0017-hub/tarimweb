@@ -290,25 +290,33 @@ class TestDeviceStats:
         assert body["humidity"]["latest"] == 70.0
         assert body["last_reading_at"].endswith("Z")
 
-    def test_uretim_yazma_anahtari_stats_aramasiyla_ayni_degil(self, ctx):
-        """KILET: cihaza ait okuma stats'ta gorunmez (uretim hatali).
+    def test_uretim_yazma_anahtari_stats_aramasiyla_ayni(self, ctx):
+        """KİLİT: cihazın okuması istatistikte GÖRÜNMELİ (9.25 / P0-14).
 
-        ``add_farm_device_reading`` okumayi ``device_id`` (ESP-xxxx) anahtariyla
-        yazar; ``device_stats`` ise ``str(_id)`` ile arar. Cihaz alaninda
-        ``device_id`` uretim anahtarinin kendisi oldugu icin (create_farm_device
-        seri numarasi kabul eder) bu iki yol ozel seri numarali cihazlarda
-        ayrisir ve istatistik sessizce bos doner. Bu test duzeltmeye kadar
-        mevcut davranisi kilitler.
+        Bu test önce tersini kilitliyordu: "üretim `device_id` (ESP-xxxx)
+        anahtarıyla yazar, `device_stats` `str(_id)` ile arar, istatistik
+        sessizce boş döner" — yani **hata yeşil yapılmış** bir testti.
+        Yazıcı kanonik `str(_id)`'ye hizalandı; şimdi kayıt görünmeli.
         """
-        cihaz = insert_device(ctx["mongodb"], ctx["user_id"])
-        add_reading(ctx["mongodb"], cihaz["device_id"], soil_moisture=44.0)
+        cihaz = insert_device(ctx["mongodb"], ctx["user_id"], farm_id=ctx["farm_id"])
+        # Kanonik yazıcı: add_farm_device_reading -> metadata.device_id=str(_id)
+        assert (
+            ctx["client"]
+            .post(
+                farm_url(ctx, f"/{cihaz['_id']}/reading"),
+                json={"value": 44.0, "sensor_type": "soil_moisture"},
+                headers=ctx["headers"],
+            )
+            .status_code
+            == 201
+        )
         body = (
             ctx["client"]
             .get(f"{DEVICES}/{cihaz['_id']}/stats", headers=ctx["headers"])
             .get_json()
         )
-        assert body["total_readings"] == 0
-        assert "soil_moisture" not in body
+        assert body["total_readings"] == 1
+        assert body["soil_moisture"]["latest"] == 44.0
 
     def test_degeri_olmayan_okumalar_istatistige_girmez(self, ctx):
         cihaz = insert_device(ctx["mongodb"], ctx["user_id"])
@@ -577,7 +585,8 @@ class TestDeviceHealth:
 
     def test_son_okuma_zaman_damgasi(self, ctx):
         cihaz = insert_device(ctx["mongodb"], ctx["user_id"])
-        add_reading(ctx["mongodb"], cihaz["device_id"])
+        # Kanonik cihaz kimligi = str(_id) (uretim yazicisi ile ayni)
+        add_reading(ctx["mongodb"], str(cihaz["_id"]))
         assert self._health(ctx, cihaz["_id"])["last_reading"].endswith("Z")
 
 
@@ -682,8 +691,8 @@ class TestListFarmDevices:
 
     def test_liste_okumali_cihazlar(self, ctx):
         cihaz = insert_device(ctx["mongodb"], ctx["user_id"], farm_id=ctx["farm_id"])
-        add_reading(ctx["mongodb"], cihaz["device_id"], soil_moisture=12.5)
-        # device_id alani olmayan cihaz _id ile aranir
+        # Kanonik kimlik = str(_id); `device_id` alanı olmayan cihazda da aynı
+        add_reading(ctx["mongodb"], str(cihaz["_id"]), soil_moisture=12.5)
         kimliksiz = insert_device(
             ctx["mongodb"], ctx["user_id"], farm_id=ctx["farm_id"]
         )
@@ -1050,7 +1059,7 @@ class TestFarmDeviceHealth:
 
     def test_bilinmeyen_durum_ve_son_okuma(self, ctx):
         cihaz = self._cihaz(ctx, status=None)
-        add_reading(ctx["mongodb"], cihaz["device_id"])
+        add_reading(ctx["mongodb"], str(cihaz["_id"]))
         body = self._health(ctx, cihaz["_id"]).get_json()
         assert body["status"] == "unknown"
         assert body["health"] == "healthy"
@@ -1062,7 +1071,7 @@ class TestFarmDeviceHealth:
 
     def test_tarihsiz_okuma_son_okuma_none(self, ctx):
         cihaz = self._cihaz(ctx)
-        add_reading(ctx["mongodb"], cihaz["device_id"], timestamp=None)
+        add_reading(ctx["mongodb"], str(cihaz["_id"]), timestamp=None)
         assert self._health(ctx, cihaz["_id"]).get_json()["last_reading"] is None
 
 
@@ -1094,34 +1103,105 @@ class TestFarmDeviceReading:
 
     def test_sifir_deger_silinmis_sayilmaz(self, ctx):
         cihaz = self._cihaz(ctx)
-        assert self._post(ctx, cihaz["_id"], {"value": 0}).status_code == 201
+        resp = self._post(
+            ctx, cihaz["_id"], {"value": 0, "sensor_type": "soil_moisture"}
+        )
+        assert resp.status_code == 201
+        okuma = ctx["mongodb"].sensor_readings.find_one(
+            {"metadata.device_id": str(cihaz["_id"])}
+        )
+        assert okuma["soil_moisture"] == 0
 
     def test_okuma_kaydedilir_ve_last_seen_guncellenir(self, ctx):
         cihaz = self._cihaz(ctx)
-        assert self._post(ctx, cihaz["_id"], {"value": 21.5}).status_code == 201
+        resp = self._post(
+            ctx, cihaz["_id"], {"value": 21.5, "sensor_type": "temperature"}
+        )
+        assert resp.status_code == 201
         okuma = ctx["mongodb"].sensor_readings.find_one(
-            {"metadata.device_id": cihaz["device_id"]}
+            {"metadata.device_id": str(cihaz["_id"])}
         )
         assert okuma is not None, "okuma sensor_readings'e yazilmadi"
-        assert okuma["value"] == 21.5
-        assert okuma["sensor_type"] == "generic"
+        # TEK ŞEMA (9.25 / P0-14): geniş satır + metadata. `value`/`sensor_type`
+        # ayrı alanları KAYBOLDU — okuyan taraf (`device_stats`) düz alan
+        # bekliyordu, bu yüzden istatistikler null dönüyordu.
+        assert okuma["temperature"] == 21.5
+        assert "value" not in okuma, "ölü şema alanı geri gelmemeli"
+        assert "sensor_type" not in okuma, "ölü şema alanı geri gelmemeli"
+        assert okuma["metadata"]["user_id"] == ctx["user_id"]
+        assert okuma["soil_moisture"] is None
         kayit = ctx["mongodb"].devices.find_one({"_id": cihaz["_id"]})
         assert isinstance(kayit["last_seen"], datetime)
+
+    def test_yazilan_okuma_istatistikte_gorunur(self, ctx):
+        """P0-14'ün kilit testi: yazılan okuma istatistikte de görünmeli.
+
+        Önceki hâlde kayıt yazılıyor, `total_readings` 1 bulunuyor, ama
+        `soil_moisture` null dönüyordu — sessiz veri kaybı. Sonra ikinci
+        yüz açıldı: yazar `device_id` ("ESP-xxx"), okuyan `str(_id)` arıyordu.
+        """
+        cihaz = self._cihaz(ctx)
+        assert (
+            self._post(
+                ctx, cihaz["_id"], {"value": 42.0, "sensor_type": "soil_moisture"}
+            ).status_code
+            == 201
+        )
+        # Kanonik kimlik: metadata.device_id == str(cihaz["_id"])
+        okuma = ctx["mongodb"].sensor_readings.find_one(
+            {"metadata.device_id": str(cihaz["_id"])}
+        )
+        assert okuma is not None, "okuma kanonik cihaz kimligiyle yazilmadi"
+        stats = (
+            ctx["client"]
+            .get(f"/api/devices/{cihaz['_id']}/stats", headers=ctx["headers"])
+            .get_json()
+        )
+        assert stats["total_readings"] == 1
+        assert stats["soil_moisture"]["avg"] == 42.0
+        assert stats["soil_moisture"]["latest"] == 42.0
 
     def test_sensor_type_verilirse_saklanir(self, ctx):
         cihaz = self._cihaz(ctx)
         self._post(ctx, cihaz["_id"], {"value": 42, "sensor_type": "temperature"})
         okuma = ctx["mongodb"].sensor_readings.find_one(
-            {"metadata.device_id": cihaz["device_id"]}
+            {"metadata.device_id": str(cihaz["_id"])}
         )
-        assert okuma["sensor_type"] == "temperature"
+        assert okuma["temperature"] == 42
+
+    def test_gecersiz_sensor_type_400(self, ctx):
+        """Kanonik şema dışı tür sessizce kaydedilmemeli."""
+        cihaz = self._cihaz(ctx)
+        resp = self._post(ctx, cihaz["_id"], {"value": 1, "sensor_type": "ph"})
+        assert resp.status_code == 400
+        assert "sensor_type" in resp.get_json()["error"]
+        assert (
+            ctx["mongodb"].sensor_readings.count_documents(
+                {"metadata.device_id": str(cihaz["_id"])}
+            )
+            == 0
+        )
+
+    def test_sayisal_olmayan_deger_400(self, ctx):
+        cihaz = self._cihaz(ctx)
+        resp = self._post(
+            ctx, cihaz["_id"], {"value": "yok", "sensor_type": "temperature"}
+        )
+        assert resp.status_code == 400
 
     def test_device_id_yoksa_str_id_yazilir(self, ctx):
         cihaz = self._cihaz(ctx)
         ctx["mongodb"].devices.update_one(
             {"_id": cihaz["_id"]}, {"$unset": {"device_id": ""}}
         )
-        assert self._post(ctx, cihaz["_id"], {"value": 7}).status_code == 201
+        assert (
+            self._post(
+                ctx,
+                cihaz["_id"],
+                {"value": 7, "sensor_type": "temperature"},
+            ).status_code
+            == 201
+        )
         assert (
             ctx["mongodb"].sensor_readings.find_one(
                 {"metadata.device_id": str(cihaz["_id"])}

@@ -8,6 +8,7 @@ from datetime import datetime
 from datetime import timedelta
 
 from app.database import db
+from app.utilities import parse_object_id
 
 logger = logging.getLogger(__name__)
 
@@ -83,8 +84,10 @@ class AnalyticsIntelligence:
         ]
         water_stats = list(db.irrigation_logs.aggregate(water_pipeline))
 
-        # Get total hectares
-        farm = db.farms.find_one({"_id": farm_id})
+        # Get total hectares — `farm_id` string gelir, `_id` ise ObjectId;
+        # dönüştürmeden aramak her zaman None döndürüyordu (9.20/P0-8).
+        farm_oid = parse_object_id(farm_id)
+        farm = db.farms.find_one({"_id": farm_oid}) if farm_oid else None
         total_hectares = farm.get("total_hectares", 1) if farm else 1
 
         water = water_stats[0] if water_stats else {}

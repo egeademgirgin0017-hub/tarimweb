@@ -102,25 +102,38 @@ class YieldPredictor:
         if not device_ids:
             return {}
 
+        # Okumalar `sensor_readings`ten yapılır: dokümanlar geniş (wide) satırlar,
+        # cihaz/sahiplik `metadata` altında, ölçümler ayrı alanlarda.
+        # Eski hali `sensor_data` + `sensor_type`/`value`/`valid` arıyordu —
+        # bu alanlar hiçbir yazıcıda üretilmediği için ortalamalar hep boş
+        # dönüyor ve tahminler varsayılan değerlere düşüyordu (9.20/P0-8).
         pipeline = [
             {
                 "$match": {
-                    "device_id": {"$in": device_ids},
+                    "metadata.device_id": {"$in": device_ids},
                     "timestamp": {"$gte": week_ago},
-                    "valid": True,
                 }
             },
             {
                 "$group": {
-                    "_id": "$sensor_type",
-                    "avg": {"$avg": "$value"},
+                    "_id": None,
+                    "temperature": {"$avg": "$temperature"},
+                    "humidity": {"$avg": "$humidity"},
+                    "soil_moisture": {"$avg": "$soil_moisture"},
+                    "light": {"$avg": "$light"},
+                    "ph": {"$avg": "$ph"},
                 }
             },
         ]
-        results = list(db.sensor_data.aggregate(pipeline))
-        averages = {r["_id"]: round(r["avg"], 2) for r in results}
+        results = list(db.sensor_readings.aggregate(pipeline))
+        averages: dict = {}
+        if results:
+            for key in ("temperature", "humidity", "soil_moisture", "light", "ph"):
+                if results[0].get(key) is not None:
+                    averages[key] = round(results[0][key], 2)
 
-        cache.set(cache_key, averages, ttl=3600)
+        if averages:
+            cache.set(cache_key, averages, ttl=3600)
         return averages
 
     @staticmethod
@@ -219,28 +232,35 @@ class DiseaseRiskAnalyzer:
         pipeline = [
             {
                 "$match": {
-                    "device_id": {"$in": device_ids},
+                    "metadata.device_id": {"$in": device_ids},
                     "timestamp": {"$gte": two_days_ago},
-                    "valid": True,
                 }
             },
             {
                 "$group": {
-                    "_id": "$sensor_type",
-                    "avg": {"$avg": "$value"},
-                    "max": {"$max": "$value"},
-                    "min": {"$min": "$value"},
+                    "_id": None,
+                    "humidity": {"$avg": "$humidity"},
+                    "temperature": {"$avg": "$temperature"},
+                    # Aşağıdaki kontroller ph ve soil_moisture'ı da okuyor;
+                    # pipeline bunları toplamazsa o kontroller hep varsayılan
+                    # değerde kalıp riskleri sessizce atlıyordu.
+                    "ph": {"$avg": "$ph"},
+                    "soil_moisture": {"$avg": "$soil_moisture"},
                 }
             },
         ]
-        results = list(db.sensor_data.aggregate(pipeline))
-        conditions = {r["_id"]: r for r in results}
+        results = list(db.sensor_readings.aggregate(pipeline))
+        agg = results[0] if results else {}
+        conditions = {
+            key: {"avg": agg.get(key)}
+            for key in ("humidity", "temperature", "ph", "soil_moisture")
+        }
 
         risks = []
 
         # Yüksek nem + sıcaklık = Mantar hastalığı riski
-        humidity = conditions.get("humidity", {}).get("avg", 50)
-        temperature = conditions.get("temperature", {}).get("avg", 20)
+        humidity = conditions.get("humidity", {}).get("avg") or 50
+        temperature = conditions.get("temperature", {}).get("avg") or 20
 
         if humidity > 80 and temperature > 20:
             risks.append(
@@ -262,7 +282,7 @@ class DiseaseRiskAnalyzer:
             )
 
         # Toprak pH anomalisi
-        ph = conditions.get("ph", {}).get("avg", 6.5)
+        ph = conditions.get("ph", {}).get("avg") or 6.5
         if ph < 5.0 or ph > 8.5:
             risks.append(
                 {
@@ -274,7 +294,7 @@ class DiseaseRiskAnalyzer:
             )
 
         # Aşırı sulama riski
-        soil_moisture = conditions.get("soil_moisture", {}).get("avg", 50)
+        soil_moisture = conditions.get("soil_moisture", {}).get("avg") or 50
         if soil_moisture > 90:
             risks.append(
                 {
@@ -330,24 +350,27 @@ class IrrigationOptimizer:
         pipeline = [
             {
                 "$match": {
-                    "device_id": {"$in": device_ids},
+                    "metadata.device_id": {"$in": device_ids},
                     "timestamp": {"$gte": day_ago},
-                    "valid": True,
                 }
             },
             {
                 "$group": {
-                    "_id": "$sensor_type",
-                    "avg": {"$avg": "$value"},
-                    "min": {"$min": "$value"},
+                    "_id": None,
+                    "soil_moisture": {"$avg": "$soil_moisture"},
+                    "temperature": {"$avg": "$temperature"},
                 }
             },
         ]
-        results = list(db.sensor_data.aggregate(pipeline))
-        conditions = {r["_id"]: r for r in results}
+        results = list(db.sensor_readings.aggregate(pipeline))
+        agg = results[0] if results else {}
+        conditions = {
+            "soil_moisture": {"avg": agg.get("soil_moisture")},
+            "temperature": {"avg": agg.get("temperature")},
+        }
 
-        soil_moisture = conditions.get("soil_moisture", {}).get("avg", 50)
-        temperature = conditions.get("temperature", {}).get("avg", 22)
+        soil_moisture = conditions.get("soil_moisture", {}).get("avg") or 50
+        temperature = conditions.get("temperature", {}).get("avg") or 22
 
         # Sulama eşik değerleri
         thresholds = {

@@ -4,6 +4,7 @@ Admin, Excel export, PDF raporlar, CSV/JSON export, push notification ve
 e-posta şablonu modüllerinin kapsamını artırır.
 """
 
+from datetime import datetime
 from io import BytesIO
 
 from bson import ObjectId
@@ -123,24 +124,54 @@ def test_admin_update_role_unknown_user(client):
 XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
-def _assert_xlsx(resp):
+def _xlsx_data_rows(resp):
+    """XLSX gövdesindeki toplam VERİ satırı sayısı (başlıklar hariç).
+
+    9.26 / P0-15: eski `_assert_xlsx` yalnız PK magic byte'a bakıyordu;
+    boş bir çalışma kitabı da ZIP olduğu için "5 sayfa, hepsi boş" tablosu
+    bu testlerden geçiyordu. Artık satır sayısı ölçülüyor.
+    """
+    from openpyxl import load_workbook
+
+    wb = load_workbook(BytesIO(resp.data))
+    return sum(max(0, wb[name].max_row - 1) for name in wb.sheetnames)
+
+
+def _assert_xlsx(resp, expect_rows=None):
     assert resp.status_code == 200
     assert resp.mimetype == XLSX_MIME
     # XLSX bir zip paketidir; PK magic bytes ile başlar
     assert resp.data[:2] == b"PK"
+    # ...ama bu YETMEZ: içerik de doğrulanır (P0-15).
+    rows = _xlsx_data_rows(resp)
+    assert rows > 0, "XLSX boş: yalnız başlık satırları var (X-Data-Rows=0)"
+    if expect_rows is not None:
+        assert rows == expect_rows, f"{rows} veri satırı, beklenen {expect_rows}"
+    # Sunucunun bildirdiği satır sayısı gövdeyle tutarlı olmalı.
+    assert int(resp.headers["X-Data-Rows"]) == rows
 
 
-def test_excel_sensors(client):
-    token, _ = _make_user(client)
+def test_excel_sensors(client, mongodb):
+    token, user = _make_user(client)
+    mongodb.sensor_readings.insert_one(
+        {
+            "timestamp": datetime.utcnow(),
+            "metadata": {"device_id": "ESP-1", "user_id": str(user["_id"])},
+            "temperature": 21.5,
+            "humidity": 55.0,
+            "soil_moisture": 41.0,
+            "light": 300.0,
+        }
+    )
     resp = client.get("/api/excel/sensors?days=7", headers=auth_headers(token))
-    _assert_xlsx(resp)
+    _assert_xlsx(resp, expect_rows=1)
 
 
 def test_excel_farms_with_data(client):
     token, _ = _make_user(client)
     _make_farm(client, token)
     resp = client.get("/api/excel/farms", headers=auth_headers(token))
-    _assert_xlsx(resp)
+    _assert_xlsx(resp, expect_rows=1)
 
 
 def test_excel_devices(client):
@@ -155,25 +186,51 @@ def test_excel_devices(client):
     )
     assert resp.status_code in (200, 201)
     resp = client.get("/api/excel/devices", headers=auth_headers(token))
-    _assert_xlsx(resp)
+    _assert_xlsx(resp, expect_rows=1)
 
 
 def test_excel_irrigation(client):
     token, _ = _make_user(client)
+    resp = client.post(
+        "/api/irrigation",
+        json={"name": "ExcelVana", "status": "kapalı"},
+        headers=auth_headers(token),
+    )
+    assert resp.status_code in (200, 201), resp.get_json()
     resp = client.get("/api/excel/irrigation", headers=auth_headers(token))
-    _assert_xlsx(resp)
+    _assert_xlsx(resp, expect_rows=1)
 
 
 def test_excel_all_multi_sheet(client):
     token, _ = _make_user(client)
     _make_farm(client, token)
-    from openpyxl import load_workbook
 
     resp = client.get("/api/excel/all?days=7", headers=auth_headers(token))
-    _assert_xlsx(resp)
+    _assert_xlsx(resp, expect_rows=1)
+    from openpyxl import load_workbook
+
     wb = load_workbook(BytesIO(resp.data))
     # Sensor, ciftlik, cihaz, ekim, sulama sayfaları olmalı
     assert len(wb.sheetnames) >= 5
+
+
+def test_excel_bos_kullanici_sifir_veri_satiri_bildirir(client):
+    """Kayıt yoksa `X-Data-Rows: 0` gelmeli — arayüz boş dosya indirmesin.
+
+    P0-11'in kilit kriteri: 200 + boş gövde "başarı" gibi görünüyordu.
+    """
+    token, _ = _make_user(client)
+    for path in (
+        "/api/excel/sensors",
+        "/api/excel/farms",
+        "/api/excel/devices",
+        "/api/excel/irrigation",
+        "/api/excel/all",
+    ):
+        resp = client.get(path, headers=auth_headers(token))
+        assert resp.status_code == 200
+        assert resp.headers["X-Data-Rows"] == "0", path
+        assert _xlsx_data_rows(resp) == 0, path
 
 
 def test_excel_requires_auth(client):

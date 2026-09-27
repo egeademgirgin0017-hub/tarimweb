@@ -16,7 +16,6 @@ from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 
-from bson import ObjectId
 from flask import Blueprint
 from flask import g
 from flask import jsonify
@@ -32,22 +31,33 @@ excel_export_bp = Blueprint("excel_export", __name__, url_prefix="/api/excel")
 XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
-def _owner_query(user):
-    """owner_id sorgusu: eski kayitlar ObjectId, yenileri str olabilir."""
-    uid = str(user["_id"])
-    return {"$in": [ObjectId(uid), uid]}
+def _user_query(user):
+    """Sahiplik filtresi — TEK ŞEMA.
+
+    Üretim yazıcıları `user_id` (str) alanını kullanıyor:
+      farms/routes.py:57, devices/service.py:50, crops/routes.py:55,
+      irrigation/service.py:161, fields/__init__.py:59
+    Bu modül eskiden `owner_id` arıyordu; hiçbir kayıt o alanı taşımadığı
+    için tüm sayfalar yalnızca başlık satırı dönüyordu (9.20/P0-8).
+    """
+    return {"user_id": str(user["_id"])}
 
 
-def _workbook_response(wb, filename):
+def _workbook_response(wb, filename, data_rows):
     output = io.BytesIO()
     wb.save(output)
     output.seek(0)
-    return send_file(
+    response = send_file(
         output,
         mimetype=XLSX_MIME,
         as_attachment=True,
         download_name=filename,
     )
+    # Boş gövde "başarı" gibi görünüyordu: 5 sayfalık dosya başarıyla
+    # inmeden çiftçi dosyayı açıp boş olduğunu görüyordu (9.23 / P0-11).
+    # Arayüz bu header'ı kullanıcıya "bu aralıkta kayıt yok" der.
+    response.headers["X-Data-Rows"] = str(data_rows)
+    return response
 
 
 def _add_sheet(wb, title, headers, rows):
@@ -59,31 +69,42 @@ def _add_sheet(wb, title, headers, rows):
 
 
 def _sensor_rows(user, days):
-    query = {"owner_id": _owner_query(user)}
+    """sensor_readings — TEK ŞEMA (iot/routes.py:212, export/__init__.py:37).
+
+    Eski hali `db.sensor_data` + `sensor_type`/`value` arıyordu; o koleksiyon
+    ve o alanlar yok. Gerçek kayıtlar geniş (wide) satırlar:
+    {timestamp, metadata:{device_id,user_id}, temperature, humidity,
+     soil_moisture, light}
+    """
+    query = {"metadata.user_id": str(user["_id"])}
     if days:
         query["timestamp"] = {
             "$gte": datetime.now(UTC).replace(tzinfo=None) - timedelta(days=int(days))
         }
-    rows = db.sensor_data.find(query).sort("timestamp", -1).limit(10000)
+    rows = db.sensor_readings.find(query).sort("timestamp", -1).limit(10000)
     return [
         [
             str(r.get("timestamp", "")),
-            str(r.get("device_id", "")),
-            r.get("sensor_type", ""),
-            r.get("value", ""),
-            r.get("unit", ""),
+            str((r.get("metadata") or {}).get("device_id", "")),
+            r.get("temperature", ""),
+            r.get("humidity", ""),
+            r.get("soil_moisture", ""),
+            r.get("light", ""),
         ]
         for r in rows
     ]
 
 
 def _farm_rows(user):
-    rows = db.farms.find({"owner_id": _owner_query(user)}).sort("created_at", -1)
+    """farms — gerçek alanlar: name, city, district, latitude, longitude."""
+    rows = db.farms.find(_user_query(user)).sort("created_at", -1)
     return [
         [
             str(r.get("name", "")),
-            str(r.get("location", "")),
-            r.get("area_hectare", ""),
+            str(r.get("city") or ""),
+            str(r.get("district") or ""),
+            r.get("latitude", ""),
+            r.get("longitude", ""),
             str(r.get("created_at", "")),
         ]
         for r in rows
@@ -91,48 +112,107 @@ def _farm_rows(user):
 
 
 def _device_rows(user):
-    rows = db.devices.find({"owner_id": _owner_query(user)}).sort("created_at", -1)
+    """devices — gerçek alanlar: device_id, device_name, location, status.
+
+    `name`/`battery_level`/`firmware_version` alanları üretimde yok
+    (devices/service.py:48-58); var olan `device_name` idi.
+    """
+    rows = db.devices.find(_user_query(user)).sort("created_at", -1)
     return [
         [
-            r.get("device_id", r.get("name", "")),
-            r.get("name", ""),
-            str(r.get("location", "")),
+            str(r.get("device_id", r.get("_id", ""))),
+            str(r.get("device_name", "")),
+            str(r.get("location") or ""),
             r.get("status", ""),
-            r.get("battery_level", ""),
-            r.get("firmware_version", ""),
+            str(r.get("last_seen") or ""),
+            str(r.get("farm_id") or ""),
         ]
         for r in rows
     ]
 
 
 def _irrigation_rows(user):
-    rows = db.irrigation_records.find({"owner_id": _owner_query(user)}).sort(
-        "start_time", -1
-    )
+    """irrigation (vana kayıtları) — gerçek alanlar: name, farm_name,
+    schedule, status, last_run.
+
+    Eski hali `irrigation_records` koleksiyonunu ve `start_time`/
+    `duration_minutes`/`water_volume_liters` alanlarını arıyordu; üretim
+    `irrigation` koleksiyonuna vana yazıyor (irrigation/service.py:161-172)
+    ve bu alanlardan hiçbiri kayıtta yok.
+    """
+    rows = db.irrigation.find(_user_query(user)).sort("created_at", -1)
     return [
         [
-            str(r.get("start_time", "")),
-            str(r.get("end_time", "")),
-            r.get("duration_minutes", ""),
-            r.get("water_volume_liters", ""),
-            r.get("method", ""),
+            str(r.get("name", "")),
+            str(r.get("farm_name") or ""),
+            str(r.get("schedule") or ""),
             r.get("status", ""),
+            str(r.get("last_run") or ""),
+            str(r.get("created_at", "")),
         ]
         for r in rows
     ]
 
 
 def _crop_rows(user):
-    rows = db.crops.find({"owner_id": _owner_query(user)}).sort("created_at", -1)
+    """crops — gerçek alanlar: crop_name, farm_id, plant_date, harvest_date.
+
+    Eski hali `name`/`field_id`/`planting_date` arıyordu; crops/routes.py:55
+    `crop_name`/`farm_id`, satır 39 `plant_date` yazıyor.
+    """
+    rows = db.crops.find(_user_query(user)).sort("created_at", -1)
     return [
         [
-            r.get("name", r.get("crop_type", "")),
-            str(r.get("field_id", "")),
-            str(r.get("planting_date", "")),
+            str(r.get("crop_name", "")),
+            str(r.get("farm_id") or ""),
+            str(r.get("plant_date") or ""),
+            str(r.get("harvest_date") or ""),
             r.get("status", ""),
         ]
         for r in rows
     ]
+
+
+SHEETS = {
+    "sensors": (
+        "Sensor",
+        [
+            "Timestamp",
+            "Device ID",
+            "Temperature",
+            "Humidity",
+            "Soil Moisture",
+            "Light",
+        ],
+    ),
+    "farms": (
+        "Farms",
+        ["Name", "City", "District", "Latitude", "Longitude", "Created At"],
+    ),
+    "devices": (
+        "Devices",
+        ["Device ID", "Name", "Location", "Status", "Last Seen", "Farm ID"],
+    ),
+    "crops": (
+        "Crops",
+        ["Crop Name", "Farm ID", "Plant Date", "Harvest Date", "Status"],
+    ),
+    "irrigation": (
+        "Irrigation",
+        ["Name", "Farm", "Schedule", "Status", "Last Run", "Created At"],
+    ),
+}
+
+
+def _add_named_sheet(wb, kind, rows):
+    """Sayfayı `SHEETS` tanımıyla kur — tek uç, tek şema.
+
+    6 Excel ucu (5 tekil + /all) aynı veriyi döküyordu; başlıklar 6 yerde
+    ayrı ayrı yazılıydı ve alan adları `owner_id`/`sensor_data` çağından
+    gelen ölü şemayla uyumsuzdu (9.20/P0-8).
+    """
+    title, headers = SHEETS[kind]
+    return _add_sheet(wb, title, headers, rows)
 
 
 @excel_export_bp.route("/sensors", methods=["GET"])
@@ -148,14 +228,12 @@ def export_sensors_excel():
 
         wb = Workbook()
         wb.remove(wb.active)
-        _add_sheet(
-            wb,
-            "Sensor",
-            ["Timestamp", "Device ID", "Sensor Type", "Value", "Unit"],
-            _sensor_rows(user, days),
-        )
+        rows = _sensor_rows(user, days)
+        _add_named_sheet(wb, "sensors", rows)
         return _workbook_response(
-            wb, f"sensor_data_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.xlsx"
+            wb,
+            f"sensor_data_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.xlsx",
+            len(rows),
         )
     except ImportError:
         return jsonify({"error": "openpyxl yüklü değil"}), 500
@@ -173,14 +251,12 @@ def export_farms_excel():
 
         wb = Workbook()
         wb.remove(wb.active)
-        _add_sheet(
-            wb,
-            "Farms",
-            ["Name", "Location", "Area (ha)", "Created At"],
-            _farm_rows(user),
-        )
+        rows = _farm_rows(user)
+        _add_named_sheet(wb, "farms", rows)
         return _workbook_response(
-            wb, f"farms_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.xlsx"
+            wb,
+            f"farms_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.xlsx",
+            len(rows),
         )
     except ImportError:
         return jsonify({"error": "openpyxl yüklü değil"}), 500
@@ -198,14 +274,12 @@ def export_devices_excel():
 
         wb = Workbook()
         wb.remove(wb.active)
-        _add_sheet(
-            wb,
-            "Devices",
-            ["Device ID", "Name", "Location", "Status", "Battery", "Firmware"],
-            _device_rows(user),
-        )
+        rows = _device_rows(user)
+        _add_named_sheet(wb, "devices", rows)
         return _workbook_response(
-            wb, f"devices_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.xlsx"
+            wb,
+            f"devices_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.xlsx",
+            len(rows),
         )
     except ImportError:
         return jsonify({"error": "openpyxl yüklü değil"}), 500
@@ -215,7 +289,7 @@ def export_devices_excel():
 @token_required
 @limiter.limit("5 per minute")
 def export_irrigation_excel():
-    """Sulama kayıtlarını Excel olarak dışa aktar."""
+    """Sulama vanalarını Excel olarak dışa aktar."""
     user = g.current_user
 
     try:
@@ -223,21 +297,12 @@ def export_irrigation_excel():
 
         wb = Workbook()
         wb.remove(wb.active)
-        _add_sheet(
-            wb,
-            "Irrigation",
-            [
-                "Start Time",
-                "End Time",
-                "Duration (min)",
-                "Water (L)",
-                "Method",
-                "Status",
-            ],
-            _irrigation_rows(user),
-        )
+        rows = _irrigation_rows(user)
+        _add_named_sheet(wb, "irrigation", rows)
         return _workbook_response(
-            wb, f"irrigation_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.xlsx"
+            wb,
+            f"irrigation_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.xlsx",
+            len(rows),
         )
     except ImportError:
         return jsonify({"error": "openpyxl yüklü değil"}), 500
@@ -256,45 +321,20 @@ def export_all_excel():
 
         wb = Workbook()
         wb.remove(wb.active)
-        _add_sheet(
-            wb,
-            "Sensor",
-            ["Timestamp", "Device ID", "Sensor Type", "Value", "Unit"],
-            _sensor_rows(user, days),
-        )
-        _add_sheet(
-            wb,
-            "Farms",
-            ["Name", "Location", "Area (ha)", "Created At"],
-            _farm_rows(user),
-        )
-        _add_sheet(
-            wb,
-            "Devices",
-            ["Device ID", "Name", "Location", "Status", "Battery", "Firmware"],
-            _device_rows(user),
-        )
-        _add_sheet(
-            wb,
-            "Crops",
-            ["Name", "Field ID", "Planting Date", "Status"],
-            _crop_rows(user),
-        )
-        _add_sheet(
-            wb,
-            "Irrigation",
-            [
-                "Start Time",
-                "End Time",
-                "Duration (min)",
-                "Water (L)",
-                "Method",
-                "Status",
-            ],
-            _irrigation_rows(user),
-        )
+        total = 0
+        for kind, rows in (
+            ("sensors", _sensor_rows(user, days)),
+            ("farms", _farm_rows(user)),
+            ("devices", _device_rows(user)),
+            ("crops", _crop_rows(user)),
+            ("irrigation", _irrigation_rows(user)),
+        ):
+            _add_named_sheet(wb, kind, rows)
+            total += len(rows)
         return _workbook_response(
-            wb, f"toprak_all_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.xlsx"
+            wb,
+            f"toprak_all_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.xlsx",
+            total,
         )
     except ImportError:
         return jsonify({"error": "openpyxl yüklü değil"}), 500

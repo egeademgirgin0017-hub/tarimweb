@@ -7,7 +7,6 @@ from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 
-from bson import ObjectId
 from flask import Blueprint
 from flask import Response
 from flask import g
@@ -17,12 +16,19 @@ from flask import request
 from app import limiter
 from app.core.auth import token_required
 from app.database import db
+from app.utilities import parse_object_id
 
 reports_bp = Blueprint("reports", __name__, url_prefix="/api/reports")
 
 
 def _user_farms(user_id):
-    return list(db.farms.find({"owner_id": ObjectId(user_id)}))
+    """Kullanıcının çiftlikleri.
+
+    `owner_id: ObjectId(...)` arıyordu; yazıcılar `user_id` (str) saklıyor
+    (farms/routes.py:57) ve `_id` ObjectId olarak kalır. Bu yüzden 4 rapor
+    ucunun tamamı kalıcı olarak boş dönüyordu (9.20/P0-8).
+    """
+    return list(db.farms.find({"user_id": str(user_id)}))
 
 
 def _build_pdf(title, rows, headers):
@@ -81,11 +87,14 @@ def _build_pdf(title, rows, headers):
 def weekly_report():
     """Haftalik PDF raporu."""
     user = g.current_user
-    uid = ObjectId(user["_id"])
     week_ago = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=7)
 
+    # Sensörler `sensor_readings`e, geniş (wide) satırlar olarak yazılıyor
+    # (iot/routes.py:212). `sensor_data` + `sensor_type`/`value` ölü şema.
     sensor_rows = list(
-        db.sensor_data.find({"owner_id": uid, "timestamp": {"$gte": week_ago}})
+        db.sensor_readings.find(
+            {"metadata.user_id": str(user["_id"]), "timestamp": {"$gte": week_ago}}
+        )
         .sort("timestamp", -1)
         .limit(500)
     )
@@ -93,20 +102,26 @@ def weekly_report():
     rows = [
         {
             "timestamp": r.get("timestamp"),
-            "sensor_type": r.get("sensor_type", ""),
-            "value": r.get("value", ""),
+            "device_id": (r.get("metadata") or {}).get("device_id", ""),
+            "temperature": r.get("temperature", ""),
+            "humidity": r.get("humidity", ""),
+            "soil_moisture": r.get("soil_moisture", ""),
         }
         for r in sensor_rows
     ]
 
     pdf = _build_pdf(
-        "Haftalik Veri Raporu (TOPRAK)", rows, ["timestamp", "sensor_type", "value"]
+        "Haftalik Veri Raporu (TOPRAK)",
+        rows,
+        ["timestamp", "device_id", "temperature", "humidity", "soil_moisture"],
     )
     return Response(
         pdf,
         mimetype="application/pdf",
         headers={
-            "Content-Disposition": f"attachment; filename=weekly_report_{int(datetime.now(UTC).timestamp())}.pdf"
+            "Content-Disposition": f"attachment; filename=weekly_report_{int(datetime.now(UTC).timestamp())}.pdf",
+            # Boş tabloyu "başarılı indirme" olmaktan çıkar (9.23 / P0-11).
+            "X-Data-Rows": str(len(rows)),
         },
     )
 
@@ -118,11 +133,23 @@ def monthly_report():
     """Aylik PDF raporu."""
     user = g.current_user
     farms = _user_farms(user["_id"])
+    # Tarlalar `fields` koleksiyonunda, farms dokümanının içinde değil.
+    # (fields/__init__.py:59 her tarla için ayrı doküman yazar.)
+    farm_keys = [str(f["_id"]) for f in farms]
+    field_counts: dict = {}
+    for doc in db.fields.aggregate(
+        [
+            {"$match": {"farm_id": {"$in": farm_keys}}},
+            {"$group": {"_id": "$farm_id", "count": {"$sum": 1}}},
+        ]
+    ):
+        field_counts[doc["_id"]] = doc["count"]
+
     rows = [
         {
             "name": f.get("name", ""),
             "city": f.get("city", ""),
-            "field_count": len(f.get("fields", [])),
+            "field_count": field_counts.get(str(f["_id"]), 0),
         }
         for f in farms
     ]
@@ -134,7 +161,8 @@ def monthly_report():
         pdf,
         mimetype="application/pdf",
         headers={
-            "Content-Disposition": f"attachment; filename=monthly_report_{int(datetime.now(UTC).timestamp())}.pdf"
+            "Content-Disposition": f"attachment; filename=monthly_report_{int(datetime.now(UTC).timestamp())}.pdf",
+            "X-Data-Rows": str(len(rows)),
         },
     )
 
@@ -150,29 +178,36 @@ def get_farm_summary_report():
     if not farm_id:
         return jsonify({"error": "farm_id gerekli"}), 400
 
-    farm = db.farms.find_one(
-        {"_id": ObjectId(farm_id), "owner_id": ObjectId(user["_id"])}
-    )
+    farm_oid = parse_object_id(farm_id)
+    if not farm_oid:
+        return jsonify({"error": "Geçersiz farm_id"}), 400
+
+    farm = db.farms.find_one({"_id": farm_oid, "user_id": str(user["_id"])})
 
     if not farm:
         return jsonify({"error": "Çiftlik bulunamadı"}), 404
 
-    fields = list(db.fields.find({"farm_id": ObjectId(farm_id)}))
-    field_ids = [f["_id"] for f in fields]
+    # Tarla/cihaz/ekin `farm_id` alanını STRING saklıyor
+    # (fields/__init__.py:59, devices/service.py:255, crops/routes.py:55);
+    # eski kod ObjectId ve `field_id` ile arıyordu, hiçbir şey eşleşmiyordu.
+    farm_key = str(farm_oid)
+    fields = list(db.fields.find({"farm_id": farm_key}))
+    devices = list(db.devices.find({"farm_id": farm_key}))
+    crops = list(db.crops.find({"farm_id": farm_key}))
 
-    devices = list(db.devices.find({"field_id": {"$in": field_ids}}))
-    crops = list(db.crops.find({"field_id": {"$in": field_ids}}))
-
-    # Sulama istatistikleri
+    # Sulama: `irrigation` vana kayıtlarında `completed`/`water_volume_liters`
+    # tutulmuyor; sayaç ve aktif vana sayısı verilebiliyor.
     irrigation_stats = list(
-        db.irrigation_records.aggregate(
+        db.irrigation.aggregate(
             [
-                {"$match": {"farm_id": ObjectId(farm_id), "status": "completed"}},
+                {"$match": {"farm_id": farm_key}},
                 {
                     "$group": {
                         "_id": None,
-                        "total_water": {"$sum": "$water_volume_liters"},
                         "total_sessions": {"$sum": 1},
+                        "active_sessions": {
+                            "$sum": {"$cond": [{"$eq": ["$status", "aktif"]}, 1, 0]}
+                        },
                     }
                 },
             ]
@@ -188,8 +223,8 @@ def get_farm_summary_report():
             "field_count": len(fields),
             "device_count": len(devices),
             "crop_count": len(crops),
-            "total_water_liters": (
-                irrigation_stats[0]["total_water"] if irrigation_stats else 0
+            "active_irrigation_count": (
+                irrigation_stats[0]["active_sessions"] if irrigation_stats else 0
             ),
             "total_irrigation_sessions": (
                 irrigation_stats[0]["total_sessions"] if irrigation_stats else 0
@@ -199,9 +234,15 @@ def get_farm_summary_report():
             {"name": f.get("name"), "area": f.get("area_hectare")} for f in fields
         ],
         "devices": [
-            {"name": d.get("name"), "status": d.get("status")} for d in devices
+            {
+                "name": d.get("device_name") or d.get("name"),
+                "status": d.get("status"),
+            }
+            for d in devices
         ],
-        "crops": [{"type": c.get("type"), "status": c.get("status")} for c in crops],
+        "crops": [
+            {"type": c.get("crop_name"), "status": c.get("status")} for c in crops
+        ],
         "generated_at": datetime.now(UTC).replace(tzinfo=None).isoformat(),
     }
 
@@ -216,14 +257,14 @@ def get_crop_yield_report():
     user = g.current_user
 
     pipeline = [
-        {"$match": {"owner_id": ObjectId(user["_id"])}},
+        {"$match": {"user_id": str(user["_id"])}},
         {
             "$group": {
-                "_id": "$type",
+                "_id": "$crop_name",
                 "count": {"$sum": 1},
-                "total_area": {"$sum": "$area_hectare"},
             }
         },
+        {"$sort": {"count": -1}},
     ]
 
     results = list(db.crops.aggregate(pipeline))

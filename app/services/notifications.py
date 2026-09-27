@@ -16,7 +16,6 @@ from email.mime.text import MIMEText
 from smtplib import SMTPException
 
 from bson import ObjectId
-from pymongo.errors import PyMongoError
 
 from app.database import db
 from app.utilities import parse_object_id

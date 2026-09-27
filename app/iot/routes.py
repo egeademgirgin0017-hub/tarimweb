@@ -241,6 +241,30 @@ def sensor_data():
 
         broadcast_sensor_data(owner_id, canonical_id, {**values, "timestamp": now})
         evaluate_reading(owner_id, canonical_id, device.get("farm_id"), values)
+
+        # Otomasyon motoruna bağla (9.22 / P0-10). `sensor_data_received`
+        # handler'ı daha önce HİÇBİR yol tarafından emit edilmiyordu:
+        # handler kümesi {sensor_data_received, irrigation_completed,
+        # weather_updated} ile emit kümesi {irrigation_triggered,
+        # alert_sent, irrigation_postponed} kesişimi boştu → 12 kuralın
+        # hiçbiri üretimde tetiklenmiyordu. Kural koşulları `moisture`
+        # beklediği için payload kanonik alanlarla birlikte veriliyor.
+        from app.services.automation import EventBus
+
+        EventBus.emit(
+            "sensor_data_received",
+            {
+                "user_id": owner_id,
+                "device_id": canonical_id,
+                "farm_id": device.get("farm_id"),
+                "field_id": device.get("field_id"),
+                "moisture": values["soil_moisture"],
+                "temperature": values["temperature"],
+                "humidity": values["humidity"],
+                "light": values["light"],
+                "timestamp": now,
+            },
+        )
     except (ImportError, RuntimeError, TypeError, ValueError, AttributeError) as exc:
         logger.warning("Broadcast/bildirim hatası: %s", exc)
 

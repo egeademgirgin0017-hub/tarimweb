@@ -3,6 +3,7 @@ Automation Workflows - Event-driven otomasyon
 """
 
 import logging
+from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 from typing import Callable
@@ -10,13 +11,13 @@ from typing import Dict
 from typing import List
 from typing import Optional
 
-from bson import ObjectId
 from pymongo.errors import PyMongoError
 from redis.exceptions import RedisError
 from requests import RequestException
 
 from app.database import db
 from app.services.notifications import send_push_notification
+from app.utilities import parse_object_id
 
 logger = logging.getLogger(__name__)
 
@@ -132,16 +133,32 @@ class AutomationEngine:
         farm_id = data.get("farm_id")
         field_id = data.get("field_id")
 
-        # Sulama kaydı oluştur
+        # Sulama kaydı oluştur. `farm_id`/`field_id` dışarıdan string gelir;
+        # doğrudan ObjectId() dönüştürmek geçersiz değerde InvalidId -> 500
+        # fırlatıyordu. Ayrıca kayıtlar kimlikleri STRING saklıyor.
+        farm_key = parse_object_id(farm_id)
+        field_key = parse_object_id(field_id)
+
+        # Kayıt, `irrigation_logs`un gerçek okuyucularıyla hizalı yazılır:
+        # `user_id` (GDPR dökümü api/gdpr.py:72, kullanıcı bazlı analitik),
+        # `timestamp` (energy_optimizer.py:211 `.hour`, analytics.time_range
+        # filtreleri) ve `water_amount`/`water_used_liters` (analytics.py:170,
+        # intelligence.py:79). Önceki hâli yalnız `triggered_at` yazıyordu →
+        # motorun kaydı hiçbir kullanıcı yüzeyinde görünmüyordu (9.22).
+        now = datetime.now(UTC).replace(tzinfo=None)
         db.irrigation_logs.insert_one(
             {
-                "farm_id": ObjectId(farm_id) if farm_id else None,
-                "field_id": ObjectId(field_id) if field_id else None,
+                "user_id": data.get("user_id"),
+                "farm_id": str(farm_key) if farm_key else None,
+                "field_id": str(field_key) if field_key else None,
+                "device_id": data.get("device_id"),
                 "trigger_reason": reason,
-                "triggered_at": datetime.now(),
+                "triggered_at": now,
+                "timestamp": now,
                 "status": "auto_triggered",
-                "water_amount": 0,  # Hesaplanacak
-                "duration": 0,  # Hesaplanacak
+                "water_amount": 0,  # Gerçek hacim ölçülene kadar 0
+                "water_used_liters": 0,
+                "duration": 0,
             }
         )
 
@@ -198,12 +215,38 @@ def handle_irrigation_completed(data):
     """Sulama tamamlandığında"""
     # Sensör verilerini kontrol et
     field_id = data.get("field_id")
-    if field_id:
-        latest_data = db.sensor_data.find_one(
-            {"field_id": ObjectId(field_id)}, sort=[("timestamp", -1)]
-        )
-        if latest_data:
-            automation_engine.evaluate_all(latest_data)
+    if not field_id:
+        return
+
+    # `field_id` dışarıdan string gelir; geçersizse ObjectId() 500 fırlatıyordu.
+    # Ayrıca `sensor_data` ölü şema — üretim `sensor_readings`e yazıyor
+    # (iot/routes.py:212) ve sahiplik `metadata.user_id` altında.
+    field_oid = parse_object_id(field_id)
+    if not field_oid:
+        return
+
+    field = db.fields.find_one({"_id": field_oid})
+    if not field:
+        return
+
+    # Cihazlar `field_id` taşımıyor (devices/service.py yalnız `farm_id`
+    # yazıyor; `field_id` yalnız None'a sıfırlanıyor) → tarla köprüsü
+    # tarlanın `farm_id`'si üzerinden kurulmalı, yoksa cihaz listesi hep
+    # boş kalıyordu (9.22 / P0-10).
+    farm_id = field.get("farm_id")
+    query = {"field_id": str(field_oid)}
+    if farm_id:
+        query = {"$or": [{"field_id": str(field_oid)}, {"farm_id": str(farm_id)}]}
+    devices = list(db.devices.find(query))
+    device_ids = [d["device_id"] for d in devices if d.get("device_id")]
+    if not device_ids:
+        return
+
+    latest_data = db.sensor_readings.find_one(
+        {"metadata.device_id": {"$in": device_ids}}, sort=[("timestamp", -1)]
+    )
+    if latest_data:
+        automation_engine.evaluate_all(latest_data)
 
 
 @EventBus.on("weather_updated")

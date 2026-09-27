@@ -97,9 +97,13 @@ def export_data():
         crops = list(db.crops.find({"user_id": user_id}))
         for c in crops:
             c["_id"] = str(c["_id"])
-            for key in ("planting_date", "harvest_date", "created_at"):
+            # Yazıcı alan adı `plant_date` (crops/routes.py:39); CSV başlığı
+            # `planting_date` idi ve sütun sessizce boş geliyordu (9.20/P0-8).
+            for key in ("plant_date", "harvest_date", "created_at"):
                 if isinstance(c.get(key), datetime):
                     c[key] = c[key].isoformat() + "Z"
+            c["planting_date"] = c.get("plant_date")
+            c["harvest_date"] = c.get("harvest_date")
         if fmt == "csv":
             writer = csv.writer(output)
             writer.writerow(

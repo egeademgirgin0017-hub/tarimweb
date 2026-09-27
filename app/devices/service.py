@@ -86,7 +86,11 @@ class DeviceService:
         for d in devices:
             device_id = str(d["_id"])
             d["_id"] = device_id
+            # `device_token_hash` = kimlik doğrulama anahtarının kendisi
+            # (core/security.py:162 `find_one` sorgu anahtarı). Sızdırmak
+            # cihaz taklit etmeye yeter → 9.25 / P0-13.
             d.pop("device_token", None)
+            d.pop("device_token_hash", None)
             d["farm_name"] = farms.get(d.get("farm_id")) if d.get("farm_id") else None
             if d.get("last_seen"):
                 d["last_seen"] = d["last_seen"].isoformat() + "Z"
@@ -109,6 +113,7 @@ class DeviceService:
             return ({"error": "Cihaz bulunamadı"}, 404)
         device["_id"] = str(device["_id"])
         device.pop("device_token", None)
+        device.pop("device_token_hash", None)
         if device.get("last_seen"):
             device["last_seen"] = device["last_seen"].isoformat() + "Z"
         if device.get("created_at"):
@@ -140,6 +145,7 @@ class DeviceService:
             device.update(updates)
         device["_id"] = str(device["_id"])
         device.pop("device_token", None)
+        device.pop("device_token_hash", None)
         for key in ("last_seen", "created_at"):
             if isinstance(device.get(key), datetime):
                 device[key] = device[key].isoformat() + "Z"
@@ -333,7 +339,10 @@ class DeviceService:
             return ({"error": "Cihaz bulunamadı"}, 404)
         device["_id"] = str(device["_id"])
         last = db.sensor_readings.find_one(
-            {"metadata.device_id": device.get("device_id", device["_id"])},
+            # KANONİK cihaz kimliği `str(_id)` (iot/routes.py:185). Eski
+            # `device.get("device_id")` araması yazıcıyla eşleşmiyordu →
+            # kayıt var, `last_reading` None (9.25 / P0-14).
+            {"metadata.device_id": device["_id"]},
             sort=[("timestamp", -1)],
         )
         battery_level = device.get("battery_level", 100)
@@ -412,8 +421,11 @@ class DeviceService:
         devices = list(db.devices.find({"farm_id": farm_id_str, "user_id": user_id}))
         for d in devices:
             d["_id"] = str(d["_id"])
+            d.pop("device_token", None)
+            d.pop("device_token_hash", None)
             last = db.sensor_readings.find_one(
-                {"metadata.device_id": d.get("device_id", d["_id"])},
+                # KANONİK cihaz kimliği `str(_id)` (bkz. `device_health`).
+                {"metadata.device_id": d["_id"]},
                 sort=[("timestamp", -1)],
             )
             d["last_soil_moisture"] = last.get("soil_moisture") if last else None
@@ -582,7 +594,8 @@ class DeviceService:
         if not device:
             return ({"error": "Cihaz bulunamadı"}, 404)
         last = db.sensor_readings.find_one(
-            {"metadata.device_id": device.get("device_id", str(dev_oid))},
+            # KANONİK cihaz kimliği `str(_id)` (bkz. `device_health`).
+            {"metadata.device_id": str(dev_oid)},
             sort=[("timestamp", -1)],
         )
         battery = device.get("battery_level", 100)
@@ -629,12 +642,40 @@ class DeviceService:
         if data.get("value") is None:
             return ({"error": "value zorunludur"}, 400)
         now = datetime.now(UTC).replace(tzinfo=None)
+        # TEK ŞEMA (iot/routes.py:206): geniş satır + metadata. Bu yol eskiden
+        # `{value, sensor_type}` yazıyordu; `device_stats` ise düz alan
+        # (`soil_moisture`/`temperature`/…) arıyordu → kayıt var, istatistik
+        # null. Üçüncü şema bir daha üretilmesin (9.25 / P0-14).
+        sensor_type = data.get("sensor_type") or "generic"
+        allowed = ("temperature", "humidity", "soil_moisture", "light")
+        if sensor_type not in allowed:
+            return (
+                {
+                    "error": (
+                        "sensor_type geçersiz. " f"Desteklenenler: {', '.join(allowed)}"
+                    )
+                },
+                400,
+            )
+        value = data["value"]
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            return ({"error": "value sayısal olmalı"}, 400)
         db.sensor_readings.insert_one(
             {
-                "metadata": {"device_id": device.get("device_id", str(dev_oid))},
-                "value": data["value"],
-                "sensor_type": data.get("sensor_type", "generic"),
+                "metadata": {
+                    # KANONİK cihaz kimliği = `str(_id)` (iot/routes.py:185
+                    # `canonical_id`). `device_id` alanı ayrı bir üretici
+                    # değeriyse ("ESP-xxx") okuyan taraflar
+                    # (`device_stats`:179, `farms`:277) hiçbir kaydı
+                    # bulamıyordu — P0-14'ün ikinci yüzü.
+                    "device_id": str(dev_oid),
+                    "user_id": user_id,
+                },
                 "timestamp": now,
+                **{
+                    key: (value if key == sensor_type else None)
+                    for key in ("temperature", "humidity", "soil_moisture", "light")
+                },
             }
         )
         db.devices.update_one({"_id": dev_oid}, {"$set": {"last_seen": now}})

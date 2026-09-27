@@ -72,7 +72,16 @@ def create_crop():
 @crops_bp.route("", methods=["GET"])
 @user_auth_required
 def list_crops():
-    crops = list(db.crops.find({"user_id": request.user_id}).sort("created_at", -1))
+    # `?farm_id=` parametresi sessizce yok sayılıyordu: tüm ekinler herkese
+    # dönüyor, filtreleme yapılmıyordu (9.24 / P0-12). Geçersiz/başkasına
+    # ait tarla 400 döner — "sessizce tümünü döndürmek" en kötü davranış.
+    query = {"user_id": request.user_id}
+    farm_id = request.args.get("farm_id")
+    if farm_id:
+        if not _farm_owned(farm_id, request.user_id):
+            return jsonify({"error": "Tarla bulunamadı"}), 404
+        query["farm_id"] = farm_id
+    crops = list(db.crops.find(query).sort("created_at", -1))
     return jsonify({"count": len(crops), "crops": [_as_json(c) for c in crops]}), 200
 
 

@@ -103,6 +103,20 @@ class Database:
                 [("sensor_type", 1), ("device_id", 1)],
                 {"name": "idx_sensor_type_device"},
             ),
+            # Sahiplik sorguları `metadata.user_id` + `timestamp` kullanıyor
+            # (excel_export `_sensor_rows`, reports/weekly). Bu bileşik indeks
+            # olmadan her sorgu collection scan yapıyordu.
+            (
+                "sensor_readings",
+                [("metadata.user_id", 1), ("timestamp", -1)],
+                {"name": "idx_sensor_readings_user_time"},
+            ),
+            # Cihaz bazlı en-son-okuma (iot/routes.py, automation.py) için
+            (
+                "sensor_readings",
+                [("metadata.device_id", 1), ("timestamp", -1)],
+                {"name": "idx_sensor_readings_meta_device_time"},
+            ),
         ]
         # TTL index sensör verisi otomatik temizliği için (14 gün)
         indexes.append(
@@ -118,6 +132,16 @@ class Database:
 
         # ── Sulama ──
         indexes += [
+            (
+                "irrigation",
+                [("farm_id", 1), ("created_at", -1)],
+                {"name": "idx_irrigation_farm_time"},
+            ),
+            (
+                "irrigation",
+                [("user_id", 1), ("status", 1)],
+                {"name": "idx_irrigation_user_status"},
+            ),
             (
                 "irrigation_records",
                 [("field_id", 1), ("created_at", -1)],

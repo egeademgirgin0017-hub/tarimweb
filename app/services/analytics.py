@@ -9,6 +9,7 @@ from typing import Optional
 from bson import ObjectId
 
 from app.database import db
+from app.utilities import parse_object_id
 
 
 class AnalyticsService:
@@ -22,7 +23,8 @@ class AnalyticsService:
         pipeline = [
             {
                 "$match": {
-                    "user_id": ObjectId(user_id),
+                    # audit_logs.user_id string saklıyor (core/security.py:261)
+                    "user_id": str(user_id),
                     "timestamp": {"$gte": start_date},
                 }
             },
@@ -67,7 +69,7 @@ class AnalyticsService:
         pipeline = [
             {
                 "$match": {
-                    "user_id": ObjectId(user_id),
+                    "user_id": str(user_id),
                     "timestamp": {"$gte": start_date},
                 }
             },
@@ -81,7 +83,10 @@ class AnalyticsService:
     @staticmethod
     def get_farm_analytics(farm_id: str, metric: str = "all") -> dict:
         """Çiftlik analitikleri"""
-        farm = db.farms.find_one({"_id": ObjectId(farm_id)})
+        farm_oid = parse_object_id(farm_id)
+        if not farm_oid:
+            return {"error": "Invalid farm_id"}
+        farm = db.farms.find_one({"_id": farm_oid})
         if not farm:
             return {"error": "Farm not found"}
 
@@ -108,31 +113,54 @@ class AnalyticsService:
     @staticmethod
     def _get_sensor_summary(farm_id: str) -> dict:
         """Sensör verileri özeti"""
+        # Okumalar `sensor_readings`te ve cihaz bazlıdır; `sensor_data`da
+        # sensor_type/value satırları hiç oluşmuyor. Çiftlik → cihaz köprüsü
+        # kurulup gerçek geniş alanlar üzerinden özetlenir.
+        farm_oid = parse_object_id(farm_id)
+        if not farm_oid:
+            return {}
+
+        device_ids = [
+            d["device_id"]
+            for d in db.devices.find(
+                {"farm_id": str(farm_oid), "device_id": {"$type": "string"}}
+            )
+            if d.get("device_id")
+        ]
+        if not device_ids:
+            return {}
+
         pipeline = [
-            {"$match": {"farm_id": ObjectId(farm_id)}},
+            {"$match": {"metadata.device_id": {"$in": device_ids}}},
             {
                 "$group": {
-                    "_id": "$sensor_type",
-                    "avg_value": {"$avg": "$value"},
-                    "min_value": {"$min": "$value"},
-                    "max_value": {"$max": "$value"},
+                    "_id": None,
+                    "avg_value": {"$avg": "$soil_moisture"},
+                    "min_value": {"$min": "$soil_moisture"},
+                    "max_value": {"$max": "$soil_moisture"},
                     "count": {"$sum": 1},
                 }
             },
         ]
 
-        results = list(db.sensor_data.aggregate(pipeline))
-        return {r["_id"]: r for r in results}
+        results = list(db.sensor_readings.aggregate(pipeline))
+        return {"soil_moisture": results[0]} if results else {}
 
     @staticmethod
     def _get_irrigation_stats(farm_id: str) -> dict:
         """Sulama istatistikleri"""
+        # `farm_id` dışarıdan string gelir; doğrudan ObjectId() çevirmek
+        # geçersiz değerde InvalidId -> 500 fırlatıyordu. Ayrıca kayıtlar
+        # kimliği STRING saklıyor (irrigation/service.py:164).
+        farm_oid = parse_object_id(farm_id)
+        if not farm_oid:
+            return {}
         start_date = datetime.now() - timedelta(days=30)
 
         pipeline = [
             {
                 "$match": {
-                    "farm_id": ObjectId(farm_id),
+                    "farm_id": str(farm_oid),
                     "timestamp": {"$gte": start_date},
                 }
             },
@@ -153,8 +181,11 @@ class AnalyticsService:
     @staticmethod
     def _get_yield_analysis(farm_id: str) -> dict:
         """Verim analizi"""
+        farm_oid = parse_object_id(farm_id)
+        if not farm_oid:
+            return {}
         pipeline = [
-            {"$match": {"farm_id": ObjectId(farm_id)}},
+            {"$match": {"farm_id": str(farm_oid)}},
             {
                 "$group": {
                     "_id": "$crop_type",
@@ -213,7 +244,7 @@ class AnalyticsService:
         if not user:
             return {"error": "User not found"}
 
-        farms = list(db.farms.find({"owner_id": ObjectId(user_id)}))
+        farms = list(db.farms.find({"user_id": str(user_id)}))
 
         report = {
             "user_id": user_id,

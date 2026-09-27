@@ -31,15 +31,23 @@ def _add_device(field_id, device_id="dev-1"):
 
 
 def _add_reading(device_id, sensor_type, value, valid=True):
-    db.sensor_data.insert_one(
-        {
-            "device_id": device_id,
-            "sensor_type": sensor_type,
-            "value": value,
-            "valid": valid,
-            "timestamp": _now(),
-        }
-    )
+    """Üretim şemasına uygun okuma yazar (iot/routes.py:204-212).
+
+    Ölü `sensor_data` + `sensor_type`/`value`/`valid` taklidi yerine gerçek
+    geniş (wide) satır ve `metadata.device_id` kullanılıyor; aksi halde
+    testler ölü şemayı doğrulayıp üretimdeki P0-8 boşluğunu gizliyordu.
+    """
+    doc = {
+        "timestamp": _now(),
+        "metadata": {"device_id": device_id, "user_id": "u1"},
+        "temperature": None,
+        "humidity": None,
+        "soil_moisture": None,
+        "light": None,
+        "ph": None,
+    }
+    doc[sensor_type] = value
+    db.sensor_readings.insert_one(doc)
 
 
 # ---------------------------------------------------------------------------
@@ -132,9 +140,14 @@ class TestPredictYield:
         result = YieldPredictor.predict_yield("field-2", "buğday")
         assert result["sensor_data_used"]["soil_moisture"] == 50.0
 
-    def test_invalid_readings_are_ignored(self, app):
+    def test_null_measurements_are_excluded_from_averages(self, app):
+        """Geniş satırda ölçülmeyen alan null'dur; ortalamaya girmemeli.
+
+        Eski `valid: False` bayrağı hiçbir yazıcıda üretilmediği için bu
+        filtre kaldırıldı; null alanlar Mongo $avg tarafından zaten atlanır.
+        """
         device_id = _add_device("field-3")
-        _add_reading(device_id, "soil_moisture", 10, valid=False)
+        _add_reading(device_id, "soil_moisture", None)
         assert YieldPredictor._get_weekly_averages("field-3") == {}
 
 
