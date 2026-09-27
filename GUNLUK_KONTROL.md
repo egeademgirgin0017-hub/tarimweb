@@ -558,11 +558,11 @@ Test-Path .isort.cfg                                                        # Fa
 
   | # | İş | Öncelik | Kabul kriteri |
   |---|----|---------|---------------|
-  | 1 | `services/analytics.py` ölü service: bir route'a bağla **ya da** sil | P1 | `git grep` ile en az 1 üretim referansı (veya dosya yok) |
-  | 2 | Cascade: `DELETE /api/farms/{id}` → bağlı `crops`/`fields`/`irrigation`/`devices` | P1 | Tarla silinince `count_documents` 0 |
-  | 3 | `admin/esp.py` + `iot/comms_api.py` → `sensor_readings`'e taşı | P1 | `db.sensor_data` yazan satır 0 |
-  | 4 | P0-15'in kalanı: AST tabanlı "gövdesiz doğrulama yok" sayacı CI'a | P2 | CI çıktısında sayı görünür |
-  | 5 | `tests/test_zz_crud.py` incelemesi | P2 | Ya silinir ya da yeniden adlandırılır |
+  | 1 | 365 yalnız-HTTP testin gövde doğrulaması (en yoğun: `test_devices_service_branches.py`, `test_utils.py`, `test_auth.py`) | P1 | `assert_quality.py --max-status-only` eşiği kademeli düşürülür |
+  | 2 | 12 doğrulamasız test: doğrulama ekle veya `pytest.skip` ile gerekçeli kapat | P1 | `--max-no-assert 0` |
+  | 3 | 24 dosya %50 altı kapsam (branch odaklı) | P1 | Liste `assert_quality`/`coverage` ile yenilenir |
+  | 4 | `tests/test_coverage_extra.py` 1.163 satır → konuya böl | P2 | Dosya ≤400 satır |
+  | 5 | 1 TODO'yu kapat (`ai/services/__init__.py:107`) | P2 | `git grep TODO` → 0 |
 
 
 ### 9.27 P0 kapatma turu — 8 açık kalemden 7'si kapatıldı, 1'i kısmen
