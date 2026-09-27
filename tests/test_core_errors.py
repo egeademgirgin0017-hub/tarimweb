@@ -7,12 +7,25 @@ class TestErrorHandlers:
     """Tests for all registered Flask error handlers."""
 
     def test_handler_registration(self):
-        """register_error_handlers should not raise."""
+        """`register_error_handlers` **gerçekten handler kaydetmeli**.
+
+        Önce yalnız "hata vermemeli" diye çağrılıyordu — hiçbir şey
+        doğrulanmıyordu. Flask handler'ları `app.error_handler_spec`
+        söz dict'inde toplar.
+        """
         from app import create_app
 
         app = create_app()
         register_error_handlers(app)
-        # Should be callable without error
+
+        # Doğrulanması gereken handler'lar: merkezî olarak kaydedilenler.
+        # 401/403 **kasıtlı olarak** burada değil: `user_auth_required` ve
+        # `_require_admin` bu yanıtları doğrudan route seviyesinde
+        # `jsonify(...)` ile döner (security.py: 15 ayrı nokta). Yani
+        # 401/403'ün burada olmaması eksiklik değil, tasarımdır.
+        spec = app.error_handler_spec[None]
+        for code in (400, 404, 405, 429, 500):
+            assert code in spec, f"{code} handler'ı kaydedilmemiş"
 
     def test_400_bad_request(self):
         """400 error should return JSON with success=False."""

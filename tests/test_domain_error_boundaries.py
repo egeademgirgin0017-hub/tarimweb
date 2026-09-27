@@ -473,7 +473,15 @@ def test_event_bus_programming_error_is_not_hidden(monkeypatch):
         EventBus.emit("test_event", {})
 
 
-def test_api_analytics_and_audit_mongo_errors_are_non_critical(app):
+def test_api_analytics_and_audit_mongo_errors_are_non_critical(app, caplog):
+    """PyMongo hatası **yutulmalı** ve **loglanmalı** (sessizce kaybolmamalı).
+
+    Önce yalnız "çağrılıyor" diye test ediliyordu — hatanın gerçekten
+    yutulduğu da, loglandığı da ölçülmüyordu. `AuditLogger.log`
+    `logger.warning("Audit log error: %s", exc)` basıyor (audit.py:54).
+    """
+    import logging
+
     from app.services.api_analytics import APIAnalytics
     from app.services.audit import AuditLogger
 
@@ -486,8 +494,15 @@ def test_api_analytics_and_audit_mongo_errors_are_non_critical(app):
         patch("app.services.api_analytics.db", fake_db),
         patch("app.services.audit.db", fake_db),
     ):
-        APIAnalytics.record_request("/x", "GET", 200, 1.0)
-        AuditLogger.log("test_action")
+        with caplog.at_level(logging.WARNING):
+            # İstisna atmamalı (kritik olmayan yol)
+            APIAnalytics.record_request("/x", "GET", 200, 1.0)
+            AuditLogger.log("test_action")
+
+    logged = " ".join(r.getMessage() for r in caplog.records)
+    assert (
+        "Audit log error" in logged
+    ), f"denetim hatası loglanmadı (sessizce kayboldu): {logged!r}"
 
 
 def test_websocket_ownership_mongo_error_denies_access():

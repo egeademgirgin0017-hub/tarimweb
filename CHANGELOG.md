@@ -105,7 +105,10 @@ Sürümün kaynağı: `pyproject.toml [project].version`.
   "doğrulama içermeyen" ve "yalnız HTTP durum kodu kontrol eden" testleri
   sayar; `.github/workflows/ci.yml`'ye `Test quality gate (P0-15)` adımı
   eklendi ve sayı **artarsa** CI'yi kırar (regresyon kapısı).
-  Ölçüm: 1.927 test fonksiyonu, 12 doğrulamasız, 365 yalnız-HTTP.
+  Ölçüm: 1.533 test fonksiyonu, **0** doğrulamasız, 344 yalnız-HTTP.
+  **9.30:** 12 doğrulamasız testin hepsi ölçülebilir hale getirildi
+  (sayaç `assert_not_called`, cache temizleme işareti, log kaydı, handler
+  kaydı, scheduler iş id'leri) → eşik `--max-no-assert 0`'a çekildi.
   Aracın **kendi 29 testi** var (`tests/test_assert_quality_tool.py`) —
   ölçüm aracı doğrulanmazsa yanlış ölçer ve yanlış güvence üretir.
 - **Yararsız test silindi:** `tests/test_zz_crud.py` (6 satır, `test_zz_`
@@ -114,7 +117,8 @@ Sürümün kaynağı: `pyproject.toml [project].version`.
   başka testler `app`'i ayağa kaldırdığı için yanlışlıkla yeşil görünüyordu).
 - 🟡 **Testlerin bir kısmı hâlâ yalnız HTTP kodu kontrol ediyor** — 9.26'da
   ölçülen sayının geri kalanı: Excel/Rapor testleri düzeltildi ve CI'a
-  `assert_quality.py` kapısı eklendi, ancak **365 test** hâlâ yalnız HTTP
+  `assert_quality.py` kapısı eklendi ve 12 doğrulamasız test ölçülebilir
+  hale getirildi (eşik artık **0**), ancak **344 test** hâlâ yalnız HTTP
   durum kodu kontrol ediyor (en yoğun: `test_devices_service_branches.py`,
   `test_utils.py`, `test_auth.py`, `test_irrigation.py`).
 - ⚠️ `app/services/analytics.py` **artık ölü değil** (9.28'de iki üretim

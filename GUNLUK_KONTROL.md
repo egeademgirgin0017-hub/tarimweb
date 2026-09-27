@@ -128,7 +128,7 @@ Test-Path .isort.cfg                                                        # Fa
 | **P0-12** | **`owner_id` NoSQL injection → 500 + filtre yok sayılıyor** | ✅ **KAPANDI** (9.27) | (1) `authentication/service.py:64` artık yalnız **string** kabul ediyor (`isinstance(raw_email, str)`); `{"$ne": null}` gibi gövdeler şemaya gider → **400** (500 `AttributeError` değil). (2) `crops/routes.py` `?farm_id=` filtresini **uyguluyor**; olmayan/yabancı tarla → **404** (sessizce tüm ekinleri dönmek yerine). Kilit: 4 injection gövdesi + filtre/404 testleri. Kanıt: 9.24 |
 | **P0-13** | **`device_token_hash` üç uçtan da sızıyor** | ✅ **KAPANDI** (9.27) | Dört yolda da `d.pop("device_token_hash", None)` eklendi: `list_devices` (:89), `get_device` (:114), `update_device` (:147), `list_farm_devices` (:419 — burada hiç temizleme yoktu). Kilit: 4 canlı gövde testi (`HASH_SENTINEL` sızıntı avı) + **AST kilidi** (dört yolun hepsi `pop` etmeli, aksi hâlde yeni yol unutulur). Kanıt: 9.25 |
 | **P0-14** | **`sensor_readings` koleksiyonunda iki yabancı şema** | ✅ **KAPANDI** (9.27) — **üç yüzey açıldı** | (1) Yazıcı `add_farm_device_reading` artık **kanonik geniş şemayı** yazıyor (`temperature`/`humidity`/`soil_moisture`/`light` + `metadata`); `value`/`sensor_type` ayrı alanları **yok**; geçersiz tür / sayısal olmayan değer → **400**. (2) **Kanonik cihaz kimliği `str(_id)`** — yazar `"ESP-xxx"` (`device_id`), okuyanlar `str(_id)` arıyordu; `device_health`, `farm_device_health`, `list_farm_devices` ve yazıcı **dördü** hizalandı. (3) `services/analytics.py` + `ml_service` + `intelligence` de `sensor_readings`e bağlandı. Kilit: "yazılan okuma istatistikte görünür" testi + 3 yeni 400 testi. Kanıt: 9.25 |
-| **P0-15** | **Testler içeriği doğrulamıyor** | 🟡 **KISMEN KAPANDI** (9.27) · **kapı eklendi (9.29)** | `_assert_xlsx` artık **veri satırı** ölçüyor (`_xlsx_data_rows`) — PK byte yetmiyor; `X-Data-Rows` header'ıyla tutarlılığı da assert ediliyor. Excel testleri artık **gerçek veri üretiyor** (sensör/cihaz/vana kaydı). **9.29:** `scripts/assert_quality.py` yazıldı ve CI'a `Test quality gate` adımı eklendi — sayı artarsa CI kırılır (kapı doğrulandı: eşik 3 → exit 1). Ölçüm: 1.927 test fonksiyonu, **12** doğrulamasız, **365** yalnız-HTTP. Aracın **kendi 29 testi** var. **Açık:** 365 yalnız-HTTP testin gövde doğrulaması. Kanıt: 9.26, 9.29 |
+| **P0-15** | **Testler içeriği doğrulamıyor** | 🟡 **KISMEN KAPANDI** (9.27) · **kapı (9.29)** · **doğrulamasız test → 0 (9.30)** | `_assert_xlsx` artık **veri satırı** ölçüyor. **9.29:** `scripts/assert_quality.py` + CI `Test quality gate`. **9.30:** 12 doğrulamasız testin **hepsi** ölçülebilir hale getirildi → ölçüm **1.533 fonksiyon · 0 doğrulamasız · 344 yalnız-HTTP**; CI eşiği `--max-no-assert 0` (asılı gösterge `--max-status-only 400`). **Açık:** 344 yalnız-HTTP testin gövde doğrulaması. Kanıt: 9.26, 9.29, 9.30 |
 
 ---
 
@@ -152,8 +152,8 @@ Test-Path .isort.cfg                                                        # Fa
 | **Ölü service sayısı** (yeni, 27.09) | — | — | — | 0 | ✅ **`services/analytics.py` route'a bağlandı** (9.28): `AnalyticsService` artık iki üretim ucundan çağrılıyor |
 | **Veri bütünlüğü** (yeni, 27.09) | — | — | — | — | ✅ **Cascade eklendi** (9.28): `DELETE /api/farms/<id>` bağlı `crops`/`fields`/`irrigation`/`irrigation_schedules` kayıtlarını siliyor, gövdede `cascade` sayacı |
 | **Üretim verisi gerçek akışta** (yeni, 27.09) | — | — | — | — | ✅ `admin/esp.py` kanonik `sensor_readings`'e yazıyor; `iot/comms_api.py` paket arşivini koruyup **ayrıca** kanonik satır yazıyor (9.28) |
-| **Doğrulamasız test sayısı** (yeni, 27.09) | — | — | — | **0** | 🟡 **12** (`scripts/assert_quality.py`) — CI kapısı eklendi, sayı artarsa kırılır |
-| **Yalnız HTTP kodu kontrol eden test** (yeni, 27.09) | — | — | — | — | 🟡 **365** (9.26 ölçümü: 301) — en yoğun: `test_devices_service_branches.py`, `test_utils.py`, `test_auth.py` |
+| **Doğrulamasız test sayısı** (yeni, 27.09) | — | — | — | **0** | ✅ **0** (`scripts/assert_quality.py`) — 9.30'da 12'si ölçülebilir hale getirildi, CI eşiği `--max-no-assert 0` |
+| **Yalnız HTTP kodu kontrol eden test** (yeni, 27.09) | — | — | — | — | 🟡 **344** (9.26 ölçümü: 301) — CI'da aşağı gösterge 400 ile sabitlendi; en yoğun: `test_devices_service_branches.py`, `test_utils.py`, `test_auth.py` |
 | **Yanıltıcı yeşil test** (yeni, 27.09) | — | — | — | 0 | ✅ `test_zz_crud.py` silindi — tek başına **FAILED** idi, tam suite'te yanlışlıkla yeşildi (9.29) |
 
 ---
@@ -796,6 +796,43 @@ sanmak**. Silindi; kapsama katkısı yoktu.
 | flake8 / black / isort / mypy | **0 / temiz / temiz / 0 hata** |
 | CI YAML parse | **geçerli** (15 adım, `Test quality gate` eklendi) |
 | Satır / branch kapsam | **%82,3 / %68,5** — 9.28 ile aynı (korundu) |
+
+### 9.30 Turu — "doğrulamasız test" sayısı **12 → 0**
+
+9.29'da CI kapısı eklendi ama **12 doğrulamasız test** vardı ve eşik
+12'ydi — yani kapı o an için geçiyordu, hedefe ulaşılmamıştı. Bu turda
+hepsi ölçülebilir hale getirildi ve **eşik 0'a** çekildi.
+
+| Test | Önce | Sonra (ölçülen davranış) |
+|---|---|---|
+| `test_monitoring::test_increment_disabled` | çağrıldı, hiçbiri ölçülmedi | sayaç `.inc` **çağrılmadı** (`assert_not_called`) |
+| `test_monitoring::test_increment_unknown_metric` | çağrıldı | bilinmeyen metrik için sayaç **yaratılmadı** |
+| `test_scheduler_services::test_no_users` | çağrıldı | LRU + forecast cache **ikisi de temizlendi** (işaret sırası) |
+| `test_scheduler_services::test_runs_without_error` | çağrıldı | "SKIPPED" **dürüst uyarısı loglandı** (sessiz başarı yok) |
+| `test_domain_error_boundaries::test_api_analytics_...` | çağrıldı | PyMongo hatası **loglandı** ("Audit log error") |
+| `test_core_errors::test_handler_registration` | çağrıldı | `app.error_handler_spec` içinde 400/404/405/429/500 **kayıtlı** |
+| `test_coverage_boost::test_scheduler_start` | `MagicMock()` app | gerçek app'te **7 işin id'si** kaydedildi + `start()` çağrıldı |
+| `test_e2e_playwright::test_navigation_to_dashboard` | assert **yok**, yanlış sınıfta | `/login` yönlendirmesi **assert** edildi, adı/sınıfı düzeltildi |
+
+**Yeni eşikler (doğrulandı):** `--max-no-assert 0 --max-status-only 400`
+→ exit 0; `--max-status-only 300` → **exit 1**.
+
+#### Turda çıkan 2 gerçek bulgu
+
+1. **Aracın kendi hatası (9.29'dan kalan):** `ast.walk` sınıf içi metotları
+   hem `ClassDef` dalında hem modül dalında gezdiği için **her sınıf içi test
+   iki kez sayılıyordu** (aynı isim iki kez listeleniyordu). `in_class`
+   kimlik kümesi ile elendi → toplam 1.927 → **1.533**'e düştü.
+   *9.29'da "1927" dediğim sayı bu yüzden şişkinydi.*
+2. **`BackgroundScheduler` modül seviyesinde değil**, `start_scheduler`
+   içinde import ediliyor (scheduler.py:17) — ilk monkeypatch denemem
+   `AttributeError` verdi. Doğru hedef `apscheduler.schedulers.background`.
+
+> Not: 401/403'ün `register_error_handlers`'ta **olmadığı** ilk denemede
+> "eksik handler" gibi göründü. Ölçtüm: `user_auth_required` ve
+> `_require_admin` bu yanıtları route seviyesinde doğrudan döndürüyor
+> (security.py: 15 ayrı nokta) — **tasarım**, eksiklik değil. Test
+> gerçeği yansıtacak şekilde düzeltildi.
 
 
 

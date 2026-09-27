@@ -3,6 +3,30 @@
 from unittest.mock import MagicMock
 
 
+class _FakeScheduler:
+    """`BackgroundScheduler` yerine geçen sahte — iş kaydını sayar.
+
+    Gerçek APScheduler arka plan iş parçacığı başlatır; testte yalnız
+    **hangi işlerin kaydedildiği** ve `start()` çağrısı ölçülür.
+    """
+
+    def __init__(self, started):
+        self._started = started
+        self.jobs: dict[str, str] = {}
+
+    def add_job(self, func, **kwargs):
+        self.jobs[kwargs.get("id", func.__name__)] = kwargs.get("name", "")
+
+    def get_jobs(self):
+        return list(self.jobs)
+
+    def start(self):
+        self._started.append("start")
+
+    def shutdown(self, wait=False):
+        self._started.append("shutdown")
+
+
 class TestCoreErrors:
     """app/core/errors.py — merkezi hata handler'lari (gercek davranis)."""
 
@@ -201,11 +225,60 @@ class TestServicesModules:
 
         assert scheduler is not None
 
-    def test_scheduler_start(self):
+    def test_scheduler_start(self, app, monkeypatch):
+        """`start_scheduler` **işleri gerçekten kaydetmeli ve başlatmalı**.
+
+        Önce `MagicMock()` uygulama ile çağrılıyordu — `add_job`/`start`
+        mock olduğu için hiçbir şey ölçülmüyordu. Artık gerçek Flask
+        uygulamasında 6 işin `id`'si kaydedildiği ölçülüyor.
+        """
         from app.services.scheduler import start_scheduler
 
-        app = MagicMock()
+        started = []
+        # `BackgroundScheduler` fonksiyon İÇİNDE import ediliyor
+        # (scheduler.py:17) → kaynak modülün kendisi hedeflenmeli.
+        monkeypatch.setattr(
+            "apscheduler.schedulers.background.BackgroundScheduler",
+            lambda *a, **kw: _FakeScheduler(started),
+        )
         start_scheduler(app)
+
+        scheduler = app.extensions["scheduler"]
+        assert scheduler is not None
+        # scheduler.py 6 iş kaydeder; hiçbiri eksik olmamalı
+        assert set(scheduler.jobs) == {
+            "cleanup_tokens",
+            "cleanup_sensor_data",
+            "weekly_summaries",
+            "device_health",
+            "weather_cache",
+            "daily_reports",
+            "nightly_backup",
+        }, f"kaydedilen işler eksik: {sorted(scheduler.jobs)}"
+        assert started == ["start"], f"scheduler başlatılmadı: {started}"
+
+    def test_scheduler_start_hata_yutulur(self, app, monkeypatch, caplog):
+        """Scheduler kurulamazsa uygulama **çökmemeli**, uyarı basmalı.
+
+        scheduler.py:90 `except (ImportError, OSError, RuntimeError, …)`
+        yakalayıp `logger.warning("Scheduler baslatilamadi: %s")` basıyor.
+        """
+        import logging
+
+        from app.services.scheduler import start_scheduler
+
+        def _boom(*a, **kw):
+            raise RuntimeError("apsis yok")
+
+        monkeypatch.setattr(
+            "apscheduler.schedulers.background.BackgroundScheduler", _boom
+        )
+        with caplog.at_level(logging.WARNING):
+            start_scheduler(app)  # istisna atmamalı
+
+        assert "Scheduler baslatilamadi" in " ".join(
+            r.getMessage() for r in caplog.records
+        ), "başlatma hatası loglanmadı"
 
     def test_session_import(self):
         from app.services import session

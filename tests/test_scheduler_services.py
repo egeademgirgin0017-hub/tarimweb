@@ -127,8 +127,25 @@ class TestCleanupOldSensorData:
 
 
 class TestSendWeeklySummaries:
-    def test_runs_without_error(self, app):
-        _send_weekly_summaries(app)
+    def test_runs_without_error(self, app, caplog):
+        """Haftalık özet **dürüst uyarı** basmalı — "mail gidiyor" sanmamak için.
+
+        `_send_weekly_summaries` henüz implement edilmedi; üretim kodu
+        "sessiz başarı" yerine açık uyarı loglar (scheduler.py:123).
+        Önce yalnız çağrılıyordu, uyarının basıldığı ölçülmüyordu.
+        """
+        import logging
+
+        with caplog.at_level(logging.WARNING):
+            _send_weekly_summaries(app)
+        assert any(
+            (
+                "SKIPPED" in record.message % record.args
+                if record.args
+                else "SKIPPED" in record.message
+            )
+            for record in caplog.records
+        ), "implement edilmemiş özet sessizce geçti — dürüst uyarı basılmalı"
 
 
 class TestCheckDeviceHealth:
@@ -195,8 +212,29 @@ class TestUpdateWeatherCache:
 
         assert sorted(cleared) == ["forecast", "lru"]
 
-    def test_no_users(self, app):
-        _update_weather_cache(app)  # kullanici olsa da olmasa da hata vermemeli
+    def test_no_users(self, app, monkeypatch):
+        """Hava cache'i gerçekten **temizlenmeli** (işareti ölçülmeli).
+
+        Önce yalnız "hata vermemeli" diye çağrılıyordu, hiçbir şey
+        doğrulanmıyordu. `_update_weather_cache` iki cache'i de temizler.
+        """
+        import app.services.weather as wsvc
+
+        cleared: list[str] = []
+
+        class _FakeLRU:
+            def cache_clear(self):
+                cleared.append("lru")
+
+        class _FakeForecast(list):
+            def clear(self):
+                cleared.append("forecast")
+
+        monkeypatch.setattr(wsvc, "_get_weather_cached", _FakeLRU())
+        monkeypatch.setattr(wsvc, "_forecast_cache", _FakeForecast())
+
+        _update_weather_cache(app)  # kullanıcı olsa da olmasa da hata vermemeli
+        assert cleared == ["lru", "forecast"], f"cache temizlenmedi: {cleared}"
 
 
 class TestGenerateDailyReports:

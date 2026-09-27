@@ -36,11 +36,17 @@ class TestLoginFlow:
         assert "register" in page.url.lower()
 
     @pytest.mark.skip(reason="E2E test - requires running server and Playwright")
-    def test_navigation_to_dashboard(self, page):
-        """Dashboard yonlendirme."""
+    def test_dashboard_redirects_to_login(self, page):
+        """Girişsiz dashboard isteği login'e yönlendirmeli.
+
+        Önce `test_navigation_to_dashboard` adıyla, `LoginFlow` sınıfı
+        içinde ve **assert'siz** duruyordu — "hata vermedi" yeşili.
+        """
         page.goto("http://localhost:8090/dashboard")
-        # Login degilse yonlendirilmeli
         page.wait_for_load_state("networkidle")
+        assert (
+            "/login" in page.url.lower()
+        ), f"girişsiz dashboard login'e yönlendirilmedi: {page.url}"
 
 
 class TestDashboard:

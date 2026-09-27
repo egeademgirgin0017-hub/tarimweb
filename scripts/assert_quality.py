@@ -144,16 +144,26 @@ def _mentions_status_code(node: ast.AST) -> bool:
 
 
 def _iter_test_functions(tree: ast.AST):
-    """Tüm test fonksiyonlarını (modül seviyesi + sınıf içi) üretir."""
+    """Tüm test fonksiyonlarını (modül seviyesi + sınıf içi) üretir.
+
+    Dikkat: `ast.walk` **her iki seviyeyi de gezer**; sınıf içi metotlar
+    hem `ClassDef` dalında hem `ast.walk` içinde görünür. Bu yüzden önce
+    sınıf içi metotların kimliği toplanır, sonra modül dalında **aynı
+    düğümler elenir** — aksi hâlde her sınıf içi test iki kez sayılır
+    (ölçülen hata: aynı isim iki kez listeleniyordu).
+    """
+    in_class: set[int] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.ClassDef):
             for child in node.body:
                 if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)) and (
                     _is_test_function(child, in_class=True)
                 ):
+                    in_class.add(id(child))
                     yield child
-        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and (
-            _is_test_function(node, in_class=False)
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and (
+            id(node) not in in_class and _is_test_function(node, in_class=False)
         ):
             yield node
 

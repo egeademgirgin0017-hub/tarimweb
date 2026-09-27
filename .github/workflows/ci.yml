@@ -141,13 +141,17 @@ jobs:
 
       - name: Test quality gate (P0-15)
         # 9.26: testlerin onlarcası yalniz HTTP durum kodu kontrol ediyordu.
-        # Bu adim AST ile "dogrulama icermeyen" testleri sayar ve sayi
-        # ARTarsa CIyi kirar (regresyon kapisi).
-        # Mevcut olcum: 1925 test fonksiyonu, 12 dogrulamasiz, 365 yalniz HTTP.
+        # Bu adim AST ile iki sinifi sayar ve esik asilirsa CIyi kirar.
+        #   --max-no-assert 0   : hicbir dogrulamasiz test kalmasin
+        #   --max-status-only   : yalniz-HTTP test sayisi ARTMAYASIN
+        #                         (asagi indikator 400; gercek hedef 0 ama
+        #                          344 testin govde dogrulamasi tek seferde
+        #                          yapilamaz — amac regresyonu durdurmak)
+        # Mevcut olcum: 1533 test fonksiyonu, 0 dogrulamasiz, 344 yalniz HTTP.
         run: |
           python scripts/assert_quality.py \
             --baseline .test-quality-baseline.json \
-            --fail-on-regression --max-no-assert 12
+            --fail-on-regression --max-no-assert 0 --max-status-only 400
 
   build-and-push:
     name: Build & Push

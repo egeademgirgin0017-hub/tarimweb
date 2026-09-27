@@ -22,11 +22,17 @@ class TestMetricsService:
         assert isinstance(service._gauges, dict)
 
     def test_increment_disabled(self):
-        # Devre dışıyken increment hiçbir şey yapmamalı
+        """Devre dışıyken increment **hiçbir sayaç oluşturmamalı**.
+
+        Önce yalnız çağrılıyordu, hiçbir şey ölçülmüyordu — "hata vermedi"
+        yeşili, oysa doğrulanacak davranış "sayaç YOK".
+        """
         service = MetricsService()
+        service._counters["http_requests_total"] = MagicMock()
         service.increment(
             "http_requests_total", {"method": "GET", "endpoint": "/", "status": "200"}
         )
+        service._counters["http_requests_total"].inc.assert_not_called()
 
     def test_increment_enabled(self):
         service = MetricsService()
@@ -44,10 +50,15 @@ class TestMetricsService:
         )
 
     def test_increment_unknown_metric(self):
+        """Bilinmeyen metrik **hata fırlatmamalı** ve hiçbir şeye dokunmamalı.
+
+        Önce yalnız çağrılıyordu — istisna atılmadığı doğrulanmıyordu.
+        """
         service = MetricsService()
         service._enabled = True
-        # Bilinmeyen metric hata fırlatmamalı
-        service.increment("unknown_metric", {})
+        service.increment("unknown_metric", {})  # istisna atmamalı
+        # Bilinmeyen metrik için sayaç YARATILMAMALI (sessizce büyümemeli)
+        assert "unknown_metric" not in service._counters
 
     def test_track_db_query_returns_timer(self):
         service = MetricsService()
