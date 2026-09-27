@@ -93,6 +93,14 @@ Sürümün kaynağı: `pyproject.toml [project].version`.
   Cihazlar **silinmiyor** (kullanıcının envanteri), yalnız `farm_id`/`field_id`
   bağı çözülüyor. Kilit: `TestFarmDeleteCascade` (5 test — başka kullanıcının
   verisi korunuyor, yabancı tarla 404).
+- **Ölü service kapatıldı:** `app/services/analytics.py::AnalyticsService` artık
+  iki üretim ucuna bağlı — `GET /api/analytics/activity` (denetim kayıtlarından
+  aktivite özeti) ve `GET /api/analytics/farm/<id>?metric=all|sensors|irrigation|yield`
+  (sensör/sulama/verim analitiği). Bağlama sırasında servisin `audit_logs`
+  filtresinde **üçüncü bir şema hatası** bulundu: filtre `str(user_id)`
+  yazıyordu, oysa `AuditLogger` **ObjectId** yazıyor → aktivite özeti her zaman
+  0 dönecekti. `_audit_user_filter` ile tek merkezden `parse_object_id`
+  uygulandı. Tarla ucunda **sahiplik kontrolü** var (başkasının tarlası 404).
 - 🟡 **Testlerin bir kısmı hâlâ yalnız HTTP kodu kontrol ediyor** — 9.26'da
   ölçülen sayının geri kalanı (P0-15'in kapatılmamış kısmı): Excel/Rapor
   testleri düzeltildi, ancak diğer uç testlerinde gövde doğrulaması hâlâ

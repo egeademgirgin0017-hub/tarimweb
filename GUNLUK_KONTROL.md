@@ -145,10 +145,13 @@ Test-Path .isort.cfg                                                        # Fa
 | En büyük route dosyası | **29 KB** | ≤29 | ≤25 | **≤18** | **13,2 KB** (`app/iot/routes.py`) |
 | Dockerfile adedi | **4** | 4 | **2** | 2 | **2** |
 | README’de eski/ölü rakam | hedef **0** | 0 | 0 | 0 | ✅ 0 (23.09) |
-| **Davranış kanıtlı uç sayısı** (yeni, 27.09) | — | — | — | — | ✅ **9 uç artık gerçek veri döndürüyor** (P0-8 kapandı: 5 Excel + 4 rapor); boş gövde testte FAIL. Kalan: `services/analytics.py` hâlâ route'tan erişilemiyor (ölü service — 9.20 kararı) |
+| **Davranış kanıtlı uç sayısı** (yeni, 27.09) | — | — | — | — | ✅ **9 uç artık gerçek veri döndürüyor** (P0-8 kapandı: 5 Excel + 4 rapor); boş gövde testte FAIL |
 | **Bağlantılı özellik sayısı** (yeni, 27.09) | — | — | — | — | ✅ **Otomasyon motoru bağlandı** (P0-10 kapandı): `sensor_data_received` gerçek cihaz yolundan emit ediliyor, `irrigation_logs` kaydı `user_id`/`timestamp` ile gerçek okuyuculara hizalı |
 | **Çalışan UI yüzeyi** (yeni, 27.09) | — | — | — | — | ✅ **5 indirme düğmesi artık boş dosya indirmiyor** (P0-11 kapandı): sunucu `X-Data-Rows` bildiriyor, arayüz `0`'ı reddediyor |
 | **Sızan kimlik alanı** (yeni, 27.09) | — | — | — | — | ✅ **`device_token_hash` 4 yolda da temizleniyor** (P0-13 kapandı) + AST kilidi |
+| **Ölü service sayısı** (yeni, 27.09) | — | — | — | 0 | ✅ **`services/analytics.py` route'a bağlandı** (9.28): `AnalyticsService` artık iki üretim ucundan çağrılıyor |
+| **Veri bütünlüğü** (yeni, 27.09) | — | — | — | — | ✅ **Cascade eklendi** (9.28): `DELETE /api/farms/<id>` bağlı `crops`/`fields`/`irrigation`/`irrigation_schedules` kayıtlarını siliyor, gövdede `cascade` sayacı |
+| **Üretim verisi gerçek akışta** (yeni, 27.09) | — | — | — | — | ✅ `admin/esp.py` kanonik `sensor_readings`'e yazıyor; `iot/comms_api.py` paket arşivini koruyup **ayrıca** kanonik satır yazıyor (9.28) |
 
 ---
 
@@ -673,6 +676,34 @@ tarla 404 + veri bozulmaz.
 > geçerli sözdizimi ama **her zaman doğru** bir tuple assert'idir (flake8
 > `F631`). 9.27'de de aynı hata yapılmıştı. **Kural: assert mesajı için
 > parantez KULLANMA, virgülle değil `assert` gövdesinden sonra yaz.**
+
+#### 4. `services/analytics.py` ölü service tuzağı kapatıldı
+
+**Karar: silmek değil, bağlamak.** Servis gerçek analitik mantığı içeriyordu
+ve 9.27'de şemayı doğru okuyacak şekilde düzeltilmişti; `users/services.py`
+(9.18'de silinen) ile aynı "canlı sanılıp yanlış şemayla çağrılır" tuzağıydı.
+
+| Yeni uç | Ne yapar |
+|---|---|
+| `GET /api/analytics/activity?days=N` | `get_user_activity` — denetim kayıtlarından günlük dağılım + en sık aksiyonlar |
+| `GET /api/analytics/farm/<id>?metric=all\|sensors\|irrigation\|yield` | `get_farm_analytics` — sensör özeti, sulama istatistiği, verim |
+
+**Bu turda çıkan üçüncü bir hata:** servisin `audit_logs` filtresi
+`"user_id": str(user_id)` yazıyordu ve yorumu *"audit_logs.user_id string
+saklıyor"* diyordu — **yanlıştı**. `AuditLogger.log` (`services/audit.py:39`)
+`ObjectId(user_id)` yazıyor. Yani aktivite özeti bağlansaydı **her zaman 0**
+dönecekti. `_audit_user_filter` ile tek merkezden `parse_object_id` uygulandı.
+
+Kilit: `TestAnalyticsServiceIsReachable` (6 test) — AST kilidi (service
+route'a bağlı mı), ObjectId audit kaydı sayılıyor, **başkasının tarlası 404**
+(çok kiracılı), geçersiz metric 400, giriş koruması.
+
+> 🔎 **Yanlış alarmım, kayda geçti:** "anonim istek 200 dönüyor" diye
+> giriş koruması açığı sandım. Ölçtüm: `user_auth_required` JWT'yi bearer
+> **veya cookie** üzerinden kabul ediyor (`core/security.py`) ve test
+> client'ı giriş sırasında kalan JWT cookie'sini taşıyor. Bu **mevcut tüm
+> korumalı uçlar** için de geçerli — yeni bir açık değil, benim testimin
+> varsayımıydı. Gerçek ölçüm: **hiç giriş yapmamış** client reddediliyor.
 
 
 

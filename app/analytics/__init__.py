@@ -154,3 +154,45 @@ def crop_summary():
         ),
         200,
     )
+
+
+@analytics_bp.route("/activity", methods=["GET"])
+@user_auth_required
+def user_activity():
+    """Kullanıcının denetim kayıtlarından aktivite özeti.
+
+    `app/services/analytics.py::AnalyticsService` bu mantığı içeriyordu ama
+    **hiçbir route'tan erişilemiyordu** (ölü service — `users/services.py`
+    ile aynı sınıf tuzak, bkz. GUNLUK_KONTROL.md 9.18/9.20). Buraya
+    bağlanarak kapatıldı.
+    """
+    from app.services.analytics import AnalyticsService
+
+    try:
+        days = min(max(int(request.args.get("days", 30)), 1), 365)
+    except (TypeError, ValueError):
+        days = 30
+    return jsonify(AnalyticsService.get_user_activity(request.user_id, days)), 200
+
+
+@analytics_bp.route("/farm/<farm_id>", methods=["GET"])
+@user_auth_required
+def farm_analytics(farm_id):
+    """Tarlaya özel analitik: sensör özeti, sulama istatistiği, verim.
+
+    Aynı ölü servisin `get_farm_analytics` metodu. `metric=all|sensors|
+    irrigation|yield` ile kısıtlanabilir.
+    """
+    from app.services.analytics import AnalyticsService
+
+    metric = request.args.get("metric", "all")
+    if metric not in ("all", "sensors", "irrigation", "yield"):
+        return jsonify({"error": "Geçersiz metric"}), 400
+
+    # Sahiplik kontrolü: başkasının tarlasının analitiği dönmemeli
+    if not db.farms.find_one(
+        {"_id": parse_object_id(farm_id), "user_id": request.user_id}
+    ):
+        return jsonify({"error": "Tarla bulunamadı"}), 404
+
+    return jsonify(AnalyticsService.get_farm_analytics(farm_id, metric)), 200

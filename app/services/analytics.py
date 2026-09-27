@@ -16,6 +16,17 @@ class AnalyticsService:
     """Gelişmiş analitik servisi"""
 
     @staticmethod
+    def _audit_user_filter(user_id) -> dict:
+        """`audit_logs.user_id` filtresi — yazıcı **ObjectId** kullanıyor.
+
+        `AuditLogger.log` (services/audit.py:39) `ObjectId(user_id)` yazıyor;
+        filtre string yazınca **her zaman 0 sonuç** dönüyordu (sessiz boş).
+        Geçersiz kimlikte string denenir (test fabrikaları böyle yazıyor).
+        """
+        oid = parse_object_id(user_id)
+        return {"user_id": oid if oid is not None else str(user_id)}
+
+    @staticmethod
     def get_user_activity(user_id: str, days: int = 30) -> dict:
         """Kullanıcı aktivite özeti"""
         start_date = datetime.now() - timedelta(days=days)
@@ -23,8 +34,7 @@ class AnalyticsService:
         pipeline = [
             {
                 "$match": {
-                    # audit_logs.user_id string saklıyor (core/security.py:261)
-                    "user_id": str(user_id),
+                    **AnalyticsService._audit_user_filter(user_id),
                     "timestamp": {"$gte": start_date},
                 }
             },
@@ -69,7 +79,7 @@ class AnalyticsService:
         pipeline = [
             {
                 "$match": {
-                    "user_id": str(user_id),
+                    **AnalyticsService._audit_user_filter(user_id),
                     "timestamp": {"$gte": start_date},
                 }
             },

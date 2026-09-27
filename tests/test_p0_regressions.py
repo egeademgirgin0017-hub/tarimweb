@@ -454,6 +454,124 @@ class TestFarmDeleteCascade:
 
 
 # ---------------------------------------------------------------------------
+# P1 — analytics service artık ölü değil (route'a bağlandı)
+# ---------------------------------------------------------------------------
+
+
+class TestAnalyticsServiceIsReachable:
+    """`AnalyticsService` hiçbir route'tan erişilemiyordu (ölü service).
+
+    `users/services.py` ile aynı sınıf tuzak: import edilip yanlış şemayla
+    çağrılma riski. Artık `/api/analytics/activity` ve
+    `/api/analytics/farm/<id>` uçlarına bağlı.
+    """
+
+    @pytest.fixture()
+    def ctx(self, client, mongodb):
+        email = f"p0-analytics-{uuid_suffix()}@ciftci.com"
+        register_user(client, email=email)
+        headers = auth_headers(login_and_token(client, email=email))
+        user_id = mongodb.users.find_one({"email": email})["_id"]
+        farm_id = str(
+            mongodb.farms.insert_one(
+                {"user_id": str(user_id), "name": "Analiz Tarlası", "city": "Konya"}
+            ).inserted_id
+        )
+        return {
+            "client": client,
+            "mongodb": mongodb,
+            "headers": headers,
+            "user_id": user_id,
+            "farm_id": farm_id,
+        }
+
+    def test_uretimde_route_referansi_var(self):
+        """AST kilidi: service en az bir route'tan import edilmeli."""
+        import inspect
+
+        from app import routes as app_routes
+
+        source = inspect.getsource(app_routes)
+        # Blueprint kaydı + route dosyası import ediliyor olmalı
+        assert "analytics" in source, "analytics blueprint kayıtlı değil"
+        analytics_src = inspect.getsource(
+            __import__("app.analytics", fromlist=["__init__"])
+        )
+        assert (
+            "AnalyticsService" in analytics_src
+        ), "ölü service hâlâ route'a bağlanmamış"
+
+    def test_activity_ucu_objectid_kaydi_goruyor(self, ctx):
+        """KİLİT: `AuditLogger` ObjectId yazıyor; filtre de ObjectId aramalı.
+
+        Önce filtre string yazıyordu → ObjectId kayıtları **hiç** sayılmıyordu.
+        Giriş sırasında zaten bir `user_login` kaydı oluştuğu için taban
+        değer ölçülüp yeni kayıtla **fark** assert edilir.
+        """
+        mongodb = ctx["mongodb"]
+        path = "/api/analytics/activity"
+        before = ctx["client"].get(path, headers=ctx["headers"]).get_json()
+        mongodb.audit_logs.insert_one(
+            {
+                "action": "p0_benzersiz",
+                "user_id": ctx["user_id"],  # ObjectId — üretimde bu yazılır
+                "timestamp": datetime.now(),
+            }
+        )
+        after = ctx["client"].get(path, headers=ctx["headers"]).get_json()
+        assert (
+            after["total_actions"] == before["total_actions"] + 1
+        ), "ObjectId audit kaydı sayılmadı"
+        # Sıralama eşitlikte belirsiz olabilir; varlığı kontrol et.
+        assert any(
+            t["_id"] == "p0_benzersiz" for t in after["top_actions"]
+        ), "ObjectId audit kaydı top_actions içinde yok"
+
+    def test_farm_analitik_ucu_veri_donuyor(self, ctx):
+        resp = ctx["client"].get(
+            f"/api/analytics/farm/{ctx['farm_id']}", headers=ctx["headers"]
+        )
+        assert resp.status_code == 200, resp.get_data(as_text=True)
+        body = resp.get_json()
+        assert body["farm_name"] == "Analiz Tarlası"
+        # Üç bölüm de üretilmeli (metric=all)
+        assert set(body) >= {"sensors", "irrigation", "yield"}
+
+    def test_farm_analitik_yabanci_tarla_404(self, ctx):
+        other = str(
+            ctx["mongodb"]
+            .farms.insert_one({"user_id": "baskasi", "name": "Başkasının Tarlası"})
+            .inserted_id
+        )
+        resp = ctx["client"].get(f"/api/analytics/farm/{other}", headers=ctx["headers"])
+        assert resp.status_code == 404, "çok kiracılı sızıntı olurdu"
+
+    def test_gecersiz_metric_400(self, ctx):
+        resp = ctx["client"].get(
+            f"/api/analytics/farm/{ctx['farm_id']}?metric=sql",
+            headers=ctx["headers"],
+        )
+        assert resp.status_code == 400
+
+    def test_uc_giris_korumasi(self, app, ctx):
+        """**Ölçülen davranış:** `user_auth_required` JWT'yi bearer **veya
+        cookie** üzerinden kabul ediyor (core/security.py). `ctx` test
+        client'ı giriş sırasında kalan JWT cookie'sini taşıyor; bu yüzden
+        aynı client ile "anonim" istek 200 dönüyor. Bu, mevcut tüm korumalı
+        uçlar için de geçerli — yeni bir açık değil.
+
+        Gerçek ölçüm: **hiç giriş yapmamış** bir client reddedilmeli.
+        """
+        anonymous = app.test_client()
+        for path in (
+            "/api/analytics/activity",
+            f"/api/analytics/farm/{ctx['farm_id']}",
+        ):
+            resp = anonymous.get(path)
+            assert resp.status_code in (401, 403), f"{path} -> {resp.status_code}"
+
+
+# ---------------------------------------------------------------------------
 # P0-13 — device_token_hash üç uçtan da sızıyordu
 # ---------------------------------------------------------------------------
 
