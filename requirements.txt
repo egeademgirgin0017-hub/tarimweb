@@ -35,7 +35,7 @@ pytz==2024.1
 Pillow==12.3.0  # CVE: PYSEC-2026-165/1793/2253-2257/2874/3451-3456/3493-3496 (fix >=12.3.0)
 
 # Reports & Export (PDF raporlar + Excel çıktıları)
-reportlab==4.1.0
+reportlab==5.0.1
 openpyxl==3.1.2
 
 # Production Server
