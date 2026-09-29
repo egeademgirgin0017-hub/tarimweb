@@ -2603,8 +2603,9 @@ hâlâ 0. Yani silinen endpoint'in frontend'de hiç çağıranı yoktu — sözl
 bağımsız olarak doğruladı.
 
 **9.36 "Kalanlar" durum güncellemesi:**
-- ✅ pytest'ın `N passed` loga yazılmaması → `--junitxml` + özet adımı eklendi; sayı artık
+- ⚠️ pytest'ın `N passed` loga yazılmaması → `--junitxml` + özet adımı eklendi; sayı artık
   XML'den makine-okunur (`tests/failures/errors/skipped`), log kuyruğuna bağımlı değil
+  **(bu ✅ 9.38'de geri alındı: adım gerçek `<testsuites>` çıktısını okuyamıyordu, düzeltildi)**
 - 🟡 139 yalnız-HTTP testin gövde doğrulaması → hâlâ açık
 - 🟡 9.27–9.32 günlük girdileri → hâlâ atlanmış
 - 🆕 Branch coverage ölçümü `pytest.ini`'de yok → `%67,3` sayısı 28.09 ayrı koşusundan
@@ -2681,4 +2682,19 @@ gitti; hepsi izlenmeyendi). Kalan geçici: 0.
 **Ders (9.37'nin devamı):** bir doğrulama aracını **kendi sentetik girdisiyle** test etmek,
 aracın hedeflediği gerçek biçimi hiç test etmemek anlamına geliyor. Doğrulama her zaman
 gerçek üreticin (pytest'ın) çıktısıyla yapılmalı.
+
+### Kapı ölçümü (commit `15287ee` öncesi, doğru sırada)
+
+| Ölçüm | Değer | Not |
+|---|---|---|
+| Toplam / geçen / FAILED / ERROR / SKIP | **1760 / 1750 / 0 / 0 / 10** | `junit41.xml`, düzeltme + yeni test sonrası |
+| Süre | 303 sn | tam suite, `-p no:cacheprovider` |
+| Coverage | %83,22 (eşik 78) | ayrı `--cov` koşusu |
+| API sözleşmesi | 269 kural · 58 çağrı · 0 eşleşmeyen · exit 0 | `/echo` silindikten sonra |
+| flake8 / black / isort | 0 / 196 dosya unchanged / exit 0 | CI komutlarının birebir hali |
+| mutable action tag | **0** | tüm workflow dosyaları |
+| Kök dosya sayısı | 36 → **29** | bayat suite logları + hafta coverage dump'ları |
+
+Önceki 1756 → 1760 farkı **+4 = `tests/test_ci_summary_gate.py`**; başka test eklenmedi,
+hiçbir test silinmedi (geçen 1746 → 1750 aynı +4).
 
