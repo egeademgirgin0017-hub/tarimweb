@@ -2923,3 +2923,37 @@ tarayıcıda bir daha düzelmiyordu.
 önbellek, SW güncellemesi + harita guard'ı ile ilk ziyarette otomatik temizlenir.
 
 
+
+
+## 9.42 gzip sıkıştırma + eşik endpoint'i + favicon (optimize turu)
+
+**Sorun:** `/static/css/style.min.css` 768 KB ham olarak gönderiliyordu; gzip yoktu
+(ek bağımlılık yok, sunucu her istekte metni aynen yazıyordu). Ayrıca `/thresholds`
+endpoint'i test kapsamı ve favicon referansı doğrulanmamıştı.
+
+**Yapılan:**
+- `app/__init__.py`: `compress_text_responses` after_request middleware — yalnızca
+  istemci `Accept-Encoding: gzip` isterse, 2xx, `Content-Encoding` yoksa, Range /
+  `text/event-stream` değilse ve gövde metin türü (JSON/JS/CSS/SVG/XML) ise 1 KB
+  üstü yanıtı seviye 6 ile sıkıştırır; kazanç yoksa vazgeçer. `Vary: Accept-Encoding`
+  eklenir. Kritik detay: statik dosya (`send_file`) yanıtları `direct_passthrough`
+  modunda olduğundan `get_data()` öncesi `direct_passthrough = False` kapatılır
+  (aksi hâlde `RuntimeError`).
+- `app/users/routes.py`: `GET/PUT /api/users/thresholds` — `THRESHOLD_LIMITS` ile
+  tek kaynak hizalı doğrulama (kısmi güncelleme, bilinen anahtarlar, bool reddi).
+- `frontend/static/icons/favicon.ico` üretildi; `base.html` referansı gerçek dosyaya
+  gidiyor.
+- `tests/test_http_compression.py`: 6 test (gzip'li CSS/JSON, gzip'siz istemci,
+  küçük yanıt, PNG, Range) — hepsi gövde doğrulamalı (kalite kapısı 140 baseline).
+- `tests/test_users_thresholds.py`, `test_frontend_smoke.py::test_favicon_reference_resolves`.
+
+**Kanıt:**
+| Kontrol | Sonuç |
+|---|---|
+| `GET /static/css/style.min.css` (gzip) | 200 `Content-Encoding: gzip` 112 690 B (ham 768 531 B, **%85 tasarruf**), `Vary: Accept-Encoding` |
+| Aynı URL (gzip'siz istemci) | 200 ham 768 531 B, `Content-Encoding` yok |
+| `GET /health` (gzip'li istemci) | 200, sıkıştırılmadı (<1 KB) |
+| `GET /static/icons/favicon.ico` | 200 `image/x-icon` 2 706 B |
+| `assert_quality.py` | exit 0; `status_only` baseline 140 (testler gövde doğrulamalı yazıldı) |
+| Tam suite `pytest tests/` | tümü geçer (E2E Playwright atlandı) |
+

@@ -1,3 +1,4 @@
+import gzip
 import os
 
 from flask import Flask
@@ -211,6 +212,56 @@ def create_app():
             "connect-src 'self' ws: wss: data: blob: https://fonts.googleapis.com https://fonts.gstatic.com https://cdn.jsdelivr.net https://cdn.socket.io https://unpkg.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org; "
             "base-uri 'self'; form-action 'self'",
         )
+        return response
+
+    @app.after_request
+    def compress_text_responses(response):
+        """Metin tabanlı yanıtları gzip ile sıkıştırır (ek bağımlılık olmadan).
+
+        /static altındaki CSS/JS dosyaları 750 KB+ olabiliyor; gzip ile
+        yaklaşık %85 küçülür. Yalnızca 1 KB üzeri metin yanıtları sıkıştırılır;
+        dosya parçası (Range) ve canlı akış (event-stream) yanıtlarına
+        dokunulmaz. Vary: Accept-Encoding eklenerek önbelleklerin sıkıştırılmış
+        ve sıkıştırılmamış yanıtları karıştırması engellenir.
+        """
+        if "gzip" not in request.headers.get("Accept-Encoding", ""):
+            return response
+        if not (200 <= response.status_code < 300):
+            return response
+        if response.headers.get("Content-Encoding"):
+            return response
+        if request.headers.get("Range"):
+            return response
+        content_type = (response.headers.get("Content-Type") or "").lower()
+        if "text/event-stream" in content_type:
+            return response
+        if not any(
+            marker in content_type
+            for marker in (
+                "text/",
+                "application/json",
+                "application/javascript",
+                "application/xml",
+                "application/manifest+json",
+                "image/svg+xml",
+            )
+        ):
+            return response
+        # Statik dosya yanitlari (send_file) direct_passthrough modundadir;
+        # get_data() bu modda RuntimeError firlatir. Once passthrough'i kapatip
+        # govdeyi bellege aliyoruz (gzip icin ham tama ihtiyacimiz var).
+        response.direct_passthrough = False
+        raw = response.get_data()
+        if len(raw) < 1024:
+            return response
+        compressed = gzip.compress(raw, compresslevel=6)
+        if len(compressed) >= len(raw):
+            return response
+        response.set_data(compressed)
+        response.headers["Content-Encoding"] = "gzip"
+        response.headers["Content-Length"] = str(len(compressed))
+        if "accept-encoding" not in (response.headers.get("Vary") or "").lower():
+            response.headers.add("Vary", "Accept-Encoding")
         return response
 
     # Register all blueprints

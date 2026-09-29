@@ -20,6 +20,8 @@ from app import limiter
 from app.core.auth import token_required
 from app.database import db
 from app.schemas.validation import register_schema
+from app.services.notifications import THRESHOLD_LIMITS
+from app.services.notifications import _user_thresholds
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +52,11 @@ PREFERENCES_KEYS = {
     "push_notifications",
     "irrigation_alerts",
 }
+
+# /api/users/thresholds üzerinden yönetilebilen uyarı eşikleri.
+# Tek kaynak ilkesi: anahtarlar bildirim servisindeki sınırlarla (THRESHOLD_LIMITS)
+# birebir hizalıdır; sınırlar orada değişirse burası otomatik uyar.
+THRESHOLD_KEYS = tuple(THRESHOLD_LIMITS)
 
 
 def _merged_settings(user) -> dict:
@@ -94,6 +101,74 @@ def preferences():
     merged = _merged_settings(db.users.find_one({"_id": ObjectId(user["_id"])}))
     prefs = {k: merged.get(k) for k in PREFERENCES_KEYS}
     return jsonify({"preferences": prefs, "updated": list(valid.keys())})
+
+
+@users_bp.route("/thresholds", methods=["GET", "PUT"])
+@token_required
+@limiter.limit("60 per minute")
+def thresholds():
+    """Uyarı eşiklerini getirir/günceller (/api/users/thresholds).
+
+    Frontend (ayarlar.html) ve mobil uygulama bu yolu kullanır. Değerler
+    bildirim servisiyle aynı sınırlardan (THRESHOLD_LIMITS) doğrulanır;
+    kısmi güncelleme desteklenir, yalnız bilinen anahtarlar kabul edilir.
+    """
+    user = g.current_user
+
+    if request.method == "GET":
+        return jsonify({"thresholds": _user_thresholds(user["_id"])})
+
+    # PUT
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({"error": "Geçersiz istek gövdesi"}), 400
+
+    incoming = {}
+    invalid = []
+    for key in THRESHOLD_KEYS:
+        if key not in data:
+            continue
+        value = data[key]
+        lo, hi = THRESHOLD_LIMITS[key]
+        if (
+            isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and lo <= value <= hi
+        ):
+            incoming[key] = value
+        else:
+            invalid.append(key)
+
+    if invalid:
+        return (
+            jsonify({"error": f"Geçersiz eşik değeri: {', '.join(sorted(invalid))}"}),
+            400,
+        )
+    if not incoming:
+        return jsonify({"error": "Geçersiz eşik anahtarları"}), 400
+
+    stored = db.users.find_one({"_id": ObjectId(user["_id"])}, {"thresholds": 1}) or {}
+    merged = {
+        k: v for k, v in (stored.get("thresholds") or {}).items() if k in THRESHOLD_KEYS
+    }
+    merged.update(incoming)
+
+    db.users.update_one(
+        {"_id": ObjectId(user["_id"])},
+        {
+            "$set": {
+                "thresholds": merged,
+                "updated_at": datetime.now(UTC).replace(tzinfo=None),
+            }
+        },
+    )
+
+    return jsonify(
+        {
+            "thresholds": _user_thresholds(user["_id"]),
+            "updated": sorted(incoming.keys()),
+        }
+    )
 
 
 @users_bp.route("/<user_id>", methods=["GET", "PATCH"])

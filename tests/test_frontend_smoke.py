@@ -288,3 +288,9 @@ def test_harita_recovers_when_leaflet_missing():
     content = _read("harita.html")
     assert "recoverLeafletLibrary" in content
     assert "typeof L === 'undefined'" in content
+
+
+def test_favicon_reference_resolves():
+    """base.html'in favicon referansi gercekten var olan bir dosyaya gitmeli."""
+    assert "/static/icons/favicon.ico" in _read("base.html")
+    assert (ROOT / "frontend" / "static" / "icons" / "favicon.ico").exists()
