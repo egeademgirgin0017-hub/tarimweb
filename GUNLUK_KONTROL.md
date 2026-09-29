@@ -2474,3 +2474,56 @@ test yeşildi ama **ne ölçtüğü belli değildi** ve sıra değişince kırı
 - 🟡 `test_blueprint_registration.py` CI'da dolaylı çalışıyor, bilinçli eşik yok
 - 🟡 9.27–9.32 günlük girdileri atlanmış (9.33/9.34/9.35 yazıldı)
 - 🟡 `weather_api` `/history` dışında uc yok; `url_prefix` iki modülde paylaşılıyor
+
+### 9.36 ✅ Sözleşme kapısı CI'a bağlandı + ölü değişim avı (29.09)
+
+**Kapanan kalan (9.34/9.35):** `assert_api_contract --fail` CI'a **artık bağlı**.
+`.github/workflows/ci.yml` → `Frontend-backend API contract gate (9.34)` adımı
+eklendi; blueprint kapısının hemen ardından, coverage'dan **önce** koşuyor ki uç
+kırığı raporu yutamasın.
+
+### Ölü değişim → yanlış katman testi (kendi hatam)
+
+`test_onbellek_deseni_elenir` içinde `metin` atanıp **hiç kullanılmıyordu**;
+assert sabit `"/api/"` dizisine bakıyordu — yani test girdi çubuğunu hiç
+test etmiyordu (FLAKE F841). `metin`'i `_gercek_cagri(metin, "/api/")` ile
+kullanmaya çalıştım ve test **kırmızıya döndü**: `_gercek_cagri` `True` dönüyor.
+
+Sebep: eleme `_gercek_cagri`de değil, `denetle` içindeki `_BASLANGIC` kapısında
+(`^/api/(?!$)[A-Za-z0-9_\-]+` → çıplak `/api/` uç adı taşımaz). Yanlış katmanı
+test etmişim; ölü değişim bir hatayı **örtmüyordu**. Test artık hattı ölçüyor:
+`_CAGRI` → `_BASLANGIC`, ve `_gercek_cagri`nin `True` dönmesinin **doğru** olduğu
+belgelendi. Ders: ölü değişim her zaman örtük hata değildir; bazen yanlış
+testin tek kanıtıdır ve düzeltmeyi denemek katmanı ortaya çıkarır.
+
+### Doğrulama altyapısı dersi (3 kayıp koşu)
+
+`run_commands` timeout'u **30 sn'de sabit**; `Start-Process -Wait` da bu tavana
+çarptı. Önceki 3 tam koşulun logsuz kalması sürecin ölmesi değil, benim logu
+**koşu %36'dayken okumam**dı. Çözüm: süreci `-WindowStyle Hidden` ile araçtan
+bağımsız başlat + `bayt/yüzde` poll'u. Ayrıca pytest'ın son `N passed` satırı
+loguru stdout-yakalaması nedeniyle loga düşmüyor → **yetkili sayı ilerleme
+karakterlerinden** çıkarılıyor (`.`/`s` sayımı).
+
+### Temizlik
+
+Kök dizindeki **153 geçici dosya** silindi (150 log/err + 3 `_*.py`/`_*.txt`
+geçici script); `git ls-files` + `.gitignore` ile hepsinin izlenmediği doğrulandı.
+Kök: 189 → 36 dosya.
+
+| Metrik | Değer |
+|---|---|
+| Tam suite | **1746 geçti / 10 skip / 0 FAILED / 0 ERROR** |
+| `test_api_contract_tool.py` | 16 geçti |
+| flake8 / black / isort | 0 / 204 dosya temiz / temiz |
+| Kök dosya sayısı | 189 → 36 |
+
+**Süreç hatası (kayıta):** `50e32fd` commit'i tam suite **koşulmadan** atılmış
+(`suite_final.log` yok). Sıra kuralı: suite çıktısı → commit → push. Burada
+tersine işledi; 1746 geçti sonucu commit'ten **sonra** doğrulanabildi.
+
+**Kalanlar:**
+- 🟡 139 yalnız-HTTP testin gövde doğrulaması → kademeli eşik düşürme
+- 🟡 pytest'ın `N passed` satırı loga yazılmıyor → `--junitxml` eklenmeli (CI okunabilirliği)
+- 🟡 9.27–9.32 günlük girdileri hâlâ atlanmış
+

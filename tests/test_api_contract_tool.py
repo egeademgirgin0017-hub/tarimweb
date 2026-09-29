@@ -154,11 +154,23 @@ class TestFiltreler:
         assert _gercek_cagri(metin, "/api/push/subscribe")
 
     def test_onbellek_deseni_elenir(self):
-        metin = "  if (url.pathname.startsWith('/api/')) return;\n"
-        # yalnızca "/api/" — uç adı yok
-        from scripts.assert_api_contract import _BASLANGIC
+        """`startsWith('/api/')` önbellek deseni uç değil — **hat boyunca** doğrula.
 
-        assert not _BASLANGIC.match("/api/")
+        9.33'te service worker'in `url.pathname.startsWith('/api/')` satırı sahte
+        çağrı sayılmıştı. Bu elemeyi yapan `_gercek_cagri` **değil**, `denetle`
+        içindeki `_BASLANGIC` kapısıdır (çıplak `/api/` uç adı taşımaz). Test bu
+        yüzden parçayı değil hattı ölçer: `_gercek_cagri` bu girdi için `True`
+        döner ve dönmelidir de — eleme bir sonraki kapıdadır.
+        """
+        from scripts.assert_api_contract import _BASLANGIC
+        from scripts.assert_api_contract import _CAGRI
+        from scripts.assert_api_contract import _yorumsuz
+
+        metin = "  if (url.pathname.startsWith('/api/')) return;\n"
+        eslesen = _CAGRI.search(_yorumsuz(metin))
+        assert eslesen, "çağrı deseni bulunamadı — _CAGRI değişmiş"
+        assert eslesen.group(1) == "/api/"
+        assert not _BASLANGIC.match(eslesen.group(1)), "çıplak /api/ uç sayılmamalı"
 
     def test_yorumdaki_yol_cagri_sayilmaz(self):
         """Yorum içindeki `/api/...` sahte pozitif üretmemeli.
