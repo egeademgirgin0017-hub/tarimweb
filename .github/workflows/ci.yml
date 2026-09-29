@@ -144,11 +144,15 @@ jobs:
           TRUST_PROXY: 'true'
           TESTING: '1'
         run: |
-          # cov-fail-under=78 YALNIZ SATIR coverage'a uygulanir (--cov-branch yok).
-          # Kombine (satir+branch) oran ~%68-70'de; asagidaki "Branch coverage
-          # report" adimi bu yuzden ayridir ve esiigi kirmez (9.26 P0-5 notu).
-          # 9.37: 70 -> 78 (olculen satir coverage %81,8; 70 fazla nazikti).
-          pytest tests -q --cov=app --cov=ai --cov-report=xml --cov-fail-under=78 --timeout=120 --junitxml=pytest-junit.xml
+          # 9.39: --cov-branch artik KAPININ KENDISINDE. Eski hali branch'i hic
+          # olcmuyordu (coverage.xml: branches-valid="0"); branch yuzdesi yalniz
+          # continue-on-error'li ikinci bir adimda, hiçbir esiige baglanmadan
+          # gorunuyordu.
+          # Olcum (9.39, bu komutla): satir %83,23 / branch %69,93 (1684/2408)
+          # -> kombine %80,7. cov-fail-under=78 sayi olarak ayni kalsa da artik
+          # kombine orana uygulandigi icin kapi gercekten sikilasmis oldu.
+          # 9.37'de 70 -> 78'e cekilen satir esiigi de bu sayede anlam kazandi.
+          pytest tests -q --cov=app --cov=ai --cov-branch --cov-report=xml --cov-fail-under=78 --timeout=120 --junitxml=pytest-junit.xml
 
       - name: Test result summary (gecen/skip/basarisiz)
         # pytest 'N passed' satiri loguru stdout-yakalamasi yuzunden CI loguna
@@ -207,21 +211,11 @@ jobs:
         run: |
           diff-cover coverage.xml --compare-branch=origin/main --fail-under=80
 
-      - name: Branch coverage report (non-blocking, P0-5)
-        # Branch metrigi CI'da gorunur olsun; kombine (satir+branch) oran
-        # ~%68-70 arasinda olup cov-fail-under=70'i kirabilir. Esik bu adimda
-        # uygulanmaz; satir esigi "Run tests with coverage" adiminda korunur.
-        continue-on-error: true
-        env:
-          MONGO_URI: mongodb://localhost:27017/
-          MONGO_DB_NAME: tarim_test
-          REDIS_URL: redis://localhost:6379/0
-          RATELIMIT_STORAGE_URI: redis://localhost:6379/1
-          SECRET_KEY: test-secret-key
-          TRUST_PROXY: 'true'
-          TESTING: '1'
-        run: |
-          pytest tests -q --cov=app --cov=ai --cov-branch --cov-report=term --timeout=120
+      # 9.39: "Branch coverage report (non-blocking, P0-5)" adimi KALDIRILDI.
+      # Ayni butun suite'i ikinci kez (~5 dk) kosurup sonucu HICBIR esiige
+      # baglamiyordu (continue-on-error) - yani olcuyordu ama karar vermiyordu.
+      # Branch artik yukaridaki kapinin kendisinde olculuyor; tekrar eden
+      # kosunun maliyeti de CI suresinden dusuldu.
 
       - name: Test quality gate (P0-15)
         # 9.26: testlerin onlarcası yalniz HTTP durum kodu kontrol ediyordu.

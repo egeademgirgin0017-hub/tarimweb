@@ -15,10 +15,14 @@ import sys
 
 import pytest
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.timeout(300)]
 
 SEVERITY_ORDER = {"LOW": 0, "MEDIUM": 1, "HIGH": 2}
 CONFIDENCE_ORDER = {"LOW": 0, "MEDIUM": 1, "HIGH": 2}
+
+# pyproject.toml [tool.bandit].skips bilincli olarak bu iki testi kapatir;
+# yapilandirma yuklenmezse (``-c`` ihmal edilirse) bu kimlikler tekrar görünür.
+CONFIGURED_SKIPS = {"B101", "B311"}
 
 
 def _bandit_available() -> bool:
@@ -33,9 +37,19 @@ def _bandit_available() -> bool:
         return False
 
 
-def _run_bandit(target: str = "app/") -> dict:
+def _run_bandit(target: str = "app/", use_config: bool = True) -> dict:
+    """Bandit'i ``pyproject.toml`` yapilandirmasiyla kosusturur.
+
+    ``-c pyproject.toml`` verilmeden bandit, projenin ``[tool.bandit]``
+    ``skips``/``exclude_dirs`` kararlarini HIC okumaz (bandit otomatik kesf
+    yapmaz). 9.39 olcumu: ``-c`` olmadan ``app/`` 6 B311 bulgusu, ``-c`` ile 0.
+    """
+    cmd = [sys.executable, "-m", "bandit"]
+    if use_config:
+        cmd += ["-c", "pyproject.toml"]
+    cmd += ["-r", target, "-f", "json", "-q"]
     proc = subprocess.run(
-        [sys.executable, "-m", "bandit", "-r", target, "-f", "json", "-q"],
+        cmd,
         capture_output=True,
         text=True,
         timeout=300,
@@ -96,6 +110,37 @@ class TestBanditAudit:
         metrics = bandit_report.get("metrics", {})
         print(f"\nBandit: {len(results)} toplam bulgu | metrics={metrics}")
         assert isinstance(results, list)
+
+    def test_pyproject_skips_are_applied(self, bandit_report):
+        """``-c pyproject.toml`` gercekten yuklenmis olmali.
+
+        Yuklenmezse ``app/``'deki B311 kullanimlari bulgu olarak geri gelir ve
+        bu test kizarir; yani yapilandirmanin sessizce devre disi kalmasi
+        artik gorunur bir hataya bagli.
+        """
+        ids = {r.get("test_id") for r in bandit_report.get("results", [])}
+        leaked = ids & CONFIGURED_SKIPS
+        assert not leaked, f"pyproject skips yuklenmedi, su testler sizdi: {leaked}"
+
+    @pytest.mark.timeout(120)
+    def test_scanner_is_not_vacuous(self, tmp_path):
+        """Kapi 'hic bulgu yok' diye sevinebilmesi icin yakalayabildigini kanitlamali.
+
+        Bilmeli-zayif bir dosya uretilip taraniyor: B105 (sabit sifre) ve B102
+        (exec) bulunmali. Burasi kizarursa denetim bos kosuyor demektir - ki
+        9.38'de yasanan 'yanlis-yesil ozet adimi' ayni siniftan bir hatadir.
+        """
+        vulnerable = tmp_path / "vuln.py"
+        vulnerable.write_text(
+            'password = "hunter2"\nexec("pass")\n',
+            encoding="utf-8",
+        )
+        report = _run_bandit(str(vulnerable))
+        ids = {r.get("test_id") for r in report.get("results", [])}
+        assert {
+            "B105",
+            "B102",
+        } <= ids, f"bandit bilinen-zayif dosyayi yakalamadi: {ids}"
 
 
 if __name__ == "__main__":
