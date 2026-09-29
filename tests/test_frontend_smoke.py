@@ -251,3 +251,40 @@ def test_pwa_routes_served(client):
     resp = client.get("/static/icons/icon-192.png")
     assert resp.status_code == 200
     assert resp.mimetype == "image/png"
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_service_workers_guard_against_ngrok_interstitial():
+    """SW'ler ngrok uyari sayfasini onbellege yazmamali.
+
+    Ngrok free-tier, tarayici benzeri isteklere JS/JSON yerine HTML uyari
+    sayfasi (HTTP 200) doner. SW'ler bu yaniti cache'lerse leaflet.js gibi
+    varliklar kalici olarak bozulur. Bu testler korumanin kaldirilmadigini
+    dogrular.
+    """
+    web_sw = (ROOT / "frontend" / "static" / "sw.js").read_text(encoding="utf-8")
+    mobile_sw = (ROOT / "mobile" / "sw.js").read_text(encoding="utf-8")
+    for sw in (web_sw, mobile_sw):
+        assert (
+            "ngrok-skip-browser-warning" in sw
+        ), "SW interstitial atlatma basligini kullanmiyor"
+        assert "x-correlation-id" in sw, "SW gercek yanit ayrimini yapmiyor"
+        assert "text/html" in sw, "SW HTML yanitlari icin koruma icermiyor"
+        # addAll yanitlari dogrulamaz; dogrulanmis tekil fetch kullanilmali
+        assert "cache.addAll" not in sw, "SW dogrulanmamis cache.addAll kullaniyor"
+
+
+def test_session_js_sends_ngrok_skip_header():
+    """session.js API cagrilarinda ngrok atlatma basligini gondermeli."""
+    content = SESSION_JS.read_text(encoding="utf-8")
+    assert "ngrok-skip-browser-warning" in content
+    assert "parseBody" in content
+
+
+def test_harita_recovers_when_leaflet_missing():
+    """Harita sayfasi, Leaflet yuklenemezse onbellegi temizleyip kurtarmali."""
+    content = _read("harita.html")
+    assert "recoverLeafletLibrary" in content
+    assert "typeof L === 'undefined'" in content

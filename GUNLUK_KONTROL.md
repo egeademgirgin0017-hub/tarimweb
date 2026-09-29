@@ -2873,3 +2873,53 @@ global ayağa kaldırılan sisteme admin girişi gerekiyor.
 **Not:** Geçici şifre sıfırlama betiği `%TEMP%`'te çalıştırıldı ve iş sonunda silindi;
 repoya hiçbir şifre veya betik girmedi.
 
+---
+
+## 9.42 — Harita sayfası kırık/403: ngrok interstitial'ına karşı önbellek sertleştirmesi
+
+**Talep:** Public adresten harita sayfası açılmıyor; Leaflet ve harita verisi gelmiyor.
+
+**Kök neden (kanıtlanmış):** ngrok free-tier, tarayıcı benzeri isteklere JS/JSON yerine
+kendi uyarı sayfasını (`ERR_NGROK_6024`, HTML, HTTP 200) döndürüyor. `sw.js` cache-first
+stratejisi bu HTML'i `leaflet.js` anahtarıyla **kalıcı** önbelleğe yazıyordu → harita o
+tarayıcıda bir daha düzelmiyordu.
+
+**Ölçüm (öncesi):**
+| İstek (public) | Sonuç |
+|---|---|
+| `/static/leaflet/leaflet.js` (browser UA, başlık yok) | 200 **text/html** 2 819 B (interstitial) |
+| aynı istek + `ngrok-skip-browser-warning: 1` | 200 text/javascript 147 552 B (gerçek Leaflet) |
+| `/api/map/data` (başlıksız) | 200 text/plain ("You are about to visit… ERR_NGROK_6024") |
+| OSM tile (`tile.openstreetmap.org`, ngrok referer'lı) | 200 image/png — sorun yok |
+| CSP başlığı | tile/script domainleri zaten serbest — sorun yok |
+
+**Düzeltmeler:**
+- `frontend/static/session.js`: ortak `baseHeaders()` (`ngrok-skip-browser-warning`) +
+  `parseBody()` (JSON beklenirken HTML gelirse sayfa kırılmaz); `api()` 401'de oturumu
+  tazeleyip isteği bir kez tekrarlar; `initAdminLink()` ham fetch yerine `api()` kullanır.
+- `frontend/static/sw.js`: `withSkipHeader()` ile interstitial atlanır; önbelleğe yalnızca
+  **gerçek uygulama yanıtı** yazılır (Flask'ın `X-Correlation-ID` başlığı var + HTML değil);
+  install'da `cache.addAll` → doğrulanmış tekil fetch; `CACHE_NAME` yeni sürüme çekildi
+  (`toprak-cache-v1790703969950`) → eski zehirli cache `activate`'ta silinir.
+- `frontend/templates/harita.html`: Leaflet yüklenmezse (`typeof L === 'undefined'`)
+  otomatik kurtarma — SW kaydı kaldırılır, tüm cache'ler silinir, bir kez reload edilir;
+  ikinci denemede kullanıcıya Ctrl+F5 mesajı. Döngü riski sessionStorage bayrağıyla kapalı.
+- `mobile/sw.js`: aynı savunma; `CACHE_NAME` `toprak-v2` → `toprak-v3`.
+- `tests/test_frontend_smoke.py`: +4 regresyon testi (SW guard'ları / addAll yasağı,
+  session.js başlığı, harita kurtarma akışı).
+
+**Kanıt (sonrası):**
+| Kontrol | Sonuç |
+|---|---|
+| `GET /sw.js` (public) | 200 application/javascript; yeni CACHE_NAME + `withSkipHeader` + correl-ID guard |
+| `GET /mobile/sw.js` (public) | 200; `toprak-v3` + guard |
+| `GET /static/leaflet/leaflet.js` (public, +skip) | 200 text/javascript 147 552 B (gerçek Leaflet) |
+| `GET /harita` (yerel + public) | 200; `recoverLeafletLibrary` guard'ı sayfada (8 366 B) |
+| `GET /api/map/data` (public, +skip, tokensız) | 401 `application/json` (gerçek API yanıtı) |
+| `pytest tests/test_frontend_smoke.py` | **16/16 geçer**; `assert_quality.py` exit 0; flake8/black temiz |
+
+**Not:** Uygulama `python wsgi.py` ile yeniden başlatıldı (Jinja template cache'i yeni
+`harita.html`'i görmüyordu); `/health` 200. Kullanıcının tarayıcısındaki mevcut zehirli
+önbellek, SW güncellemesi + harita guard'ı ile ilk ziyarette otomatik temizlenir.
+
+

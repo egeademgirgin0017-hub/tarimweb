@@ -3,6 +3,29 @@ function authHeaders() {
   return token ? { Authorization: 'Bearer ' + token } : {};
 }
 
+// Ngrok free tier, tarayici-disi/programatik isteklere kendi uyari sayfasini doner.
+// Bu header sadece ngrok tarafinda anlamlidir; diger sunucular yok sayar.
+// Ayni origin oldugu icin CORS preflight tetiklemez.
+function baseHeaders() {
+  return { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': '1' };
+}
+
+// Cevabi guvenli sekilde coz: JSON beklenirken HTML gelirse (or. ngrok interstitial,
+// proxy hata sayfasi) sayfayi kirmadan bildirilebilir bir sonuc dondur.
+function parseBody(res) {
+  const ct = res.headers.get('content-type') || '';
+  if (!ct.includes('application/json')) {
+    return res
+      .text()
+      .then((text) => ({ status: res.status, body: null, nonJson: true, text: text.slice(0, 200) }))
+      .catch(() => ({ status: res.status, body: null, nonJson: true }));
+  }
+  return res
+    .json()
+    .then((body) => ({ status: res.status, body }))
+    .catch(() => ({ status: res.status, body: null, nonJson: true }));
+}
+
 function requireAuth() {
   if (!localStorage.getItem('token')) {
     window.location.href = '/login';
@@ -38,13 +61,13 @@ function refreshSession() {
   if (!refreshingPromise) {
     refreshingPromise = fetch('/api/authentication/refresh', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: baseHeaders(),
       body: '{}',
       credentials: 'same-origin'
     })
-      .then(res => res.json().then(body => ({ status: res.status, body })))
+      .then(parseBody)
       .then(({ status, body }) => {
-        if (status === 200 && body.token) {
+        if (status === 200 && body && body.token) {
           localStorage.setItem('token', body.token);
           if (body.name) localStorage.setItem('userName', body.name);
           if (body.email) localStorage.setItem('userEmail', body.email);
@@ -86,28 +109,18 @@ if ('serviceWorker' in navigator) {
 
 function api(path, options) {
   const opts = options || {};
-  const headers = Object.assign(
-    { 'Content-Type': 'application/json' },
-    authHeaders(),
-    opts.headers || {}
-  );
-  return fetch(path, Object.assign({}, opts, { headers })).then(res =>
-    res.json().then(body => ({ status: res.status, body }))
-  ).then(result => {
-    // 401 → oturumu sessizce tazele ve isteği BİR kez tekrar dene
-    if (result.status !== 401) return result;
-    return refreshSession().then(ok => {
-      if (!ok) return result;
-      const retryHeaders = Object.assign(
-        { 'Content-Type': 'application/json' },
-        authHeaders(),
-        opts.headers || {}
-      );
-      return fetch(path, Object.assign({}, opts, { headers: retryHeaders })).then(res =>
-        res.json().then(body => ({ status: res.status, body }))
-      );
+  const headers = Object.assign(baseHeaders(), authHeaders(), opts.headers || {});
+  return fetch(path, Object.assign({}, opts, { headers }))
+    .then(parseBody)
+    .then((result) => {
+      // 401 → oturumu sessizce tazele ve isteği BİR kez tekrar dene
+      if (result.status !== 401) return result;
+      return refreshSession().then((ok) => {
+        if (!ok) return result;
+        const retryHeaders = Object.assign(baseHeaders(), authHeaders(), opts.headers || {});
+        return fetch(path, Object.assign({}, opts, { headers: retryHeaders })).then(parseBody);
+      });
     });
-  });
 }
 
 
@@ -131,10 +144,11 @@ function initAdminLink() {
   if (!adminLink) return;
   const token = localStorage.getItem('token');
   if (!token) return;
-  fetch('/api/users/me', { headers: { 'Authorization': `Bearer ${token}` } })
-    .then(res => res.json())
-    .then(data => {
-      if (data && data.role === 'admin') {
+  // Ortak api() kullanilir: ngrok-skip-browser-warning header'i ve 401
+  // durumunda sessiz oturum yenileme burada da devreye girer.
+  api('/api/users/me')
+    .then(({ status, body }) => {
+      if (status === 200 && body && body.role === 'admin') {
         adminLink.style.display = 'block';
       }
     })

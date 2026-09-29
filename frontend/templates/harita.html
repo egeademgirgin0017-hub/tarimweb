@@ -57,105 +57,135 @@
 <script src="/static/session.js"></script>
 <script src="/static/leaflet/leaflet.js"></script>
 <script>
-  requireAuth();
-  applyUserChip();
-  bindLogout();
-
-  const map = L.map('map').setView([39.0, 35.0], 6);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 18, attribution: '&copy; OpenStreetMap'
-  }).addTo(map);
-
-  const farmIcon = L.divIcon({className:'', html:'<div style="width:26px;height:26px;border-radius:50%;background:#6fa82a;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3);"></div>', iconSize:[26,26], iconAnchor:[13,13]});
-  const cityIcon = L.divIcon({className:'', html:'<div style="width:22px;height:22px;border-radius:50%;background:#e67e22;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3);"></div>', iconSize:[22,22], iconAnchor:[11,11]});
-  const districtIcon = L.divIcon({className:'', html:'<div style="width:12px;height:12px;border-radius:50%;background:rgba(230,126,34,0.6);border:1.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.2);"></div>', iconSize:[12,12], iconAnchor:[6,6]});
-  function deviceIcon(online) {
-    const color = online ? '#5b9bd5' : '#c1523c';
-    return L.divIcon({className:'', html:'<div style="width:20px;height:20px;border-radius:50%;background:' + color + ';border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3);"></div>', iconSize:[20,20], iconAnchor:[10,10]});
-  }
-
-  // Kategori katmanlari (tik kutulari ile goster/gizle)
-  const layers = {
-    city: L.layerGroup(),
-    district: L.layerGroup(),
-    farm: L.layerGroup(),
-    online: L.layerGroup(),
-    offline: L.layerGroup()
-  };
-  const chkMap = {
-    city: 'chkCity',
-    district: 'chkDistrict',
-    farm: 'chkFarm',
-    online: 'chkOnline',
-    offline: 'chkOffline'
-  };
-
-  function applyFilters() {
-    Object.keys(layers).forEach(key => {
-      const box = document.getElementById(chkMap[key]);
-      if (box && box.checked) {
-        layers[key].addTo(map);
-      } else {
-        map.removeLayer(layers[key]);
+  // Leaflet yuklenemediginde (ngrok interstitial / bozuk SW onbellegi):
+  // service worker ve onbellegi temizleyip bir kez otomatik yenile.
+  function recoverLeafletLibrary() {
+    var mapEl = document.getElementById('map');
+    var triedOnce = false;
+    try { triedOnce = sessionStorage.getItem('leafletRecovery') === '1'; } catch (e) { /* ozel mod */ }
+    if (mapEl) {
+      mapEl.innerHTML = '<div style="padding:32px;text-align:center;">Harita kütüphanesi yüklenemedi; önbellek temizlenip yeniden denenecek...</div>';
+    }
+    if (triedOnce) {
+      if (mapEl) {
+        mapEl.innerHTML = '<div style="padding:32px;text-align:center;">Harita kütüphanesi yüklenemedi. Lütfen sayfayı Ctrl+F5 ile tam yenileyin.</div>';
       }
-    });
-  }
-
-  Object.keys(chkMap).forEach(key => {
-    const box = document.getElementById(chkMap[key]);
-    if (box) box.addEventListener('change', applyFilters);
-  });
-
-  console.log('Harita verisi yukleniyor...');
-  api('/api/map/data').then(({ status, body }) => {
-    console.log('Harita verisi alindi:', status, body);
-    if (handleAuthError(status)) return;
-    if (status !== 200) {
-      console.error('Harita verisi alinamadi:', status);
       return;
     }
-    const pts = [];
-    
-    // Şehirler ve ilçeler
-    (body.cities || []).forEach(c => {
-      if (c.type === 'district') {
-        const m = L.marker([c.latitude, c.longitude], {icon: districtIcon});
-        m.bindPopup('<b>📍 ' + escapeHtml(c.district) + '</b><br>' + escapeHtml(c.name));
-        layers.district.addLayer(m);
-      } else {
-        const m = L.marker([c.latitude, c.longitude], {icon: cityIcon});
-        m.bindPopup('<b>🏙️ ' + escapeHtml(c.name) + '</b><br>Merkez');
-        layers.city.addLayer(m);
-      }
-      pts.push([c.latitude, c.longitude]);
-    });
-    
-    // Tarlalar
-    (body.farms || []).forEach(f => {
-      const m = L.marker([f.latitude, f.longitude], {icon: farmIcon});
-      m.bindPopup('<b>🏡 ' + escapeHtml(f.name) + '</b><br>' + escapeHtml(f.city || '') + ' ' + escapeHtml(f.district || ''));
-      layers.farm.addLayer(m);
-      pts.push([f.latitude, f.longitude]);
-    });
-    
-    // Cihazlar
-    (body.devices || []).forEach(d => {
-      const online = d.status === 'online';
-      const m = L.marker([d.latitude, d.longitude], {icon: deviceIcon(online)});
-      m.bindPopup('<b>📡 ' + escapeHtml(d.name) + '</b><br>Durum: ' + (online ? 'Çevrimiçi' : 'Çevrimdışı'));
-      (online ? layers.online : layers.offline).addLayer(m);
-      pts.push([d.latitude, d.longitude]);
-    });
-    
-    console.log('Toplam nokta sayisi:', pts.length);
-    applyFilters();
-    if (pts.length > 0) {
-      map.fitBounds(pts, {padding: [40, 40], maxZoom: 15});
-    } else {
-      document.getElementById('map').outerHTML =
-        '<div class="empty">Henüz koordinatlı tarla veya cihaz yok.<br>Tarla eklerken enlem/boylam girerek haritada görüntüleyebilirsiniz.</div>';
+    try { sessionStorage.setItem('leafletRecovery', '1'); } catch (e) { /* ozel mod */ }
+    Promise.resolve()
+      .then(function () { return navigator.serviceWorker ? navigator.serviceWorker.getRegistrations() : []; })
+      .then(function (regs) { return Promise.all((regs || []).map(function (r) { return r.unregister(); })); })
+      .then(function () { return (window.caches && caches.keys) ? caches.keys() : []; })
+      .then(function (keys) { return Promise.all((keys || []).map(function (k) { return caches.delete(k); })); })
+      .then(function () { location.reload(); })
+      .catch(function () { location.reload(); });
+  }
+
+  if (typeof L === 'undefined') {
+    recoverLeafletLibrary();
+  } else {
+    try { sessionStorage.removeItem('leafletRecovery'); } catch (e) { /* ozel mod */ }
+    requireAuth();
+    applyUserChip();
+    bindLogout();
+
+    const map = L.map('map').setView([39.0, 35.0], 6);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18, attribution: '&copy; OpenStreetMap'
+    }).addTo(map);
+
+    const farmIcon = L.divIcon({className:'', html:'<div style="width:26px;height:26px;border-radius:50%;background:#6fa82a;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3);"></div>', iconSize:[26,26], iconAnchor:[13,13]});
+    const cityIcon = L.divIcon({className:'', html:'<div style="width:22px;height:22px;border-radius:50%;background:#e67e22;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3);"></div>', iconSize:[22,22], iconAnchor:[11,11]});
+    const districtIcon = L.divIcon({className:'', html:'<div style="width:12px;height:12px;border-radius:50%;background:rgba(230,126,34,0.6);border:1.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.2);"></div>', iconSize:[12,12], iconAnchor:[6,6]});
+    function deviceIcon(online) {
+      const color = online ? '#5b9bd5' : '#c1523c';
+      return L.divIcon({className:'', html:'<div style="width:20px;height:20px;border-radius:50%;background:' + color + ';border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3);"></div>', iconSize:[20,20], iconAnchor:[10,10]});
     }
-  });
+
+    // Kategori katmanlari (tik kutulari ile goster/gizle)
+    const layers = {
+      city: L.layerGroup(),
+      district: L.layerGroup(),
+      farm: L.layerGroup(),
+      online: L.layerGroup(),
+      offline: L.layerGroup()
+    };
+    const chkMap = {
+      city: 'chkCity',
+      district: 'chkDistrict',
+      farm: 'chkFarm',
+      online: 'chkOnline',
+      offline: 'chkOffline'
+    };
+
+    function applyFilters() {
+      Object.keys(layers).forEach(key => {
+        const box = document.getElementById(chkMap[key]);
+        if (box && box.checked) {
+          layers[key].addTo(map);
+        } else {
+          map.removeLayer(layers[key]);
+        }
+      });
+    }
+
+    Object.keys(chkMap).forEach(key => {
+      const box = document.getElementById(chkMap[key]);
+      if (box) box.addEventListener('change', applyFilters);
+    });
+
+    console.log('Harita verisi yukleniyor...');
+    api('/api/map/data').then(({ status, body }) => {
+      console.log('Harita verisi alindi:', status, body);
+      if (handleAuthError(status)) return;
+      if (status !== 200) {
+        console.error('Harita verisi alinamadi:', status);
+        return;
+      }
+      const pts = [];
+
+      // Şehirler ve ilçeler
+      (body.cities || []).forEach(c => {
+        if (c.type === 'district') {
+          const m = L.marker([c.latitude, c.longitude], {icon: districtIcon});
+          m.bindPopup('<b>📍 ' + escapeHtml(c.district) + '</b><br>' + escapeHtml(c.name));
+          layers.district.addLayer(m);
+        } else {
+          const m = L.marker([c.latitude, c.longitude], {icon: cityIcon});
+          m.bindPopup('<b>🏙️ ' + escapeHtml(c.name) + '</b><br>Merkez');
+          layers.city.addLayer(m);
+        }
+        pts.push([c.latitude, c.longitude]);
+      });
+
+      // Tarlalar
+      (body.farms || []).forEach(f => {
+        const m = L.marker([f.latitude, f.longitude], {icon: farmIcon});
+        m.bindPopup('<b>🏡 ' + escapeHtml(f.name) + '</b><br>' + escapeHtml(f.city || '') + ' ' + escapeHtml(f.district || ''));
+        layers.farm.addLayer(m);
+        pts.push([f.latitude, f.longitude]);
+      });
+
+      // Cihazlar
+      (body.devices || []).forEach(d => {
+        const online = d.status === 'online';
+        const m = L.marker([d.latitude, d.longitude], {icon: deviceIcon(online)});
+        m.bindPopup('<b>📡 ' + escapeHtml(d.name) + '</b><br>Durum: ' + (online ? 'Çevrimiçi' : 'Çevrimdışı'));
+        (online ? layers.online : layers.offline).addLayer(m);
+        pts.push([d.latitude, d.longitude]);
+      });
+
+      console.log('Toplam nokta sayisi:', pts.length);
+      applyFilters();
+      if (pts.length > 0) {
+        map.fitBounds(pts, {padding: [40, 40], maxZoom: 15});
+      } else {
+        document.getElementById('map').outerHTML =
+          '<div class="empty">Henüz koordinatlı tarla veya cihaz yok.<br>Tarla eklerken enlem/boylam girerek haritada görüntüleyebilirsiniz.</div>';
+      }
+    });
+  }
 </script>
 </body>
 </html>
