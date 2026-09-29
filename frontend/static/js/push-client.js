@@ -15,7 +15,11 @@
 (function () {
   "use strict";
 
-  var API = "/api/push/service";
+  // 9.34: buradaki deger `.../push/service` idi ve hicbir yerde tanimli
+  // degildi. `API + "/vapid-public-key"` vb. ile kurulan uc'lar 404
+  // donuyordu, yani push aboneligi tamamen calismiyordu.
+  // KAYITLI yol `/api/push` (bkz. app/push/routes.py).
+  var API = "/api/push";
 
   function token() {
     try {

@@ -39,6 +39,10 @@ _KAYITLI_OLMASI_GEREKEN = (
     "gdpr",
     "images",
     "iot",
+    # 9.33: bu ikisi **tanımlıydı ama kayıtsızdı** → uçları 404 döndürüyordu.
+    # Kurtarıldılar; listeye yazılmalarının sebebi biri kaydı silerse bunun
+    # sessizce değil testle yakalanmasıdır.
+    "iot_comms",
     "irrigation",
     "irrigation_farm",
     "map",
@@ -53,15 +57,25 @@ _KAYITLI_OLMASI_GEREKEN = (
     "users",
     "utilities",
     "weather",
+    # 9.33: `weather/routes.py` current/forecast veriyor, `history` yalnız bu
+    # modülde. Kayıtsızdı → `/api/weather/history` 404'tü.
+    "weather_api",
     "ws_stats",
+    # AI paneli; frontend `ai-widget.js` bu ucları çağırıyor (9.34). Kayıt
+    # düşerse widget sessizce boş kalır.
+    "ai_dashboard",
 )
 
 # Bilinen kayıtsız blueprint'ler ve gerekçeleri. Liste **kasıtlı**dır: her
 # kalem "bu yüzey kasıtlı olarak kapalı" kararını belgeler. Yeni bir kalem
 # eklenirse gerekçe yazılmalıdır.
+#
+# 9.35 notu: burada `ai_dashboard` da "kapsam dışı" diye listeleniyordu; bu
+# **bayat bir iddiaydı** — blueprint kayıtlı ve frontend ona bağımlı. Biri
+# bu satırı okuyup kaydı kaldırsaydı AI widget'ı kırılırdı. Ölçüm: kayıtlı
+# 6 uç, `ai-widget.js` iki tanesini çağırıyor.
 _KASITLI_KAYITSIZ = {
-    "ai": "ML katmanı kullanıcı kapsamı dışında (25.09 kararı)",
-    "ai_dashboard": "ML katmanı kullanıcı kapsamı dışında (25.09 kararı)",
+    "ai": "ML eğitim katmanı; `ai_dashboard` üzerinden sunuluyor (25.09 kararı)",
 }
 
 

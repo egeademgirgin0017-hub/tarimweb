@@ -2378,3 +2378,99 @@ ve ~1.000 satır ölü test kazandı.
 - 🟡 `weather_api` artık kayıtlı ama `/history` dışında ucu yok; `weather/routes.py`
   ile `url_prefix` paylaşımı sürüyor (`/api/weather` tek aile olarak iki modül)
 
+
+### 9.34 🔴 Denetim aracının **kendisi** sahte yeşildi — 11 gerçek çağrıyı elemiş (28.09)
+
+9.26 "test kalitesi" ve 9.33 "kayıtsız blueprint" turlarının ortak bulgusu
+bir **araç** yazmaktı. 9.34'te aynı hastalık **aracın kendisinde** bulundu:
+`scripts/assert_api_contract.py` "0 eşleşmeyen" derken 11 gerçek frontend
+çağrısını **hiç denetlemiyordu**.
+
+**Nasıl ölçüldü.** Aracı körü körüne düzeltmedim; önce gerçek çağrı sayısını
+bağımsız saydım: filtreleri tamamen devre dışı bırakınca **60 yol** bulunuyor,
+araç **49** tanesini sayıyordu. Farkın her kalemi tek tek incelendi:
+
+| Elenen yol | Neden elendi | Gerçek mi? |
+|---|---|---|
+| `/api/weather/current` | `?lat=${lat}` → `${` **tüm string**'e bakılıyor | ✅ EVET — yol sabit, query dinamik |
+| `/api/analytics/readings` | aynı | ✅ EVET |
+| `/api/weather/irrigation-advice` | aynı | ✅ EVET |
+| `/api/excel/{all,devices,sensors}` | `data-url="..."` → "atama" sanıldı | ✅ EVET — düğme tanımı, `fetch(el.dataset.url)` ile çağrılıyor |
+| `/api/reports/{weekly,monthly}` | aynı | ✅ EVET |
+| `/api/crops/advice` | `'/api/...?product=' + enc(p)` → tırnağın solu yok | ✅ EVET |
+| `/api/push` | `var API = "/api/push"` | ❌ HAYIR — bileşen tabanı, tek başına uç değil |
+| `/api/admin/users/${userId}/role` | template gövdesi | ❌ HAYIR — yol parçası dinamik |
+
+**Düzeltilen kök nedenler (3 adet, sezgisel değil ölçümle):**
+1. `${` kontrolü **yol** kısmına bakmalı, `?` sonrasına değil.
+2. HTML `data-*` özniteliği **atama değildir**.
+3. Tırnak solunda `+` ile devam eden **bileştirme** atama değildir; buna karşılık
+   `let url = "..."` sonra `api(url)` ile çağrılıyorsa **gerçek çağrıdır**
+   (`_kullanim_var` ile ayrıştırıldı).
+
+**Sonuç:** 49 → **58 çağrı** (+9 gerçek uç denetime girdi), 0 eşleşmeyen.
+Araç bu kez **gerçek** bir bulgu da üretti: `/api/push` bileşen olduğu için
+elenmesi gerektiğini kendi mantığıyla doğruladı.
+
+**Test kalitesi kapısı.** Sabit eşik (`cagri >= 50`) işe yaramıyordu: araç
+gerçek çağrı elerken de yeşil kalıyordu. Bunun yerine **gerekçe listesi**
+getirildi — kalan 2 eleme (`/api/push`, `/api/admin/users/${userId}/role`)
+`_ELENMESI_GEREKEN` içinde **gerekçesiyle** listelendi. Yeni bir eleme doğarsa
+liste dışı kaldığı için test kırmızıya döner. Bu, "filtreleyicim hatalı"
+sorusunu kalıcı olarak açık tutar.
+
+**Süreç hatası (kendi aracımı doğrulamadım):** aracı yazdıktan sonra
+"0 eşleşmeyen" çıktısını **başarı** saydım. Oysa ölçüm aracıdır; kendi
+kapsamını doğrulamadan güvenilirdir (9.29 `FarmFactory` ve P0-15'in aynı
+hastalığı). Filtreleri devre dışı bırakıp karşılaştırmak 11 çağrıyı ortaya
+çıkardı.
+
+**Ölçülen sonuç (9.34):**
+
+| Metrik | 9.33 | 9.34 | Değişim |
+|---|---|---|---|
+| Frontend çağrısı denetlenen | 49 (11 gizli) | **58** | **+9 gerçek uç** |
+| Eşleşmeyen | 0 (yalan) | **0** (gerçek) | — |
+| Sözleşme aracı testi | — | **16 geçti** | yeni kapı |
+| Etkilenen dosya | — | 2 frontend + 2 AI | push tabanı düzeltildi |
+
+**Kalanlar:**
+- 🟡 `assert_api_contract` CI'a bağlı değil — `--fail` bayrağı var, adım yok
+- 🟡 Yalnız-HTTP gövde doğrulaması (9.33'ten kalan)
+- 🟡 9.27–9.32 günlük girdileri atlanmış; 9.33/9.34 yazıldı, ara boşluk var
+
+
+
+### 9.35 ✅ Test izolasyonu: sıraya bağlı ERROR kapatıldı (28.09, 9.34 ölçümü)
+
+9.34'te tam paket koşarken **0 FAILED, 10 skip, 1 ERROR** çıktı. Tek başına
+koşan test **geçiyordu** — yani hata sıraya bağlıydı.
+
+**Kök neden:** `test_devices_service_branches.py::ctx` fixture'ı tarlayı
+`find_one({"name": "Deneme Ovasi"})` ile buluyordu — **kullanıcıya göre
+kapsamlanmadan**. Önceki testlerin bıraktığı tarlayı alıyor, o tarlanın
+kullanıcısı testler arasında silinmiş olduğu için uç "Kullanıcı bulunamadı"
+(404) döndürüyor ve setup Flask hatasıyla patlıyordu.
+
+**Düzeltme:** tarla artık oluşturma yanıtındaki `_id` ile bulunuyor; yalnız adı
+benzersiz değil, **üretilen kayda** bağlanıyor. 117 test izole olarak geçti.
+
+**Not (davranış değişmedi):** Bu bir üretim hatası değil, test izolasyonu
+hattasıydı. 9.26'daki "testin ne yaptığını AST ile ölç" ilkesinin bir örneği:
+test yeşildi ama **ne ölçtüğü belli değildi** ve sıra değişince kırıldı.
+
+**Ölçülen sonuç (9.35):**
+
+| Metrik | Değer |
+|---|---|
+| Tam suite | **0 FAILED / 0 ERROR** / 10 skip |
+| `test_devices_service_branches.py` | 117 geçti (izole) |
+| Sözleşme aracı | 58 çağrı, 0 eşleşmeyen, 16 test geçti |
+| flake8 / black / isort | 0 / temiz / temiz |
+
+**Kalanlar (9.33 + 9.34 + 9.35 birleşik):**
+- 🟡 139 yalnız-HTTP testin gövde doğrulaması → kademeli eşik düşürme
+- 🟡 `assert_api_contract --fail` CI'a **bağlı değil** (bayrak var, adım yok)
+- 🟡 `test_blueprint_registration.py` CI'da dolaylı çalışıyor, bilinçli eşik yok
+- 🟡 9.27–9.32 günlük girdileri atlanmış (9.33/9.34/9.35 yazıldı)
+- 🟡 `weather_api` `/history` dışında uc yok; `url_prefix` iki modülde paylaşılıyor

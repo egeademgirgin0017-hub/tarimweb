@@ -49,18 +49,38 @@ class DataCollector:
 
         since = datetime.now(UTC) - timedelta(hours=hours)
 
+        # 9.34: KANONİK şema: `sensor_readings` satırları cihaz kimliğini
+        # `metadata.device_id` altında tutar (bkz. app/iot/routes.py:204).
+        # Eski hâlde `{"device_id": device_id}` aranıyordu → **hiçbir kayıt
+        # bulunamıyordu**, yani tüm ML beslemesi sessizce boş geliyordu.
         readings = self.db.sensor_readings.find(
-            {"device_id": device_id, "timestamp": {"$gte": since}}
+            {"metadata.device_id": device_id, "timestamp": {"$gte": since}}
         ).sort("timestamp", -1)
 
         return list(readings)
 
     def get_all_devices(self) -> list:
-        """Tüm cihazları getir."""
+        """Tüm cihazları getir.
+
+        9.34: projeksiyon `{"device_id": 1, ...}` istiyordu ama gerçek
+        yazıcı (`app/devices/service.py`) `device_id`'yi **`_id` den üretiyor**
+        (9.25'te bulunan "aynı koleksiyonda 3 şema" hastalığının devamı).
+        Sonuç: dönen belgede `device_id` anahtarı **hiç yoktu** ve
+        `ai/api/dashboard.py` `device["device_id"]` okuduğu için **500**
+        fırlatıyordu. Artık kimlik `_id`'den kanonik `device_id` alanına
+        taşınıyor; eksikse boş string.
+
+        `_id` her zaman dahil edilir: projeksiyon kullanılmasa bile
+        kanonik kimlik kaynağıdır.
+        """
         if self.db is None:
             return []
 
-        return list(self.db.devices.find({}, {"device_id": 1, "name": 1}))
+        cihazlar = []
+        for cihaz in self.db.devices.find({}, {"_id": 1, "name": 1}):
+            kimlik = cihaz.get("device_id") or str(cihaz.get("_id", ""))
+            cihazlar.append({**cihaz, "device_id": kimlik})
+        return cihazlar
 
     def prepare_training_data(self, days: int = 30) -> dict:
         """

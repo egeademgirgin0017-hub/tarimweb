@@ -64,7 +64,7 @@
     if (!recContainer && !overviewContainer) return;
 
     if (recContainer) {
-      const recs = await fetchJSON('/api/ai/recommendations');
+      const recs = await fetchJSON('/api/ai/dashboard/recommendations');
       renderRecommendations(recContainer, recs);
     }
     if (overviewContainer) {

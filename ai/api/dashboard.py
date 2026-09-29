@@ -38,6 +38,18 @@ def _serialize_prediction(record: dict) -> dict:
     return out
 
 
+def _device_id(device):
+    """Cihazın kanonik kimliği; yoksa `None`.
+
+    9.34: burada doğrudan `device["device_id"]` okunuyordu ve cihaz
+    belgesinde alan bulunmayınca **500** fırlatıyordu. Kimlik
+    `get_all_devices` tarafından normalize edilse bile (bkz.
+    ai/data/collector.py) eksik/bozuk belge yüzünden uç düşmemeli.
+    """
+    kimlik = device.get("device_id") or device.get("_id")
+    return str(kimlik) if kimlik else None
+
+
 @dashboard_bp.route("/overview", methods=["GET"])
 def overview():
     """AI dashboard genel bakış."""
@@ -45,16 +57,19 @@ def overview():
 
     device_stats = []
     for device in devices[:5]:  # İlk 5 cihaz
-        history = collector.get_sensor_history(device["device_id"], hours=1)
+        kimlik = _device_id(device)
+        if not kimlik:
+            continue  # kimliksiz cihazla tahmin üretilemez
+        history = collector.get_sensor_history(kimlik, hours=1)
         if history:
             latest = history[0]
             prediction = predictor.predict(latest)
             anomalies = detector.check(latest)
-            collector.save_prediction(device["device_id"], prediction)
+            collector.save_prediction(kimlik, prediction)
 
             device_stats.append(
                 {
-                    "device_id": device["device_id"],
+                    "device_id": kimlik,
                     "name": device.get("name", "Bilinmeyen"),
                     "latest_reading": latest,
                     "prediction": prediction,
@@ -73,7 +88,10 @@ def recommendations():
 
     all_recommendations = []
     for device in devices[:3]:
-        history = collector.get_sensor_history(device["device_id"], hours=1)
+        kimlik = _device_id(device)
+        if not kimlik:
+            continue
+        history = collector.get_sensor_history(kimlik, hours=1)
         if history:
             latest = history[0]
             prediction = predictor.predict(latest)
@@ -81,7 +99,7 @@ def recommendations():
             if prediction["needs_irrigation"]:
                 all_recommendations.append(
                     {
-                        "device_id": device["device_id"],
+                        "device_id": kimlik,
                         "name": device.get("name", "Bilinmeyen"),
                         "action": "irrigate",
                         "duration": prediction["duration_minutes"],
@@ -110,9 +128,18 @@ def crop_suggestions():
 def history():
     """Cihaz bazli gecmis tahmin kayitlari."""
     device_id = request.args.get("device_id", "")
-    limit = min(int(request.args.get("limit", 50)), 200)
     if not device_id:
         return jsonify({"error": "device_id gerekli"}), 400
+    # 9.34: `int(...)` korumasızdı → `?limit=abc` **500** fırlatıyordu.
+    # Bozuk kullanıcı girdisi 500 değil 400 olmalı.
+    try:
+        limit = int(request.args.get("limit", 50))
+    except (TypeError, ValueError):
+        return jsonify({"error": "limit sayısal olmalı"}), 400
+    if limit < 1:
+        return jsonify({"error": "limit en az 1 olmalı"}), 400
+    limit = min(limit, 200)
+
     predictions = collector.get_predictions(device_id, limit=limit)
     return jsonify(
         {

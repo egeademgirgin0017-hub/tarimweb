@@ -39,7 +39,18 @@ def ctx(client, app, mongodb):
         headers=headers,
     )
     assert farm_resp.status_code in (200, 201), farm_resp.get_json()
-    farm = mongodb.farms.find_one({"name": "Deneme Ovasi"})
+    # Tarla **kullanıcıya göre** bulunmalı. Yalnız ada bakmak önceki testlerin
+    # bıraktığı tarlayı döndürüyordu; onun kullanıcısı silinmiş olduğu için
+    # uç "Kullanıcı bulunamadı" (404) veriyor ve test sıraya bağlı olarak
+    # Flask hatasıyla düşüyordu (9.34 ölçümü: tek başına geçer, pakette ERROR).
+    yeni_id = farm_resp.get_json().get("farm", {}).get(
+        "_id"
+    ) or farm_resp.get_json().get("_id")
+    farm = (
+        mongodb.farms.find_one({"_id": ObjectId(yeni_id)})
+        if yeni_id
+        else mongodb.farms.find_one({"name": "Deneme Ovasi", "user_id": {"$ne": None}})
+    )
     assert farm is not None, "tarla uretilmedi"
 
     return {

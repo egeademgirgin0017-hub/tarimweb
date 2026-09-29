@@ -165,6 +165,14 @@ jobs:
         # Yeni modul eklenip kayit unutulursa CI kirilir.
         run: python -m pytest tests/test_blueprint_registration.py -v
 
+      - name: Frontend-backend API contract gate (9.34)
+        # Frontend'in cagirdigi her uc backend'de kayitli olmali. 9.34'te
+        # bu aracun kendisinin 11 cagriyi sessizce elendigi bulundu; bu
+        # yuzden kapsamı test_api_contract_tool.py ile kilitli (eleme
+        # gerekceleri liste disina cikarsa o test kirilir).
+        # --fail: eslesmeyen uretilirse adim kirmiziya doner.
+        run: python scripts/assert_api_contract.py --fail
+
   build-and-push:
     name: Build & Push
     needs: lint-test
