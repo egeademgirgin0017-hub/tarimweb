@@ -6,10 +6,16 @@ kural gerçek kod örneğiyle sınanıyor.
 """
 
 import ast
+import json
+import re
 from pathlib import Path
+
+import pytest
+import yaml
 
 from scripts.assert_quality import _is_test_function
 from scripts.assert_quality import _is_verification
+from scripts.assert_quality import _load_baseline
 from scripts.assert_quality import analyse
 from scripts.assert_quality import main
 
@@ -17,6 +23,47 @@ from scripts.assert_quality import main
 def _fn(source: str):
     """Tek fonksiyonluk modülü AST'ye çevirir."""
     return ast.parse(source).body[0]
+
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+CI_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "ci.yml"
+
+
+def _ci_quality_run_block() -> str:
+    """ci.yml'deki `assert_quality.py` run bloğunun **kod** kısmı.
+
+    Yorum satırları atılır: blokta geçmişe dönük notlar duruyor
+    ("`--max-status-only 200` kullanırken", "`|| true` YOK" gibi) ve bunlar
+    denetimleri yanlış sonuca sürüklerdi (9.40'da yakalanan kendi tuzağımız).
+
+    Blok sayısı 1 değilse patlar: kapının silinmesi ya da kopyalanması da bir
+    regresyondur (9.38'deki iki kez koşan ölü adım gibi).
+    """
+    data = yaml.safe_load(CI_WORKFLOW.read_text(encoding="utf-8"))
+    blocks = [
+        step["run"]
+        for job in data["jobs"].values()
+        for step in job.get("steps", [])
+        if "assert_quality.py" in step.get("run", "")
+    ]
+    assert len(blocks) == 1, (
+        f"ci.yml'de assert_quality çağrı sayısı {len(blocks)} (1 bekleniyor): "
+        "kapı silinmiş ya da çoğaltılmış olabilir"
+    )
+    return "\n".join(
+        ln for ln in blocks[0].splitlines() if not ln.lstrip().startswith("#")
+    )
+
+
+def _ci_quality_flags() -> dict:
+    """Run bloğındaki `--max-*` bayraklarını sayı olarak döndürür."""
+    block = _ci_quality_run_block()
+    flags = {}
+    for flag in ("max-status-only", "max-no-assert"):
+        match = re.search(rf"--{flag}[^\d]*(\d+)", block)
+        assert match, f"ci.yml'de --{flag} bulunamadı: kapı eksik"
+        flags[flag] = int(match.group(1))
+    return flags
 
 
 class TestIsTestFunction:
@@ -240,12 +287,39 @@ class TestCli:
             "def test_a():\n    assert True\n", encoding="utf-8"
         )
         baseline = tmp_path / "b.json"
-        main(["--root", str(tmp_path), "--baseline", str(baseline)])
-        import json
-
+        main(
+            [
+                "--root",
+                str(tmp_path),
+                "--baseline",
+                str(baseline),
+                "--update-baseline",
+            ]
+        )
         data = json.loads(baseline.read_text(encoding="utf-8"))
         assert data["total"] == 1
         assert data["no_assert"] == 0
+
+    def test_baseline_Salt_okunur_yazilmaz(self, tmp_path):
+        """`--baseline` tek başına **salt-okunur** olmalı (9.39 sözleşmesi).
+
+        Koşu sırasında baseline yazılırsa, ölçülen değer tavan olur ve kapı
+        kendini kendi çıktısıyla gevşetir — tam olarak 9.38'de yakalanan
+        "kapı kendini puanlıyor" hastalığı.
+        """
+        tests = tmp_path / "tests"
+        tests.mkdir()
+        (tests / "test_x.py").write_text(
+            "def test_a(client):\n"
+            "    r = client.get('/x')\n"
+            "    assert r.status_code == 200\n",
+            encoding="utf-8",
+        )
+        baseline = tmp_path / "b.json"
+        once = json.dumps({"total": 1, "no_assert": 0, "status_only": 0})
+        baseline.write_text(once, encoding="utf-8")
+        main(["--root", str(tmp_path), "--baseline", str(baseline)])
+        assert baseline.read_text(encoding="utf-8") == once
 
 
 class TestRealRepo:
@@ -282,3 +356,181 @@ class TestRealRepo:
         root = Path(__file__).resolve().parents[1]
         report = analyse(root)
         assert report["total"] > 0
+
+
+class TestRatchet:
+    """Baseline'ın gerçekten **tavan** olarak okunduğunu kilitler.
+
+    9.39'un riski: baseline bozuk/eksik okunursa araç sessizce `--max-*`
+    tavanına düşüyor ve kapı gevşiyor — yeşil görünür, hiçbir şeyi
+    yakalamaz. Bu sınıf o düşüşü hem testte hem CI'da görünür kılar.
+    """
+
+    @staticmethod
+    def _proje(tmp_path, source):
+        tests = tmp_path / "tests"
+        tests.mkdir()
+        (tests / "test_x.py").write_text(source, encoding="utf-8")
+        return tmp_path
+
+    def test_baseline_dusukse_cli_tavani_gecersiz_kalir(self, tmp_path, capsys):
+        """`--max-status-only 100` verilsa bile baseline (0) kazanmalı."""
+        root = self._proje(
+            tmp_path,
+            "def test_a(client):\n"
+            "    r = client.get('/x')\n"
+            "    assert r.status_code == 200\n",
+        )
+        baseline = tmp_path / "b.json"
+        baseline.write_text(
+            json.dumps({"total": 1, "no_assert": 0, "status_only": 0}),
+            encoding="utf-8",
+        )
+        code = main(
+            [
+                "--root",
+                str(root),
+                "--baseline",
+                str(baseline),
+                "--fail-on-regression",
+                "--max-status-only",
+                "100",
+            ]
+        )
+        assert code == 1, "ratchet ısırmadı: baseline tavanı görmezden gelindi"
+        assert "baseline" in capsys.readouterr().err, "tavan kaynağı belirtilmedi"
+
+    def test_gecsiz_baseline_cli_ya_duser_ama_uyarir(self, tmp_path, capsys):
+        """Bozuk baseline → CLI tavanına düşer, ama **sessiz** düşmez."""
+        root = self._proje(
+            tmp_path,
+            "def test_a(client):\n"
+            "    r = client.get('/x')\n"
+            "    assert r.status_code == 200\n",
+        )
+        baseline = tmp_path / "b.json"
+        baseline.write_text('{"no_assert": 0, "status_only": -5}', encoding="utf-8")
+        code = main(
+            [
+                "--root",
+                str(root),
+                "--baseline",
+                str(baseline),
+                "--fail-on-regression",
+                "--max-status-only",
+                "100",
+            ]
+        )
+        assert code == 0, "okunamayan baseline kapıyı kırmamalı; tavan CLI'dır"
+        err = capsys.readouterr().err
+        assert "baseline" in err, "sessiz gevşeme: uyarı basılmadı"
+        assert "warning" in err, "GitHub ::warning:: formatı kayboldu"
+
+    @pytest.mark.parametrize(
+        "payload",
+        [
+            "{}",
+            '{"no_assert": 0}',
+            '{"no_assert": 0, "status_only": "3"}',
+            '{"no_assert": 0, "status_only": true}',
+            '{"no_assert": -1, "status_only": 0}',
+            '{"no_assert": 1.5, "status_only": 0}',
+            "[]",
+            "bu json degil",
+        ],
+    )
+    def test_gecsiz_baseline_none_doner(self, tmp_path, payload):
+        path = tmp_path / "b.json"
+        path.write_text(payload, encoding="utf-8")
+        assert _load_baseline(path) is None, "kısmen okunan baseline tavanı yükseltmeli"
+
+    def test_gecerli_baseline_okunur(self, tmp_path):
+        path = tmp_path / "b.json"
+        path.write_text(
+            '{"total": 1, "no_assert": 0, "status_only": 140}', encoding="utf-8"
+        )
+        assert _load_baseline(path) == {"no_assert": 0, "status_only": 140}
+
+    def test_dususe_ratchet_firsati_yazilir(self, tmp_path, capsys):
+        root = self._proje(
+            tmp_path,
+            "def test_a(client):\n"
+            "    r = client.get('/x')\n"
+            "    assert r.get_json()['n'] == 1\n",
+        )
+        baseline = tmp_path / "b.json"
+        baseline.write_text(
+            json.dumps({"total": 1, "no_assert": 0, "status_only": 5}), encoding="utf-8"
+        )
+        code = main(
+            [
+                "--root",
+                str(root),
+                "--baseline",
+                str(baseline),
+                "--fail-on-regression",
+                "--max-status-only",
+                "100",
+            ]
+        )
+        assert code == 0
+        assert "ratchet" in capsys.readouterr().out, "iyileşme raporlanmadı"
+
+    def test_update_baseline_baseline_sz_reddedilir(self, tmp_path):
+        assert main(["--root", str(tmp_path), "--update-baseline"]) == 2
+
+
+class TestRepoBaseline:
+    """Depodaki baseline dosyasının kapıyı **gerçekten** sıkı tuttuğunu doğrular."""
+
+    BASELINE = Path(__file__).resolve().parents[1] / ".test-quality-baseline.json"
+
+    def test_baseline_dosyasi_okunabilir(self):
+        assert self.BASELINE.is_file(), "baseline depoda yok: CI sessizce gevşer"
+        assert _load_baseline(self.BASELINE) is not None, "baseline bozuk okundu"
+
+    def test_baseline_gercek_olcumle_ayni(self):
+        """Ne gevşek ne sıkı: baseline ölçümü takip etmek zorunda.
+
+        Baseline yüksek kalırsa kapı sessizce genişler (140 yerine 200'e
+        izin verir); düşük kalırsa gereksiz yere kırar. Eşitlik,
+        `--update-baseline` workflow'unu zorunlu kılar.
+        """
+        stored = _load_baseline(self.BASELINE)
+        report = analyse(Path(__file__).resolve().parents[1])
+        assert stored == {
+            "no_assert": len(report["no_assert"]),
+            "status_only": len(report["status_only"]),
+        }, (
+            f"baseline bayat: {stored} != ölçülen "
+            f"{{'no_assert': {len(report['no_assert'])}, "
+            f"'status_only': {len(report['status_only'])}}} — "
+            "python scripts/assert_quality.py --baseline "
+            ".test-quality-baseline.json --update-baseline"
+        )
+
+    def test_ci_tavani_yapilandirmadan_okunur_ve_baselinea_esittir(self):
+        """Tavan koda gömülmez; `ci.yml` okunur ve baseline'a eşitlenmek zorunda.
+
+        9.40: bu test eskiden `<= 140` diye sabit sayıya bakıyordu; biri
+        `ci.yml`'deki bayrağı 200 yapsaydı test yeşil kalırdı — yani kilit
+        kilidin kendisini denetlemiyordu. Zincir artık:
+        tavan == baseline == ölçülen (üçü birden kilitli).
+        """
+        flags = _ci_quality_flags()
+        stored = _load_baseline(self.BASELINE)
+        assert stored is not None
+        assert flags["max-status-only"] == stored["status_only"], (
+            f"ci.yml tavanı {flags['max-status-only']} != baseline "
+            f"{stored['status_only']}: tavan gevşetilmiş ya da iyileşme "
+            "kilitlenmemiş — tavanı ölçüme eşitle"
+        )
+        assert flags["max-no-assert"] == stored["no_assert"], (
+            f"ci.yml --max-no-assert {flags['max-no-assert']} != baseline "
+            f"{stored['no_assert']}"
+        )
+
+    def test_ci_quality_adimi_istek_kodunu_yutmaz(self):
+        """Kapı adımı `|| true` ile exit kodunu imha edemez."""
+        block = _ci_quality_run_block()
+        assert "||" not in block, "kalite kapısında `||`: başarısızlık yeşile boyanır"

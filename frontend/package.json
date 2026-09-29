@@ -13,9 +13,9 @@
   },
   "devDependencies": {
     "autoprefixer": "^10.4.16",
-    "esbuild": "^0.19.5",
+    "cssnano": "^6.1.0",
+    "esbuild": "^0.25.12",
     "postcss": "^8.4.32",
-    "postcss-cli": "^10.1.0",
-    "cssnano": "^6.1.0"
+    "postcss-cli": "^10.1.0"
   }
 }

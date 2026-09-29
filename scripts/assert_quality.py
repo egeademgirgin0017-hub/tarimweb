@@ -12,10 +12,18 @@ Bu araç üç sayı üretir:
 2. ``status_only``    — YALNIZCA HTTP durum kodu doğrulayan testler
 3. ``total``          — toplam test fonksiyonu
 
-``--fail-on-regression`` ile, sayılar ``--max-no-assert`` /
-``--max-status-only`` eşiklerini aşarsa CI kırılır. Eşikler
-``--baseline`` ile bir dosyaya yazılıp sonraki koşularda karşılaştırılır
-(burndown için).
+``--fail-on-regression`` ile sayılar **tavanı** aşarsa CI kırılır. Tavan iki
+kaynaktan gelir ve **küçüğü** kazanır:
+
+* ``--max-no-assert`` / ``--max-status-only`` → sabit tavan (baseline
+  okunamazsa tek geçerli eşik budur)
+* ``--baseline`` dosyasındaki ölçüm → **ratchet**: sayı bir kez düştüğünde
+  ``--update-baseline`` ile kalıcılaşır, geri çıkış anında kırılır
+
+``--baseline`` eskiden **yalnızca yazılıyordu** (9.40 bulgusu): dosya hiç
+okunmadığı için ``--fail-on-regression`` "regression" sözünü tutmuyordu, bir
+de dosya ``.gitignore``'daydı — CI'ın taze checkout'unda karşılaştırılacak
+hiçbir şey yoktu.
 
 Doğrulama sayılan yapılar: ``assert``, ``pytest.raises``,
 ``pytest.warns``, ``unittest.TestCase.assert*``, mock
@@ -24,9 +32,13 @@ Doğrulama sayılan yapılar: ``assert``, ``pytest.raises``,
 
 Kullanım:
     python scripts/assert_quality.py
-    python scripts/assert_quality.py --baseline .test-quality-baseline.json
-    python scripts/assert_quality.py --fail-on-regression \\
-        --max-no-assert 0 --max-status-only 250
+    # CI: tavanları uygular, baseline dosyasına DOKUNMAZ
+    python scripts/assert_quality.py --fail-on-regression \
+        --baseline .test-quality-baseline.json \
+        --max-no-assert 0 --max-status-only 200
+    # yerel: iyileşmeyi kalıcılaştırır, ratchet'ı aşağı çeker
+    python scripts/assert_quality.py \
+        --baseline .test-quality-baseline.json --update-baseline
 """
 
 from __future__ import annotations
@@ -52,7 +64,10 @@ def _test_files(root: Path) -> list[Path]:
     tests_dir = root / "tests"
     if not tests_dir.is_dir():
         return []
-    skip = {"load", "security", "__pycache__", "load_test.py"}
+    skip = {"load", "__pycache__", "load_test.py"}
+    # 9.40: "security" da bu kümedeydi → güvenlik katmanı kalite kapısının
+    # dışındaydı. Bedava: dahil edilince total 1534 → 1541, no_assert ve
+    # status_only değişmedi (7 güvenliğin hepsi gövde doğruluyor).
     return [
         path
         for path in sorted(tests_dir.rglob("*.py"))
@@ -278,10 +293,42 @@ def _verifies_body(node: ast.AST) -> bool:
     return False
 
 
+def _load_baseline(path: Path) -> dict[str, int] | None:
+    """Baseline dosyasını oku; yoksa/bozuksa ``None`` döner.
+
+    Okuma **katı**: eksik alan, bool, negatif veya tam sayı olmayan değer
+    ``None`` üretir (kısmen okunan dosya tavanı sessizce yükseltmesin).
+    Çağıran ``None`` durumunda ``--max-*`` tavanına düşer ve uyarı basar.
+    """
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    out: dict[str, int] = {}
+    for key in ("no_assert", "status_only"):
+        value = data.get(key)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            return None
+        out[key] = value
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", default=".", help="Proje kökü (varsayılan: .)")
-    parser.add_argument("--baseline", help="JSON baseline dosyası (yazılır)")
+    parser.add_argument(
+        "--baseline",
+        help="JSON baseline dosyası (varsa OKUNUR ve tavan olur)",
+    )
+    parser.add_argument(
+        "--update-baseline",
+        action="store_true",
+        help="ölçülen sayıları baseline'a yaz (ratchet'ı aşağı çekmek için)",
+    )
     parser.add_argument(
         "--fail-on-regression",
         action="store_true",
@@ -305,8 +352,14 @@ def main(argv: list[str] | None = None) -> int:
         if len(report["no_assert"]) > 50:
             print(f"  … +{len(report['no_assert']) - 50} tane daha")
 
-    if args.baseline:
-        Path(args.baseline).write_text(
+    baseline_path = Path(args.baseline) if args.baseline else None
+    baseline = _load_baseline(baseline_path) if baseline_path else None
+
+    if args.update_baseline:
+        if baseline_path is None:
+            print("--update-baseline için --baseline verilmeli", file=sys.stderr)
+            return 2
+        baseline_path.write_text(
             json.dumps(
                 {
                     "total": report["total"],
@@ -314,25 +367,45 @@ def main(argv: list[str] | None = None) -> int:
                     "status_only": len(report["status_only"]),
                 },
                 indent=2,
-            ),
+            )
+            + "\n",
             encoding="utf-8",
         )
-        print(f"\nbaseline yazıldı: {args.baseline}")
+        print(f"baseline yazıldı: {baseline_path}")
 
     if args.fail_on_regression:
-        if len(report["no_assert"]) > args.max_no_assert:
+        if baseline_path is not None and baseline is None:
             print(
-                f"::error::doğrulama içermeyen test sayısı eşiği aştı: "
-                f"{len(report['no_assert'])} > {args.max_no_assert}",
+                f"::warning::baseline okunamadı: {baseline_path} — "
+                "tek geçerli tavan --max-* değerleri",
                 file=sys.stderr,
             )
-            return 1
-        if len(report["status_only"]) > args.max_status_only:
-            print(
-                f"::error::yalnız HTTP kodu kontrol eden test sayısı eşiği aştı: "
-                f"{len(report['status_only'])} > {args.max_status_only}",
-                file=sys.stderr,
-            )
+        measured = (
+            ("doğrulama içermeyen test", len(report["no_assert"]), args.max_no_assert),
+            ("yalnız HTTP kodu", len(report["status_only"]), args.max_status_only),
+        )
+        failed = False
+        for (label, count, cli_max), key in zip(measured, ("no_assert", "status_only")):
+            stored = baseline.get(key) if baseline else None
+            ceiling = cli_max if stored is None else min(cli_max, stored)
+            if count > ceiling:
+                kaynak = (
+                    "baseline"
+                    if stored is not None and stored < cli_max
+                    else "`--max-*`"
+                )
+                print(
+                    f"::error::{label} sayısı eşiği aştı: "
+                    f"{count} > {ceiling} (tavan: {kaynak})",
+                    file=sys.stderr,
+                )
+                failed = True
+            elif stored is not None and count < stored:
+                print(
+                    f"ratchet fırsatı: {label} {stored} -> {count} olabilir; "
+                    "'--update-baseline' ile kalıcı yapın"
+                )
+        if failed:
             return 1
     return 0
 

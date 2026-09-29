@@ -138,6 +138,9 @@ generated/
 
 # Temp scripts
 *.ps1
+# ...AMA operasyon giris noktasi istisna: global kaldirma yolu versiyonlanmali,
+# yerel gecici betiklerle birlikte cop kutusuna gitmemeli.
+!scripts/start_toprak.ps1
 
 # Kullanici dosya yuklemeleri (runtime)
 frontend/static/uploads/
@@ -198,5 +201,6 @@ _*.txt
 *.err
 
 
-# P0-15 test kalitesi baseline'i (CI her kosuda uretip gecici olarak yazar)
-.test-quality-baseline.json
+# P0-15 test kalitesi baseline'i 9.40'da İZLENMEYE ALINDI ve buradan silindi.
+# Eskiden burada duruyordu: CI taze checkout'ta dosyayı bulamıyor,
+# `--fail-on-regression` da onu hiç okumadığı için ratchet hiç çalışmıyordu.

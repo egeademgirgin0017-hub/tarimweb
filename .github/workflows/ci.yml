@@ -29,6 +29,13 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install (npm ci - lockfile'a bagli)
         run: npm ci
+      - name: Dependency audit (9.40 - JS tedarik zinciri)
+        # Python tarafinda iki tarayici varken JS taranmiyordu. Runtime
+        # bagimliligi yok (0 dep), ama 5 devDep (esbuild/postcss) uretilecek
+        # bundle'in icine kod enjekte edebilir -> "yalniz devDep" risk degil.
+        # YUKSEK esigi: kapidan gecen bir adim "yesil yalan" olmamali, bu
+        # yuzden `|| true` YOK. Orta seviye gürültüsü kapıyı düşürmez.
+        run: npm audit --audit-level=high
       - name: Syntax check (her izlenen js, parse hatasi var mi)
         # node --check yalniz parse eder; browser global'leri calistirmaz.
         run: |
@@ -229,11 +236,18 @@ jobs:
         #                         344 -> 136. Gercek hedef 0 ama 136 testin
         #                         govde dogrulamasi tek seferde yapilamaz —
         #                         amac regresyonu durdurmak.
-        # Mevcut olcum: ~1537 fonksiyon, 0 dogrulamasiz, 136 yalniz HTTP.
+        # 9.40 DUZELTME: bu adim daha once `--max-status-only 200` kullanirken
+        # baseline dosyasi .gitignore'daydi; taze CI checkout'unda dosya
+        # bulunamiyor ve ratchet HIC calismiyordu (oradaki "tavan" fiilen 200,
+        # olculen 136 idi). Baseline artik izleniyor + main() onu okuyor +
+        # kosu salt-okunur (write icin --update-baseline sart). Tavan olcume
+        # esitlendi (140): baseline okunamazsa bile kapı eski gevsekligine donmez.
+        # Olcum burada yazilmaz ki bayatlamasin: test_assert_quality_tool.py::
+        # test_baseline_cli_tavanindan_gevsek_olamaz tavan >= olcumu kilitler.
         run: |
           python scripts/assert_quality.py \
             --baseline .test-quality-baseline.json \
-            --fail-on-regression --max-no-assert 0 --max-status-only 200
+            --fail-on-regression --max-no-assert 0 --max-status-only 140
 
       - name: Blueprint registration gate (9.33)
         # 9.31-9.33: "import edilebiliyor" / "tanimli" testleri, uclari
