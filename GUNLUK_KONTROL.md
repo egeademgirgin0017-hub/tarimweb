@@ -2699,3 +2699,76 @@ gerçek üreticin (pytest'ın) çıktısıyla yapılmalı.
 Önceki 1756 → 1760 farkı **+4 = `tests/test_ci_summary_gate.py`**; başka test eklenmedi,
 hiçbir test silinmedi (geçen 1746 → 1750 aynı +4).
 
+---
+
+## 9.39 — Ölü kapılar: branch coverage, güvenlik testi, bandit yapılandırması
+
+Üçü de "var görünüp hiçbir şeye karar vermeyen" katmanlardı. Yalnız ölçülen
+değerler yazıldı; her sayı bu bölümdeki komutun çıktısından geldi.
+
+### 1. Branch coverage ölçüyordu ama hiçbir eşiğe bağlı değildi
+
+`coverage.xml` başlığında `branches-valid="0"` — yani kapıdaki komutta
+`--cov-branch` **yoktu**, branch hiç ölçülmüyordu. Yüzde yalnız ayrı bir
+`continue-on-error: true` adımında görünüyor, o da suite'i **ikinci kez (~5 dk)**
+koşup sonucu hiçbir eşikle karşılaştırmıyordu. Ölçen ama karar vermeyen kapı.
+
+`--cov-branch` kapının kendisine taşındı, redundant adım silindi:
+
+| Metrik | Ölçüm |
+|---|---|
+| Satır | 8487 / 10197 = **%83,23** |
+| Branch | 1684 / 2408 = **%69,93** |
+| Kombine (coverage.py'nin `--cov-branch` yüzdesi) | **%80,69** |
+| Eşik `--cov-fail-under=78` | **geçiyor** (fark 2,69 puan) |
+
+Eşik sayısı değişmedi ama artık kombine orana uygulanıyor → kapı fiilen sıkılaştı.
+9.37'de 70→78 çekilişi bu sayede anlam kazandı: önceden sadece satıra bakıyordu.
+
+### 2. `tests/security/` `--ignore` zindanındaydı
+
+`pytest.ini` `addopts` içinde `--ignore=tests/security` vardı; `norecursedirs` de
+`scripts`i dışlıyordu. Sonuç: ne varsayılan suite ne CI o testleri topluyordu —
+yazılmış güvenlik katmanı hiçbir yere bağlı değildi. `--ignore`dan çıkarıldı.
+
+Tam suite **1760 test · 0 FAILED · 0 ERROR · 10 skip** (önceki 1760'la aynı sayı:
+ignore kalkınca +7 güvenlik testi geldi, ama bunlar `junitB` koşusunda zaten
+toplanmıştı; ayrıca izole koşu **7 test · 0 skip**). `bandit` kurulu değilse test
+kendini skip ediyor — CI'da kurulu, yerelde de kurulu olduğu için 0 skip ölçüldü.
+
+### 3. Bandit yapılandırması sessizce devre dışı kalıyormuş
+
+Test bandit'i `python -m bandit -r app/` ile koşuyordu; **`-c pyproject.toml` yoktu**.
+Bandit yapılandırmayı otomatik keşfetmez → `pyproject.toml`'daki `[tool.bandit].skips`
+ve `exclude_dirs` hiç okunmuyor. İki koşunun farkı:
+
+| Koşul | `app/` bulguları |
+|---|---|
+| `-c pyproject.toml` **olmadan** | 6 × B311 (`random` kullanımı) |
+| `-c pyproject.toml` **ile** | 0 |
+
+Yani skips ya da exclude_dirs yanlış yorumlandığında bunu kimse görmeyecekti. İki
+koruma eklendi:
+- `test_pyproject_skips_are_applied`: `B101`/`B311` sızarsa kırmızı — yapılandırmanın
+  sessizce düşmesi görünür hataya bağlandı.
+- `test_scanner_is_not_vacuous`: `tmp_path`de bilinen-zayif dosya üretilip taranıyor,
+  `B105` + `B102` **bulunmak zorunda**. Kapı "0 bulgu" diye sevinmeden önce
+  yakalayabildiğini kanıtlıyor — 9.38'deki "yanlış-yeşil özet adımı" aynı sınıftan
+  bir hatanın tekrarını engelliyor.
+
+### Doğrulama
+
+| Kapı | Sonuç |
+|---|---|
+| Tam suite (`--cov-branch` ile) | 1760 geçti · 0 FAILED · 0 ERROR · 10 skip |
+| Kombine coverage | %80,69 ≥ 78 |
+| İzole güvenlik koşusu | 7 test · 0 skip |
+| flake8 (`E9,F63,F7,F82`) / black / isort | 0 / değişmez / exit 0 |
+| `ci.yml` YAML geçerliliği | OK, 4 job (`frontend`, `lint-test`, `build-and-push`, `deploy-staging`) |
+| Kök dosya sayısı | 29 → **28** (geçici log/junit/json/bandit dump'ları silindi) |
+
+**Kalanlar:**
+- 🟡 139 yalnız-HTTP testin gövde doğrulaması (kademeli eşik düşürme) — hâlâ açık
+- 🟡 9.27–9.32 günlük girdileri hâlâ atlanmış
+- 🟢 Branch %69,93: kapıya girdi ama asıl iyileştirme kod tarafında (ölü dalların testi)
+
