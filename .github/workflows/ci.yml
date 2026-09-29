@@ -160,14 +160,28 @@ jobs:
           import sys
           import xml.etree.ElementTree as ET
 
-          s = ET.parse("pytest-junit.xml").getroot()
-          f, e, k, t = (int(s.get(x, 0)) for x in ("failures", "errors", "skipped", "tests"))
+          root = ET.parse("pytest-junit.xml").getroot()
+          # pytest gercek cikti kok'u <testsuites> sarmalayicisidir ve uzerinde
+          # tests/failures niteligi YOKTUR. Dogruden kokten okumak t=0/f=0 verir,
+          # bu ozet adimi yanlis-yesile duser (sentetik <testsuite> testi bunu
+          # yakalamadi). Sayilar ic <testsuite> dugumlerinden toplanir.
+          suites = root.findall("testsuite") or [root]
+          f = e = k = t = 0
+          for su in suites:
+              f += int(su.get("failures", 0) or 0)
+              e += int(su.get("errors", 0) or 0)
+              k += int(su.get("skipped", 0) or 0)
+              t += int(su.get("tests", 0) or 0)
+          # Sifir test = junit ya uretilmedi ya okunamadi; asla yesil rapora donmesin.
+          if t == 0:
+              print("HATA: junit okundu ama 0 test bulundu -> okuma/uretim basarisiz")
+              sys.exit(1)
           print(f"TOPLAM {t} | gecen {t - f - e - k} | FAILED {f} | ERROR {e} | SKIP {k}")
-          for c in s.iter("testcase"):
+          for c in root.iter("testcase"):
               if c.find("skipped") is not None:
                   print("SKIP   ", c.get("classname"), "::", c.get("name"))
           for tag in ("failure", "error"):
-              for c in s.iter("testcase"):
+              for c in root.iter("testcase"):
                   if c.find(tag) is not None:
                       print("BASARISIZ", c.get("classname"), "::", c.get("name"))
           # Ozet adimi yalniz raporlamaz: basarisiz test workflowu kirmiziya

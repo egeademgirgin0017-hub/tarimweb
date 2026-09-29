@@ -2610,3 +2610,75 @@ bağımsız olarak doğruladı.
 - 🆕 Branch coverage ölçümü `pytest.ini`'de yok → `%67,3` sayısı 28.09 ayrı koşusundan
   geliyor, CI'da branch kapsamı zorlanmıyor (satır kapsamı 78'e çekildi)
 
+### 9.37 devam — test beni kendi kapımda yakaladı
+
+Eklediğim `frontend` job'ı üç **mutable tag** taşıyordu: `actions/checkout@v4`,
+`actions/setup-node@v4`, `actions/upload-artifact@v4`. Repoda bunu yasaklayan bir test
+zaten varmış ve **kırmızıya döndü**:
+
+```
+FAILED tests/test_ci_supply_chain.py::test_all_github_actions_are_commit_sha_pinned
+AssertionError: Mutable GitHub Action referansları: ['actions/checkout@v4', ...]
+```
+
+CI'ı sıkılaştırırken tedarik zinciri kuralını ihlal etmek — kendi denetimimin kör noktası.
+Pin'ler GitHub API'den doğrulanarak bağlandı (uydurma SHA yok):
+
+| Action | Pin |
+|---|---|
+| `actions/setup-node` | `820762786026740c76f36085b0efc47a31fe5020` (v7.0.0, release API teyitli) |
+| checkout / setup-python / upload-artifact | mevcut 40-karakter pinlerle eşitlendi |
+
+`setup-node` repoda ilk kez kullanılıyor; Dependabot'un kendi PR'ları da v7'ye çıkarmaya
+çalışıyor → sürüm seçimi repo yönelimiyle uyumlu. Sonuç: `test_ci_supply_chain.py` **2/2 yeşil**,
+tüm workflow dosyalarında mutable tag **0**.
+
+**Ders:** kapı eklerken kapının kendisi de denetim altındaki dosyaya yazılıyor; CI diff'i
+suite **koşulmadan** commit'lenmemeli. Bu turda da ihlal edildi (commit → suite), kayıt altında.
+
+---
+
+## 9.38 — Kendi kapımın hatası: junit şeması ve yanlış-yeşil özet adımı
+
+1756 testlik tam suite (`--junitxml`) koşusu, daha önce eklediğim **CI özet adımının
+gerçek çıktıya karşı bozuk olduğunu** ortaya çıkardı.
+
+**Kök neden:** özet adımı junit kök düğümünden `tests`/`failures` okuyordu:
+
+```python
+s = ET.parse("pytest-junit.xml").getroot()          # gercek ciktida <testsuites>
+f, e, k, t = (int(s.get(x, 0)) for x in (...))      # -> hepsi 0
+```
+
+pytest gerçek çıktıda `<testsuite>` değil, nitelik **taşımayan** `<testsuites>`
+sarmalayıcısı üretiyor. Sonuç: adım `TOPLAM 0 | gecen 0 | FAILED 0` basıp `exit 0`
+veriyordu — yani **başarısız koşuyu yeşil maskeleme potansiyeli**, tam da 9.36'da
+önlemeye çalıştığım hata.
+
+**Neden yakalanmadı:** sentinel testte kullandım. Gerçek pytest çıktısı ilk kez
+koşuldu; 9.36'nın "`--junitxml` eklendi" kaydı doğrulanmadan kapatılmış.
+
+**Düzeltme:** sayılar iç `<testsuite>` düğümlerinden toplanıyor; ayrıca `t == 0`
+artık **hata** (junit üretilmemiş/okunamamışsa asla yeşil vermez).
+
+| Kapı | Doğrulama |
+|---|---|
+| Yeşil yol | Gerçek `junit40.xml` → `TOPLAM 1756 · gecen 1746 · FAILED 0 · ERROR 0 · SKIP 10`, exit 0 |
+| Kırmızı yol | `<testsuites>` + 1 failure → `FAILED 1`, **exit 1** |
+| Sıfır-test | `<testsuites></testsuites>` → `HATA: ... 0 test`, **exit 1** |
+| Çoklu suite | İki iç suite → `TOPLAM 5 · FAILED 1 · ERROR 1 · SKIP 1`, exit 1 |
+
+Hata kalıcı kapıya bağlandı: `tests/test_ci_summary_gate.py` (4 test) özet adımının
+**kaynağını `ci.yml`'den okuyup** bu dört şemayla karşı karşıya koşuyor — workflow
+biçimi bozulursa test kırmızıya döner, kod ile CI tanımı ayrışamaz.
+
+**Sayısal tutarlılık teyidi:** junit `1756 tests / 10 skipped` → 1746 geçen; 9.36'daki
+bağımsız sayımla (ilerleme karakterlerinden) **birebir aynı**. Suite süresi 303 sn.
+
+**Hijyen:** kök dizin 36 → **29 dosya** (bayat `v36/all2/full35` log/err + `coverage-week*.xml`
+gitti; hepsi izlenmeyendi). Kalan geçici: 0.
+
+**Ders (9.37'nin devamı):** bir doğrulama aracını **kendi sentetik girdisiyle** test etmek,
+aracın hedeflediği gerçek biçimi hiç test etmemek anlamına geliyor. Doğrulama her zaman
+gerçek üreticin (pytest'ın) çıktısıyla yapılmalı.
+
