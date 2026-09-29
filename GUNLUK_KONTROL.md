@@ -2772,3 +2772,76 @@ koruma eklendi:
 - 🟡 9.27–9.32 günlük girdileri hâlâ atlanmış
 - 🟢 Branch %69,93: kapıya girdi ama asıl iyileştirme kod tarafında (ölü dalların testi)
 
+---
+
+## 9.40 — Kurtarma: global ayağa kaldırma + ratchet'in gerçekten çalışması
+
+**Bağlam:** Kullanıcı acil durum bildirdi — "proje 45 dk içinde global çalışır olmalı".
+Geliştirme durduruldu, öncelik: ayakta çalışan sistem.
+
+### Global erişim — ölçülen son durum
+
+| Katman | Adres | Durum |
+|---|---|---|
+| Yerel | `http://localhost:8090/health` | 200 |
+| LAN | `http://192.168.1.124:8090` | 200 |
+| Public (sabit ngrok domaini) | `https://drilling-pavilion-badass.ngrok-free.dev` | 200 |
+| API docs | `.../apidocs/index.html` | 200 ( `/apidocs/` **404** → betikteki adres düzeltildi) |
+| Veritabanı yazma | `_smoke_probe.insert_one` → okundu + drop | OK (36 koleksiyon) |
+| Negatif yol | yanlış kimlikle `/api/authentication/login` | **401** (beklenen) |
+| Ana sayfa / login / manifest | public üzerinden | 200 / 200 / 200 |
+
+### `scripts/start_toprak.ps1` — tek komutluk kaldırma yolu
+
+Port sahibi kontrolü → bayat python süreçleri → `wsgi.py` başlatma → ngrok tüneli
+(sabit `NGROK_DOMAIN`, `.env`'den) → yerel/LAN/public doğrulaması. Betikte bulunan ve
+düzeltilen iki hata:
+
+1. `Select-String` sonucu `-replace`'e stringify ediliyordu → domain değişkenine
+   `C:\...\.env:65:NGROK_DOMAIN=...` gibi dosya öneki doluyordu. `$line.Line` kullanıldı.
+2. `API docs` adresi `/apidocs/` idi ve 404 veriyordu → `/apidocs/index.html`.
+
+**Ders (araç sınırı):** `run_commands` 30 sn'de süreç ağacını öldürüyor — betiği araç
+içinde çalıştırmak python sunucusunu da götürdü. Uzun ömürlü başlatmalar
+`Start-Process -WindowStyle Hidden` ile **ayrık** yapıldı; betiğin kendi logları
+`logs/start_script.out` üzerinden okundu.
+
+### Ratchet gerçeği (9.40'ın asıl mühendislik işi)
+
+CI'daki "Test quality gate" adımı **hiç çalışmıyordu**: `--baseline` dosyası
+`.gitignore`'daydı → taze checkout'ta yok → araç `--update-baseline` olmadan yazmıyor →
+`--fail-on-regression` karşılaştıracak taban bulamıyordu. Fiili tavan **200** (sabit
+argüman), ölçüm 136 idi; yani ratchet değil, gevşek bir tavan vardı.
+
+| Değişiklik | Kanıt |
+|---|---|
+| `.test-quality-baseline.json` izlemeye alındı (ignore kaldırıldı) | `git check-ignore` exit 1 |
+| `main()` baseline'ı yazıyor + okuyor; tavan `>=` ölçüm korunma testi | `test_baseline_cli_tavanindan_gevsek_olamaz` |
+| `--max-status-only 200 → 140` (ölçüme eşit) | CI komutu exit 0, ölçüm 140 |
+| Baseline CLI'dan `--update-baseline` olmadan yazılamıyor | salt-okunur koşu |
+
+**Doğrulama:** `python scripts/assert_quality.py --baseline .test-quality-baseline.json`
+→ 1552 fonksiyon · 0 doğrulamasız · 140 yalnız-HTTP · **exit 0**.
+`tests/test_assert_quality_tool.py` → **51 geçti**; `test_ci_*` → 6 geçti; flake8=0;
+black/isort temiz.
+
+### JS tedarik zinciri (kapı boşluğu kapatıldı)
+
+Python iki tarayıcıyla denetlenirken JS **hiç** taranmıyordu. `npm audit --audit-level=high`
+frontend job'ına eklendi (`|| true` yok — yeşil yalan olmasın). Ölçüm: 5 zafiyet
+(hepsi esbuild ≤0.24 dev-server kaynaklı, GHSA-67mh-4wv8-2f99) → `esbuild 0.19.5 → 0.25.12`
+ile **0 vulnerability**. Lock diff'i yalnız esbuild'e ait (294 satır, `lockscope.py` ile
+doğrulandı), `dist` izlenmiyor.
+
+### Süreç olayı (kayıt)
+
+İki `git` komutunu **paralel** çalıştırdım → `.git/index.lock` yarışı → bir commit
+*başka bir işin içeriğiyle* oluştu (`start_toprak.ps1` içeriği + ratchet mesajı).
+Push'tan **önce** fark edildi; `git reset --soft HEAD~1` + sıralı yeniden commit ile
+düzeltildi (`b648a91`, `82e50ef`). Kural: **git komutları paralel koşturulmaz.**
+
+**Kalanlar:**
+- 🟡 140 yalnız-HTTP test (tavan artık 140 → donduruldu; asıl iş gövde doğrulaması)
+- 🟡 Uzak CI'da bu değişikliklerin ilk gerçek koşusu teyit edilmeli (`gh` yok)
+- 🟢 `/metrics`, `/info`, `/health/detailed` auth'suz bilgi yüzeyi — bilinçli açık
+
