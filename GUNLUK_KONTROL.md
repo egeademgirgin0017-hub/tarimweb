@@ -2845,3 +2845,31 @@ düzeltildi (`b648a91`, `82e50ef`). Kural: **git komutları paralel koşturulmaz
 - 🟡 Uzak CI'da bu değişikliklerin ilk gerçek koşusu teyit edilmeli (`gh` yok)
 - 🟢 `/metrics`, `/info`, `/health/detailed` auth'suz bilgi yüzeyi — bilinçli açık
 
+---
+
+## 9.41 — Operasyonel: admin hesabı şifre sıfırlama
+
+**Talep:** `egeademgirgin0017@gmail.com` (rol: `admin`) hesabının şifresi hatırlanmıyor;
+global ayağa kaldırılan sisteme admin girişi gerekiyor.
+
+**Yapılan:**
+- Hesap `users` koleksiyonunda doğrulandı: rol `admin`, `_id 6a95d7672a62570d42cd28e6`.
+- `is_active` ve `email_verified` alanları kayıtta **hiç yoktu** (`None`) → `is_active: true` yazıldı.
+- `password_hash`, uygulamanın kendi yöntemiyle (`werkzeug.generate_password_hash`,
+  scrypt) geçici bir şifreyle güncellendi. **Şifrenin kendisi repoya/günlüğe yazılmadı**;
+  yalnızca kullanıcıya iletildi (uygulama içinden `PUT /api/users/change-password` ile
+  değiştirilebilir).
+- Hash doğrulaması `check_password_hash` ile **aynı süreçte True** döndü.
+
+**Kanıt (canlı):**
+| Kontrol | Sonuç |
+|---|---|
+| `POST /api/authentication/login` (yerel) | **200** + JWT |
+| `POST /api/authentication/login` (public/ngrok) | **200** + JWT |
+| `GET /api/authentication/me` (Bearer) | **200**, hesap bilgisi |
+| `GET /api/admin/users` (admin-only, Bearer) | **200**, 16 kullanıcı listelendi |
+| Yanlış şifreyle login (negatif kontrol) | 401 |
+
+**Not:** Geçici şifre sıfırlama betiği `%TEMP%`'te çalıştırıldı ve iş sonunda silindi;
+repoya hiçbir şifre veya betik girmedi.
+
