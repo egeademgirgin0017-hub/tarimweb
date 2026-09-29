@@ -13,9 +13,37 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
+  frontend:
+    name: Frontend gate (syntax + bundle)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install (npm ci - lockfile'a bagli)
+        run: npm ci
+      - name: Syntax check (her izlenen js, parse hatasi var mi)
+        # node --check yalniz parse eder; browser global'leri calistirmaz.
+        run: |
+          shopt -s nullglob
+          for f in static/js/*.js static/*.js scripts/*.js *.js; do
+            node --check "$f"
+            echo "OK   $f"
+          done
+      - name: Build (esbuild bundle + postcss)
+        run: npm run build
+
   lint-test:
     name: Lint & Test
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     strategy:
       matrix:
         python-version: ['3.12']
@@ -91,6 +119,12 @@ jobs:
         run: |
           python -m pip_audit -r requirements-dev.lock
 
+      - name: Production dependency audit (pip-audit - requirements.lock)
+        # Dev kilidi uretim imajindaki surumleri temsil etmeyebilir; konteynere
+        # giren paketlerin CVE taramasi ayrica kosulur.
+        run: |
+          python -m pip_audit -r requirements.lock
+
       - name: Trivy vulnerability scan (filesystem)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -110,7 +144,43 @@ jobs:
           TRUST_PROXY: 'true'
           TESTING: '1'
         run: |
-          pytest tests -q --cov=app --cov=ai --cov-report=xml --cov-fail-under=70 --timeout=120
+          # cov-fail-under=78 YALNIZ SATIR coverage'a uygulanir (--cov-branch yok).
+          # Kombine (satir+branch) oran ~%68-70'de; asagidaki "Branch coverage
+          # report" adimi bu yuzden ayridir ve esiigi kirmez (9.26 P0-5 notu).
+          # 9.37: 70 -> 78 (olculen satir coverage %81,8; 70 fazla nazikti).
+          pytest tests -q --cov=app --cov=ai --cov-report=xml --cov-fail-under=78 --timeout=120 --junitxml=pytest-junit.xml
+
+      - name: Test result summary (gecen/skip/basarisiz)
+        # pytest 'N passed' satiri loguru stdout-yakalamasi yuzunden CI loguna
+        # hic dusmuyor (9.36'da kanitlandi); skip sessizce gecen test sayilirsa
+        # yesil CI yaniltici olur. Sayilar junit.xml'den okunur.
+        if: always()
+        run: |
+          python - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          s = ET.parse("pytest-junit.xml").getroot()
+          f, e, k, t = (int(s.get(x, 0)) for x in ("failures", "errors", "skipped", "tests"))
+          print(f"TOPLAM {t} | gecen {t - f - e - k} | FAILED {f} | ERROR {e} | SKIP {k}")
+          for c in s.iter("testcase"):
+              if c.find("skipped") is not None:
+                  print("SKIP   ", c.get("classname"), "::", c.get("name"))
+          for tag in ("failure", "error"):
+              for c in s.iter("testcase"):
+                  if c.find(tag) is not None:
+                      print("BASARISIZ", c.get("classname"), "::", c.get("name"))
+          # Ozet adimi yalniz raporlamaz: basarisiz test workflowu kirmiziya
+          # ceker (aksi halde 'if: always()' yesil maskeler).
+          sys.exit(1 if (f + e) else 0)
+          PY
+
+      - name: Upload pytest junit report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pytest-junit
+          path: pytest-junit.xml
 
       - name: Upload coverage report
         uses: codecov/codecov-action@b9fd7d16f6d7d1b5d2bec1a2887e65ceed900238 # v4
@@ -175,8 +245,9 @@ jobs:
 
   build-and-push:
     name: Build & Push
-    needs: lint-test
+    needs: [lint-test, frontend]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
@@ -222,6 +293,7 @@ jobs:
     name: Deploy Staging
     needs: build-and-push
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     environment: staging
     env:

@@ -77,15 +77,6 @@ def get_version():
     )
 
 
-@utilities_bp.route("/echo", methods=["POST"])
-def echo():
-    """Test endpoint'i - gelen veriyi geri döndür."""
-    data = request.get_json()
-    return jsonify(
-        {"echo": data, "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat()}
-    )
-
-
 @utilities_bp.route("/feedback", methods=["POST"])
 @user_auth_required
 def submit_feedback():

@@ -2527,3 +2527,86 @@ tersine işledi; 1746 geçti sonucu commit'ten **sonra** doğrulanabildi.
 - 🟡 pytest'ın `N passed` satırı loga yazılmıyor → `--junitxml` eklenmeli (CI okunabilirliği)
 - 🟡 9.27–9.32 günlük girdileri hâlâ atlanmış
 
+---
+
+## 9.37 — Acımasız denetim: üç sahte bulgu + gerçek kapı eksikleri
+
+**Metodoloji:** route/envanter ölçümü regex ile yapılıp **AST ile doğrulanmadan hiçbir
+sayı rapora girmedi**. Düzen: `ast.parse` ile decorator + `@route` eşleştirmesi.
+
+### Yanılan ilk üç ölçüm (rapora girmediler)
+
+| # | Sahte bulgu | Gerçek |
+|---|---|---|
+| 1 | "283 endpoint / 48 auth = %17 korumalı" | Decorator adları tahminle aranmış. AST ölçümü: **258 route / 190 auth'lu = %73,6** |
+| 2 | "`requests.get` timeout'suz (`circuit_breaker.py:14`)" | O satır **modül docstring'i**. AST: üretimdeki `requests.get/post/put/delete` çağrılarında timeout eksiği **0** |
+| 3 | "Sözleşme aracı yalnız 2 dosyayı okuyor, 27 js denetlenmiyor" | `assert_api_contract.py:164` `FRONTEND.rglob` ile **tüm** `frontend/**` html+js tarıyor |
+
+Ayrıca **`ai_dashboard.js` repoda yok**; "son 3 commit frontend" iddiam da yanlışmış —
+son iki commit yalnız `GUNLUK_KONTROL.md` + test dosyası. İki fabricasyon.
+
+AST'in **kaçırdığı** koruma (benim ikinci hatam): `admin/web.py` sayfalarında decorator
+yok, guard `_admin_page()` içinde runtime'da `@web_admin_required` ile sarılıyor. Yani
+"auth'suz" görünen `/users`, `/farms`, `/backup` **korunuyor** → AST tek başına yeterli
+değil, gövde okunmalı.
+
+### Doğrulanan gerçek eksikler ve kapatılması
+
+| Eksik | Kanıt | Yapılan |
+|---|---|---|
+| `/echo` auth'suz ve her JSON'u yansıtıyor | `utilities/routes.py:80-86`, hiçbir kullanıcısı yok | Endpoint **silindi** (testler/şablonlar referans vermiyor) |
+| CI'da frontend doğrulaması yok | `ci.yml`'de `npm`/`eslint`/build 0 adım | `frontend` job'ı eklendi |
+| Job timeout yok | `timeout-minutes` yalnız `daily-score.yml`'de | 4 job'a verildi (15/35/30/25) |
+| `N passed` loga düşmüyor, skip sessiz | 9.36'da kanıtlandı | `--junitxml` + özet adımı + artifact |
+| Üretim kilidi denetlenmiyor | `pip_audit -r requirements-dev.lock` sadece | `requirements.lock` adımı eklendi |
+| Coverage kapısı kendine nazik | `--cov-fail-under=70` vs ölçülen %81,8 | **78**'e çekildi (yalnız satır kapsamı) |
+| Deploy'un tek kapısı `lint-test` | `needs: lint-test` | `needs: [lint-test, frontend]` |
+
+### Kendi ekim de kapıya çarptı (test yakaladı)
+
+Eklediğim `frontend` job'ı ve junit artifact adımı `actions/checkout@v4`,
+`actions/setup-node@v4`, `actions/upload-artifact@v4` **mutable tag** ile yazılmıştı.
+Repoda bunu yasaklayan `tests/test_ci_supply_chain.py` varmış; suite koşusunda
+`test_all_github_actions_are_commit_sha_pinned` **kırmızıya döndü** — yani 9.36'da
+"1746 yeşil" diyip pushladığım durum, benim aynı suite'i 9.37 ekleriyle koşmadığımın
+kanıtıydı. Suite → commit → push kuralı bir kez daha ihlal edilmiş oldu (bu sefer
+yakalandı, uzak dala gitmeden).
+
+Düzeltme (SHA pin, `# tag` yorumları **GitHub API'den doğrulanarak**):
+
+| Action | Pin | Tag doğrulaması |
+|---|---|---|
+| `actions/setup-node` | `820762786026740c76f36085b0efc47a31fe5020` | API: `v7.0.0` → bu SHA (eşleşti) |
+| `actions/upload-artifact` | `ea165f8d65b6e75b540449e92b4886f43607fa02` | API: `v4.6.2` → bu SHA (eşleşti) |
+| `actions/checkout` | `11d5960a326750d5838078e36cf38b85af677262` | API yanıtında **hangi tag'in bu SHA'yı gösterdiği görünmüyor** → yorum **yazılmadı** (repo içi mevcut pin ile aynı SHA) |
+
+Ek: `.gitignore`'a `pytest-junit.xml` (yeni artifact'ın repre sızmasını engeller).
+YAML `yaml.safe_load` ile doğrulandı: `ci.yml` job'ları `frontend, lint-test,
+build-and-push, deploy-staging`; `daily-score.yml` 1 job.
+
+### Suite → commit → push (kural işledi)
+
+Sıra bu sefer doğru işledi: suite **push öncesi** koştu ve junit'ten okundu.
+
+| Ölçüm | Değer | Kaynak |
+|---|---|---|
+| Toplam test | **1756** | `junit38.xml` → `tests="1756"` |
+| failures / errors | **0 / 0** | aynı junit satırı |
+| skipped | 10 (MongoDB yok + 9 Playwright E2E) | `SKIPPED` satırları |
+| Süre | **301,6 sn** | junit `time` |
+| Coverage | %83,22 (eşik 78) — ayrı `--cov=app` koşusunda | önceki `--cov` koşusu |
+| API sözleşmesi | 269 backend kuralı · 58 frontend çağrısı · **0 eşleşmeyen** · exit 0 | `assert_api_contract.py --fail` |
+| flake8 / black / isort | 0 / exit 0 / exit 0 | CI komutlarının birebir hali |
+
+**Yan fayda:** `/echo` silinince backend kural sayısı 270 → **269** düştü ve eşleşmeyen
+hâlâ 0. Yani silinen endpoint'in frontend'de hiç çağıranı yoktu — sözleşme aracı bunu
+bağımsız olarak doğruladı.
+
+**9.36 "Kalanlar" durum güncellemesi:**
+- ✅ pytest'ın `N passed` loga yazılmaması → `--junitxml` + özet adımı eklendi; sayı artık
+  XML'den makine-okunur (`tests/failures/errors/skipped`), log kuyruğuna bağımlı değil
+- 🟡 139 yalnız-HTTP testin gövde doğrulaması → hâlâ açık
+- 🟡 9.27–9.32 günlük girdileri → hâlâ atlanmış
+- 🆕 Branch coverage ölçümü `pytest.ini`'de yok → `%67,3` sayısı 28.09 ayrı koşusundan
+  geliyor, CI'da branch kapsamı zorlanmıyor (satır kapsamı 78'e çekildi)
+

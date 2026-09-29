@@ -175,6 +175,7 @@ cookies.txt
 
 # Test/olcu ciktilari (gecici; asla commit edilmez)
 coverage*.xml
+pytest-junit.xml
 pytest-*.txt
 .docker/
 *.tar
