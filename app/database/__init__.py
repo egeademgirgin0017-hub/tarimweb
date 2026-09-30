@@ -75,11 +75,26 @@ class Database:
         skipped = 0
 
         # ── Cihazlar ──
+        # `device_id` unique index'i: PARTIAL. Gerekce (9.49): eski kayitlarda
+        # `device_id` null (18 kayit) oldugu icin MongoDB unique index'i
+        # "E11000 duplicate key: {device_id: null}" ile KURULAMIYORDU ve her
+        # acilista uyariyordu. Bu kayitlar `device_token_hash` tasimiyor, yani
+        # hicbir IoT cihaziyla baglanamiyorlar (test/demo kalinti).
+        #
+        # Burada iki secenek vardi:
+        #   a) kayitlara benzersiz device_id ATAMAK  -> canli veriye mudahale
+        #   b) partial index: yalnizca string device_id'leri kapsa
+        # (b) secildi: veriye HICBIR dokunulmadan ayni hizmet saglaniyor.
+        # null olmayan device_id'ler icin benzersizlik garantisi degismiyor.
         indexes = [
             (
                 "devices",
                 [("device_id", 1)],
-                {"unique": True, "name": "idx_devices_device_id"},
+                {
+                    "unique": True,
+                    "name": "idx_devices_device_id",
+                    "partialFilterExpression": {"device_id": {"$type": "string"}},
+                },
             ),
             ("devices", [("farm_id", 1)], {"name": "idx_devices_farm_id"}),
             ("devices", [("user_id", 1)], {"name": "idx_devices_user_id"}),
@@ -295,6 +310,54 @@ class Database:
                 if idx_name in existing:
                     skipped += 1
                     return
+
+                # Ayni anahtar desenine sahip FARKLI ADLI bir index varsa MongoDB
+                # "Index already exists with a different name" ile reddeder ve
+                # her acilista gurultulu uyari uretir (9.49). Oysa index zaten
+                # VAR: ayni islevi goruyor. Once esdeger aranir.
+                #
+                # DIKKAT: `unique` de karsilastirilir. Anahtar deseni ayni ama
+                # mevcut index unique DEGILSE "atlandi" demek yanlis olurdu:
+                # benzersizlik garantisi saglanmaz. O durumda eski index
+                # dusurulup istenen olusturulur. Index dusurmek VERI KAYBI
+                # YAPMAZ - yalnizca indekslemeyi gecici olarak kaldirir.
+                key_repr = list(keys)
+                want_unique = bool(options.get("unique")) if options else False
+                for name, idx in existing.items():
+                    if name == "_id_":
+                        continue
+                    if list(idx.get("key", {}).items()) != key_repr:
+                        continue
+                    if bool(idx.get("unique")) == want_unique:
+                        skipped += 1
+                        if app:
+                            app.logger.info(
+                                "Index atlandi (esdeger mevcut): %s.%s -> %s",
+                                collection_name,
+                                idx_name,
+                                name,
+                            )
+                        else:
+                            print(
+                                f"Index atlandi (esdeger mevcut): "
+                                f"{collection_name}.{idx_name} -> {name}"
+                            )
+                        return
+                    if app:
+                        app.logger.info(
+                            "Index yeniden kuruluyor (unique farki): %s: %s -> %s",
+                            collection_name,
+                            name,
+                            idx_name,
+                        )
+                    else:
+                        print(
+                            f"Index yeniden kuruluyor (unique farki): "
+                            f"{collection_name}: {name} -> {idx_name}"
+                        )
+                    coll.drop_index(name)
+                    break
+
                 (
                     coll.create_index(keys, **options)
                     if options

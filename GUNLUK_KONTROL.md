@@ -3277,3 +3277,63 @@ görünüyor. Yani `tarim-mobile` için `npm ci` **hiç koşmuyor** — yalnız 
 Bu, bugün geçici bir çözüm; mobil bağımlılıkları CI'da kurulum olmadan taranıyor.
 Trivy logu `Trivy 0.70.0 → 0.74.0` güncellemesi de öneriyor (dokunulmadı: yeni sürüm
 farklı bulgular verebilir, ayrı turda ele alınmalı).
+
+## 9.49 — 🔴 MongoDB: unique index 18 bozuk kayıt yüzünden hiç kurulamıyordu
+
+9.46'da fark edip yarım bıraktığım bulgu tamamlandı. Logdaki uyarı bir "zararsız
+gürültü" değildi:
+
+```
+E11000 duplicate key error collection: tarim_web.devices index: idx_devices_device_id
+  dup key: { device_id: null }
+```
+
+### Ölçüm
+- `devices` koleksiyonunda **19 kayıt**, **18'i `device_id: null`**
+- `device_id` **dolu olan kayıt sayısı: 0**
+- Hiçbirinde `device_token_hash` **yok** → hiçbir IoT cihazı bu kayıtlarla bağlanamaz
+  (cihaz kayıtları `device_token_hash` ile oluşur) — yani **test/demo kalıntısı**
+
+Sonuç: benzersizlik garantisi hiç kurulmamıştı. `admin/devices.py:82` ve
+`admin/ota.py:71` gibi `find_one({"device_id": ...})` sorguları index'siz tarama yapıyor.
+
+### Karar: veriye dokunmadan çöz
+İki seçenek vardı:
+| | İşlem | Risk |
+|---|---|---|
+| a | null kayıtlara benzersiz `device_id` **atamak** | canlı veriye müdahale |
+| **b** | **partial index** — yalnız `string` `device_id`'leri kapsa | **sıfır veri riski** |
+
+**(b) seçildi:**
+```python
+partialFilterExpression={"device_id": {"$type": "string"}}
+```
+null olmayan `device_id`'ler için benzersizlik garantisi **değişmedi**.
+
+### İkinci bulgu — `unique` farkı gözden kaçıyordu
+`ensure_indexes` önce sadece **ada** bakıyordu. Yeni eklediğim "eşdeğer index" kontrolü
+ilk haliyle bir tuzağıydı: `device_id_1` (unique **değil**) varken "atlandı" derdi ve
+benzersizlik yine sağlanmazdı. Bu yüzden karşılaştırmaya `unique` bayrağı da eklendi:
+anahtar deseni aynı ama `unique` farklıysa **eski index düşürülüp** istenen kuruluyor.
+(Index düşürmek veri kaybı yapmaz.)
+
+### Üçüncü bulgu — gürültü uyarıları gerçek sorunları maskeliyordu
+Aynı anahtar deseni farklı adla mevcutsa MongoDB *"Index already exists with a different
+name"* deyip reddediyordu; oysa index zaten **var**. Artık eşdeğer aranıp doğru şekilde
+"atlandı" sayılıyor.
+
+### Uygulamalı kanıt (geçici veritabanında, canlıya dokunmadan)
+18 null + 1 gerçek kayıt + eski `device_id_1` ile çalıştırıldı:
+```
+Index yeniden kuruluyor (unique farki): devices: device_id_1 -> idx_devices_device_id
+Index olusturuldu: devices.idx_devices_device_id
+... Index yonetimi tamamlandi: 4 olusturuldu, 30 atlandi (zaten var)
+OK: unique + partial kuruldu; eski device_id_1 dustu
+E11000 duplicate key ... dup key: { device_id: "ESP-1" }   <- benzersizlik calisiyor
+```
+
+### Yeni regresyon testleri (4) — `tests/test_database_indexes.py`
+1. null'lar varken partial unique index **kurulur**
+2. index gerçekten **benzersizlik uygular**, ama null'lar birbirini engellemez
+3. eşdeğer index yanlışlıkla düşürülmez
+4. eşdeğer atlanınca `"Index olusturulamadi"` uyarısı **üretilmez**
