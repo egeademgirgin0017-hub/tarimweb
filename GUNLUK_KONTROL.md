@@ -3234,3 +3234,46 @@ Yani **sahte yeşil üretmedi**, gerçek nedeni (`pip-audit`) işaret etti. 9.43
 `InsecureKeyLengthWarning` (HMAC anahtarı < 32 bayt) loglarda görünüyor. Ölçtüm:
 `.env` içindeki `SECRET_KEY` **64 bayt** — yeterli. Uyarı yalnız test anahtarından
 (`test-secret-key`) geliyor. Üretimde etkisi yok; kod değişikliği gerektirmiyor.
+
+## 9.48 — 🔴 CI hâlâ kırık: Trivy 2 HIGH CVE (tarim-mobile brace-expansion)
+
+9.47'deki PyJWT/urllib3 düzeltmesi **çalıştı**: yeni log'da
+`requirements.txt → pip 0 vulnerabilities`. Ama bir sonraki kapı kırıldı.
+
+### Bulgu
+```
+tarim-mobile/package-lock.json (npm)   Total: 2 (HIGH: 2)
+  brace-expansion  5.0.9  CVE-2026-102276  fix 5.0.10 / 3.0.7 / 2.1.5 / 1.1.19
+  brace-expansion  5.0.9  CVE-2026-102278  fix 5.0.11 / 3.0.8 / 2.1.6 / 1.1.20
+```
+
+### Kök neden (ölçüldü)
+`brace-expansion` **doğrudan bağımlılık değil**: `@expo/cli`, `@expo/config-plugins`,
+`@expo/config`, `@expo/fingerprint`, `@expo/metro-config` → hepsi `minimatch` üzerinden
+getiriyor. Lock'ta **6 kopya** vardı (5× `5.0.9` + 1× `glob` için `2.1.4`).
+`frontend/package-lock.json` **temiz** (0 kopya) — sorun yalnız mobil tarafta.
+
+### Çözüm — hedefli `overrides`
+```json
+"overrides": { "brace-expansion@5.0.9": "5.0.12" }
+```
+Sürüm-spesifik seçildi çünkü `glob`'un `2.1.4` kopyasına **dokunulmadı**: genel bir
+`brace-expansion: ^5.x` override'ı 2.x'i 5.x'e zorlar ve `glob`'un `minimatch`'i ile
+uyumsuzluk riski doğar. Burada hedef yalnız CVE'li sürüm.
+
+### Doğrulama
+| Kontrol | Sonuç |
+|---|---|
+| `npm install --package-lock-only` | başarılı (11 s) |
+| **5.0.9 kaldı mı** | **hayır** — ana kopya **5.0.12** |
+| Kopya sayısı | 6 → 3 (npm tekilleştirdi; `glob`'un `2.1.4` korundu) |
+| `npm ci --dry-run` | **temiz** — lock tutarlı, "remove brace-expansion 5.0.9" ×5 |
+| `frontend/package-lock.json` | 0 ilgili kopya — tarama dışı değil, gerçekten temiz |
+
+### Bu turda fark ettiğim kırılganlık
+Trivy adımı doğru bir kapı (`exit-code: '1'`), **ama** tek tarayıcı: log'da
+`node_modules` uyarısı ve "Suppressing dependencies for development and testing"
+görünüyor. Yani `tarim-mobile` için `npm ci` **hiç koşmuyor** — yalnız Trivy lock'u okuyor.
+Bu, bugün geçici bir çözüm; mobil bağımlılıkları CI'da kurulum olmadan taranıyor.
+Trivy logu `Trivy 0.70.0 → 0.74.0` güncellemesi de öneriyor (dokunulmadı: yeni sürüm
+farklı bulgular verebilir, ayrı turda ele alınmalı).

@@ -25,5 +25,8 @@
     "@babel/core": "^7.20.0",
     "babel-plugin-module-resolver": "^5.0.0"
   },
+  "overrides": {
+    "brace-expansion@5.0.9": "5.0.12"
+  },
   "private": true
 }
