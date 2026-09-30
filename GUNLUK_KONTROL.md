@@ -3337,3 +3337,39 @@ E11000 duplicate key ... dup key: { device_id: "ESP-1" }   <- benzersizlik calis
 2. index gerçekten **benzersizlik uygular**, ama null'lar birbirini engellemez
 3. eşdeğer index yanlışlıkla düşürülmez
 4. eşdeğer atlanınca `"Index olusturulamadi"` uyarısı **üretilmez**
+
+## 9.50 — Mobil bağımlılıkları için ikinci tarayıcı kapısı (Trivy tek başınaydı)
+
+9.48'de fark ettiğim kırılganlığı kapattım: `tarim-mobile` bağımlılıkları CI'da
+**hiç kurulmuyordu** — `npm ci` yalnız `frontend` için koşuyor. Trivy yalnız lock
+dosyasını okuyor ve üstelik *"Suppressing dependencies for development and testing"*
+diyerek dev bağımlılıkları atıyor. Yani mobil taraf **tek tarayıcıya** bağlıydı.
+
+### Eklenen kapı — `mobile-deps` job
+`npm ci` (kilit tutarlılığı) → `npm audit --audit-level=high` (ikinci tarayıcı) →
+**regresyon kilidi** (aşağıda). Expo SDK ağacı ağır olduğu için kurulum + audit
+yeterli, bundle üretilmiyor. `timeout-minutes: 15`.
+
+### 🔴 Bu turda yaptığım 2 hatayı yakaladım (sözdizimi testi olmasa kaçardı)
+**1. Kilit deseni hiçbir şeyi yakalamıyordu.** İlk yazım:
+```bash
+grep -q '"brace-expansion-5\.0\.9' package-lock.json
+```
+Sentetik girdiyle denedim → **yakalamadı**. Sebep: npm lock v2/v3'te sürüm paket
+**anahtarında** değil, `resolved` URL'sinde (`.../brace-expansion-5.0.12.tgz`).
+Doğru desen: `brace-expansion-[0-9]+\.[0-9]+\.[0-9]+\.tgz`.
+
+**2. YAML dışına çıkan iki satır.** Düzeltme sırasında `grep` komutunu yanlışlıkla
+`run:` bloğunun dışına yazdım — YAML hâlâ geçerli görünüyordu ama o satırlar
+adımın parçası olmayacaktı.
+
+### Kapının gerçekten kırdığını kanıtladım
+CI adımı YAML'den **çıkarılıp** Git bash'inde çalıştırıldı:
+
+| Senaryo | Çıktı | Exit |
+|---|---|---|
+| Gerçek lock (`5.0.12`) | `OK   CVE'li 5.0.9 yok` | **0** ✅ |
+| `5.0.9` döndürülmüş | `::error::... CVE-2026-102276/102278` | **1** ✅ |
+
+Bu, 9.29'daki "eşik 3 → exit 1 / eşik 12 → exit 0" kanıtının aynı disiplini:
+**kapı yazıp bırakmak yerine, kırdığını görmek.**
