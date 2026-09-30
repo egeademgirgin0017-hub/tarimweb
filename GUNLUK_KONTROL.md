@@ -3093,3 +3093,42 @@ bağımlılığı yalnız bu ölü katman için duruyor. Ayrıca `get_ttl`, `log
 | `assert_quality.py` | exit 0 — 1581 fonksiyon, 0 doğrulamasız, 140 korundu |
 | `flake8` / `black` / `isort` | temiz |
 | Global `/health` | 200 |
+
+## 9.45 — Ölü şema katmanı temizlendi (161 → 60 satır)
+
+9.44'te ölü kod olarak işaretlenen en büyük kalem: `app/schemas/__init__.py`.
+
+### Ölçüm önce silme
+Dosyada 13 isim vardı; **yalnız 3'ü** gerçekten kullanılıyordu:
+
+| Durum | İsimler |
+|---|---|
+| ✅ **Kullanılıyor** | `ApiResponse` (api/routes, iot/routes, ml/routes) · `coerce_float` (fields) · `require_fields` |
+| 🗑️ **Ölü** (10 adet, 0 kullanım) | `PaginationMeta` · `Farm/Field/Crop/Device/SensorReading/WeatherData/IrrigationSchedule/Notification/UserPreferencesSchema` |
+
+Her ölü isim için ayrı ayrı `git grep` çalıştırıldı: her biri **yalnız kendi tanımında** geçiyordu.
+Ayrıca bunlar Marshmallow değil, **saf `dataclass`** — yani Marshmallow bağımlılığını
+silme imkânı yok; temizlik yüzey alanı, bağımlılık değil.
+
+### Silme sonrası
+- **161 → 60 satır** (−101)
+- Ölü kodun bıraktığı 3 import (`field`, `datetime`, `List`) de kaldırıldı — **flake8 F401 bunları görmüyordu**, yalnız elle sildim
+- Import zinciri doğrulandı: `app.api.routes` / `app.iot.routes` / `app.ml.routes` / `app.fields` sorunsuz
+
+### Yeni sınır testleri (4)
+1. Canlı 3 isim hâlâ dışa aktarılıyor mu
+2. `ApiResponse` sözleşmesi değişmedi mi (alan + varsayılan değerler)
+3. Ölü dataclass'lar **artık import edilemiyor** mu
+4. **AST güvenlik ağı:** repo genelinde bu isimleri import eden var mı
+
+### Bu turda düzelttiğim bir ölçüm hatası
+Test 4 önce kırıldı: `app/schemas/validation.py` içinde `FarmSchema/FieldSchema/CropSchema`
+göründü. İnceledim — o dosya **kendi** Marshmallow sınıflarını tanımlıyor (50/69/92. satır).
+Benim sildiğim **dataclass** ile **aynı isim, farklı katman**: isim çakışması, kullanım değil.
+Test istisnasını gerekçesiyle ekledim. Bu, 9.44'te "ölü kod = hiç geçmiyor" sezgisinin
+ikinci kez yanlış çıkması: **isim çakışması ≠ kullanım**.
+
+### Silinen kodun gerekçesi
+"Belki ileride lazım olur" tek gerekçeydi ve **yazılı değildi**; gerçek validasyon zaten
+`app/schemas/validation.py`'de (Marshmallow) uygulanıyor. Yani ölü katmanın *planlanan*
+amacı başka bir yerde zaten vardı.

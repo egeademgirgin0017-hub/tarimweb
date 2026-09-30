@@ -100,6 +100,128 @@ def test_thresholds_unknown_keys_rejected(client):
     assert resp.status_code == 400
 
 
+"""app/schemas/__init__.py olu katmaninin sinirlari (9.44 temizligi).
+
+Bu modul 13 isim tanimliyordu; yalnizca 3'u kullaniliyordu
+(ApiResponse, coerce_float, require_fields). Geri kalan 10 dataclass
+(Farm/Field/Crop/Device/SensorReading/WeatherData/IrrigationSchedule/
+Notification/UserPreferences Schema + PaginationMeta) HICBIR yerde
+import edilmiyordu.
+
+Bu test, temizlik sonrasi yanlis kisim silinirse veya canli isimler
+kaybolursa kirmiziya doner. Silme kararinin gerekcesi:
+- gercek validasyon zaten app/schemas/validation.py'de elle yazili
+- bu katman hicbir uc tarafindan kullanilmaz, dolayisiyla "belki ileride
+  lazim olur" tek gerekcesi yazilmamis bir koddu
+"""
+
+
+def test_live_helpers_still_exported():
+    """Bunlar uc tarafindan GERCEKTEN import ediliyor; silinmemeli."""
+    from app.schemas import ApiResponse
+    from app.schemas import coerce_float
+    from app.schemas import require_fields
+
+    assert ApiResponse is not None
+    assert coerce_float is not None
+    assert require_fields is not None
+
+
+def test_api_response_fields_unchanged():
+    """ApiResponse sozlesmesi korunmali (api/routes.py, iot, ml bunu donuyor)."""
+    from app.schemas import ApiResponse
+
+    r = ApiResponse()
+    assert r.success is True
+    assert r.message == ""
+    assert r.data is None
+    assert r.error is None
+    assert r.meta is None
+
+    custom = ApiResponse(success=False, message="hata", error="detay")
+    assert custom.success is False
+    assert custom.message == "hata"
+    assert custom.error == "detay"
+
+
+def test_dead_dataclasses_are_not_importable():
+    """Olu semalar kaldirildi; biri geri gelirse bu test kirilir."""
+    import app.schemas as schemas
+
+    dead = [
+        "PaginationMeta",
+        "FarmSchema",
+        "FieldSchema",
+        "CropSchema",
+        "DeviceSchema",
+        "SensorReadingSchema",
+        "WeatherDataSchema",
+        "IrrigationScheduleSchema",
+        "NotificationSchema",
+        "UserPreferencesSchema",
+    ]
+    still_there = [name for name in dead if hasattr(schemas, name)]
+    assert still_there == [], f"olu semalar hala mevcut: {still_there}"
+
+
+def test_no_repo_module_imports_dead_schemas():
+    """Guvenlik agi: hicbir modul bu isimleri import etmemeli.
+
+    (Yoksa `test_dead_dataclasses_are_not_importable` yanlis pozitif
+    olurdu: sadece tanim yerine gercekten kullanilmis olurdu.)
+    """
+    import ast
+    import subprocess
+    from pathlib import Path
+
+    dead = {
+        "PaginationMeta",
+        "FarmSchema",
+        "FieldSchema",
+        "CropSchema",
+        "DeviceSchema",
+        "SensorReadingSchema",
+        "WeatherDataSchema",
+        "IrrigationScheduleSchema",
+        "NotificationSchema",
+        "UserPreferencesSchema",
+    }
+    root = Path(__file__).resolve().parents[1]
+    files = subprocess.run(
+        ["git", "ls-files", "app/*.py", "tests/*.py", "ai/*.py"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    hits = []
+    for rel in files:
+        # validation.py KENDI FarmSchema/FieldSchema/CropSchema'ini
+        # Marshmallow olarak tanimliyor (50/69/92. satirlar). Bizim
+        # sildigimiz dataclass ile AYNI ISIM, FARKLI KATMAN: isim
+        # cakismasi var, kullanim degil. Bu yuzden haric tutulur.
+        if rel.endswith("app/schemas/__init__.py") or rel.endswith(
+            "app/schemas/validation.py"
+        ):
+            continue
+        try:
+            tree = ast.parse((root / rel).read_text(encoding="utf-8"))
+        except SyntaxError:  # pragma: no cover
+            continue
+        for node in ast.walk(tree):
+            names = []
+            if isinstance(node, ast.ImportFrom):
+                names = [a.name for a in node.names]
+            elif isinstance(node, ast.Import):
+                names = [a.name.split(".")[-1] for a in node.names]
+            elif isinstance(node, ast.Name):
+                names = [node.id]
+            for n in names:
+                if n in dead:
+                    hits.append(f"{rel}:{node.lineno} {n}")
+    assert hits == [], f"olu semalar import ediliyor: {hits}"
+
+
 """Canli HTTP taramasinda bulunan iki gercek hatanin regresyon testleri.
 
 1) /api/analytics/dashboard `request.user` okuyordu; boyle bir Flask
