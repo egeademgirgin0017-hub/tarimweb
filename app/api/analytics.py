@@ -3,6 +3,7 @@ Analytics API Routes - Smart insights and dashboard data.
 """
 
 from flask import Blueprint
+from flask import g
 from flask import jsonify
 from flask import request
 
@@ -16,8 +17,13 @@ analytics_api_bp = Blueprint("analytics_api", __name__, url_prefix="/api/analyti
 @token_required
 def dashboard_summary():
     """Get comprehensive dashboard summary."""
-    user = request.user
-    summary = AnalyticsIntelligence.get_dashboard_summary(str(user["_id"]))
+    # Duzeltme (9.44): burada `request.user` okunuyordu. Boyle bir Flask
+    # niteligi YOK; `token_required` kullaniciyi `g.current_user` icine
+    # yazar. Sonuc: AttributeError -> 500, yani bu uc HICBIR zaman calismadi.
+    # Bos/normal kullanici da 500 aliyordu; hata mesaji "AttributeError"
+    # oldugu icin yetki hatasi sanilabiliyordu.
+    user = g.get("current_user") or {}
+    summary = AnalyticsIntelligence.get_dashboard_summary(str(user.get("_id", "")))
     return jsonify(summary)
 
 

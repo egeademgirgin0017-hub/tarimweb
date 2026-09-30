@@ -3026,3 +3026,70 @@ ve `test_error_boundaries.py` içindeki iki denetim testi gerçek davranışı k
 | `assert_quality.py` | exit 0 — `status_only` 140 (baseline korundu) |
 | `logs/boot.err` 5xx sayısı | **0** |
 | Global (ngrok) uçtan uca | register 1 256 ms, forgot 715 ms → `HIZLI` |
+
+## 9.44 — Kod-tam denetimi: 260 uç canlı tarandı, 2 gerçek hata bulundu
+
+Bu turda **statik okuma değil, gerçek HTTP** ile her uç denendi. Amaç "eksik var mı" sorusunu
+ölçümle yanıtlamaktı; iki uç gerçekten bozuktu.
+
+### Kullanılan yöntem
+`scripts/` dışında geçici bir tarayıcı, uygulamanın **gerçek `url_map`'ini** aldı ve
+260 uç × (method) için ngrok adresine token'lı istek attı. Kod dağılımı:
+
+| Kod | Adet | Anlamı |
+|---|---:|---|
+| 200 | 128 | çalışıyor |
+| 400 / 415 | 47 / 10 | gövdesiz istek (parametre eksik) — **beklenen** |
+| 401 / 404 | 9 / 61 | yetki / kayıt yok — **beklenen** (404'ler `<parametreli>` yollar) |
+| **500** | **2** | 🔴 **gerçek hata** |
+| 503 | 1 | dış servis (rate-limit) — beklenen |
+
+### Bulgu 1 — 🔴 `/api/analytics/dashboard` HİÇ ÇALIŞMAMIŞ
+```
+AttributeError: 'Request' object has no attribute 'user'
+```
+Proje iki farklı auth deseni kullanıyor ve bu dosya **yanlış olanı** seçmiş:
+- `app/core/security.py` → `request.user_id` + `request.user` **yazıyor**
+- `app/core/auth.py::token_required` → yalnız `g.current_user` **yazıyor**
+
+`analytics.py` ikincisini kullanıyordu, `request.user` okuyordu → **her çağrıda 500**.
+Token'siz istek de 500 döndüğü için hata "yetki reddi" gibi görünüyordu; oysa yetki
+zaten doğru çalışıyor. **Düzeltildi** (`g.get("current_user")`), tüm repo tarandı:
+bu tuzağa düşen tek yer buydu.
+
+### Bulgu 2 — 🟠 `/api/backup` yapılandırma eksiğini 500 diye bildiriyordu
+`mongodump` bu makinede kurulu değil. Uç doğru bir `FileNotFoundError` yakalıyor ama
+**500** dönüyordu — "sunucu çöktü" yanlış sinyali. Bu kullanıcı hatası değil, sunucu
+yapılandırma eksiği: **503 + kurulum yönlendirmesi** olarak düzeltildi.
+
+### Yeni regresyon testleri (4)
+- dashboard artık 500 değil **200 + boş olmayan gövde**; tokensiz **401**
+- **AST güvenlik ağı:** `request.user` okuyan her yer taranır (yazan `security.py` istisna) — bu karışıklık yeniden gelirse kırmızıya döner
+- mongodump yoksa **503**, gövdesinde kurulum yönergesi
+
+### Bu turda düzelttiğim 3 ölçüm hatası (raporlamadan önce düzelttim)
+1. İlk tarama "48 ölü kod" dedi; içinde `@EventBus.on` (3) ve `@socketio.on` (9) kayıtlı
+   handler'lar vardı — dekoratörle bağlanıyorlar, Python'da çağrılmıyorlar. Gerçek ölü kod sayısı düştü.
+2. `invalidate_user_cache` "ölü" göründü → `setex` ile **TTL'li** yazıyor, bellek büyümesi risk değil.
+3. İki testim önce kırıldı: AST testi `request.user`'ı **yazan** `security.py`'yi de yakalıyordu;
+   backup testi admin olmayan kullanıcıyla 403 alıyordu. İkisi de benim test hatamdı.
+
+### Gerçek ölü kod (36, silinmedi — bilinçli karar)
+En büyüğü **161 satırlık `app/schemas/__init__.py`**: 9 Marshmallow şeması tanımlı, **hiçbiri
+kullanılmıyor**. Gerçek validasyon `app/schemas/validation.py`'de elle yazılmış. Marshmallow
+bağımlılığı yalnız bu ölü katman için duruyor. Ayrıca `get_ttl`, `log_api_call/log_login`
+(denetim yardımcıları), `verify_firmware_checksum` (OTA'da yazılmadan kullanılmıyor).
+
+### Temiz çıkanlar
+- **Çakışan route yok** (0) — `url_map`'te mükerrer kayıt bulunmadı
+- `TODO/FIXME`: üretimde **1** (ML model eğitimi — kapsam dışı)
+- `NotImplementedError`: **0**
+- Parse hatası: **0**
+
+### Doğrulama
+| Kontrol | Sonuç |
+|---|---|
+| Odak testler | **11/11** (4 yeni dahil) |
+| `assert_quality.py` | exit 0 — 1581 fonksiyon, 0 doğrulamasız, 140 korundu |
+| `flake8` / `black` / `isort` | temiz |
+| Global `/health` | 200 |

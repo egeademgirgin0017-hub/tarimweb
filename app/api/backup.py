@@ -80,7 +80,18 @@ def create_backup():
     except subprocess.TimeoutExpired:
         return error_response("Yedekleme zaman aşımına uğradı", 504)
     except FileNotFoundError:
-        return error_response("mongodump bulunamadı", 500)
+        # mongodump binary'si kurulu degil. Bu KULLANICI hatasi degil,
+        # sunucunun yapilandirma eksigidir: 500 donmek "sunucu cokt"
+        # yanlis yorumlatir. 503 + kurulum yonlendirmesi dogru sinyal.
+        # Not: bu modulda logger tanimli degil; app_logger uzerinden logla.
+        current_app.logger.error(
+            "mongodump bulunamadi - MongoDB Database Tools kurulu degil"
+        )
+        return error_response(
+            "Yedekleme araci (mongodump) sunucuda kurulu degil. "
+            "MongoDB Database Tools kurulmali.",
+            503,
+        )
     except OSError as e:
         return error_response(f"Hata: {str(e)}", 500)
 

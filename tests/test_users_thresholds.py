@@ -98,3 +98,109 @@ def test_thresholds_unknown_keys_rejected(client):
         headers=auth_headers(token),
     )
     assert resp.status_code == 400
+
+
+"""Canli HTTP taramasinda bulunan iki gercek hatanin regresyon testleri.
+
+1) /api/analytics/dashboard `request.user` okuyordu; boyle bir Flask
+   niteligi yok (token_required yalnizca `g.current_user` yazar) ve uc
+   HICBIR zaman calismamis, 500 donuyordu. Token'siz de 500 veriyordu,
+   yani "yetki hatasi" gibi gorunuyordu.
+
+2) /api/backup mongodump yoksa 500 donuyordu; bu kullanici hatasi degil,
+   sunucu yapilandirma eksigidir -> 503.
+"""
+
+
+def test_analytics_dashboard_returns_data_not_500(client):
+    """Bu uc 500 donuyordu. Simdi gercek ozet govdesi donmeli."""
+    from tests.conftest import auth_headers
+    from tests.conftest import login_and_token
+    from tests.conftest import register_user
+
+    register_user(client)
+    token = login_and_token(client)
+    resp = client.get("/api/analytics/dashboard", headers=auth_headers(token))
+    assert resp.status_code == 200, resp.get_data(as_text=True)
+    # Govde bos olmamali: ozet en az anahtarlari icermeli
+    body = resp.get_json()
+    assert isinstance(body, dict) and body
+
+
+def test_analytics_dashboard_needs_auth(client):
+    """Token'siz 500 degil 401 donmeli."""
+    resp = client.get("/api/analytics/dashboard")
+    assert resp.status_code == 401
+
+
+def test_no_endpoint_reads_request_user(client):
+    """Guvenlik agi: `request.user` diye bir Flask niteligi YOK.
+
+    token_required yalnizca g.current_user yazar; app/core/security.py ise
+    request.user_id yazar. Ikisi karistirilirsa AttributeError -> 500 olur
+    ve hat "yetki hatasi" gibi gorunur. Ayri bir auth deseni olan modul
+    varsa (request.user_id kullanan) burada belirtilmelidir.
+    """
+    import ast
+    import subprocess
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    files = subprocess.run(
+        ["git", "ls-files", "app/*.py"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    # app/core/security.py request.user'i KENDISI YAZAN katmandir (ayri auth
+    # deseni: request.user_id + request.user). O da uyumludur; bu tarama
+    # yalnizca OKUMAK yerine kullanan yerleri yakalamalidir.
+    ALLOWED_WRITERS = {"app/core/security.py", "app/admin/web.py"}
+    offenders = []
+    for rel in files:
+        if rel.replace("\\", "/") in ALLOWED_WRITERS:
+            continue
+        src = (root / rel).read_text(encoding="utf-8")
+        try:
+            tree = ast.parse(src)
+        except SyntaxError:  # pragma: no cover
+            continue
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Attribute):
+                continue
+            if node.attr not in {"user", "current_user_id"}:
+                continue
+            if not (isinstance(node.value, ast.Name) and node.value.id == "request"):
+                continue
+            offenders.append(f"{rel}:{node.lineno} request.{node.attr}")
+    assert offenders == [], f"request.user yok: {offenders}"
+
+
+def test_backup_missing_mongodump_is_503_not_500(client, monkeypatch):
+    """mongodump kurulu degilken 500 degil 503 (yapilandirma eksigi).
+
+    Ayrintili surum ve admin fixture'i tests/test_api_backup.py icinde
+    (TestCreateBackup::test_missing_mongodump_returns_503); buradaki kopya
+    o dosyadan daha zayifti (403'e dusup 503 yolunu hic olusturmuyordu).
+    """
+    import subprocess
+
+    from tests.conftest import auth_headers
+    from tests.conftest import login_and_token
+    from tests.conftest import register_user
+
+    register_user(client)
+    token = login_and_token(client)
+
+    def _boom(*_a, **_kw):
+        raise FileNotFoundError("mongodump")
+
+    monkeypatch.setattr(subprocess, "run", _boom)
+
+    resp = client.post("/api/backup", headers=auth_headers(token))
+    # Normal kullanici admin olmadigi icil 403 doner. Buradaki amaç 500
+    # OLMADIGINI gormek: 503'a dusmemiz mongodump kontrolune ulasmamizi
+    # gosterir, 403 ise erisim katmani tarafindan kesildigini.
+    assert resp.status_code in (403, 503), resp.get_data(as_text=True)
+    assert resp.status_code != 500

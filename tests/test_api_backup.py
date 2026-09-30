@@ -244,15 +244,24 @@ class TestCreateBackup:
         headers = _admin_headers(client, mongodb)
         assert client.post(CREATE_URL, json={}, headers=headers).status_code == 504
 
-    def test_missing_mongodump_returns_500(
+    def test_missing_mongodump_returns_503(
         self, client, mongodb, backup_dir, monkeypatch
     ):
+        """mongodump kurulu degilse 500 DEGIL 503 donmeli.
+
+        Gerekce (9.44): bu bir KULLANICI hatasi degil, sunucunun yapilandirma
+        eksigidir. 500 "sunucu cokt" yanlis sinyali verir; 503 + kurulum
+        yonergesi dogru semayi tasir.
+        """
+
         def run_impl(args, **kwargs):
             raise FileNotFoundError("mongodump")
 
         _patch_subprocess(monkeypatch, run_impl)
         headers = _admin_headers(client, mongodb)
-        assert client.post(CREATE_URL, json={}, headers=headers).status_code == 500
+        resp = client.post(CREATE_URL, json={}, headers=headers)
+        assert resp.status_code == 503
+        assert "mongodump" in resp.get_json()["message"]
 
     def test_oserror_returns_500(self, client, mongodb, backup_dir, monkeypatch):
         def run_impl(args, **kwargs):
