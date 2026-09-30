@@ -433,6 +433,26 @@ def firmware_download(firmware_id):
             404,
         )
 
+    # Bütünlük kontrolü (9.46): dosya diskte var ama içeriği kayıtlı SHA256 ile
+    # eşleşmiyorsa (değiştirilmiş/karışmış dosya) dağıtım yapılmamalı.
+    # `get_firmware_binary` doğrulamayı yapıp `checksum_matches` döndürür.
+    if not info.get("checksum_matches", False):
+        logger.error(
+            "Firmware butunluk dogrulamasi basarisiz: %s (beklenen=%s, hesaplanan=%s)",
+            binary_path,
+            info.get("checksum"),
+            info.get("checksum_error", "eslesmedi"),
+        )
+        return (
+            jsonify(
+                ApiResponse(
+                    success=False,
+                    error="Firmware butunluk dogrulamasi basarisiz",
+                ).__dict__
+            ),
+            409,
+        )
+
     return send_file(
         binary_path,
         mimetype="application/octet-stream",

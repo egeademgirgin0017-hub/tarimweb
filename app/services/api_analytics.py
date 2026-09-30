@@ -3,7 +3,6 @@ API Analytics - Track API usage patterns, latency, and error rates.
 """
 
 import logging
-import time
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -159,52 +158,3 @@ class APIAnalytics:
             f"Trimmed {result.deleted_count} API analytics logs (older than {days} days)"
         )
         return result.deleted_count
-
-
-class APIMiddleware:
-    """Flask middleware for automatic API analytics."""
-
-    def __init__(self, app=None):
-        self.app = app
-        if app:
-            self.init_app(app)
-
-    def init_app(self, app):
-        """Initialize middleware with Flask app."""
-
-        @app.before_request
-        def start_timer():
-            from flask import g
-
-            g._start_time = time.time()
-
-        @app.after_request
-        def log_request(response):
-            from flask import g
-            from flask import request
-
-            if hasattr(g, "_start_time"):
-                duration_ms = (time.time() - g._start_time) * 1000
-
-                # Skip static files and health checks
-                if (
-                    not request.path.startswith("/static/")
-                    and request.path != "/health"
-                ):
-                    from flask_login import current_user
-
-                    user_id = (
-                        str(current_user.get("_id"))
-                        if hasattr(current_user, "get")
-                        else None
-                    )
-
-                    APIAnalytics.record_request(
-                        endpoint=request.endpoint or request.path,
-                        method=request.method,
-                        status_code=response.status_code,
-                        duration_ms=duration_ms,
-                        user_id=user_id,
-                    )
-
-            return response

@@ -155,15 +155,39 @@ class OTAManager:
 
     @staticmethod
     def get_firmware_binary(firmware_id: str) -> Optional[dict]:
-        """Get firmware binary metadata for download."""
+        """Get firmware binary metadata for download.
+
+        Dogrulama (9.46): bu metot yalnizca path + kayitli checksum'u
+        donuyordu; dosya icerigi HICBIR zaman dogrulanmiyordu. Simdi
+        `verify_firmware_checksum` cagriliyor: dosya disk hatasi, yanlis
+        dosya veya elle degisiklikle bozulmus ise `checksum_matches=False`
+        doner. firmware_download bu baytigi kontrol edip dagitimi durdurur.
+
+        DIKKAT: sunucu tarafi kontrol asil guvenlik siniridir. Cihaz da
+        dogrulamalidir (cihaz tarafinda o kod repoda YOK); sunucu
+        dogrulamasi tek basina yeterli degildir, cihaz firmware guvenligi
+        hala acik bir borc olarak kalir.
+        """
         firmware = db.firmware.find_one({"_id": ObjectId(firmware_id)})
-        if firmware:
-            return {
-                "path": firmware["binary_path"],
-                "checksum": firmware["checksum_sha256"],
-                "version": firmware["version"],
-            }
-        return None
+        if not firmware:
+            return None
+
+        meta = {
+            "path": firmware["binary_path"],
+            "checksum": firmware["checksum_sha256"],
+            "version": firmware["version"],
+        }
+
+        # Dogrulama yapilamazsa (dosya yok/erisilemiyor) bunu sessizce
+        # gecmeyelim: en az bir gerekce don.
+        verification = verify_firmware_checksum(
+            firmware["binary_path"], firmware["checksum_sha256"]
+        )
+        meta["checksum_matches"] = verification["ok"]
+        meta["checksum_verified_at"] = datetime.now(UTC).isoformat()
+        if verification.get("error"):
+            meta["checksum_error"] = verification["error"]
+        return meta
 
 
 def verify_firmware_checksum(binary_path: str, expected_sha256: str) -> dict:

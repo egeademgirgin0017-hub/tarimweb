@@ -3132,3 +3132,63 @@ ikinci kez yanlış çıkması: **isim çakışması ≠ kullanım**.
 "Belki ileride lazım olur" tek gerekçeydi ve **yazılı değildi**; gerçek validasyon zaten
 `app/schemas/validation.py`'de (Marshmallow) uygulanıyor. Yani ölü katmanın *planlanan*
 amacı başka bir yerde zaten vardı.
+
+## 9.46 — Ölü yardımcılar temizlendi; iki sessiz hataya bağlandı
+
+9.44–9.45'te işaretlenen kalan ölü kodlar tarandı. "Hiç geçmiyor" ölçümü ilk turda
+**iki kez yanlış çıktı**; bu turda da bir kez daha çıktı (aşağıda).
+
+### Temizlenenler (ölçüldükten sonra)
+
+| Dosya | Silinen | Satır |
+|---|---|---|
+| `app/services/audit.py` | `log_login`, `log_logout`, `log_create`, `log_update`, `log_delete`, `log_api_call` | 230 → 165 |
+| `app/services/cache.py` | `get_ttl`, `invalidate_user_cache`, `invalidate_farm_cache` | 255 → 223 |
+| `app/services/api_analytics.py` | `APIMiddleware` (bağlanmamış sınıf) + ölü `import time` | 211 → 161 |
+| `app/database/__init__.py` | `get_db` (kullanılmayan factory) | 578 → 573 |
+| `ai/services/model_registry.py` | ölü `from typing import Any` (F401) | — |
+
+`invalidate_user_cache`i silmek ayrıca bir tuzağı kaldırdı: içinde
+`cache.invalidate_pattern("tarimplatform:*")` vardı — **kullanıcı cache'i temizlemek
+tüm cache'i silerdi**. Kimse çağırmadığı için sorun görünmüyordu; kullanılmayan
+bir yardımcıda gizli bir veri kaybı tuzağıydı.
+
+### Bulgu 1 — 🔴 AI sulama komutlarının denetim kaydı HİÇ yazılmıyordu
+```python
+from app.services.audit import log as audit_log   # <-- modülde `log` YOK
+audit_log(None, f"ai_irrigation_{...}", device_id, {...})
+except (ImportError, AttributeError, RuntimeError):
+    pass                                            # <-- sessizce yutuyordu
+```
+Bu import **her zaman** `ImportError` fırlatıyordu; `pass` yuttuğu için hata görünmüyordu.
+Sonuç: AI sulama komutlarının **hiçbir denetim kaydı** tutulmuyordu. Ucun docstring'i ise
+"audit" vaat ediyordu — vaat hiç yerine gelmemişti.
+**Düzeltildi:** doğru `AuditLogger.log(action=..., resource_type=...)` çağrısı;
+`pass` yerine `logger.exception` (yine de olursa görünsün).
+
+### Bulgu 2 — 🔴 OTA firmware bütünlük doğrulaması hiç çalışmıyordu
+`verify_firmware_checksum` yazılmıştı ama **hiçbir yerde çağrılmıyordu**.
+`get_firmware_binary` yalnız `path` + kayıtlı checksum'u döndürüyor, dosyanın içeriğine
+bakmıyordu; `firmware_download` da sadece `os.path.isfile()` kontrolü yapıp gövdeyi 200 ile
+veriyordu. Yani değiştirilmiş bir firmware dosyası **hiçbir engelle karşılaşmadan** dağıtılırdı.
+**Düzeltildi:** doğrulama `get_firmware_binary`ye bağlandı (`checksum_matches`), indirme ucu
+eşleşmezse **409** döndürüyor ve gövdeyi servis etmiyor.
+
+> **Açık kalan (bilinçli):** Cihaz tarafı firmware doğrulaması yapmıyor — o kod ESP32
+> firmware'inde, repoda yok. Sunucu doğrulaması tek başına yetmez; cihaz da doğrulamalı.
+> Docstring'e ve günlüğe açık borç olarak yazıldı.
+
+### 🔴 Ölçüm hatalarım — bu sefer 3 kez, biri canlı kodu kırmak üzereydi
+1. **`log_logout` "ölü" sanıldı ama `app/authentication/routes.py:16`'da import ediliyordu.** Ölü kod ölçümüm bunu kaçırdı; silsem **logout ucu 500** olurdu. Silme yerine `AuditLogger.log(...)` çağrısına çevirdim (login akışıyla aynı desen).
+2. İlk düzeltmede `device_headers`/`hash_device_token`/`hashlib` eksikti → CI kapısı (F821) yakaladı.
+3. `device_token`'ı fixture sandım; öyle değil, test içinde üretiliyor.
+
+**Kural:** "hiç geçmiyor" ölçümü **kaldırmadan önce her aday için** `grep` + import satırı
+tek tek doğrulanmalı. Bu turda canlı bir çağrıyı kırmak üzereydim; 9.44 ve 9.45'teki iki
+yanlışın aynı sınıftan olduğunu görünce ölçümü sorguladım.
+
+### Yeni testler (5)
+- AI denetim kaydı: yanlış import geri gelmez, `AuditLogger.log` çağrısı durur, **AST güvenlik ağı** (`from app.services.audit import log` bir daha yazılmaz)
+- audit.py'de ölü yardımcı kalmaz
+- **OTA: bozulan firmware dağıtılmaz** → 409, gövde servis edilmez
+- `verify_firmware_checksum`: eşleşme / eşleşmeme / dosya yok ayrımı

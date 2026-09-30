@@ -342,11 +342,6 @@ class Database:
 db_instance = Database()
 
 
-def get_db():
-    """Mevcut veritabanı instance'ını al."""
-    return db_instance.db
-
-
 # Koleksiyon erişimi için kolay erişim
 class Collections:
     @property

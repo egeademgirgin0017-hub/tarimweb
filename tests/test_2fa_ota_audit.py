@@ -1,5 +1,6 @@
 """2FA + OTA + Audit endpoint testleri."""
 
+import hashlib
 import os
 import tempfile
 import uuid
@@ -139,6 +140,75 @@ def test_ota_check_download_report(client):
 
     # 4) update history
     assert len(OTAManager.get_update_history(did)) >= 1
+
+
+def test_firmware_download_blocked_when_binary_tampered(client):
+    """Bütünlük bozulmuş firmware DAĞITILMAMALI (9.46).
+
+    Regresyon: `verify_firmware_checksum` yazılmıştı ama HİÇBİR YERDE
+    çağrılmıyordu; `get_firmware_binary` yalnız path + kayıtlı checksum'u
+    döndürüyordu. Dosya diskte olduğu sürece sunucu içeriği hiç
+    doğrulamadan gövdeyi 200 ile servis ediyordu.
+
+    Burada: yüklenen dosya BOZULUR, sonra indirme denenir → 409.
+    """
+    from app.core.security import hash_device_token
+    from app.database import db
+    from app.iot.ota import OTAManager
+
+    did = f"OTA-TAMPER-{uuid.uuid4().hex[:8]}"
+    device_token = f"tok-{did}"
+    device_headers = {"device-token": device_token}
+    db.devices.insert_one(
+        {
+            "device_id": did,
+            "authorized": True,
+            "firmware_version": "1.0.0",
+            "device_type": "esp32-s3",
+            "device_token_hash": hash_device_token(device_token),
+        }
+    )
+
+    tmp = os.path.join(tempfile.gettempdir(), f"{did}.bin")
+    with open(tmp, "wb") as f:
+        f.write(b"ORIGINAL-CONTENT")
+    OTAManager.upload_firmware(version="3.0.0", binary_path=tmp, changelog="tamper")
+
+    # Dosyayi degistir (disk hatasi / yanlis dosya / elle mudahale taklidi)
+    with open(tmp, "wb") as f:
+        f.write(b"TAMPERED-CONTENT")
+
+    r = client.post(
+        "/api/iot/ota/check", json={"device_id": did}, headers=device_headers
+    )
+    assert r.status_code == 200, r.get_json()
+    url = r.get_json()["data"]["download_url"]
+
+    resp = client.get(url, headers=device_headers)
+    assert resp.status_code == 409, resp.get_data(as_text=True)
+    assert b"TAMPERED-CONTENT" not in resp.data
+    assert "butunluk" in resp.get_json()["error"].lower()
+
+
+def test_verify_firmware_checksum_detects_mismatch(tmp_path):
+    """Fonksiyonun kendisi: eslesme / eslesmeme / dosya yok ayrimi."""
+    from app.iot.ota import verify_firmware_checksum
+
+    p = tmp_path / "fw.bin"
+    p.write_bytes(b"abc")
+    good = hashlib.sha256(b"abc").hexdigest()
+
+    ok = verify_firmware_checksum(str(p), good)
+    assert ok["ok"] is True
+    assert ok["computed"].lower() == good.lower()
+
+    bad = verify_firmware_checksum(str(p), "0" * 64)
+    assert bad["ok"] is False
+    assert bad["computed"] is not None
+
+    missing = verify_firmware_checksum(str(tmp_path / "yok.bin"), good)
+    assert missing["ok"] is False
+    assert "error" in missing
 
 
 def test_iot_endpoints_reject_unauthenticated(client):

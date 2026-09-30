@@ -218,37 +218,5 @@ def cache_key(key_type: str, **kwargs) -> str:
         return f"tarimplatform:{key_type}:{json.dumps(kwargs, sort_keys=True, default=str)}"
 
 
-def get_ttl(key_type: str) -> int:
-    """Cache TTL al."""
-    return CACHE_TTL.get(key_type, 300)
-
-
-def invalidate_user_cache(user_id: str):
-    """Kullaniciyla ilgili tum cache'i temizle (gerçek key formatlarıyla)."""
-    patterns = [
-        f"user:{user_id}:*",  # CACHE_KEYS user_profile
-        f"farms:user:{user_id}",  # farm_list
-        f"notifications:user:{user_id}",  # notifications
-        f"irrigation:schedule:{user_id}",  # irrigation_schedule
-        f"analytics:{user_id}:*",  # analytics
-        f"map:{user_id}:*",  # map_data
-        "tarimplatform:*",  # cached()/memoize() md5 key'leri user bazında ayrılamaz
-    ]
-    # Not: tarimplatform:* geniş süpürme sadece user cache'inde yapılır, tüm
-    # clear() çağrılmaz. md5 key'ler user_id içermediği için dar pattern tutmaz.
-    for pattern in patterns:
-        cache.invalidate_pattern(pattern)
-
-
-def invalidate_farm_cache(farm_id: str, user_id: str | None = None):
-    """Ciftlik cache'ini temizle."""
-    cache.delete(f"farm:{farm_id}")
-    cache.invalidate_pattern(f"fields:farm:{farm_id}:*")
-    cache.invalidate_pattern(f"devices:farm:{farm_id}:*")
-    cache.invalidate_pattern(f"sensors:farm:{farm_id}:*")
-    if user_id:
-        cache.delete(f"farms:user:{user_id}")
-
-
 # Global instance
 cache = CacheService()

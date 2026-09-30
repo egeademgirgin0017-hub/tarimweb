@@ -4,6 +4,7 @@ AI Dashboard API
 Dashboard için AI önerileri ve istatistikler.
 """
 
+import logging
 from datetime import datetime
 
 from flask import Blueprint
@@ -15,6 +16,8 @@ from ai.services.anomaly_detector import AnomalyDetector
 from ai.services.crop_recommender import CropRecommender
 from ai.services.irrigation_predictor import IrrigationPredictor
 from ai.services.model_registry import current_models
+
+logger = logging.getLogger(__name__)
 
 dashboard_bp = Blueprint("ai_dashboard", __name__, url_prefix="/api/ai/dashboard")
 
@@ -199,16 +202,23 @@ def irrigation_command():
     res = db.irrigation_commands.insert_one(command_doc)
     command_doc["_id"] = str(res.inserted_id)
 
+    # Denetim kaydi (9.46): burada `from app.services.audit import log`
+    # yaziyordu; modulde `log` ADLI BIR SEY YOK -> ImportError her zaman
+    # firlatiyordu ve `except: pass` sessizce yutuyordu. Sonuc: AI sulama
+    # komutlarinin HICBIR denetim kaydi yazilmazdi. Dogru cagri
+    # AuditLogger.log(action=..., resource_type=..., resource_id=...).
     try:
-        from app.services.audit import log as audit_log
+        from app.services.audit import AuditLogger
 
-        audit_log(
-            None,
-            f"ai_irrigation_{command_doc['action']}",
-            device_id,
-            {"minutes": minutes},
+        AuditLogger.log(
+            action=f"ai_irrigation_{command_doc['action']}",
+            resource_type="irrigation_command",
+            resource_id=device_id,
+            details={"minutes": minutes, "status": command_doc["status"]},
         )
     except (ImportError, AttributeError, RuntimeError):
-        pass
+        # Denetim kaydi kritik degil: komut zaten `irrigation_commands`
+        # koleksiyonuna yazildi. Yine de SESSIZCE yutmayalim.
+        logger.exception("AI sulama komutu denetim kaydi yazilamadi")
 
     return jsonify({"command": command_doc, "should_irrigate": should_irrigate}), 201

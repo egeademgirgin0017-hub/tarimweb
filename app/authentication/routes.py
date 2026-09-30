@@ -13,7 +13,7 @@ from app import limiter
 from app.authentication.service import AuthenticationService
 from app.core.auth import get_current_user
 from app.core.auth import token_required
-from app.services.audit import log_logout
+from app.services.audit import AuditLogger
 
 auth_bp = Blueprint("authentication", __name__, url_prefix="/api/authentication")
 AUTH_LIMIT = "5 per minute"
@@ -96,7 +96,10 @@ def logout():
     )
     user_id = _service.logout(access_token, refresh_token)
     if user_id:
-        log_logout(user_id)
+        # 9.46: `log_logout` yardimcisi olu kod temizliginde silinmisti;
+        # ancak BURADA kullaniliyordu. Kaldirilan yardimcilar yerine dogrudan
+        # AuditLogger cagriliyor (login akisindakiyla ayni desen).
+        AuditLogger.log(action="user_logout", user_id=user_id)
     response = make_response(jsonify({"message": "Çıkış yapıldı"}))
     response.delete_cookie(current_app.config.get("JWT_COOKIE_NAME", "token"))
     response.delete_cookie("refresh_token")

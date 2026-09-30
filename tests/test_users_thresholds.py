@@ -326,3 +326,81 @@ def test_backup_missing_mongodump_is_503_not_500(client, monkeypatch):
     # gosterir, 403 ise erisim katmani tarafindan kesildigini.
     assert resp.status_code in (403, 503), resp.get_data(as_text=True)
     assert resp.status_code != 500
+
+
+def test_ai_dashboard_uses_real_audit_logger():
+    """AI sulama komutu DENETIM KAYDI yazmaliydi ama yazmiyordu.
+
+    9.46: `from app.services.audit import log as audit_log` -> modulde
+    `log` adi bir sey YOK, ImportError her zaman firlatiyordu ve
+    `except: pass` sessizce yutuyordu. AI komutlarinin hicbir denetim
+    kaydi tutulmuyordu; ucun docstring'i ise "audit" vaat ediyordu.
+    """
+    from app.services.audit import AuditLogger
+
+    assert hasattr(AuditLogger, "log"), "AuditLogger.log kaybolmus"
+
+    from pathlib import Path
+
+    import ai.api.dashboard as dash
+
+    src = Path(dash.__file__).read_text(encoding="utf-8")
+    assert "import log as audit_log" not in src, "yanlis import geri geldi"
+    assert "AuditLogger.log(" in src, "denetim kaydi cagrisi kaldirildi"
+
+
+def test_audit_module_has_no_dead_helpers():
+    """app/services/audit.py'de kullanilmayan yardimcilar silinmisti.
+
+    Silinenler: log_login, log_logout, log_create, log_update, log_delete,
+    log_api_call. Hepsi yalnizca kendi taniminda geciyordu; login akisi
+    dogrudan AuditLogger.log(..., ip_address=...) cagriyor.
+    """
+    import app.services.audit as audit_mod
+
+    dead = [
+        "log_login",
+        "log_logout",
+        "log_create",
+        "log_update",
+        "log_delete",
+        "log_api_call",
+    ]
+    still = [n for n in dead if hasattr(audit_mod, n)]
+    assert still == [], f"olu yardimcilar hala mevcut: {still}"
+
+
+def test_no_module_imports_nonexistent_audit_log():
+    """Guvenlik agi: `from app.services.audit import log` bir daha yazilmasin.
+
+    Bu satir sessizce calismayan bir ImportError + `except: pass`
+    uretiyordu; oylesi import'lar gorunmez sekilde ozelligi olu
+    birakir. Statik tarama ile yakalanir.
+    """
+    import ast
+    import subprocess
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    files = subprocess.run(
+        ["git", "ls-files", "app/*.py", "ai/*.py"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    offenders = []
+    for rel in files:
+        try:
+            tree = ast.parse((root / rel).read_text(encoding="utf-8"))
+        except SyntaxError:  # pragma: no cover
+            continue
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.ImportFrom):
+                continue
+            if node.module != "app.services.audit":
+                continue
+            for alias in node.names:
+                if alias.name == "log":
+                    offenders.append(f"{rel}:{node.lineno}")
+    assert offenders == [], f"olmayan 'log' import ediliyor: {offenders}"
