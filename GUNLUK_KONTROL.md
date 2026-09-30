@@ -3192,3 +3192,45 @@ yanlışın aynı sınıftan olduğunu görünce ölçümü sorguladım.
 - audit.py'de ölü yardımcı kalmaz
 - **OTA: bozulan firmware dağıtılmaz** → 409, gövde servis edilmez
 - `verify_firmware_checksum`: eşleşme / eşleşmeme / dosya yok ayrımı
+
+## 9.47 — 🔴 CI kırıktı: 15 CVE (PyJWT + urllib3). Gerçek neden bulundu
+
+Kullanıcı uzaktan CI logu paylaştı: "pytest-junit.xml üretilmedi". Bu tek bir nedene
+işaret ediyordu — test adımı **hiç koşmamıştı**, çünkü `continue-on-error` yok ve
+`pip-audit` bir adım önce `exit 1` vermişti.
+
+### Teşhis (log'dan)
+```
+pyjwt 2.13.0  -> 12 CVE (CVE-2026-102274/101917/102273/102269/102267/102268/
+                      102272/102271/102265/102266/102270/101918)
+urllib3 2.7.0 -> 3  CVE (CVE-2026-97687/97688/97689)
+```
+**Not:** `pyjwt`'ın bir CVE'si (CVE-2026-101918) yalnız **2.15.0** ile kapanıyor;
+2.14.0 yeterli değil. Bu yüzden orta sürüme atlanmadı.
+
+### Doğrulama adımları (tahmin değil)
+| Kontrol | Sonuç |
+|---|---|
+| PyJWT API uyumu (yeni sürümde) | round-trip ✓ · `ExpiredSignatureError` ✓ · `InvalidTokenError` ✓ |
+| `requirements.lock` senkron (CI komutuyla üretildi) | **12 satır fark, tam olarak hedefli** |
+| Tam suite yeni sürümlerle | **1813 passed · 10 skipped · 0 failed** |
+| flake8 · mypy · bandit | 0 · 0 hata · 0 |
+
+Yükseltilenler: `PyJWT 2.13.0 → 2.15.1`, `urllib3 2.7.0 → 2.8.0`.
+Proje yalnız `jwt.encode/decode` + `ExpiredSignatureError`/`InvalidTokenError` kullanıyor
+(2.x kararlı API); `requests` yalnız 3 dosyada dolaylı kullanılıyor.
+
+### 9.43'teki korumanın kanıtı
+Logda özet adımı tam tasarladığı gibi davrandı:
+```
+HATA: pytest-junit.xml URETILMEDI.
+      -> 'Run tests with coverage' adimi hic calismadi ya da yarida oldu.
+         Asil hata O adimin ciktisindadir.
+```
+Yani **sahte yeşil üretmedi**, gerçek nedeni (`pip-audit`) işaret etti. 9.43'te
+"junit yoksa traceback gerçek hatayı maskeler" diye düzeltilen satır işe yaradı.
+
+### Kapsam dışı bırakılan (bilinçli)
+`InsecureKeyLengthWarning` (HMAC anahtarı < 32 bayt) loglarda görünüyor. Ölçtüm:
+`.env` içindeki `SECRET_KEY` **64 bayt** — yeterli. Uyarı yalnız test anahtarından
+(`test-secret-key`) geliyor. Üretimde etkisi yok; kod değişikliği gerektirmiyor.

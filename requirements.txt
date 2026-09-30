@@ -14,7 +14,7 @@ pymongo==4.18.0
 redis==5.2.1
 
 # Security
-PyJWT==2.13.0
+PyJWT==2.15.1  # CVE-2026-102274/101917/102273/102269/102267/102268/102272/102271/102265/102266/102270/101918 (fix >=2.15.0; 2.14.0 sonuncuyu kaplamiyor)
 cryptography==50.0.1  # CVE: PYSEC-2026-2141/35/3552/3553/3554 + GHSA-537c-gmf6-5ccf (fix >=50.0.0)
 pyotp==2.9.0
 python-dotenv==1.2.3
@@ -27,7 +27,7 @@ pydantic==2.13.5  # app/iot/models.py + advanced_models.py (BaseModel/Field, v2 
 
 # HTTP & Networking
 requests==2.34.2
-urllib3==2.7.0
+urllib3==2.8.0  # CVE-2026-97687/97688/97689
 
 # Utilities
 python-dateutil==2.8.2
