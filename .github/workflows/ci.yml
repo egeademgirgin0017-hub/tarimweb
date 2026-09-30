@@ -171,7 +171,21 @@ jobs:
           import sys
           import xml.etree.ElementTree as ET
 
-          root = ET.parse("pytest-junit.xml").getroot()
+          # Junit uretilmemisse (pytest adimi hic calismadi ya da surec
+          # olumunde SIGKILL yedi) ET.parse bir traceback firlatir ve
+          # GERCEK hata olan onceki adimin ciktisini maskeler -- operator
+          # kirmizi ama nedenini gormez. 9.43: dosya yoksa acikca soyle,
+          # adimi kirilmis birak ve "onceki adima bakin" yonlendirmesi ver.
+          import pathlib
+          junit = pathlib.Path("pytest-junit.xml")
+          if not junit.is_file():
+              print("HATA: pytest-junit.xml URETILMEDI.")
+              print("      -> 'Run tests with coverage' adimi hic calismadi ya da")
+              print("         yarida oldu. Asil hata O adimin ciktisindadir;")
+              print("         bu adim yalnizca onu hatirlatir.")
+              sys.exit(1)
+
+          root = ET.parse(junit).getroot()
           # pytest gercek cikti kok'u <testsuites> sarmalayicisidir ve uzerinde
           # tests/failures niteligi YOKTUR. Dogruden kokten okumak t=0/f=0 verir,
           # bu ozet adimi yanlis-yesile duser (sentetik <testsuite> testi bunu
@@ -202,10 +216,14 @@ jobs:
 
       - name: Upload pytest junit report
         if: always()
+        # 9.43: if-no-files-found: error. Varsayilan 'warn' sessizce gecer ve
+        # junit uretilmemisse rapor adimi yesil gorunur; ozet adimi zaten
+        # kirilmis olsa da artifact eksigini acikca bildirmek daha iyi.
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: pytest-junit
           path: pytest-junit.xml
+          if-no-files-found: error
 
       - name: Upload coverage report
         uses: codecov/codecov-action@b9fd7d16f6d7d1b5d2bec1a2887e65ceed900238 # v4

@@ -13,12 +13,12 @@ from flask import Blueprint
 from flask import g
 from flask import jsonify
 from flask import request
-from pymongo.errors import PyMongoError
 from werkzeug.security import generate_password_hash
 
 from app import limiter
 from app.core.auth import token_required
 from app.database import db
+from app.email_templates import send_email_in_background as _send_email_in_background
 from app.schemas.validation import register_schema
 from app.services.notifications import THRESHOLD_LIMITS
 from app.services.notifications import _user_thresholds
@@ -57,6 +57,11 @@ PREFERENCES_KEYS = {
 # Tek kaynak ilkesi: anahtarlar bildirim servisindeki sınırlarla (THRESHOLD_LIMITS)
 # birebir hizalıdır; sınırlar orada değişirse burası otomatik uyar.
 THRESHOLD_KEYS = tuple(THRESHOLD_LIMITS)
+
+
+# Arka plan e-posta gonderiminin tek kaynagi app.email_templates.
+# send_email_in_background yukarida import edildi; gonderim kuyrugu ve
+# thread yasam dongusu orada yonetilir (bu dosyada kopya tutulmaz).
 
 
 def _merged_settings(user) -> dict:
@@ -402,20 +407,33 @@ def register():
     result = db.users.insert_one(user)
     user["_id"] = str(result.inserted_id)
 
-    # Dogrulama e-postasi gonder
+    # Dogrulama + hos geldin e-postalari senkron SMTP bekleyebilir (hata durumunda
+    # SMTP_TIMEOUT'a kadar); kayit akisini yavastirmamalari icin arka plana alinir.
+    # Import hatalari istek icinde yakalanir ki yanlis modul kurgusu hemen gorulsun.
+    from flask import current_app as _current_app
+
+    app_obj = _current_app._get_current_object()
+
     try:
         from app.authentication.routes import _issue_email_verification
+    except ImportError as exc:
+        logger.warning("Dogrulama e-postasi modulu yuklenemedi: %s", exc)
+    else:
+        _send_email_in_background(
+            _issue_email_verification, user, label="dogrulama", app=app_obj
+        )
 
-        _issue_email_verification(user)
-    except (ImportError, AttributeError, PyMongoError) as exc:
-        logger.warning("Dogrulama e-postasi gonderilemedi: %s", exc)
-
-    # Hos geldin e-postasi gonder
     try:
         from app.email_templates import send_welcome_email
-
-        send_welcome_email(user["email"], user["name"])
-    except (ImportError, AttributeError) as exc:
-        logger.warning("Hos geldin e-postasi gonderilemedi: %s", exc)
+    except ImportError as exc:
+        logger.warning("Hos geldin e-postasi modulu yuklenemedi: %s", exc)
+    else:
+        _send_email_in_background(
+            send_welcome_email,
+            user["email"],
+            user["name"],
+            label="hos-geldin",
+            app=app_obj,
+        )
 
     return jsonify({"message": "Kayıt başarılı", "user_id": user["_id"]}), 201

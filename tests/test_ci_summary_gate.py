@@ -22,13 +22,19 @@ _BLOCK = re.search(
 )
 
 
-def _run_summary(tmp_path: Path, junit_xml: str) -> subprocess.CompletedProcess:
-    """Run the ci.yml summary step verbatim in tmp_path containing pytest-junit.xml."""
+def _write_script(tmp_path: Path) -> Path:
+    """ci.yml icindeki ozet blogunu oldugu gibi hedef dosyaya yazar."""
     assert _BLOCK is not None, "ci.yml icinde heredoc 'PY' ozet blogu bulunamadi"
     script = textwrap.dedent(_BLOCK.group(1))
-    (tmp_path / "pytest-junit.xml").write_text(junit_xml, encoding="utf-8")
     target = tmp_path / "_summary_step.py"
     target.write_text(script, encoding="utf-8")
+    return target
+
+
+def _run_summary(tmp_path: Path, junit_xml: str) -> subprocess.CompletedProcess:
+    """Run the ci.yml summary step verbatim in tmp_path containing pytest-junit.xml."""
+    target = _write_script(tmp_path)
+    (tmp_path / "pytest-junit.xml").write_text(junit_xml, encoding="utf-8")
     return subprocess.run(
         [sys.executable, str(target)],
         cwd=str(tmp_path),
@@ -94,3 +100,45 @@ def test_summary_aggregates_multiple_testsuites(tmp_path):
     assert "FAILED 1" in proc.stdout
     assert "ERROR 1" in proc.stdout
     assert "SKIP 1" in proc.stdout
+
+
+def test_summary_reports_missing_junit_without_traceback(tmp_path):
+    """junit uretilmemisse: traceback degil, acik teshis + exit 1.
+
+    9.43: pytest adimi hic calismadi/yarida oldugunda ET.parse bir
+    FileNotFoundError firlatiyordu; `if: always()` oldugu icin bu adim
+    GERCEK hatayi (onceki adimin ciktisini) maskeliyordu. Artik dosya
+    yoksa net mesaj + yonlendirme verip kirilir.
+    """
+    target = _write_script(tmp_path)
+    proc = subprocess.run(
+        [sys.executable, str(target)],
+        cwd=str(tmp_path),
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "URETILMEDI" in proc.stdout
+    # Gercek hata operatorun onde gorunsun: traceback olmamali.
+    assert "Traceback" not in proc.stderr
+    assert "FileNotFoundError" not in proc.stderr
+    # Operatoru asil hatainin ciktisina yonlendir.
+    assert "Asil hata O adimin ciktisindadir" in proc.stdout
+
+
+def test_artifact_upload_fails_when_junit_missing():
+    """artifact yukleme 'warn' varsayilani sessizce gecer; 'error' olmali.
+
+    Aksi halde junit uretilmedigi halde rapor adimi yesil gorunur ve
+    operator eksik raporu fark etmez.
+    """
+    text = CI.read_text(encoding="utf-8")
+    block = re.search(
+        r"- name: Upload pytest junit report(.*?)(?=\n      - name:|\Z)", text, re.S
+    )
+    assert block is not None, "ci.yml icinde 'Upload pytest junit report' adimi yok"
+    step = block.group(1)
+    assert "if-no-files-found: error" in step, (
+        "junit artifact adimi 'if-no-files-found: error' olmali; "
+        "varsayilan 'warn' eksik raporu sessizce gecirir"
+    )

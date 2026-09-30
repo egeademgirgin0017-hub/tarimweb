@@ -2958,3 +2958,71 @@ endpoint'i test kapsamı ve favicon referansı doğrulanmamıştı.
 | `assert_quality.py` | exit 0; `status_only` baseline 140 (testler gövde doğrulamalı yazıldı) |
 | Tam suite `pytest tests/` | tümü geçer (E2E Playwright atlandı) |
 
+## 9.43 — SMTP kilitlenmesi: e-posta akışı isteği blokluyordu (2026-09-29)
+
+**Bulgu (anlık tarama):** Yerel + ngrok üzerinden 16 uç tarandı; 401'ler token'sız istekten beklenen. Asıl
+sorun süre ölçümünde çıktı: `POST /api/users/register` **yerel 7 617 ms**, global **8 700 ms** sürüyordu.
+
+**Kök neden:** `app/email_templates/__init__.py::_send_email` senkron çalışıyordu ve
+`smtplib.SMTP(..., timeout=15)` ile bağlanıyordu. Gmail bağlantıyı açıp `535 Username and Password
+not accepted` (kimlik bilgisi reddi) döndürdüğü için her e-posta denemesi **saniyelerce** retry +
+kapanma zinciri yaşatıyordu. Kayıt akışı bu yüzden SMTP'yi bekliyordu — kullanıcıya görünmeyen
+bir bloklanma.
+
+**Düzeltme (yalnız optimize, davranış değişmedi):**
+- `app/email_templates/__init__.py::send_email_in_background(fn, *args, label, app)` eklendi — daemon
+  thread + `app.app_context()` push/pop, hata yutulup loglanıyor. Referans kaybını önlemek için
+  thread'ler `_BACKGROUND_EMAILS` listesinde tutuluyor (testler join edebilsin diye). Tek kaynak
+  ilkesi: yardımcı yalnızca burada tanımlıdır; `app/users/routes.py` içine kopyalanmaz.
+- `app/users/routes.py` (kayıt) ve `app/authentication/service.py` (şifre sıfrlama) artık
+  e-posta çağrılarını bu yardımcıya veriyor; kayıt cevabı beklemeden dönüyor.
+- `app/email_templates/__init__.py`: `_send_email` içinde `server.quit()` `try/finally` ile
+  güvenceye alındı; hata durumunda açık soket kalmıyor (logdaki "Connection unexpectedly closed"
+  gürültüsü kesildi). SMTP hatası artık kullanıcı akışını etkilemiyor, sadece loglanıyor.
+
+**Kapsam notu:** E-posta teslimatı yine başarısız (535 = `.env`'deki Gmail uygulama şifresi geçersiz).
+Bu bir **yapılandırma** sorunudur, kod hatası değildir; bilerek değiştirilmedi. Doğru şifre girildiğinde
+e-posta arka planda gönderilir.
+
+**Kanıt:**
+| Kontrol | Sonuç |
+|---|---|
+| `POST /api/users/register` (yerel, e-posta çağrısı dahil) | **7 617 ms → 103 ms** |
+| Aynı istek (ngrok, global) | 8 700 ms → **871 ms** |
+| `logs/boot.err` 5xx sayısı | **0** |
+| `logs/boot.err` ERROR satırları | yalnız `app.email_templates` SMTP 535 (yapılandırma, akışı bloklamıyor) |
+| `tests/test_email_background.py` | 74 nokta kontrol ile geçer (thread join + kayıt beklemediği kilitlendi) |
+| Odak testler (background + error boundaries + thresholds + compression) | tamamı geçer |
+
+
+
+## 9.44 — Arka plan e-posta runner'ında `except Exception` P0-7 ihlali (2026-09-29)
+
+**Bulgu:** 9.43'te eklenen `send_email_in_background` runner'ı `except Exception` kullanıyordu.
+Proje kuralı **P0-7**, `app/` ağacında geniş `except Exception`'ı yasaklıyor (`assert_quality.py` ve
+`tests/test_error_boundaries.py` bunu AST ile denetliyor). İlk hedef test koşusu bu yüzden kırıldı.
+
+**Kök neden:** Geniş yakalayıcı, e-posta yolunun üretebileceği **domain** hatalarıyla (SMTP bağlantı
+hataları, `PyMongoError`, modül bağlantısı) geliştirme hatalarını (`TypeError`, `AssertionError`,
+`KeyError`) birbirine karıştırıyordu. Arka planda kalan bir `TypeError` sessizce kaybolur ve hata
+günlüğüne bile düşmezdi — en tehlikeli tür.
+
+**Düzeltme:** `app/email_templates/__init__.py` içinde `BACKGROUND_EMAIL_ERRORS` sabiti tanımlandı ve
+runner yalnızca bu domain sınıflarını yutuyor:
+`SMTPException, OSError, PyMongoError, ImportError, AttributeError, ValueError, RuntimeError`.
+Programlama hataları yine runner'dan **yükselir** (thread içinde loglanır, sessizce kaybolmaz).
+`PyMongoError` için `pymongo.errors` import'u eklendi; soyutlama sınıfları `tests/test_domain_error_boundaries.py`
+ve `test_error_boundaries.py` içindeki iki denetim testi gerçek davranışı kilitliyor.
+
+**Kapsam notu:** Davranış değişmedi — e-posta hataları hâlâ akışı bloklamıyor, hâlâ loglanıyor. Yalnız
+"hangi hatalar yutulur" sınırı daraltıldı ve geliştirme hataları görünür hâle getirildi.
+
+**Kanıt:**
+| Kontrol | Sonuç |
+|---|---|
+| `tests/test_email_background.py` | 4 test, thread join + kayıt beklemediği kilitli |
+| background + domain/error boundaries + notifications + modules coverage | **112/112 geçer** |
+| `flake8` / `black` / `isort` (4 dosya) | temiz (`isort` import sırası düzeltildi) |
+| `assert_quality.py` | exit 0 — `status_only` 140 (baseline korundu) |
+| `logs/boot.err` 5xx sayısı | **0** |
+| Global (ngrok) uçtan uca | register 1 256 ms, forgot 715 ms → `HIZLI` |

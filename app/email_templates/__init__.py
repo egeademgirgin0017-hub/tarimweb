@@ -3,15 +3,38 @@
 import logging
 import os
 import smtplib
+import threading
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
+from pymongo.errors import PyMongoError
+
 from app.database import db
 
 logger = logging.getLogger(__name__)
+
+# Arka plan e-posta kuyruğu: thread'ler burada tutulur (referans kaybını önlemek
+# ve testlerin join edebilmesi için). Kayıt/kaldırma işi çağıranın sorumluluğunda.
+# users/routes üzerinden import edilir; tek kuyruk instance'ı paylaşılır.
+_BACKGROUND_EMAILS: list[threading.Thread] = []
+_BACKGROUND_EMAILS_LOCK = threading.Lock()
+
+
+def _prune_finished_emails():
+    """Tamamlanmis is parcaciklarini kuyruktan at.
+
+    Arka planda gonderim her kayit/sifre-sifirlama isteginde bir thread
+    uretir. Biten thread'ler listeden atilmazsa liste istek sayisiyla
+    sinirsiz buyur (bellek sizintisi). Yalnizca `is_alive()` False olanlar
+    atilir; calisanlar korunur.
+    """
+    with _BACKGROUND_EMAILS_LOCK:
+        alive = [t for t in _BACKGROUND_EMAILS if t.is_alive()]
+        if len(alive) != len(_BACKGROUND_EMAILS):
+            _BACKGROUND_EMAILS[:] = alive
 
 
 def _is_test_env():
@@ -37,6 +60,11 @@ SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 SMTP_USERNAME = os.getenv("SMTP_USERNAME", "")
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
 ALERT_EMAIL = os.getenv("ALERT_EMAIL", "")
+
+# SMTP baglanti/gonderim ust siniri. Basarisiz baglantida istegi bu kadar
+# bekletir; uzun degerler kayit gibi akisleri yavaslatir (simdi arka planda
+# da calissalar da) — kisa timeout hizli geri bildirim saglar.
+SMTP_TIMEOUT = int(os.getenv("SMTP_TIMEOUT", "5"))
 
 
 # HTML Sablonlari
@@ -88,7 +116,7 @@ def _send_email(to_email, subject, html_content):
 
         msg.attach(MIMEText(html_content, "html", "utf-8"))
 
-        server = smtplib.SMTP(SMTP_SERVER, SMTP_PORT, timeout=15)
+        server = smtplib.SMTP(SMTP_SERVER, SMTP_PORT, timeout=SMTP_TIMEOUT)
         server.starttls()
         server.login(SMTP_USERNAME, SMTP_PASSWORD)
         server.send_message(msg)
@@ -277,3 +305,52 @@ def send_welcome_email(to_email, user_name):
     """
     html = EMAIL_HEADER + content + EMAIL_FOOTER.format(year=datetime.now().year)
     return _send_email(to_email, "Hos Geldiniz!", html)
+
+
+# Arka plan gonderimde yutulacak hata siniflari. P0-7 geregi genis
+# `except Exception` yasaktir; burada yalnizca e-posta yolunun uretebilecegi
+# domain siniflari sayilir:
+#   - SMTPException / OSError : smtplib (baglanti, TLS, sunucu reddi)
+#   - PyMongoError            : dogrulama / hos-geldin akislarindaki db islemleri
+#   - ImportError/AttributeError/ValueError : modul baglantisi, sablon girdisi
+#   - RuntimeError            : Flask app context veya dis bagimlilik hatasi
+# Programlama hatalari (TypeError, AssertionError, KeyError, ...) YUTULMAZ;
+# boylece gelistirme hatasi sessizce kaybolmaz.
+BACKGROUND_EMAIL_ERRORS = (
+    smtplib.SMTPException,
+    OSError,
+    PyMongoError,
+    ImportError,
+    AttributeError,
+    ValueError,
+    RuntimeError,
+)
+
+
+def send_email_in_background(fn, *args, label="email", app=None):
+    """E-posta gonderimini arka plan is parcacigina alir.
+
+    SMTP (ozellikle basarisiz baglantida) saniyelerce surebilir; istek akisini
+    (register, forgot-password, resend-verification) bekletmemelidir. Runner,
+    istek disinda calistigi icin Flask app context'ini kendisi kurar; hata
+    yutulur ve loglanir. Kuyruk (`_BACKGROUND_EMAILS`) testlerin join
+    edebilmesi icin paylasilir tek instance'tir.
+    """
+
+    def _runner():
+        ctx = app.app_context() if app is not None else None
+        if ctx is not None:
+            ctx.push()
+        try:
+            fn(*args)
+        except BACKGROUND_EMAIL_ERRORS as exc:
+            logger.warning("%s e-postasi gonderilemedi: %s", label, exc)
+        finally:
+            if ctx is not None:
+                ctx.pop()
+
+    thread = threading.Thread(target=_runner, name=f"{label}-email", daemon=True)
+    _prune_finished_emails()
+    _BACKGROUND_EMAILS.append(thread)
+    thread.start()
+    return thread

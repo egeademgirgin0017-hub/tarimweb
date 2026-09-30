@@ -11,6 +11,20 @@ from tests.conftest import auth_headers
 from tests.conftest import login_and_token
 from tests.conftest import register_user
 
+
+def _join_background_emails(timeout=10):
+    """Kayitta arka plana alinan e-posta is parcaciklarini bitirir.
+
+    Register artik dogrulama/hos geldin e-postalarini senkron beklemiyor
+    (app.email_templates.send_email_in_background); test gorunumunu
+    senkronlastirmak icin kuyruktaki tum thread'ler burada join edilir.
+    """
+    from app import email_templates
+
+    while email_templates._BACKGROUND_EMAILS:
+        email_templates._BACKGROUND_EMAILS.pop().join(timeout=timeout)
+
+
 # 9.33: sensor_client fixture'i ve ona bagli 7 test kaldirildi.
 # app/sensors/data.py kayitsiz kopya moduldu (/api/sensors/readings 404).
 # Ayni dogrulama KAYITLI /api/sensors/data ucunda yapiliyor:

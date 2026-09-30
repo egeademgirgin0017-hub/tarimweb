@@ -250,9 +250,19 @@ class AuthenticationService:
                 },
             )
             try:
+                from app.email_templates import send_email_in_background
                 from app.email_templates import send_password_reset
 
-                send_password_reset(email, user.get("name", ""), str(code))
+                # SMTP yavas/basarisiz olabilir: akis e-postayi beklemez,
+                # gonderim arka plan parcacicigina devredilir (app context
+                # runner tarafinda kurulur; hata yutulup loglanir).
+                send_email_in_background(
+                    send_password_reset,
+                    email,
+                    user.get("name", ""),
+                    str(code),
+                    label="sifre-sifirlama",
+                )
             except (ImportError, AttributeError):
                 logger.exception("Şifre sıfırlama e-postası gönderilemedi")
             if config.get("TESTING"):
@@ -353,7 +363,19 @@ class AuthenticationService:
         email = str(data.get("email") or "").strip().lower()
         user = db.users.find_one({"email": email})
         if user and not user.get("email_verified"):
-            self.issue_email_verification(user, config, logger)
+            # SMTP (ozellikle basarisiz baglantida) saniyeler surebilir: akis
+            # e-postayi beklemez, gonderim arka plan parcacicigina devredilir.
+            # issue_email_verification yalnizca db + config kullandigi icin
+            # runner'da ek app context gerekmez.
+            from app.email_templates import send_email_in_background
+
+            send_email_in_background(
+                self.issue_email_verification,
+                user,
+                config,
+                logger,
+                label="dogrulama-yeniden",
+            )
         return (
             {"message": "Eger hesap dogrulanmadiysa dogrulama e-postasi gonderildi"},
             200,
