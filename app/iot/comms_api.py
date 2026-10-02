@@ -13,6 +13,7 @@ from werkzeug.exceptions import BadRequest
 
 from app.core.security import device_auth_required
 from app.database import db
+from app.devices.service import VALID_DEVICE_STATUSES
 
 iot_bp = Blueprint("iot_comms", __name__, url_prefix="/api/iot")
 
@@ -196,8 +197,18 @@ def update_device_status(device_id):
     try:
         data = request.get_json()
 
+        # Cihaz status'u her seferinde göndermeyebilir (sadece batarya/
+        # sinyal telemetrisi). Doğrulama yalnızca gerçekten bir status
+        # gönderildiğinde yapılır; aksi halde $set None ile geçerli
+        # durumun üzerine yazılırdı.
+        status = data.get("status")
+        if status is not None and status not in VALID_DEVICE_STATUSES:
+            return (
+                jsonify({"status": "error", "message": "Geçersiz status"}),
+                400,
+            )
+
         status_update = {
-            "status": data.get("status"),
             "battery_level": data.get("battery_level"),
             "signal_strength": data.get("signal_strength"),
             "communication_method": data.get("communication_method"),
@@ -207,6 +218,8 @@ def update_device_status(device_id):
             "local_storage_usage": data.get("local_storage_usage"),
             "last_communication": datetime.utcnow(),
         }
+        if status is not None:
+            status_update["status"] = status
 
         db.devices.update_one(
             {"device_id": device_id},
