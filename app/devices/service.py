@@ -22,6 +22,26 @@ from app.database import db
 VALID_DEVICE_STATUSES = {"active", "inactive", "offline", "maintenance", "online"}
 
 
+def _validate_status(data):
+    """status alanını doğrula; (status, hata_demeti) döndür.
+
+    Hata sözleşmesi:
+      - eksik/None -> (None, ({"error": "status gerekli"}, 400))
+      - enum dışı  -> (None, ({"error": "Geçersiz status"}, 400))
+
+    `status` string değilse doğrudan reddedilir: `value in SET` operatörü
+    dict/list gibi unhashable tiplerde TypeError fırlatır ve bu route'lar
+    yakalamadığı için istemciye 500 gider. Sözlük/liste/sayı için de
+    TypeError fırlatmadan aynı 400 cevabını döndürüyoruz.
+    """
+    status = (data or {}).get("status")
+    if status is None:
+        return None, ({"error": "status gerekli"}, 400)
+    if not isinstance(status, str) or status not in VALID_DEVICE_STATUSES:
+        return None, ({"error": "Geçersiz status"}, 400)
+    return status, None
+
+
 def _haversine_distance(lat1, lon1, lat2, lon2):
     """Return great-circle distance between two coordinates in kilometres."""
     earth_radius_km = 6371
@@ -285,11 +305,19 @@ class DeviceService:
         device = db.devices.find_one({"_id": oid, "user_id": user_id})
         if not device:
             return ({"error": "Cihaz bulunamadı"}, 404)
-        data = data or {}
-        status = data.get("status")
-        if status is None:
-            return ({"error": "status gerekli"}, 400)
+        status, err = _validate_status(data)
+        if err:
+            return err
+        now = datetime.now(UTC).replace(tzinfo=None)
         db.devices.update_one({"_id": oid}, {"$set": {"status": status}})
+        db.device_status_history.insert_one(
+            {
+                "device_id": str(oid),
+                "old_status": device.get("status"),
+                "new_status": status,
+                "changed_at": now,
+            }
+        )
         device["status"] = status
         device["_id"] = str(device["_id"])
         return ({"message": "Durum güncellendi", "status": status}, 200)
@@ -692,12 +720,9 @@ class DeviceService:
         )
         if not device:
             return ({"error": "Cihaz bulunamadı"}, 404)
-        data = data or {}
-        status = data.get("status")
-        if status is None:
-            return ({"error": "status gerekli"}, 400)
-        if status not in VALID_DEVICE_STATUSES:
-            return ({"error": "Geçersiz status"}, 400)
+        status, err = _validate_status(data)
+        if err:
+            return err
         now = datetime.now(UTC).replace(tzinfo=None)
         db.devices.update_one({"_id": dev_oid}, {"$set": {"status": status}})
         db.device_status_history.insert_one(
