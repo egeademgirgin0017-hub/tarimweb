@@ -13,6 +13,16 @@ from app.utilities import parse_object_id
 logger = logging.getLogger(__name__)
 
 
+def _round_or_zero(value, digits=2):
+    """Mongo $avg/$last null döndüğünde round(None) TypeError verir -> 0'a düşür."""
+    if value is None:
+        return 0
+    try:
+        return round(value, digits)
+    except TypeError:
+        return 0
+
+
 class AnalyticsIntelligence:
     """Generate smart farming insights from collected data."""
 
@@ -50,11 +60,11 @@ class AnalyticsIntelligence:
                 predictions.append(
                     {
                         "crop_type": crop_type,
-                        "predicted_yield_per_hectare": round(hist["avg_yield"], 2),
+                        "predicted_yield_per_hectare": _round_or_zero(hist["avg_yield"]),
                         "confidence": min(0.9, hist["count"] * 0.1),
                         "hectares": crop.get("hectares", 0),
-                        "estimated_total": round(
-                            hist["avg_yield"] * crop.get("hectares", 0), 2
+                        "estimated_total": _round_or_zero(
+                            (hist["avg_yield"] or 0) * (crop.get("hectares") or 0)
                         ),
                     }
                 )
@@ -88,7 +98,11 @@ class AnalyticsIntelligence:
         # dönüştürmeden aramak her zaman None döndürüyordu (9.20/P0-8).
         farm_oid = parse_object_id(farm_id)
         farm = db.farms.find_one({"_id": farm_oid}) if farm_oid else None
-        total_hectares = farm.get("total_hectares", 1) if farm else 1
+        # total_hectares 0/None olabilir. Sifira bolmek 500 dondurur; sahte bir
+        # payday (1) kullanmak da yaniltici olur (0 hektarlik tarla icin
+        # "100 L/ha" yazilirdi). Alan tanimsizsa litre/hektar da 0'dir.
+        raw_hectares = (farm or {}).get("total_hectares")
+        total_hectares = raw_hectares if raw_hectares else 0
 
         water = water_stats[0] if water_stats else {}
 
@@ -98,9 +112,14 @@ class AnalyticsIntelligence:
             "water": {
                 "total_liters": water.get("total_water_liters", 0),
                 "irrigation_sessions": water.get("irrigation_count", 0),
-                "avg_per_session_liters": round(water.get("avg_per_session", 0), 1),
-                "liters_per_hectare": round(
-                    water.get("total_water_liters", 0) / total_hectares, 1
+                "avg_per_session_liters": _round_or_zero(
+                    water.get("avg_per_session"), 1
+                ),
+                "liters_per_hectare": _round_or_zero(
+                    (water.get("total_water_liters") or 0) / total_hectares
+                    if total_hectares
+                    else 0,
+                    1,
                 ),
             },
         }
@@ -131,10 +150,10 @@ class AnalyticsIntelligence:
             "period_hours": hours,
             "trends": {
                 t["_id"]: {
-                    "average": round(t["avg"], 2),
-                    "minimum": round(t["min"], 2),
-                    "maximum": round(t["max"], 2),
-                    "latest": round(t["latest"], 2),
+                    "average": _round_or_zero(t["avg"]),
+                    "minimum": _round_or_zero(t["min"]),
+                    "maximum": _round_or_zero(t["max"]),
+                    "latest": _round_or_zero(t["latest"]),
                     "readings": t["count"],
                 }
                 for t in trends

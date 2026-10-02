@@ -289,6 +289,10 @@ class DeviceService:
         status = data.get("status")
         if status is None:
             return ({"error": "status gerekli"}, 400)
+        # Enum doğrulaması update_farm_device_status ile aynı olmalı;
+        # aksi halde bu yol herhangi bir değeri (ör. "hacked") yazar.
+        if status not in VALID_DEVICE_STATUSES:
+            return ({"error": "Geçersiz status"}, 400)
         db.devices.update_one({"_id": oid}, {"$set": {"status": status}})
         device["status"] = status
         device["_id"] = str(device["_id"])
