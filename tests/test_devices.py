@@ -266,6 +266,97 @@ class TestDeviceStatus:
         )
         assert response.status_code == 400
 
+    def test_update_device_status_flat_rejects_invalid(self, client):
+        """Düz (legacy) durum ucu da geçersiz enum'u 400 ile reddetmeli.
+
+        update_farm_device_status enum'u doğrularken düz karşılığı
+        doğrulamıyordu; keyfi değer (örn. "hacked") DB'ye yazılıyordu.
+        """
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
+        device_id = _create_device(client, token, farm_id)
+
+        response = client.patch(
+            f"/api/devices/{device_id}/status",
+            json={"status": "hacked"},
+            headers=auth_headers(token),
+        )
+        assert response.status_code == 400
+        assert "Geçersiz status" in response.get_json()["error"]
+
+        # Değer gerçekten yazılmamalı
+        follow_up = client.get(
+            f"/api/devices/{device_id}/status",
+            headers=auth_headers(token),
+        )
+        assert follow_up.get_json()["status"] != "hacked"
+
+    def test_update_device_status_flat_accepts_valid(self, client):
+        """Düz uç geçerli enum değerlerini kabul etmeli."""
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
+        device_id = _create_device(client, token, farm_id)
+
+        response = client.patch(
+            f"/api/devices/{device_id}/status",
+            json={"status": "maintenance"},
+            headers=auth_headers(token),
+        )
+        assert response.status_code == 200
+        assert response.get_json()["status"] == "maintenance"
+
+    def test_update_device_status_rejects_non_string(self, client):
+        """status dict/list ise 500 değil 400 dönmeli.
+
+        `value in SET` operatörü unhashable tiplerde TypeError fırlatır;
+        bu route'ta yakalanmadığı için istemciye 500 gider.
+        """
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
+        device_id = _create_device(client, token, farm_id)
+
+        for bad in ({"nested": 1}, ["active"], 42, None):
+            response = client.patch(
+                f"/api/devices/{device_id}/status",
+                json={"status": bad},
+                headers=auth_headers(token),
+            )
+            assert response.status_code == 400, f"{bad!r} -> {response.status_code}"
+
+        response = client.patch(
+            f"/api/farms/{farm_id}/devices/{device_id}/status",
+            json={"status": {"nested": 1}},
+            headers=auth_headers(token),
+        )
+        assert response.status_code == 400
+
+    def test_flat_status_update_writes_history(self, client):
+        """Düz uç da durum geçmişine kayıt yazmalı.
+
+        update_farm_device_status geçmişe yazıyordu; düz karşılığı yazmıyordu.
+        Durum değişimi geçmişini okuyan bir istemci düz uçtan yapılan
+        değişikliği hiç göremiyordu.
+        """
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
+        device_id = _create_device(client, token, farm_id)
+
+        client.patch(
+            f"/api/devices/{device_id}/status",
+            json={"status": "offline"},
+            headers=auth_headers(token),
+        )
+
+        response = client.get(
+            f"/api/devices/{device_id}/status-history",
+            headers=auth_headers(token),
+        )
+        assert response.status_code == 200
+        body = response.get_json()
+        entries = body.get("history", body) if isinstance(body, dict) else body
+        assert entries, "düz uçtan yapılan durum değişimi geçmişe yazılmadı"
+        assert entries[0]["new_status"] == "offline"
+
     def test_device_status_history(self, client):
         """Durum değişimi sonrası geçmiş kayıt dönmeli."""
         token = _setup(client)
