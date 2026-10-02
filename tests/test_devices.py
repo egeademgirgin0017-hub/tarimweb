@@ -266,6 +266,68 @@ class TestDeviceStatus:
         )
         assert response.status_code == 400
 
+    def test_flat_update_status_rejects_unknown_value(self, client):
+        """Düz (legacy) yol da enum doğrulamalı olmalı: bilinmeyen status 400."""
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
+        device_id = _create_device(client, token, farm_id)
+
+        response = client.patch(
+            f"/api/devices/{device_id}/status",
+            json={"status": "invalid_status"},
+            headers=auth_headers(token),
+        )
+        assert response.status_code == 400
+        assert response.get_json()["error"] == "Geçersiz status"
+
+    def test_flat_update_status_rejection_does_not_persist(self, client, mongodb):
+        """Reddedilen status veritabanına yazılmamalı (veri bozulmamalı)."""
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
+        device_id = _create_device(client, token, farm_id)
+
+        client.patch(
+            f"/api/devices/{device_id}/status",
+            json={"status": "online"},
+            headers=auth_headers(token),
+        )
+        client.patch(
+            f"/api/devices/{device_id}/status",
+            json={"status": "invalid_status"},
+            headers=auth_headers(token),
+        )
+
+        stored = mongodb.devices.find_one({"_id": ObjectId(device_id)})
+        assert stored["status"] == "online"
+
+    def test_flat_update_status_accepts_valid_value(self, client):
+        """Düz yol geçerli enum değerini kabul etmeli."""
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
+        device_id = _create_device(client, token, farm_id)
+
+        response = client.patch(
+            f"/api/devices/{device_id}/status",
+            json={"status": "maintenance"},
+            headers=auth_headers(token),
+        )
+        assert response.status_code == 200
+        assert response.get_json()["status"] == "maintenance"
+
+    def test_flat_update_status_requires_status_field(self, client):
+        """status alanı yoksa 400; belirsiz durum değişmemeli."""
+        token = _setup(client)
+        farm_id = _create_farm(client, token)
+        device_id = _create_device(client, token, farm_id)
+
+        response = client.patch(
+            f"/api/devices/{device_id}/status",
+            json={},
+            headers=auth_headers(token),
+        )
+        assert response.status_code == 400
+        assert response.get_json()["error"] == "status gerekli"
+
     def test_device_status_history(self, client):
         """Durum değişimi sonrası geçmiş kayıt dönmeli."""
         token = _setup(client)
