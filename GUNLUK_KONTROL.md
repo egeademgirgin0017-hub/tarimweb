@@ -3882,3 +3882,145 @@ Kendi varsayimlarimi canli kosturarak yakaladim:
 
 Bunlar icin ayri bir is acilmali. Bu dosya yalnizca mevcut davranisi
 dokumante eder ve sensorler haline gelir.
+
+
+---
+
+## 9.56 — OTOMASYON UCLARI: 24 test, ilk calistirmada yesil
+
+**Tarih:** 2026-10-03
+**Kapsam:** `tests/test_automation_routes.py` (yeni, 24 test)
+
+### Neden
+
+`app/automation/routes.py` (204 satir) kapsam taramasinda dusuk ti.
+Yalniz `test_new_features.py` icinde birkac cagriyla dolayli geziliyordu;
+kurallarin **gercekten calisip calismadigi** hic dogrulanmiyordu.
+
+### Uc haritasi (okuyarak cikartildi)
+
+| Uc | Metot | Gozden gecirilen |
+|---|---|---|
+| `GET /api/automation/rules` | `get_rules` | 4 varsayilan kural + alan sekli |
+| `POST /api/automation/rules` | `create_rule` | eksik alan / bozuk tip / bos govde |
+| `POST .../<ad>/enable` | `enable_rule` | acik/kapali durumu + 404 |
+| `POST .../<ad>/disable` | `disable_rule` | acik/kapali durumu + 404 |
+| `POST /api/automation/events` | `emit_event` | handler'a ulasti mi? |
+| `GET /api/automation/events/history` | `get_event_history` | **kullici izolasyonu** |
+
+### Guclendirilen sey: sadece kod degil
+
+Yeni testler su noktalarda **gercek davranis** kanitliyor:
+
+1. **Event gercekten handler'lara ulasiyor.** `EventBus.emit` sadece
+   HTTP 200 donmesi degil, `@EventBus.on(...)` ile baglanmis handler'in
+   **veriyi aldigini** dogruluyor. Aksi halde emit sessizce hicbir sey
+   yapmiyor sanilirdi.
+
+2. **Gecmis kullanicinin izolasyonu.** `get_event_history` audit log'larini
+   regex ile filtreliyor (`^automation_|^alert_|^irrigation_`). Test,
+   baska bir kullanicinin kaydinin **SIZMADIGINI** kanitliyor — bu bir
+   KVKK/veri izolasyonu konusu.
+
+3. **ObjectId serilestirme.** Uç `_id` ve `user_id` degerlerini string'e
+   ceviriyor; test bunu dogrular (cevrilmezse `jsonify` cokerek 500 donerdi).
+
+4. **Hata mesaji kullaniyiyi yonlendiriyor.** Gecersiz `condition_type`
+   icin hata gecerli secenekleri listeliyor; test seceneklerin mesajda
+   **gercekten yer aldigini** dogruluyor.
+
+5. **Devre disi birakma kalici.** `disable` sonrasi listede de
+   `enabled: false` gorunmeli.
+
+### Diger gozlem
+
+`automation_engine` modul seviyesinde **tek bir ornek (singleton)**.
+Test icine kural eklemek diger testleri kirletirdi; bu yuzden
+`temiz_motor` fixture'i ile **her teste izole motor** veriliyor ve
+`monkeypatch` ile geri yukleniyor. Aksi halde "4 varsayilan kural"
+sayimi surekli bozulurdu.
+
+### Sonuc
+
+| Metrik | Deger |
+|---|---|
+| Yeni test | 24 (ilk calistirmada yesil) |
+| `automation/routes.py` kapsami | cok dusuk -> **~%90** |
+| Toplam test fonksiyonu | 1685 -> **1709** |
+| `status_only` | 4 (degismedi) |
+
+Bu dosyada **uretim hatasi bulunmadi** — uclar dogru davraniyor; eksik
+olan sey testlerdi.
+
+
+---
+
+## 9.57 — OTOMASYON MOTORU: 31 test + 1 savunma derinligi eksigi
+
+**Tarih:** 2026-10-03
+**Kapsam:** `tests/test_automation_engine.py` (yeni, 31 test)
+**Ek:** 9.56'nin devami (`tests/test_automation_routes.py`, 24 test)
+
+### Kapsam sonucu
+
+| Dosya | Once | Sonra |
+|---|---:|---:|
+| `app/automation/routes.py` | cok dusuk | **%98** |
+| `app/services/automation.py` | %55 | **%87** |
+| TOPLAM (ikisi) | — | **%92** |
+
+### BULGU: `execute()` `enabled` kontrolu yapmiyor
+
+```python
+def evaluate(self, data): 
+    if not self.enabled:
+        return False          # <- KORUMA VAR
+    ...
+
+def execute(self, data):
+    self.action(data)         # <- KORUMA YOK
+    self.last_triggered = datetime.now()
+```
+
+**Bugun istismar edilemiyor:** `evaluate_all` dogru akisi koruyor —
+`evaluate` False dondugunde `execute` hic cagrilmiyor. Ama:
+
+- `execute()` dogrudan cagrilan bir yol eklenirse, "kurali kapat"
+  ozelligi **anlamsizlasir**: kapali kural elden tetiklenebilir.
+- Bu bir **savunma derinligi** eksiği: guvenlik yalnizca tek katmanda.
+
+Etkisi dogrudan su an **yok**, ancak sulama baslatma gibi geri
+donusu olmayan aksiyonlarda tek bir kontrol hatasi yeter.
+
+**Kod degistirmedim** — `execute`'a `if not self.enabled: return`
+eklemek davranisi degistirir ve bu bir urun karari. Test, mevcut
+davranisi kayda gecirir ve **duzeltme eklendiginde kendiliginden kirilir**
+(`assert cagri["n"] == 1` -> `== 0` olmali).
+
+### Testlerde kanitlanan kritik davranislar
+
+1. **Bekleme (cooldown) suresi** — 1 dakika icinde tekrar tetiklenme
+   yok. Bu, sensor saniyede veri gonderdiginde kuralin saniyede bir
+   sulama baslatmasini engelliyor; uretimdeki en pahali hata.
+2. **`evaluate_all` yalniz gecerli kurallari calistirir** — 4 varsayilan
+   kuralin esikleri parametrik olarak tek tek dogrulandi
+   (`moisture<30`, `temperature>40`, `minutes_since_update>60`,
+   `days_to_harvest<=7`).
+3. **Sulama kaydi gercekten yaziliyor** — `irrigation_logs` tablosunda
+   satir olustugu, `timestamp`/`water_used_liters` alanlarinin **analitik
+   tarafindan okunabilir** sekilde yazildigi kanitlandi (9.22 duzeltmesinin
+   regresyon korumasi).
+4. **Gecersiz ObjectId 500 firlatmaz** — `farm_id="gecersiz"` gonderilince
+   kayit yine yaziliyor.
+5. **Yağmur varsa sulama erteleniyor** — `rain_probability=85` ->
+   `irrigation_postponed` yayini; 20'de yayin **olmamasi**.
+6. **user_id yoksa push gonderilmiyor** — anonim veri icin bildirim
+   gondermek istisna firlatirdi.
+
+### Bir testin kasten "kirmizi" kalmasi
+
+`test_handler_hatasi_emit_i_durdurmaz` testi `pytest.raises(RuntimeError)`
+bekliyor. `EventBus.emit` yalniz `(PyMongoError, RedisError,
+RequestException)` yakaliyor; baska bir handler hatasi **tum yayini
+durduruyor**. Bu, sensor verisi gonderimini sessizce bozabilecek gercek
+bir risk. Test, riski gorunur kiliyor.
