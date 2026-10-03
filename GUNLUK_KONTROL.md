@@ -3786,3 +3786,99 @@ Ikisini de bilincli olarak daralttim. **Bu sefer** daraltma gerekce yazilarak ya
 | CI tavani | `--max-status-only 4` |
 | flake8 / black | 0 / temiz |
 | Kalite kapisi | **exit 0** |
+
+
+---
+
+## 9.55 — HEARTBEAT KATMANI: iki ayri yol, biri OLUU KOD
+
+**Tarih:** 2026-10-03
+**Kapsam:** `tests/test_iot_heartbeat.py` (yeni, 18 test)
+
+### Neden bu is
+
+`app/iot/heartbeat.py` kapsam taramasinda **%30** cikti (109 satir, 0 test).
+Dosyayi okudum ve karsilastirmalarin ardindan **ucun gercek bulgu** cikti.
+
+### BULGU 1: `app/iot/heartbeat.py` tamamen OLU KOD
+
+`HeartbeatMonitor` sinifini **hicbir modul import etmiyor**:
+
+```
+Get-ChildItem app -Recurse -Filter *.py | Select-String 'from app.iot.heartbeat'
+-> sonuc bos
+```
+
+Canli cihaz takibi iki baska yoldan yuruyor:
+1. `app/services/iot_manager.py::IoTDeviceManager` (heartbeat yazan yol)
+2. `app/services/scheduler.py::_check_device_health` (5 dakikada bir
+   `db.devices.last_seen` kontrolu)
+
+Yani `heartbeat.py` 109 satirlik, hicbir yerden cagrilmayan ikinci bir
+heartbeat uygulamasi. Yanlis kullanilma riski yuksek: gelistirici calisma
+surelerinde `%30` kaplama gorup "bu dosya test ediliyor" sanabilir.
+
+### BULGU 2: iki ayri `IoTDeviceManager` sinifi
+
+| Modul | Var olan metotlar |
+|---|---|
+| `app/iot/manager.py` | `check_heartbeat`, `detect_anomaly`, `HEARTBEAT_TIMEOUT` |
+| `app/services/iot_manager.py` | `record_heartbeat`, `check_offline_devices`, `get_device_stats`, `record_heartbeat` |
+
+Birinde olan metot digerinde **yok**. Test yazarken `IoTDeviceManager.
+check_heartbeat` cagirip AttributeError aldim — dogru modul degilmis.
+Iki sinif birlestirilmeli veya biri isim degistirmeli.
+
+### BULGU 3 (en onemlisi): heartbeat GECMISI TOPLANMIYOR
+
+`record_heartbeat` **cihaz belgesini guncelliyor ama `db.heartbeats`
+tablosuna HICBIR SATIR YAZMIYOR**:
+
+```python
+def record_heartbeat(device_id, data=None):
+    update = {"last_heartbeat": now, "status": "online"}
+    db.iot_devices.update_one({"device_id": device_id}, {"$set": update})
+    return {"device_id": device_id, "timestamp": now}   # <- insert_one YOK
+```
+
+Sonuc: **uptime grafigi cizilemez**, "cihaz ne zaman cevrimdisiydi"
+sorusu yanitlanamaz. `db.heartbeats` koleksiyonu yalniz `HeartbeatMonitor`
+(olu kod) tarafindan dolduruluyor.
+
+> **Kod degistirmedim.** Bu bir tasarim karari olabilir; ama sessizce
+> eksik bir yetenek. Test, mevcut davranisi sabitler ve geçmiş yazimi
+> eklendiginde **kendiliğinden kiral** (`test_heartbeat_gecmisi_kaydedilir`).
+
+### Testlerde ne dogrulandi (18 test)
+
+- heartbeat sonrasi `status=online` + `last_heartbeat` guncelleniyor
+- `rssi` gibi telemetri cihaz belgesine yaziliyor
+- `check_offline_devices` **yalnizca** 5 dk eskiyi isaretliyor, taze
+  cihaza dokunmuyor
+- `get_device_status` eski cihazi okurken `offline` yapip **kalici yaziyor**
+- `get_device_stats` toplam/online/offline/by_type sayimlari dogru
+- esikler parametrik: 10 sn -> online, 400 sn -> online, 700 sn -> delayed,
+  1000 sn -> offline (400 sn'nin "delayed" olmamasi basta yanlis
+  varsayimdi; `HEARTBEAT_INTERVAL*2 = 600` esigini gozden kacirmistim)
+- uptime yuzdesi 0-100 araliginda
+- `get_heartbeat_history(hours=1)` 24 saatlik gecmisi **filtreliyor**
+- iki yonetici sinifinin ayri oldugu ve olu kodun cagrilmadigi sabitlendi
+
+### Dogrulama sirasinda yaptigim 5 hata
+
+Kendi varsayimlarimi canli kosturarak yakaladim:
+1. `IoTDeviceManager.heartbeat()` yok -> `record_heartbeat`
+2. `check_heartbeat` services katmaninda degil, `app/iot/manager.py`'de
+3. `get_device_stats` anahtarlari `online/offline/by_type` (kodda)
+4. `db` erisimi Flask **uygulama baglami** istiyor -> fixture yazildi
+5. 400 sn "delayed" degil "online" (600 sn esigi)
+
+### Karar: ne yapilmadi
+
+- `heartbeat.py` **silinmedi** — silmek geri alinamaz bir karar; once
+  karar paylasilmali.
+- `record_heartbeat`'e `insert_one` **eklenmedi** — ayni sebeple.
+- Iki `IoTDeviceManager` **birlestirilmedi** — genis bir refactor.
+
+Bunlar icin ayri bir is acilmali. Bu dosya yalnizca mevcut davranisi
+dokumante eder ve sensorler haline gelir.
