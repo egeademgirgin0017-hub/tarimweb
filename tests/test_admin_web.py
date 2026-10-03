@@ -18,6 +18,20 @@ from tests.conftest import register_and_login_email
 from tests.conftest import register_user
 
 
+def _assert_page(resp, heading):
+    """HTML sayfasi gercekten dogru sablonu render etti mi?
+
+    `assert resp.status_code == 200` YETERSIZDIR: 200 donen sayfa bos
+    bir govde, baska bir sablon ya da hata sayfasi olabilir. Burada
+    hem HTTP kodu hem de sayfanin KENDI basligi dogrulanir.
+    """
+    assert resp.status_code == 200, resp.status_code
+    body = resp.get_data(as_text=True)
+    assert "<html" in body.lower(), "gecerli HTML dokumani bekleniyordu"
+    assert heading in body, f"beklenen baslik yok: {heading!r}"
+    return body
+
+
 def _login_headers(client, mongodb, role="admin"):
     """Kullanıcı kaydı + giriş yapar; istenirse rolü DB'den yükseltir."""
     token, email = register_and_login_email(client)
@@ -52,28 +66,29 @@ class TestAdminWebPages:
     def test_dashboard_renders_for_admin(self, client, mongodb):
         headers = _login_headers(client, mongodb)
         resp = client.get("/admin/dashboard", headers=headers)
-        assert resp.status_code == 200
-        assert b"admin" in resp.data.lower()
+        _assert_page(resp, "Admin Dashboard")
 
     def test_users_page_renders(self, client, mongodb):
         headers = _login_headers(client, mongodb)
         resp = client.get("/admin/users", headers=headers)
-        assert resp.status_code == 200
+        _assert_page(resp, "Kullanıcı Yönetimi")
 
     def test_audit_page_renders_with_action_filter(self, client, mongodb):
         headers = _login_headers(client, mongodb)
         resp = client.get("/admin/audit?page=1&action=login", headers=headers)
-        assert resp.status_code == 200
+        body = _assert_page(resp, "Denetim Kayıtları")
+        assert "login" in body, "aksiyon filtresi sayfaya yansımalı"
 
     def test_audit_page_invalid_page_falls_back(self, client, mongodb):
         headers = _login_headers(client, mongodb)
         resp = client.get("/admin/audit?page=abc", headers=headers)
-        assert resp.status_code == 200
+        _assert_page(resp, "Denetim Kayıtları")
 
     def test_health_page_renders(self, client, mongodb):
         headers = _login_headers(client, mongodb)
         resp = client.get("/admin/health", headers=headers)
-        assert resp.status_code == 200
+        body = _assert_page(resp, "Sistem Sağlığı")
+        assert "mongo" in body.lower(), body[:400]
 
     def test_health_api_returns_json(self, client):
         resp = client.get("/admin/api/health")
@@ -89,7 +104,8 @@ class TestAdminWebPages:
             {"action": "unit_test_no_user", "timestamp": datetime.utcnow()}
         )
         resp = client.get("/admin/audit?action=unit_test_no_user", headers=headers)
-        assert resp.status_code == 200
+        body = _assert_page(resp, "Denetim Kayıtları")
+        assert "unit_test_no_user" in body, "user_id'siz kayıt render edilmeli"
 
 
 class TestAdminWebLoginAndSecondaryPages:
@@ -97,8 +113,7 @@ class TestAdminWebLoginAndSecondaryPages:
 
     def test_login_page_renders_for_anonymous(self, client):
         resp = client.get("/admin/login")
-        assert resp.status_code == 200
-        assert b"admin" in resp.data.lower()
+        _assert_page(resp, "TOPRAK")
 
     def test_session_user_id_alone_does_not_grant_admin_access(
         self, client, mongodb, monkeypatch
@@ -127,8 +142,7 @@ class TestAdminWebLoginAndSecondaryPages:
 
         resp = client.get("/admin/login")
 
-        assert resp.status_code == 200
-        assert b"admin" in resp.data.lower()
+        _assert_page(resp, "TOPRAK")
 
     def test_login_page_redirects_for_jwt_admin(self, client, mongodb):
         """JWT ile giriş yapan admin oturum alanı boşken de dashboard'a gider."""
@@ -170,13 +184,18 @@ class TestAdminWebLoginAndSecondaryPages:
         assert resp.headers["Location"] == "/admin/login"
 
     @pytest.mark.parametrize(
-        "path",
-        ["/admin/farms", "/admin/devices", "/admin/analytics", "/admin/backup"],
+        "path,heading",
+        [
+            ("/admin/farms", "Çiftlik Yönetimi"),
+            ("/admin/devices", "Cihaz Yönetimi"),
+            ("/admin/analytics", "Platform Analitikleri"),
+            ("/admin/backup", "Sistem & Yedekleme"),
+        ],
     )
-    def test_secondary_pages_render(self, client, mongodb, path):
+    def test_secondary_pages_render(self, client, mongodb, path, heading):
         headers = _login_headers(client, mongodb)
         resp = client.get(path, headers=headers)
-        assert resp.status_code == 200
+        _assert_page(resp, heading)
 
 
 class TestAdminWebHealthFallbacks:

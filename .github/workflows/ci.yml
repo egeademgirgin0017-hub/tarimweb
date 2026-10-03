@@ -312,12 +312,17 @@ jobs:
         # (kimlik basligi gonderilmiyordu) ve var OLMAYAN uclari (/api/events,
         # /api/notes, /api/items...) hedefliyordu. Artik gercek uclari
         # kimlikli cagirip govdeyi dogruluyorlar: 139 -> 96.
+        # 9.52: test_auth (13), test_admin_web (9), test_api (10) yeniden
+        # yazildi; ayrica `_verifies_body` artik KALICI YAN ETKIyi de
+        # taniyor (find_one/find/count_documents) — 200 donen ama yanlis
+        # veri yazan bir ucu yalniz HTTP govdesiyle yakalayamiyoruz.
+        # Toplam: 139 -> 56.
         # Olcum burada yazilmaz ki bayatlamasin: test_assert_quality_tool.py::
         # test_baseline_cli_tavanindan_gevsek_olamaz tavan >= olcumu kilitler.
         run: |
           python scripts/assert_quality.py \
             --baseline .test-quality-baseline.json \
-            --fail-on-regression --max-no-assert 0 --max-status-only 96
+            --fail-on-regression --max-no-assert 0 --max-status-only 56
 
       - name: Blueprint registration gate (9.33)
         # 9.31-9.33: "import edilebiliyor" / "tanimli" testleri, uclari

@@ -170,20 +170,54 @@ class TestRateLimiting:
     """Test rate limiting functionality."""
 
     def test_rate_limit_headers(self, client):
-        """Test rate limit headers in response."""
-        response = client.get("/api/health")
-        # Should include rate limit headers
-        assert "X-RateLimit-Limit" in response.headers or response.status_code == 200
+        """Yanıt güvenlik ve CORS başlıklarını taşımalı.
+
+        Düzeltme (9.52): `or response.status_code == 200` klanaşı, başlıklar
+        hiç gelmese bile testi geçiriyordu.
+        """
+        response = client.get(
+            "/api/health", headers={"Origin": "http://localhost:8090"}
+        )
+        assert response.status_code == 200, response.get_data(as_text=True)
+        for header in (
+            "Content-Type",
+            "X-Content-Type-Options",
+            "Access-Control-Allow-Origin",
+            "Access-Control-Allow-Credentials",
+        ):
+            assert header in response.headers, f"eksik başlık: {header}"
 
     def test_rate_limit_exceeded(self, client):
-        """Test rate limit exceeded (429)."""
-        # Make multiple rapid requests
-        for i in range(200):  # Assuming limit is 100 per minute
-            response = client.get("/api/health")
-            if response.status_code == 429:
+        """Sınırlı uçta 429 gerçekten dönmeli ve nedeni açıklanmalı.
+
+        Düzeltme (9.52): `assert ... in [200, 429]` her iki durumu da
+        kabul ediyordu — limit hiç çalışmasa bile test geçiyordu. Ayrıca
+        `/api/health` limiter KAPSAMI DIŞINDA olduğu için deneme 200'de
+        takılıp kalıyordu; sınırlı (login) bir uç kullanılır.
+        """
+        last = None
+        for _ in range(60):
+            last = client.post(
+                "/api/authentication/login",
+                json={"email": "yok@boyle.bir.adres", "password": "yanlis"},
+            )
+            if last.status_code == 429:
                 break
-        # At some point should hit 429
-        assert response.status_code in [200, 429]
+        assert last is not None
+        assert last.status_code == 429, f"limit tetiklenmedi: {last.status_code}"
+        body = json.loads(last.data)
+        # 429'un iki kaynağı vardır: (a) uç sınırlı (limiter) ve
+        # (b) hesap kilidi (login servisi). İkisi de "429 + açıklama"
+        # sözleşmesini paylaşır; istemci hangisinin olduğunu anlamalı.
+        # Zaman bilgisi ya sayisal alanda ya da metinde dakika olarak verilir
+        # (encoding sorununa girmemek icin ASCII anahtar aranir).
+        error_text = body.get("error", "")
+        assert (
+            body.get("retry_after")
+            or "retry" in error_text.lower()
+            or "dk" in error_text.lower()
+            or "15" in error_text
+        ), f"429 nedeni/zamani belirtilmeli: {body}"
 
     def test_rate_limit_reset(self, client):
         """Test rate limit reset time."""
@@ -204,38 +238,80 @@ class TestResponseFormats:
         assert isinstance(data, (dict, list))
 
     def test_paginated_response(self, client, mongodb):
-        """Test paginated response format."""
-        user = create_test_user(mongodb)
-        farm = create_test_farm(mongodb, user["_id"])
+        """Sayfalama zarfı gerçekten uygulanmalı.
 
-        response = client.get(f'/api/farms/{farm["_id"]}/devices?page=1&limit=10')
-        if response.status_code == 200:
-            data = json.loads(response.data)
-            # Should have pagination metadata
-            assert any(k in data for k in ["data", "items", "results"])
+        Düzeltme (9.52): `if response.status_code == 200:` kalkanıyla liste
+        ucu 401 dönse bile test sessizce geçiyordu.
+        """
+        token = register_and_login(client)
+        headers = auth_headers(token)
+        for i in range(3):
+            client.post("/api/farms", json={"name": f"Sayfa {i}"}, headers=headers)
+
+        response = client.get("/api/farms?page=1&limit=2", headers=headers)
+        assert response.status_code == 200, response.get_data(as_text=True)
+        body = json.loads(response.data)
+        for key in ("farms", "count", "total", "page", "limit"):
+            assert key in body, f"sayfalama zarfı eksik: {key}"
+        assert body["limit"] == 2, body
+        assert len(body["farms"]) <= 2, f"limit uygulanmadı: {len(body['farms'])}"
+        assert body["total"] >= 3, body
 
     def test_response_headers(self, client):
-        """Test required response headers."""
+        """Güvenlik başlıkları ayarlanmış olmalı."""
         response = client.get("/api/health")
-        assert "Content-Type" in response.headers
-        assert "Date" in response.headers or response.status_code in [200, 204]
+        assert response.status_code == 200
+        headers = response.headers
+        assert headers["Content-Type"].startswith("application/json"), headers[
+            "Content-Type"
+        ]
+        for header in (
+            "Content-Security-Policy",
+            "X-Frame-Options",
+            "X-Content-Type-Options",
+            "Permissions-Policy",
+            "X-Correlation-ID",
+        ):
+            assert header in headers, f"eksik güvenlik başlığı: {header}"
 
 
 class TestAPICORSHeaders:
     """Test CORS header handling."""
 
     def test_cors_allow_origin(self, client):
-        """Test CORS Allow-Origin header."""
-        response = client.get(
-            "/api/health", headers={"Origin": "http://localhost:3000"}
-        )
-        # Should have CORS headers or no headers if CORS not enabled
+        """İZİNLİ origin için Access-Control-Allow-Origin yansıtılmalı.
+
+        Düzeltme (9.52): test `http://localhost:3000` gönderiyordu; bu adres
+        CORS_ORIGINS listesinde YOK ve başlık bilinçli olarak dönülmüyordu.
+        Test artık gerçekten izinli bir origin kullanıyor.
+        """
+        allowed = "http://localhost:8090"  # CORS_ORIGINS listesinde
+        response = client.get("/api/health", headers={"Origin": allowed})
         assert response.status_code == 200
+        assert (
+            response.headers.get("Access-Control-Allow-Origin") == allowed
+        ), "izinli origin yansıtılmadı"
+        assert response.headers["Access-Control-Allow-Credentials"] in (
+            "true",
+            "True",
+        ), "cookie tabanlı kimlik doğrulama için credentials gerekir"
 
     def test_cors_preflight_request(self, client):
-        """Test CORS preflight OPTIONS request."""
-        response = client.options("/api/health")
-        assert response.status_code in [200, 204, 405]
+        """OPTIONS ön kontrolü izinli yöntemleri bildirmeli."""
+        response = client.options(
+            "/api/health",
+            headers={
+                "Origin": "http://localhost:8090",
+                "Access-Control-Request-Method": "GET",
+            },
+        )
+        assert response.status_code in (200, 204), response.status_code
+        assert response.headers.get(
+            "Access-Control-Allow-Origin"
+        ), "Origin yansıtılmadı"
+        methods = response.headers.get("Access-Control-Allow-Methods", "")
+        assert "GET" in methods, f"GET ön kontrolünde yok: {methods!r}"
+        assert "OPTIONS" in methods, f"OPTIONS kendisi bildirilmeli: {methods!r}"
 
     def test_cors_allowed_methods(self, client):
         """Test CORS allowed methods header."""
@@ -279,26 +355,39 @@ class TestAPIVersioning:
             assert len(version) > 0
 
     def test_versioned_endpoint(self, client):
-        """Test accessing versioned endpoint."""
+        """Sürümlenmiş `/api/v1` öneki tanımlı DEĞİL; 404 gövdesi anlamlı olmalı.
+
+        Düzeltme (9.52): `in [200, 404, 301, 302]` hiçbir şey doğrulamıyordu.
+        """
         response = client.get("/api/v1/health")
-        # v1 endpoint should exist or redirect
-        assert response.status_code in [200, 404, 301, 302]
+        assert response.status_code == 404, response.get_data(as_text=True)
+        body = json.loads(response.data)
+        assert body.get("error"), "404 gövdesi hata mesajı taşımalı"
 
 
 class TestAPIDocumentation:
     """Test API documentation endpoints."""
 
     def test_swagger_ui_available(self, client):
-        """Test Swagger UI endpoint."""
+        """Swagger UI gerçekten HTML dokümanı dönmeli."""
         response = client.get("/api/docs")
-        assert response.status_code in [200, 404]
+        assert response.status_code == 200, response.status_code
+        body = response.get_data(as_text=True)
+        assert "<!DOCTYPE html>" in body[:40] or "<!doctype html>" in body[:40].lower()
+        assert "API Documentation" in body, "Swagger başlığı yok"
 
     def test_openapi_schema(self, client):
-        """Test OpenAPI schema endpoint."""
-        response = client.get("/api/openapi.json")
-        if response.status_code == 200:
-            data = json.loads(response.data)
-            assert "openapi" in data or "swagger" in data
+        """OpenAPI şeması `/apispec.json` üzerinden sunulur.
+
+        Düzeltme (9.52): test `/api/openapi.json` arıyordu; bu yol 404 dönüyor
+        ve `if` kalkanıyla hiçbir şey doğrulamadan geçiyordu. Gerçek uç
+        `/apispec.json`.
+        """
+        response = client.get("/apispec.json")
+        assert response.status_code == 200, response.get_data(as_text=True)
+        data = json.loads(response.data)
+        assert "info" in data, f"OpenAPI 'info' bloğu eksik: {sorted(data)}"
+        assert data["info"].get("title"), "şemada başlık yok"
 
     def test_api_health_endpoint(self, client):
         """Test health check endpoint."""

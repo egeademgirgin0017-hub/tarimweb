@@ -277,7 +277,18 @@ def _calls_assert_helper(node: ast.AST) -> bool:
 
 
 def _verifies_body(node: ast.AST) -> bool:
-    """Gövde içeriğine de bakıyor mu (dict/list/çerez/başlık erişimi)?"""
+    """Gövde içeriğine de bakıyor mu?
+
+    HTTP gövdesi (`resp.json()["k"]`, `resp.headers`, `resp.data`) kadar,
+    **kalıcı yan etki** de doğrulamadır: `db.devices.find_one(...)` sonucunu
+    assert etmek en az HTTP gövdesini okumak kadar güçlüdür — hatta daha
+    güçlüdür, çünkü 200 dönen bir uç yanlış veri yazıyorsa yalnız gövde
+    kontrolü onu yakalayamaz.
+
+    Bu kalıp repo'da yaygın (`mongodb.devices.find_one(...)` → assert),
+    ancak araç yalnız HTTP tarafını bildiği için o testleri `status_only`
+    sayıyor ve gelişmeleri gereksiz yere cezalandırıyordu.
+    """
     for child in ast.walk(node):
         if isinstance(child, ast.Subscript) and isinstance(child.value, ast.Attribute):
             # body["key"] / resp.json()["key"]
@@ -290,6 +301,18 @@ def _verifies_body(node: ast.AST) -> bool:
             "load_workbook",
         ):
             return True
+        # Kalıcılık doğrulaması: test veritabanından okuyup assert ediyor.
+        # find_one / find / count_documents / aggregate tek noktada toplanır.
+        if isinstance(child, ast.Call):
+            func = child.func
+            if isinstance(func, ast.Attribute) and func.attr in (
+                "find_one",
+                "find",
+                "find_one_and_update",
+                "count_documents",
+                "aggregate",
+            ):
+                return True
     return False
 
 
