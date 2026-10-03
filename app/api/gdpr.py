@@ -24,6 +24,25 @@ logger = logging.getLogger(__name__)
 gdpr_bp = Blueprint("gdpr", __name__, url_prefix="/api/gdpr")
 
 
+def _stringify_ids(value):
+    """Belge ağacındaki TÜM ObjectId'leri string'e çevirir (özyinelemeli).
+
+    9.58: MongoDB belgeleri `_id`'nin yanında iç içe ObjectId saklıyor —
+    `sensor_readings.metadata.user_id`, `preferences.*`, `farm_id` vb.
+    Flask'in varsayılan JSON sağlayıcısı bunları çeviremiyor ve uç 500
+    dönüyordu. Tek seviyeli `doc["_id"] = str(doc["_id"])` yetersiz kalıyor.
+    """
+    if isinstance(value, ObjectId):
+        return str(value)
+    if isinstance(value, dict):
+        return {k: _stringify_ids(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_stringify_ids(v) for v in value]
+    if isinstance(value, tuple):
+        return tuple(_stringify_ids(v) for v in value)
+    return value
+
+
 @gdpr_bp.route("/export", methods=["GET"])
 @token_required
 @limiter.limit("3 per day")
@@ -44,7 +63,14 @@ def export_user_data():
         if limit:
             cursor = cursor.limit(limit)
         for doc in cursor:
-            doc["_id"] = str(doc["_id"])
+            # 9.58 DÜZELTME: yalnız TOP-LEVEL `_id` çevriliyordu. Belgeler
+            # iç içe ObjectId tutuyor (`metadata.user_id`, `preferences.*`
+            # gibi) ve bunlar JSON'a çevrilemiyor:
+            #     TypeError: Object of type ObjectId is not JSON serializable
+            # Bu yüzden kullanıcının verisi varsa export ucu 500 dönüyordu —
+            # yani KVKK "veri taşınabilirliği" hakkı fiilen kullanılamıyordu.
+            # Recursive temizleme tüm belge ağacını dolaşır.
+            doc = _stringify_ids(doc)
             for f in strip_fields:
                 doc.pop(f, None)
             out.append(doc)
@@ -56,13 +82,15 @@ def export_user_data():
             "format_version": "1.1",
             "truncated": {},
         },
-        "user_profile": {
-            "name": user.get("name"),
-            "email": user.get("email"),
-            "role": user.get("role"),
-            "created_at": str(user.get("created_at", "")),
-            "preferences": user.get("preferences", {}),
-        },
+        "user_profile": _stringify_ids(
+            {
+                "name": user.get("name"),
+                "email": user.get("email"),
+                "role": user.get("role"),
+                "created_at": str(user.get("created_at", "")),
+                "preferences": user.get("preferences", {}),
+            }
+        ),
         "farms": _dump(db.farms, {"user_id": user_id}, export_limit),
         "devices": _dump(db.devices, {"user_id": user_id}, export_limit),
         "sensor_readings": _dump(
@@ -141,9 +169,25 @@ def delete_account():
     deleted_counts = {}
     for collection_name, queries in collections_to_clean:
         total = 0
+        # 9.58 DÜZELTME: `db[collection_name]` **çalışmıyor**. `app.database.db`
+        # bir `Collections` sarmalayıcısı; yalnız `@property` tanımlar ve
+        # `__getitem__` uygulamaz:
+        #     TypeError: 'Collections' object is not subscriptable
+        # Bu yüzden DELETE /api/gdpr/delete-account ucu 500 dönüyor ve
+        # **hiçbir kullanıcı verisi silinmiyordu** — KVKK "unutma hakkı"
+        # işlevsizdi. Doğru erişim `getattr(db, collection_name)`
+        # (25 koleksiyonun 25'i de `Collections` üzerinde property olarak
+        # tanimlidir, bu yuzden getattr her zaman dogru koleksiyonu verir).
+        collection = getattr(db, collection_name, None)
+        if collection is None:
+            logger.warning(
+                "GDPR silme atlandi: %s koleksiyonu bilinmiyor", collection_name
+            )
+            deleted_counts[collection_name] = 0
+            continue
         for query in queries:
             try:
-                result = db[collection_name].delete_many(query)
+                result = collection.delete_many(query)
                 total += result.deleted_count
             except PyMongoError as e:
                 logger.warning("GDPR silme hatasi (%s): %s", collection_name, e)

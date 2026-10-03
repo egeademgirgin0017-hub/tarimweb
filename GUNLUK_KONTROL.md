@@ -4024,3 +4024,91 @@ bekliyor. `EventBus.emit` yalniz `(PyMongoError, RedisError,
 RequestException)` yakaliyor; baska bir handler hatasi **tum yayini
 durduruyor**. Bu, sensor verisi gonderimini sessizce bozabilecek gercek
 bir risk. Test, riski gorunur kiliyor.
+
+
+---
+
+## 9.58 — KVKK: IKI UC KRIKTI, HESAP SILME HICBIR SEY SILMIYORDU
+
+**Tarih:** 2026-10-03
+**Kapsam:** `tests/test_gdpr_rights.py` (yeni, 14 test) + `app/api/gdpr.py` duzeltmeleri
+
+### Neden acil
+
+`app/api/gdpr.py` KVKK'nin iki temel hakkini uygular: **veri tasinabilirligi**
+(export) ve **unutma hakki** (hesap silme). Ikisi de test edilmisti; yalnizca
+`test_new_features.py` icinde bir "import kontrolu" vardi. Testleri yazdigimda
+**her iki ucun da 500 dondugunu** buldum.
+
+### BULGU 1 (KRITIK): hesap silme HICBIR VERI SILMIYORDU
+
+```python
+result = db[collection_name].delete_many(query)   # TypeError
+```
+
+`app.database.db` bir `Collections` sarmalayicisidir; yalniz `@property`
+tanimlar ve `__getitem__` **uygulamaz**:
+
+```
+TypeError: 'Collections' object is not subscriptable
+```
+
+Canli dogrulama:
+```
+db['farms'] TypeError: 'Collections' object is not subscriptable
+db.farms    CALISTI
+```
+
+**Sonuc:** `DELETE /api/gdpr/delete-account` ucu 500 donuyordu ve 25
+kolleksiyonda **tek bir kayit silinmiyordu**. Kullanici "hesabimi sildim"
+sanirdi; hicbir sey silinmemisti. Kanuni yaptirim ve itibar riski.
+
+**Duzeltme:** `getattr(db, collection_name, None)` — 25 koleksiyonun 25'i de
+`Collections` uzerinde property olarak tanimli, bu yuzden getattr her zaman
+dogru koleksiyonu verir. Bilinmeyen koleksiyon atlanip loglanir (sessiz hata
+yerine).
+
+### BULGU 2: veri disa aktarma 500 donuyordu
+
+```python
+doc["_id"] = str(doc["_id"])     # yalniz TEK SEVIYE
+```
+
+MongoDB belgeleri ic ice ObjectId sakliyor: `sensor_readings.metadata.user_id`,
+`preferences.*`, `farm_id`... Flask'in JSON saglayicisi bunlari ceviremedigi icin
+kullaniciya ait **tek bir veri kaydi** olsa bile export 500 donuyordu — yani
+KVKK "veri tasinabilirligi" hakki fiilen kullanilamiyordu.
+
+**Duzeltme:** `_stringify_ids()` oz yinelemeli cevirici (dict/list/tuple
+icinde arar). Hem `_dump()` hem `user_profile.preferences` uzerinde uygulandi.
+
+### Canli dogrulama (düzeltme sonrasi)
+
+```
+register: 201
+ONCESI:    kullanici 1  tarla 1
+export:    200   (once 500)
+delete:    200   (once 500)
+SONRASI:   kullanici 0  tarla 0  yabanci 1   <- baska kullanici korundu
+```
+
+### Testlerde kanitlanan KVKK ilkeleri (14 test)
+
+1. **Onay metni olmadan hesap SILINMEZ** — `confirmation == "DELETE_MY_ACCOUNT"`
+   kontrolu; uc hata hali de 400 donuyor ve kullanici **veritabaninda duruyor**.
+2. **Yalnizca kendi verisi silinir** — baska kullaniciya ait tarla kaydi
+   silme sonrasi **korunuyor**. (En kotu senaryo: bir kullanicinin verisi
+   baska birine ait sayiliyor.)
+3. **Jetonlar disa aktarimda cikmaz** — `device_token` ve `device_token_hash`
+   dokumden soyuluyor; API jetonu disa sizarsa tum sistem risk altinda.
+4. **Veri sizdirilmaz** — baska kullaniciinin tarlasi export'ta gorunmez.
+5. **Kesme bildirilir** — limit dolduysa `export_info.truncated` bilgisi
+   donuyor; kullanici "tum verimi aldim" sanip eksigi fark etmez.
+6. **Silinen hesabin tokeni gecersizlesir**.
+
+### Yazarken yaptigim 3 hata (canli kosturarak yakaladim)
+
+1. `/api/authentication/me` ucu **`_id` degil `id`** donuyor -> KeyError
+2. `db` erisimi Flask **uygulama baglami** istiyor
+3. Canli dogrulama script'inde `MONGO_DB_NAME` ayarlanmamisti -> kayit 400
+   donuyordu, "hata" saniyordum; ortam eksikligiydi
