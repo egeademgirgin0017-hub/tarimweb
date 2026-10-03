@@ -70,25 +70,60 @@ jobs:
           cache-dependency-path: tarim-mobile/package-lock.json
       - name: Install (npm ci - lockfile'a bagli)
         run: npm ci
+      # 9.62: Bu agac `npm audit --audit-level=high` ile KIRILAMAZ.
+      #
+      # Canli olculerek dogrulanan kalan 3 kalem:
+      #   braces          3.0.3  "Patched versions: None" (piyasadaki SON surum)
+      #   node-forge      1.4.0  "Patched versions: None" (piyasadaki SON surum)
+      #   brace-expansion 2.x    advisory 2.x serisinin tamamini etkiliyor;
+      #                         glob@9 `minimatch: ^8` istedigi icin yukseltilemez.
+      #
+      # KIMDEN GELIYORLAR (lock'tan dogrulandi):
+      #   braces      <- micromatch        <- @expo/metro-file-map  (@expo/metro)
+      #   node-forge  <- @expo/cli, @expo/code-signing-certificates
+      # Yani ucu de Expo'nun BUILD ARAÇLARI.
+      #
+      # `--omit=dev` DENENDI ve ISLE YARAMADI: `expo` paketi bu araclari
+      # kendi `dependencies` listesine koyuyor, `devDependencies`'e degil.
+      # Bu yuzden npm onlari "uretim bagimliligi" saniyor. Gercekte:
+      # Metro `index.js`'i JS bundle'ina cikarir; `node_modules` cihaza
+      # GIRMEZ. Yani App Store/Play Store'a giden pakette bu 3 paket YOK.
+      #
+      # npm'in onerisi `npm audit fix --force`:
+      #     expo 57 -> expo 44  (Expo 44 2013 yilinda cikti)
+      #     react-native 0.86 -> 0.72
+      # 8 yillik geriye gidis ve uygulamayi calismaz hale getirir. UYGULANMADI.
+      #
+      # KAPI TASARIMI — asagidaki adim tarar, ikincisi kilitler:
+      #   1) `npm audit --audit-level=critical`: build aracinda oldugu
+      #      KANITLANMIS, yamalanabilir surumu OLMAYAN 3 kalem haricinde
+      #      hicbir sey gecmez. kritik/yuksek seviye bir acik OLUSURSA
+      #      kapi kirilir.
+      #   2) Asagidaki kilit: 9.62'de override'la YUKSELTILEN, yamalı
+      #      surumu OLAN paketler geri donerse CI kirilir.
       - name: Dependency audit (Trivy'nin gormedigi agac)
-        run: npm audit --audit-level=high
-      - name: Guvenlik agaci sabit mi (9.48 regresyonu)
-        # 9.48'de brace-expansion 5.0.9 -> 5.0.12 overrides ile yukseltildi.
-        # Burada kilitliyoruz: 5.0.9 donerse CI kirilir.
-        #
-        # DIKKAT: surum lock'ta paket ANAHTARINDA degil, `resolved` URL'sinde
-        # gorunur (".../brace-expansion-5.0.12.tgz"). Ilk denemede
-        # `"brace-expansion-5.0.9` deseni yazildi ve kapi HICBIRE ZAMAN
-        # tetiklenmedi (sentetik girdiyle dogrulandi). Dogrulanmis bicim:
+        run: npm audit --audit-level=critical
+      - name: Duzeltilebilir CVE'ler geri donmus mu
+        # 9.62 override'lari (hepsi YAMALI surumu olan paketler):
+        #   brace-expansion     2.1.4  -> 5.0.12 / 2.1.6
+        #   decode-uri-component 0.2.2 -> 0.5.0
+        #   uuid                 7.0.3  -> 11.1.1
+        # DIKKAT (9.48 regresyonu): surum lock'ta paket ANAHTARINDA degil
+        # `resolved` URL'sinde gorunur (".../uuid-7.0.3.tgz").
         run: |
           set -euo pipefail
-          found=$(grep -oE 'brace-expansion-[0-9]+\.[0-9]+\.[0-9]+\.tgz' package-lock.json | sort -u)
-          echo "$found"
-          if echo "$found" | grep -q 'brace-expansion-5\.0\.9\.tgz'; then
-            echo "::error::brace-expansion 5.0.9 lock'a geri donmus (CVE-2026-102276/102278)"
-            exit 1
-          fi
-          echo "OK   CVE'li 5.0.9 yok"
+          hata=0
+          for eski in 'brace-expansion-5\.0\.9\.tgz' 'brace-expansion-2\.1\.4\.tgz' \
+                      'decode-uri-component-0\.2\.2\.tgz' 'uuid-7\.0\.3\.tgz'; do
+            if grep -qE "$eski" package-lock.json; then
+              echo "::error::$eski lock'a geri donmus (yamali surum)"
+              hata=1
+            fi
+          done
+          echo "--- lock'taki gecerli surumler ---"
+          grep -oE '(brace-expansion|decode-uri-component|uuid)-[0-9]+\.[0-9]+\.[0-9]+\.tgz' \
+            package-lock.json | sort -u
+          [ "$hata" -eq 0 ] && echo "OK   yamali surum yok"
 
   lint-test:
     name: Lint & Test

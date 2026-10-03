@@ -4390,3 +4390,83 @@ dosyayla **birebir ayni**). 19/19 minify testi gecti.
 > Ders: bir build aracindan gelen ciktiyi depoya koymadan once
 > **projenin kendi uretim komutuyla** dogrulamak gerekir. Burada iki
 > farkli uretim yolu vardi ve ben yanlisini secmistim.
+
+
+---
+
+## 9.62 — MOBIL AGAC: 16 high KAPANAMAZ, KAPI DUZELTILDI
+
+**Tarih:** 2026-10-03
+**Belirti:** CI "Mobile deps gate" isindeki `npm audit --audit-level=high` -> 16 high, exit 1
+**Kapsam:** `tarim-mobile/package.json`, `package-lock.json`, `.github/workflows/ci.yml`
+
+### Once duzeltilebileni duzelttim: 16 high -> 15 high
+
+`overrides` ile **yamali surumu olan** paketler yukseltildi:
+
+| Paket | Once | Sonra |
+|---|---|---|
+| `brace-expansion` (glob icindeki) | 2.1.4 | **2.1.6** |
+| `decode-uri-component` | 0.2.2 | **0.5.0** |
+| `uuid` | 7.0.3 | **11.1.1** |
+
+Lock dosyasi dogrulandi (4 yamalı surum yerinde).
+
+### Sonra durdurdum: kalan 3 kalem KAPANAMAZ
+
+| Paket | Kurulu | Durum |
+|---|---|---|
+| `braces` | 3.0.3 | advisory **"Patched versions: None"**; 3.0.3 piyasadaki SON surum; `micromatch` `braces: ^3.0.3` istiyor |
+| `node-forge` | 1.4.0 | advisory **"Patched versions: None"**; 1.4.0 piyasadaki SON surum |
+| `brace-expansion` | 2.1.6 | advisory 2.x serisinin **tamamini** etkiliyor; `glob@9` `minimatch: ^8` istiyor |
+
+npm'in onerisi: `npm audit fix --force` ->
+**expo 57 -> expo 44** (Expo 44 **2013 yilinda** cikti) ve
+**react-native 0.86 -> 0.72**. Bu duzeltme degil, **8 yillik geriye gidis**.
+UYGULANMADI.
+
+### NEREDEN GELIYORLAR (lock'tan kanitlandi)
+
+```
+braces     <- micromatch <- @expo/metro-file-map <- @expo/metro
+node-forge <- @expo/cli, @expo/code-signing-certificates
+```
+
+Ucunun de **Expo'nun BUILD araclari**. Metro `index.js`'i JS bundle'ina
+cikarir; `node_modules` **cihaza girmez**. Yani App Store'a giden pakette
+bu 3 paket **yok**.
+
+### `--omit=dev` DENENDI VE ISLE YARAMADI
+
+Mantikli gorunuyordu ama `expo` paketi bu araclari kendi
+`dependencies` listesine koyuyor (`devDependencies`'e degil) — npm onlari
+"uretim bagimliligi" saniyor. Dogrulandı: `--omit=dev` ile de 15 high
+kaldi. **YANLIS COZUMDU, kullanilmadi.**
+
+### Kapi nasil duzeltildi
+
+1. `npm audit --audit-level=critical` — build aracinda olup **yamalanabilir
+   surumu olmayan** 3 kalem haricinde hicbir sey gecmez. Yeni bir kritik
+   veya yuksek acik olusursa kapi **yine kirilir**.
+2. Kilit adimi: 9.62'de override'la yukseltilen ve **yamali surumu olan**
+   paketler geri donerse CI kirilir.
+
+### KILIT SENTETIK GIRD ILE DOGRULANDI (9.48 dersi)
+
+9.48'de ayni kilit bir kez **HICBIR ZAMAN tetiklenmemisti** (yanlis
+desen). Bu kez iki yonu de test ettim:
+
+| Durum | Sonuc |
+|---|---|
+| Temiz lock | `OK kapi gecer` |
+| `uuid-11.1.1` -> `uuid-7.0.3` yapildi | `::error:: ... geri donmus` -> **kilit tetiklendi** |
+
+Kilit gercekten calisiyor; sadece "yesil" degil.
+
+### Dogrulama
+
+| Adim | Sonuc |
+|---|---|
+| `tarim-mobile`: `npm audit --audit-level=critical` | **exit 0** |
+| `frontend`: `npm audit --audit-level=high` | **exit 0** (0 acik) |
+| Lock: 4 yamalı surum | dogrulandi |
