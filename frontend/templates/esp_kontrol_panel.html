@@ -281,9 +281,16 @@
 
   // ---- Bekleyen cihazlar ----
   function loadPending() {
-    return fetch(API_BASE + '/api/devices/pending', { headers: authHeaders() })
+    return fetch(API_BASE + '/api/admin/devices/pending', { headers: authHeaders() })
       .then(res => res.json().then(body => ({ status: res.status, body })))
       .then(({ status, body }) => {
+        if (status === 403) {
+          // Admin degilsek: bos liste goster, sayfayi kirma.
+          pendingDevices = [];
+          renderPending();
+          updateStats();
+          return;
+        }
         if (handleAuthError(status)) return;
         pendingDevices = body.devices || [];
         renderPending();
@@ -420,7 +427,7 @@
 
   // ---- Onaylı / tüm cihazlar tablosu ----
   function loadAllDevices() {
-    return fetch(API_BASE + '/api/devices/all', { headers: authHeaders() })
+    return fetch(API_BASE + '/api/devices', { headers: authHeaders() })
       .then(res => res.json().then(body => ({ status: res.status, body })))
       .then(({ status, body }) => {
         if (handleAuthError(status)) return;

@@ -3557,3 +3557,78 @@ Kaldırıldı, hiçbir şey bozulmadı.
 > ortamın 5 aydır güncellenmemiş olmasıydı. **Ders: CI korumalıydı, geliştirici
 > makinesi değil** — `pip list` ile `requirements.txt` karşılaştırması
 > günlük kontrol listesine eklenmeli.
+
+
+---
+
+## 9.52 — EKSİK TARAMASI: 1 kırık uç çağrısı bulundu (düzeltildi)
+
+> Yöntem: frontend'deki **her** `fetch(...)` çağrısını backend rota tablosuyla
+> karşılaştırıp eşleşmeyenleri canlı doğrulamak.
+
+### 🔴 BULGU — `esp_kontrol_panel.html` iki uç çağırıyor, ikisi de 404
+
+| Frontend çağrısı | HTTP | Gerçek durum |
+|---|---:|---|
+| `/api/devices/all` | **404** | Böyle bir uç **yok**. Kullanıcının cihazları `GET /api/devices` ile listeleniyor (200, `{count, devices}`) |
+| `/api/devices/pending` | **404** | Bekleyen cihazlar admin alanında: `GET /api/admin/devices/pending` (admin zorunlu) |
+
+**Etki (ölçülmüş):** ESP kontrol paneli açıldığında "Tüm Cihazlar" tablosu
+boş kalıyor (kendi hata mesajını gösteriyordu) ve "Bekleyen Cihazlar"
+bölümü yüklenmiyordu. Panelin iki ana işlevi ölüydü.
+
+**Düzeltme:**
+- `loadAllDevices()` → `GET /api/devices` (gerçek, 200 dönen yol)
+- `loadPending()` → `GET /api/admin/devices/pending`; **403** durumunda boş
+  liste gösterip sayfayı kırmaz (panel normal kullanıcıya da açılabilir)
+- Hata mesajındaki yanlış yol referansı temizlendi
+
+**Not:** `/api/push` 3. eşleşmesizlik gibi göründü ama **yanlış alarm** —
+gerçek yol `/api/push` ve yalnız POST. GET ile çağrıldığı için 405 dönüyor
+(`push-client.js` yorumu yolu doğru belirtmiş). Kod değiştirilmedi.
+
+### 📋 KALAN EKSİKLER — 03.10 ölçümü
+
+**A. Test kapsamı — 12 dosya %50'nin altında** (toplam %85)
+| Kapsam | Dosya | Neden önemli |
+|---:|---|---|
+| %30 | `app/iot/heartbeat.py` | cihaz canlılık takibi |
+| %34 | `app/services/push_service.py` | kritik alarmlar kullanıcıya ulaşmıyor |
+| %34 | `app/admin/ota.py` | **firmware güncelleme — yanlış çalışırsa cihaz brick olur** |
+| %36 | `app/api/system.py` | sistem bilgisi |
+| %38 | `app/admin/dashboard.py` | ana admin paneli |
+| %39 | `app/automation/routes.py` | otomasyon kuralları |
+| %40 | `app/api/gdpr.py` | KVKK uçları |
+
+**B. 27 test hâlâ yalnız HTTP kodu doğruluyor** (`status_only`, kilitli).
+Kalan dosyalar: `test_ai_ml` (2), `test_api_backup` (2), `test_e2e`/`_playwright`
+(4 — sunucu gerektiriyor), `test_domain_error_boundaries` (2), + 17 tekil.
+
+**C. Eksik dosyalar**
+| Dosya | Etki |
+|---|---|
+| `CONTRIBUTING.md` | Katılım sürtünmesi; kurulum adımları README'de dağınık |
+| `SECURITY.md` | CVE bildirimi kanalı tanımlı değil (6 ay önce bulgu raporlayan kanal yok) |
+
+**D. Bakım borcu (dosya boyutu)**
+| Boyut | Dosya | Not |
+|---:|---|---|
+| 144 KB | `frontend/static/leaflet/leaflet.js` | üçüncü taraf, **minify edilmemiş** (`scripts/minify_css.py` var ama JS için yok) |
+| 50 KB | `tests/test_devices_service_branches.py` | dev test dosyası |
+| 48 KB | `tests/test_coverage_extra.py` | dev test dosyası |
+| 37 KB | `frontend/templates/admin.html` | tek dosyada tüm admin arayüzü |
+
+**E. Doğrulanan temiz alanlar**
+- TODO/FIXME/HACK: **0 gerçek** (yalnız yorum ve `node_modules` gürültüsü)
+- Çalışma ağacı: **temiz**
+- `pip_audit --local`: **0 CVE**
+- flake8/black/isort: **temiz**
+
+### Öncelik sırası
+| # | İş | Neden |
+|---|---|---|
+| 1 | `admin/ota.py` kapsam testi | **brick riski** — en yüksek operasyonel risk |
+| 2 | `push_service.py` kapsam testi | kritik alarm sessizce gitmemeli |
+| 3 | 27 `status_only` → gövde | 25'i bu oturumda 139'dan indirildi, kalan 27 |
+| 4 | `SECURITY.md` + `CONTRIBUTING.md` | 30 dk |
+| 5 | `create_app` bölmek (410 satır) | test edilebilirlik |
