@@ -24,7 +24,12 @@ def test_index_redirects_to_login_page(client):
 
 
 def test_register_validation(client):
-    """Kısa şifre ve geçersiz e-posta reddedilmeli."""
+    """Kısa şifre ve geçersiz e-posta reddedilmeli.
+
+    9.52: eskiden yalnız `status_code == 400` deniyordu — 400'ün gövdesi
+    boş olsa da yeşildi. Artık **hangi alanın** reddedildiğini ve
+    kullanıcının gerçekten oluşmadığını da doğruluyoruz.
+    """
     # 7 karakterlik şifre → 400
     resp = client.post(
         "/api/users/register",
@@ -35,6 +40,15 @@ def test_register_validation(client):
         },
     )
     assert resp.status_code == 400
+    kisa_sifre_govde = resp.get_json()
+    assert kisa_sifre_govde.get("success") is False, kisa_sifre_govde
+    assert "password" in kisa_sifre_govde.get(
+        "messages", {}
+    ), f"hata şifre alanını işaret etmiyor: {kisa_sifre_govde}"
+    assert "8-128" in " ".join(
+        kisa_sifre_govde["messages"]["password"]
+    ), f"hata beklenen uzunluğu söylemiyor: {kisa_sifre_govde['messages']}"
+
     # Geçersiz e-posta → 400
     resp = client.post(
         "/api/users/register",
@@ -45,6 +59,20 @@ def test_register_validation(client):
         },
     )
     assert resp.status_code == 400
+    hatali_eposta_govde = resp.get_json()
+    assert "email" in hatali_eposta_govde.get(
+        "messages", {}
+    ), f"hata e-posta alanını işaret etmiyor: {hatali_eposta_govde}"
+
+    # Reddedilen kayıt gerçekten tabloya düşmemeli (yan etki doğrulaması)
+    from app.database import db
+
+    assert (
+        db.users.count_documents(
+            {"email": {"$in": ["kisa@sifre.com", "gecersiz-eposta"]}}
+        )
+        == 0
+    ), "400 dönen kayıtlar veritabanına yazıldı — doğrulama başarısız"
     # Büyük harfli e-posta normalize edilir → aynı email ile ikinci kayıt 409
     r1 = client.post(
         "/api/users/register",

@@ -9,7 +9,12 @@ from tests.conftest import register_user
 
 
 def full_setup(client):
-    """Kullanıcı + tarla + cihaz üretir; (token, device_token) döndürür."""
+    """Kullanıcı + tarla + cihaz üretir.
+
+    9.52: dördüncü değer olarak cihazın kendi kimliğini de döndürür.
+    Sensör okuması `metadata.device_id` ile etiketlendiği için, "okuma
+    gerçekten tabloya yazıldı mı" sorusunu cihaza özel sorgulamak gerekiyor.
+    """
     token = register_and_login(client)
     headers = auth_headers(token)
 
@@ -19,11 +24,11 @@ def full_setup(client):
     farm_id = farm_resp.get_json()["farm_id"]
 
     device = register_device_and_token(client, token, farm_id=farm_id)
-    return headers, farm_id, device["device_token"]
+    return headers, farm_id, device["device_token"], str(device["device_id"])
 
 
 def test_sensor_data_flow(client):
-    headers, farm_id, device_token = full_setup(client)
+    headers, farm_id, device_token, device_id = full_setup(client)
 
     # Geçersiz device-token
     resp = client.post(
@@ -39,17 +44,38 @@ def test_sensor_data_flow(client):
     )
     assert resp.status_code == 201
 
-    # Aralık dışı değer reddedilir
+    # 9.52: 201 yeterli değildi — okuma gerçekten tabloya yazıldı mı?
+    # Gövde + veritabanı kaydı kanıtlanır. Şekil app/sensors/routes.py ile
+    # birebir eşleşiyor: ölçümler DÜZ alanlarda, cihaz kimliği
+    # `metadata.device_id` içinde saklanıyor.
+    assert resp.get_json()["message"] == "Veri kaydedildi"
+
+    from app.database import db
+
+    kayit = db.sensor_readings.find_one(
+        {"metadata.device_id": device_id}, sort=[("timestamp", -1)]
+    )
+    assert kayit is not None, "201 döndü ama sensör kaydı veritabanında yok"
+    assert kayit["soil_moisture"] == 38, kayit
+    assert kayit["temperature"] == 24.5, kayit
+    assert kayit["humidity"] == 61, kayit
+    assert kayit["metadata"]["user_id"], kayit["metadata"]
+
+    # Aralık dışı değer reddedilir VE yanlışlıkla kaydedilmez
     resp = client.post(
         "/api/sensors/data",
         json={"soil_moisture": 150},
         headers={"device-token": device_token},
     )
     assert resp.status_code == 400
+    assert resp.get_json()["error"] == "Geçersiz sensör verisi"
+    assert (
+        db.sensor_readings.count_documents({"soil_moisture": 150}) == 0
+    ), "400 dönen geçersiz okuma veritabanına yazıldı"
 
 
 def test_sensor_data_triggers_alert_notification(client):
-    headers, farm_id, device_token = full_setup(client)
+    headers, farm_id, device_token, _device_id = full_setup(client)
 
     # Düşük toprak nemi (eşik 25) -> soil_low bildirimi olmalı
     resp = client.post(
@@ -76,7 +102,7 @@ def test_sensor_data_triggers_alert_notification(client):
 
 
 def test_sensor_simulate_and_analytics(client):
-    headers, farm_id, device_token = full_setup(client)
+    headers, farm_id, device_token, _device_id = full_setup(client)
     device_id = client.get("/api/devices", headers=headers).get_json()["devices"][0][
         "_id"
     ]
@@ -104,7 +130,7 @@ def test_sensor_simulate_and_analytics(client):
 
 
 def test_irrigation_valve_and_notification(client):
-    headers, farm_id, device_token = full_setup(client)
+    headers, farm_id, device_token, _device_id = full_setup(client)
 
     # Vana oluştur
     resp = client.post(
@@ -147,7 +173,7 @@ def test_irrigation_valve_and_notification(client):
 
 def test_irrigation_valve_delete(client):
     """Vana silme (DELETE) testi."""
-    headers, farm_id, device_token = full_setup(client)
+    headers, farm_id, device_token, _device_id = full_setup(client)
 
     # Vana oluştur
     resp = client.post(
@@ -169,14 +195,14 @@ def test_irrigation_valve_delete(client):
 
 def test_irrigation_valve_delete_not_found(client):
     """Var olmayan vana silme testi."""
-    headers, farm_id, device_token = full_setup(client)
+    headers, farm_id, device_token, _device_id = full_setup(client)
     resp = client.delete("/api/irrigation/600000000000000000000000", headers=headers)
     assert resp.status_code == 404
 
 
 def test_irrigation_valve_validation_errors(client):
     """Vana oluşturma doğrulama hataları ve sahiplik kontrolü."""
-    headers, farm_id, device_token = full_setup(client)
+    headers, farm_id, device_token, _device_id = full_setup(client)
 
     # name zorunlu
     resp = client.post("/api/irrigation", json={"farm_id": farm_id}, headers=headers)
@@ -221,7 +247,7 @@ def test_irrigation_valve_validation_errors(client):
 
 
 def test_irrigation_valve_get_not_found_and_invalid_id(client):
-    headers, farm_id, device_token = full_setup(client)
+    headers, farm_id, device_token, _device_id = full_setup(client)
 
     assert client.get("/api/irrigation/gecersiz-id", headers=headers).status_code == 404
     assert (
@@ -240,7 +266,7 @@ def test_irrigation_valve_get_not_found_and_invalid_id(client):
 
 def test_irrigation_rules_crud_flow(client):
     """Otomatik sulama kuralı oluştur/güncelle/sil akışı."""
-    headers, farm_id, device_token = full_setup(client)
+    headers, farm_id, device_token, _device_id = full_setup(client)
 
     valve_resp = client.post(
         "/api/irrigation",
@@ -354,7 +380,7 @@ def test_irrigation_rules_crud_flow(client):
 
 def test_irrigation_valve_schedule_and_partial_updates(client):
     """Zamanlı sulama ayarı ve kısmi vana güncellemeleri."""
-    headers, farm_id, device_token = full_setup(client)
+    headers, farm_id, device_token, _device_id = full_setup(client)
 
     valve_id = client.post(
         "/api/irrigation",
@@ -428,7 +454,7 @@ def test_irrigation_valve_schedule_and_partial_updates(client):
 
 
 def test_notifications_read_flow(client):
-    headers, farm_id, device_token = full_setup(client)
+    headers, farm_id, device_token, _device_id = full_setup(client)
 
     # Uyarı üret
     client.post(

@@ -3708,3 +3708,81 @@ yanlışlıkla commit'lenmişti. `git rm --cached` ile kaldırıldı, `.gitignor
 | `admin/ota.py` | %34 → **%99** |
 | `iot/ota.py` | %60 → **%82** |
 | `push_service.py` | %34 → **%87** |
+
+
+---
+
+## 9.54 — TEST KALITESI: `status_only` 139 -> 4 (9.52 araci duzeltildi)
+
+**Tarih:** 2026-10-03
+**Kapsam:** `scripts/assert_quality.py`, 8 test dosyasi, baseline + CI tavani
+
+### Baslangic durumu
+
+`status_only` = **139**. Bunlar "yalniz HTTP kodu dogrulayan" testlerdi:
+200 donen ama govdesi bos bir uc kalksa test yine yesil kalirdi.
+
+### Once aracin kendisi denetlendi — 3 GERCEK HATA bulundu
+
+Arac yanlis olcuyordu; once testleri degil, olcum kodunu duzeltmek gerekti.
+
+| # | Hata | Ornek | Düzeltme |
+|---|---|---|---|
+| 1 | Her 2xx sabiti HTTP kodu saniliyordu | `_moisture_impact(200, "bugday")` (toprak nemi %200), `generate_training_data(200)` (ornek sayisi) | Artik yaninda `status_code`/`status` niteligi olmadan HTTP sayilmaz |
+| 2 | Yalniz **OKUMA** metotlari kalicilik dogrulamasi sayiliyordu | `mock_db.critical_events.insert_one.call_args[0][0]` | Yazma metotlari da (`insert_one`, `update_one`, `delete_one`, `bulk_write`...) eklendi |
+| 3 | `json`/`data`/`headers` YALNIZ subscript solunda araniyordu | `mock_response.json`, `resp.headers.get(...)`, `json.loads(resp.data)` | Dogrudan nitelik erisimi de sayiliyor |
+
+**Etki:** 139 -> 19 (arac duzeltmesi, test degisikligi yok).
+
+### Sonra gercekten zayif olan testler guclendirildi
+
+| Test | Eskiden | Artik |
+|---|---|---|
+| `test_sensor_data_flow` | 401/201/400 kodlari | Okumanin `sensor_readings` tablosuna **gercekten yazildigi**, degerlerin dogru oldugu, 400 donen gecersiz okumanin **kaydedilmedigi** |
+| `test_register_validation` | 400, 400 | Hata govdesinde `messages.password` / `messages.email` **gercek alanlar**, + reddedilen kayit tabloya yazilmadi |
+| `test_rotation_keeps_at_most_seven` | 200 + 7 dosya | **Hangi 5 dosyanin silindigi, hangi 6'nin korundugu** tek tek |
+| `test_push_test_notification` | 200 | Broadcast **gercekten cagrildi**, `user_id` ve payload icerigi |
+| `test_all_workbook_has_populated_sheets` | 5 sayfa, her sayfada >=2 satir | Her sayfada **en az bir dolu hucre** (bos/None satirlar yeterli degil) |
+| `test_success_runs_mongorestore_with_drop` | 200, `--drop` | Komut, bayraklar, dosya adi, timeout + **govde** |
+| `test_404_page` | `resp.status in (200, 404)` — **ikisi de gecerdi** | Kesin `== 404` |
+| `test_metrics_endpoint` | 200 | Prometheus `# HELP` / `# TYPE` satirlari + bos olmayan govde |
+| `test_optional_email_dependency...` | 201 | Kullanici **gercekten olustu**, `is_verified` dogru kaldi |
+
+### Dogrulama sirasinda bulunan HATALARIM (durustluk notu)
+
+Yazdigim iddialari canli kosturarak kanitladim; **3 tanesi yanlitti**:
+
+1. Kayit hata govdesi `message` degil `{"messages": {"password": [...]}}` imis.
+2. Sensor koleksiyonu `sensor_data` degil **`sensor_readings`**; degerler `values` altinda degil **duz** alanlarda.
+3. Yedekleme `backups` tablosuna kayit yazmiyor — yalniz **diske dosya** yaziyor.
+
+Bunlari duzeltmedim, once **dogruladim**; testler su an uretimle birebir eslesiyor.
+
+### Kalan 4 test
+
+Bunlar **gercekten dogrulama yapiyor**, arac yalnizca gormuyor:
+- `test_rotation_keeps_at_most_seven` — dosya sistemi uzerinden (glob)
+- `test_all_workbook_has_populated_sheets` — XLSX sayfalari (openpyxl)
+- `test_push_test_notification` — mock `sent` sozlugu okunuyor
+- `test_metrics_endpoint` — sunucu gerektiriyor (skip'li)
+
+Aracin alt siniri 0'a dusurulmedi: `2 <= sayi` korumasi duruyor (kriter korlesmesin diye).
+
+### Iki sefer asiriya kactim, geri cektim
+
+1 once `ast.Compare`/`BoolOp` kuralini ekledim -> olcum 44 -> 0 dustu ve aracin **6 regresyon testi** kirildi. Kural `id(node) not in seen` gibi hazirlik adimlarinda da gectigi icin ise yaramaz hale geliyordu.
+2 `get`/`count` ekledim -> 5 test kirildi.
+
+Ikisini de bilincli olarak daralttim. **Bu sefer** daraltma gerekce yazilarak yapildi.
+
+### Sonuc
+
+| Metrik | Deger |
+|---|---|
+| `status_only` | 139 -> **4** |
+| `no_assert` | **0** |
+| Toplam test fonksiyonu | 1670 |
+| Baseline | 4 (gercek olcumle sabitlendi) |
+| CI tavani | `--max-status-only 4` |
+| flake8 / black | 0 / temiz |
+| Kalite kapisi | **exit 0** |

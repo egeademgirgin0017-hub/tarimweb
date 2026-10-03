@@ -483,6 +483,12 @@ def test_push_test_notification(client, monkeypatch):
         headers=auth_headers(token),
     )
     assert resp.status_code == 200
+    # 9.52: broadcast'in GERÇEKTEN çağrıldığı hiç kanıtlanmıyordu — 200 dönen
+    # bir uç broadcast'i sessizce atlayabilir ve test yine yeşil olurdu.
+    assert "user_id" in sent, f"broadcast hiç çağrılmadı: {sent}"
+    assert str(sent["user_id"]) == str(user["_id"]), sent
+    assert sent["payload"]["title"] == "Selam", sent["payload"]
+    assert sent["payload"]["message"] == "Deneme", sent["payload"]
     assert sent["user_id"] == str(user["_id"])
     assert sent["payload"]["title"] == "Selam"
 

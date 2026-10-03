@@ -204,6 +204,13 @@ def test_unexpected_smtp_programming_error_is_not_hidden(monkeypatch):
 
 
 def test_optional_email_dependency_failure_does_not_break_registration(client):
+    """E-posta bağımlılığı çökse bile kayıt 201 vermeli VE kullanıcı oluşmalı.
+
+    9.52: eskiden yalnız `status_code == 201` deniyordu. 201 döndüğü hâlde
+    kullanıcı tabloya yazılmamış olabilirdi (e-posta hatası yüzünden kayıt
+    yarıda kesilmiş). Artık kullanıcının gerçekten oluştuğunu ve
+    doğrulama e-postası bayrağının kapalı kaldığını kanıtlıyoruz.
+    """
     with (
         patch(
             "app.authentication.routes._issue_email_verification",
@@ -217,6 +224,19 @@ def test_optional_email_dependency_failure_does_not_break_registration(client):
         response = register_user(client, email="email-fallback@test.local")
 
     assert response.status_code == 201
+    govde = response.get_json()
+    assert govde.get("user_id") or govde.get(
+        "_id"
+    ), f"201 döndü ama kullanıcı kimliği yok: {govde}"
+
+    from app.database import db
+
+    kayit = db.users.find_one({"email": "email-fallback@test.local"})
+    assert kayit is not None, "201 döndü ama kullanıcı veritabanına yazılmadı"
+    # E-posta gönderilemediği için doğrulama bekliyor olmalı
+    assert (
+        kayit.get("is_verified") is not True
+    ), "e-posta gönderilemediği hâlde kullanıcı doğrulanmış işaretlenmiş"
 
 
 def test_forgot_password_dependency_failure_keeps_reset_flow(client):

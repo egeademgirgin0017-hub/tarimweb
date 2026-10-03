@@ -91,6 +91,12 @@ class TestAPIEndpoints:
 
         response = requests.get("http://localhost:8090/metrics", timeout=5)
         assert response.status_code == 200
+        # 9.52: 200 + boş gövde geçerdi. Prometheus exposition formatı
+        # `# HELP`/`# TYPE` satırları ve en az bir metrik içermeli.
+        govde = response.text
+        assert "# HELP" in govde, f"Prometheus yardım satırı yok: {govde[:200]!r}"
+        assert "# TYPE" in govde, f"Prometheus tip satırı yok: {govde[:200]!r}"
+        assert len(govde.strip()) > 100, f"metrik gövdesi boş: {len(govde)} karakter"
 
     @pytest.mark.skip(reason="E2E test - requires running server and Playwright")
     def test_404_page(self, request):

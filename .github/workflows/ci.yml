@@ -322,7 +322,7 @@ jobs:
         run: |
           python scripts/assert_quality.py \
             --baseline .test-quality-baseline.json \
-            --fail-on-regression --max-no-assert 0 --max-status-only 27
+            --fail-on-regression --max-no-assert 0 --max-status-only 4
 
       - name: Blueprint registration gate (9.33)
         # 9.31-9.33: "import edilebiliyor" / "tanimli" testleri, uclari

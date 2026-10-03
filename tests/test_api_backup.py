@@ -282,8 +282,27 @@ class TestCreateBackup:
         assert client.post(CREATE_URL, json={}, headers=headers).status_code == 200
 
         remaining = sorted(f.name for f in backup_dir.glob("backup_*.archive"))
-        assert len(remaining) == 7
-        assert "backup_20260101_120000.archive" not in remaining
+        # 9.52: yalnız 200'e bakmak yetmezdi. Test 11 eski dosya kurar ve
+        # uç bir tane daha oluşturur (12 toplam); kod en eski 5'i silip 7
+        # bırakır. Yeni dosya leksik olarak en BÜYÜK olduğu için (bugünün
+        # damgası 20261003 > 20260111) sıralama doğru çalışır.
+        assert len(remaining) == 7, f"rotasyon 7 dosya bırakmalıydı: {remaining}"
+
+        for gun in range(1, 6):
+            silinmeli = f"backup_202601{gun:02d}_120000.archive"
+            assert silinmeli not in remaining, f"en eski yedek silinmedi: {silinmeli}"
+        for gun in range(6, 12):
+            kalan = f"backup_202601{gun:02d}_120000.archive"
+            assert kalan in remaining, f"yeni yedek yanlışlıkla silindi: {kalan}"
+
+        # Yeni yedek dosyası gerçekten oluşmuş ve korunmuş olmalı
+        assert any(
+            "202601" not in f for f in remaining
+        ), f"yeni yedek dosyası oluşturulmamış: {remaining}"
+
+        # Not: bu uç yalnız DİSKE dosya yazar, veritabanına kayıt yazmaz
+        # (`app/api/backup.py` içinde hiç `insert_one` çağrısı yoktur).
+        # Bu yüzden doğrulama dosya sistemi üzerinden yapılır.
 
 
 class TestRestoreBackup:
@@ -304,10 +323,17 @@ class TestRestoreBackup:
         headers = _admin_headers(client, mongodb)
         resp = client.post(RESTORE_URL, json={"filename": self.NAME}, headers=headers)
         assert resp.status_code == 200
-        assert seen["args"][0] == "mongorestore"
-        assert "--drop" in seen["args"]
-        assert "--gzip" in seen["args"]
-        assert seen["timeout"] == 300
+        # 9.52: 200 tek başına yetersizdi — hangi komutun, hangi bayraklarla
+        # çalıştığını ve gövdede ne döndüğünü kanıtlıyoruz.
+        assert resp.get_json()["message"], "restore yanıtı açıklama içermiyor"
+        assert seen["args"][0] == "mongorestore", seen["args"]
+        assert "--drop" in seen["args"], seen["args"]
+        assert "--gzip" in seen["args"], seen["args"]
+        assert self.NAME in " ".join(seen["args"]), seen["args"]
+        # --drop olmadan eski veriler temizlenmeden üzerine yazılır: bu,
+        # gerçek veri kaybı riskidir. Bayrağın mutlaka geçtiğini kanıtla.
+        assert seen["args"].count("--drop") == 1, seen["args"]
+        assert seen["timeout"] == 300, seen["timeout"]
 
     def test_nonzero_returncode_returns_500(
         self, client, mongodb, backup_dir, monkeypatch

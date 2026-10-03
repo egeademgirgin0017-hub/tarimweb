@@ -79,7 +79,10 @@ class TestPublicPages:
 
     def test_404_page(self):
         resp = self.page.goto(f"{BASE_URL}/boyle-bir-sayfa-yok-xyz", timeout=15000)
-        assert resp.status in (200, 404)
+        # 9.52: `resp.status in (200, 404)` iki değerli bir kalandı — her iki
+        # durumda da test geçiyordu, yani sayfa 200 dönse bile (404 handler
+        # çalışmıyorsa) test yeşil kalırdı. Artık 404 kesin bekleniyor.
+        assert resp.status == 404, f"olmayan sayfa 404 vermeliydi: {resp.status}"
 
 
 @pytest.mark.e2e

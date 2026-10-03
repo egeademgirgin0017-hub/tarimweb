@@ -149,10 +149,31 @@ def _is_verification(node: ast.AST) -> bool:
 
 
 def _mentions_status_code(node: ast.AST) -> bool:
-    """Gövde yalnız HTTP durum kodu mu kontrol ediyor?"""
+    """Gövde bir HTTP durum kodu kontrol ediyor mu?
+
+    9.52 düzeltmesi: önceki sürüm **herhangi bir 2xx sabitini** HTTP kodu
+    sanıyordu. Oysa alan adı da tam olarak 200 döner:
+
+        YieldPredictor._moisture_impact(200, "buğday")   # toprak nemi yüzdesi
+        generate_training_data(200)                       # örnek sayısı
+
+    Bu yanlış sınıflandırma `status_only` listesini şişiriyordu; ML/sensor
+    testleri HTTP'e hiç dokunmadığı halde "yalnız HTTP kodu doğruluyor"
+    diye işaretleniyordu.
+
+    Yeni kural **daraltılmıştır**: 2xx sabiti tek başına yetmez, yanında
+    `status_code` / `status` niteliği de bulunmalıdır. `assert r.status_code
+    == 200`, `assert resp.status_code in [200, 401]` gibi gerçek HTTP
+    testleri yakalanmaya devam eder; alan adı 200'leri artık yakalanmaz.
+    """
+    has_status_attr = False
     for child in ast.walk(node):
         if isinstance(child, ast.Attribute) and child.attr in ("status_code", "status"):
-            return True
+            has_status_attr = True
+            break
+    if not has_status_attr:
+        return False
+    for child in ast.walk(node):
         if isinstance(child, ast.Constant) and child.value in (200, 201, 202, 204):
             return True
     return False
@@ -225,8 +246,18 @@ def _expected_success_codes(node: ast.AST) -> set[int]:
     bir uçta yalnız `status_code == 200` denip gövdeye bakılmamasıdır
     (9.20: "boş ama 200"). Bu yüzden gövde zorunluluğu yalnız 2xx
     testlerine uygulanır.
+
+    Kodlar **yalnız gerçek durum kodu niteliği varsa** toplanır. Aksi hâlde
+    `_moisture_impact(200, ...)` gibi alan adı çağrıları "başarı bekleniyor"
+    sayılır ve yalnız-HTTP-kodu kuralı boş yere tetiklenir.
     """
     codes: set[int] = set()
+    has_status_attr = any(
+        isinstance(child, ast.Attribute) and child.attr in ("status_code", "status")
+        for child in ast.walk(node)
+    )
+    if not has_status_attr:
+        return codes
     for child in ast.walk(node):
         if isinstance(child, ast.Constant) and isinstance(child.value, int):
             if 200 <= child.value < 300:
@@ -300,11 +331,38 @@ def _verifies_body(node: ast.AST) -> bool:
             "get_data",
             "iter_rows",
             "load_workbook",
+            # 9.52: Flask yanıtının gövde/başlık erişimleri. Önceki kural
+            # bunları YALNIZ subscript solunda arıyordu (`resp.json()["k"]`),
+            # oysa `response.headers.get(...)`, `json.loads(resp.data)` gibi
+            # doğrudan nitelik erişimi de aynı ölçüde doğrulamadır.
+            "json",
+            "data",
+            "headers",
+            "cookies",
             # `resp.data.startswith(b"%PDF")`, `resp.data.decode()` gibi
             # zincirli gövde kullanımları da doğrulamadır; önceki kural
             # yalnız doğrudan `get_data()` gördüğü için bunları kaçırıyordu.
             "decode",
             "startswith",
+        ):
+            return True
+        # 9.52: `mock_db.critical_events.insert_one.call_args[0][0]` — mock
+        # üzerinde metot **ÇAĞRILMAZ**, yalnız `.call_args` okunur. Bu yüzden
+        # aşağıdaki `ast.Call` dalı onu göremez; metot adına erişim yeterli.
+        if isinstance(child, ast.Attribute) and child.attr in (
+            "find_one",
+            "find",
+            "find_one_and_update",
+            "count_documents",
+            "insert_one",
+            "insert_many",
+            "update_one",
+            "update_many",
+            "delete_one",
+            "delete_many",
+            "replace_one",
+            "bulk_write",
+            "aggregate",
         ):
             return True
         # Kalıcılık doğrulaması: test veritabanından okuyup assert ediyor.
@@ -315,6 +373,20 @@ def _verifies_body(node: ast.AST) -> bool:
                 "find",
                 "find_one_and_update",
                 "count_documents",
+                # 9.52: YAZMA metotları da kalıcılık doğrulamasıdır.
+                # `mock_db.critical_events.insert_one.call_args[0][0]` →
+                # "kaydedilen kayıtta şu alan şu değerde" diye okuyan testler
+                # gerçek doğrulamadır; önceki kural yalnız OKUMA metotlarını
+                # sayıyor, yazma yolunu doğrulayan testleri yanlışlıkla
+                # `status_only` sayıyordu.
+                "insert_one",
+                "insert_many",
+                "update_one",
+                "update_many",
+                "delete_one",
+                "delete_many",
+                "replace_one",
+                "bulk_write",
                 "aggregate",
             ):
                 return True

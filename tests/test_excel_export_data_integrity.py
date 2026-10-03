@@ -124,6 +124,19 @@ class TestExcelSheetsAreNotEmpty:
         assert len(pages) == 5, f"5 sayfa bekleniyordu: {list(pages)}"
         for sheet, rows in pages.items():
             assert len(rows) >= 2, f"{sheet} boş döndü: {rows}"
+        # 9.52: sayfa sayısı ve "dolu" kontrolleri geçse bile içerik
+        # çöpü (None/boş satır) olabilirdi. Her sayfada en az bir gerçek
+        # değerli hücre bulunduğunu kanıtlıyoruz.
+        for sheet, rows in pages.items():
+            dolu_hucre = sum(
+                1
+                for row in rows[1:]
+                for hucre in row
+                if hucre is not None and str(hucre).strip() != ""
+            )
+            assert (
+                dolu_hucre >= 1
+            ), f"{sheet} sayfasında dolu hücre yok — yalnız başlık/None var: {rows[:2]}"
 
     def test_sensor_sheet_reads_wide_schema(self, client, seeded):
         row = _data_row(client.get("/api/excel/sensors", headers=seeded), "Sensor")

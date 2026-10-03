@@ -337,9 +337,15 @@ class TestRealRepo:
             report["no_assert"] == []
         ), f"doğrulamasız test geri geldi: {report['no_assert']}"
         assert (
-            # 9.52: kriter daraltildi -> olcum 139 -> 27.
-            # Alt sinir arac korlemesin diye 10'un uzerinde tutulur.
-            10
+            # 9.52: kriter düzeltildi -> ölçüm 139 -> 4.
+            #   * 2xx sabiti artık yanında `status_code` niteliği olmadan
+            #     HTTP sayılmıyor (`_moisture_impact(200, ...)` alan adıydı).
+            #   * yazma metotları (`insert_one`, `update_one`, ...) kalıcılık
+            #     doğrulaması sayılıyor.
+            #   * `resp.data` / `resp.headers` erişimi doğrulama sayılıyor.
+            # Alt sınır 2: araç hâlâ görür. 0 olsaydı kriter körleşmiş ve kapı
+            # hiçbir şeyi yakalamaz hale gelirdi (9.30'da yaşandı).
+            2
             <= len(report["status_only"])
             <= 200
         ), f"yalnız-HTTP sayısı beklenti dışı: {len(report['status_only'])}"
