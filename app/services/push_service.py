@@ -207,6 +207,11 @@ class PushService:
 
             result = []
             for notif in notifications:
+                # `sent_at` alanı eksik olan TEK bir bozuk kayıt, liste
+                # metodunun tamamını [{"error": ...}]'a çeviriyordu —
+                # yani kullanıcı alarmlarını hiç göremiyordu (9.52).
+                # Tarih alanı güvenli şekilde okunur, bozuksa null kalır.
+                sent_at = notif.get("sent_at")
                 result.append(
                     {
                         "id": str(notif["_id"]),
@@ -215,7 +220,11 @@ class PushService:
                         "icon": notif.get("icon"),
                         "action": notif.get("action"),
                         "read": notif.get("read", False),
-                        "sent_at": notif["sent_at"].isoformat(),
+                        "sent_at": (
+                            sent_at.isoformat()
+                            if hasattr(sent_at, "isoformat")
+                            else sent_at
+                        ),
                     }
                 )
 

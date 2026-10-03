@@ -102,6 +102,18 @@ suite.pid
 run_suite.bat
 *.pid
 
+# Tek harfli geçici koşu dosyaları (d1.txt, e2.log, p3.done vb.).
+# Bunlar bir kez yanlışlıkla commit'lenmişti; kalıcı olarak dışlanıyor.
+[deprvqyz][0-9]*.txt
+[deprvqyz][0-9]*.log
+[deprvqyz][0-9]*.done
+[deprvqyz][0-9]*.xml
+[deprvqyz][0-9]*.pid
+run_[a-z0-9]*.bat
+s2_server_*.log
+final.txt
+final.xml
+
 # Logs
 *.log
 logs/

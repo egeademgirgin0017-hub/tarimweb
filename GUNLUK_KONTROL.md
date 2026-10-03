@@ -3632,3 +3632,79 @@ Kalan dosyalar: `test_ai_ml` (2), `test_api_backup` (2), `test_e2e`/`_playwright
 | 3 | 27 `status_only` → gövde | 25'i bu oturumda 139'dan indirildi, kalan 27 |
 | 4 | `SECURITY.md` + `CONTRIBUTING.md` | 30 dk |
 | 5 | `create_app` bölmek (410 satır) | test edilebilirlik |
+
+
+---
+
+## 9.53 — EKSİKLER GİDERİLDİ (1/2): OTA + push + belgeler
+
+### 🔴 BRICK RİSKİ KAPATILDI — `admin/ota.py` %34 → %99
+
+`app/admin/ota.py` 9.51'de **%34** kapsamadaydı ve en yüksek operasyonel
+risk buradaydı. Yeni `tests/test_admin_ota.py` (**22 test**):
+
+| Denenen davranış | Sonuç |
+|---|---|
+| Admin olmayan kullanıcı 4 uçtan da reddedilir | ✅ 403 |
+| Dosya + version zorunluluğu | ✅ 400 |
+| Binary **gerçekten diske yazılıyor** (içerik eşitliğiyle) | ✅ |
+| `secure_filename` — yol traversal engellendi | ✅ |
+| OTA başlatma `ota_updates` kaydı **kalıcı** | ✅ 202 + DB doğrulaması |
+| `created_at` / `_id` JSON uyumu | ✅ ISO-8601 + string |
+| **BAŞARISIZ güncelleme sürümü DEĞİŞTİRMEZ** | ✅ 🔴 |
+| Başarılı güncelleme sürümü ilerletir | ✅ |
+| SHA256 imza doğrulaması (doğru/bozuk/eksik dosya) | ✅ |
+
+**Neden önemli:** `complete_update(success=False)` cihazın `firmware_version`
+alanını değiştirmemeli. Değiştirirse cihaz "yeni sürümdeyim" sanıp eski
+firmware'i reddeder ve kurtarma yolu kalmaz — **brick**. Artık testli.
+
+Alt katman `app/iot/ota.py` **%60 → %82**. Kalan boşluk cihaz tarafı imza
+doğrulaması — kod **repoda yok**, `SECURITY.md`'ye açık borç olarak yazıldı.
+
+### 🔴 SESSİZ KAYIP KAPATILDI — `push_service.py` %34 → %87
+
+Yeni `tests/test_push_service.py` (**17 test**) yazarken **gerçek bir hata**
+buldum: `get_user_notifications` içinde tek bir bozuk kayıt (`sent_at` alanı
+eksik) `notif["sent_at"]` ile **KeyError** fırlatıyor; metot bunu yakalayıp
+listenin **tamamını** `[{"error": ...}]`a çeviriyordu.
+
+```python
+# ÖNCE (kullanıcı hiçbir alarmını göremiyordu)
+"sent_at": notif["sent_at"].isoformat(),
+
+# SONRA
+sent_at = notif.get("sent_at")
+"sent_at": sent_at.isoformat() if hasattr(sent_at, "isoformat") else sent_at,
+```
+
+Canlı doğrulama: bozuk kayıt eklendi → `[{"error": "'sent_at'"}]`.
+
+**Diğerleri:** geçersiz şablon reddi · eksik şablon verisinin **patlamaması**
+(`format()` KeyError → 500 olurdu) · pasif aboneliğin `sent_count`'e girmemesi ·
+toplu gönderimde tek hatanın grubu düşürmemesi · limit uygulaması.
+
+**Test ipucu notu:** `push_service.db` globali `create_app()` çağrılmadan
+`None` kalıyor. Testler `app` fixture'ı ile bağlam açmak zorunda — aksi halde
+tüm metotlar sessizce `AttributeError` dönüyor ve testler hata yolundan geçiyor.
+
+### 📄 EKSİK BELGELER YAZILDI
+- **`SECURITY.md`** — advisory kanalı, 72 saat yanıt sözleşmesi, beyaz şart,
+  **açık borçlar** (cihaz tarafı imza doğrulaması, XSS temizliği)
+- **`CONTRIBUTING.md`** — CI kapıları birebir, test kuralları (`in [200, 401]`
+  kalıbanı yasak), bağımlılık lock senkronizasyonu, yasak listesi
+
+### 🧹 REPO HİJYENİ — 13 geçici dosya depodan çıkarıldı
+
+`d1.txt`, `e1.done`, `run_d.bat` vb. **önceki turlarımın test çıktıları** —
+yanlışlıkla commit'lenmişti. `git rm --cached` ile kaldırıldı, `.gitignore'a
+`[deprvqyz][0-9]*` deseniyle kalıcı engel eklendi ve doğrulandı.
+
+### Ölçüm
+| Kontrol | Değer |
+|---|---|
+| Test fonksiyonu | 1634 → **1670** (+36) |
+| `status_only` | **27** (değişmedi) |
+| `admin/ota.py` | %34 → **%99** |
+| `iot/ota.py` | %60 → **%82** |
+| `push_service.py` | %34 → **%87** |
