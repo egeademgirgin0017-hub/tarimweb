@@ -142,7 +142,14 @@ def create_farm():
 @farms_bp.route("", methods=["GET"])
 @user_auth_required
 def list_farms():
-    """Kendi tarlaları + admin'in henüz kimseye atamadığı tarlalar (havuz)."""
+    """Kendi tarlaları + admin'in henüz kimseye atamadığı tarlalar (havuz).
+
+    Sorgu parametreleri (liste ucu ilk sürümde yoktu):
+      ?limit=N&page=P : sayfalama. `page` 1'den başlar.
+      ?sort=<alan>&order=asc|desc : sıralama.
+    Alan yalnızca beyaz listeden seçilebilir; kullanıcı girdisi doğrudan
+    Mongo'ya geçmez (keyfi alan sıralaması/operator enjeksiyonu engellenir).
+    """
     query = {
         "$or": [
             {"user_id": request.user_id},
@@ -150,7 +157,45 @@ def list_farms():
             {"user_id": {"$exists": False}},
         ]
     }
-    farms = list(db.farms.find(query))
+
+    # --- sayfalama ---------------------------------------------------
+    # Üst sınır şart: istemci `limit=1000000` gönderip tüm koleksiyonu
+    # belleğe çekemez. 1..100 aralığına kırpılır, bozuk değerler varsayılana
+    # düşer (400 döndürmek istemcileri kırar).
+    try:
+        limit = int(request.args.get("limit", 20))
+    except (TypeError, ValueError):
+        limit = 20
+    limit = max(1, min(limit, 100))
+
+    try:
+        page = int(request.args.get("page", 1))
+    except (TypeError, ValueError):
+        page = 1
+    page = max(1, page)
+
+    # --- sıralama ---------------------------------------------------
+    # Alan yalnızca beyaz listeden; `order` asc/desc.
+    SORTABLE = {
+        "name",
+        "created_at",
+        "city",
+        "district",
+        "latitude",
+        "longitude",
+    }
+    sort_field = request.args.get("sort", "created_at")
+    if sort_field not in SORTABLE:
+        sort_field = "created_at"
+    sort_dir = -1 if request.args.get("order", "desc").lower() == "desc" else 1
+
+    total = db.farms.count_documents(query)
+    farms = list(
+        db.farms.find(query)
+        .sort(sort_field, sort_dir)
+        .skip((page - 1) * limit)
+        .limit(limit)
+    )
 
     for f in farms:
         f["_id"] = str(f["_id"])
@@ -158,7 +203,18 @@ def list_farms():
         if isinstance(f.get("created_at"), datetime):
             f["created_at"] = f["created_at"].isoformat() + "Z"
 
-    return jsonify({"count": len(farms), "farms": farms}), 200
+    return (
+        jsonify(
+            {
+                "count": len(farms),  # bu sayfadaki kayıt sayısı
+                "total": total,  # tüm eşleşen kayıt (istemci toplamı bu)
+                "page": page,
+                "limit": limit,
+                "farms": farms,
+            }
+        ),
+        200,
+    )
 
 
 @farms_bp.route("/<farm_id>", methods=["GET"])

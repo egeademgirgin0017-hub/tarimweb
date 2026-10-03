@@ -6,6 +6,7 @@ from tests.conftest import auth_headers
 from tests.conftest import create_test_farm
 from tests.conftest import create_test_user
 from tests.conftest import login_and_token
+from tests.conftest import register_and_login
 from tests.conftest import register_user
 
 
@@ -109,21 +110,60 @@ class TestAPIValidation:
         )
         assert response.status_code == 400
 
-    def test_validate_numeric_ranges(self, client, mongodb):
-        """Test numeric range validation."""
-        user = create_test_user(mongodb)
-        farm = create_test_farm(mongodb, user["_id"])
+    def test_validate_numeric_ranges(self, client, anon_client):
+        """Negatif sure reddedilmeli.
 
-        response = client.post(
-            f'/api/farms/{farm["_id"]}/irrigation-schedules',
+        Duzeltme (9.51): bu test `create_test_user` fabrikasiyla tarla
+        yaratiyor ama istege Authorization basligi koymuyor; yani kimliksiz
+        bir istek. Once 400 bekleniyordu, ancak duzeltilen decorator sirasi
+        (bkz. app/irrigation/routes.py) yetkiyi govde dogrulamasindan ONCE
+        calistiriyor. Artik kimliksiz istek dogru sekilde 401 donuyor.
+        Testin amaci olan sayisal dogrulama kimikli cagriyla denenir.
+        """
+        token = register_and_login(client)
+        headers = auth_headers(token)
+
+        farm = client.post(
+            "/api/farms", json={"name": "Sayisal Tarla"}, headers=headers
+        )
+        assert farm.status_code == 201, farm.get_data(as_text=True)
+        farm_id = farm.get_json()["farm_id"]
+
+        device = client.post(
+            f"/api/farms/{farm_id}/devices",
             json={
-                "device_id": "device_id",
+                "name": "Sulama Kontrolcusu",
+                "device_type": "watering_controller",
+                "device_id": "RANGE-1",
+            },
+            headers=headers,
+        )
+        assert device.status_code in (200, 201), device.get_data(as_text=True)
+
+        # Negatif sure: kimlikli olsa bile 400 olmali
+        response = client.post(
+            f"/api/farms/{farm_id}/irrigation-schedules",
+            json={
+                "device_id": device.get_json()["device_id"],
                 "start_time": "06:00",
                 "end_time": "10:00",
+                "frequency": "daily",
                 "duration_minutes": -30,  # Invalid: negative
             },
+            headers=headers,
         )
-        assert response.status_code == 400
+        assert response.status_code == 400, response.get_data(as_text=True)
+        assert response.get_json().get("error"), "hata mesaji olmali"
+
+        # Kimliksiz istek ise yetki katmaninda reddedilmeli.
+        # `anon_client` sart: `client` uzerinde login yapildigi icin login
+        # cookie'si tasinir ve ayni istemci "kimliksiz" sayilmaz.
+        anon = anon_client.post(
+            f"/api/farms/{farm_id}/irrigation-schedules",
+            json={"device_id": "x", "start_time": "06:00", "end_time": "10:00"},
+        )
+        assert anon.status_code in (401, 403), anon.get_data(as_text=True)
+        assert anon.get_json().get("error"), "yetki hata mesaji olmali"
 
 
 class TestRateLimiting:

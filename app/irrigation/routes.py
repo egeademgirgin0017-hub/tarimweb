@@ -99,8 +99,13 @@ def delete_rule(rule_id):
 
 
 @irrigation_farm_bp.route("/farms/<farm_id>/irrigation-schedules", methods=["POST"])
-@_payload_validation_guard
+# SIRA ONEMLI: Flask decorator'lari disaridan ice degerlendirir. Once
+# asagidaki yazilirsa (@user_auth_required ustte kalir) yetki denetimi
+# govde dogrulamasindan SONRA calisir ve kimliksiz+bozuk-govdeli istek
+# 401 yerine 400 alir. Yanit kodu degil, daha onemlisi: yetkisiz istemci
+# uygulama mantigina hic girmeden once reddedilmelidir.
 @user_auth_required
+@_payload_validation_guard
 def create_farm_schedule(farm_id):
     return _json_result(
         _service.create_farm_schedule(farm_id, _body(), request.user_id)
