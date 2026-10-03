@@ -166,31 +166,44 @@ class TestAPIRoutes:
             assert "redis" in data
 
     def test_login_page(self):
-        """Login sayfası çalışıyor mu?"""
+        """Login sayfasi gercekten giris formu icermeli."""
         from app import create_app
 
         app = create_app()
         with app.test_client() as client:
             response = client.get("/login")
             assert response.status_code == 200
+            body = response.get_data(as_text=True).lower()
+            assert "<form" in body, "giris formu yok"
+            assert 'type="password"' in body, "sifre alani yok"
+            assert "</html>" in body, "eksik HTML dokumani"
 
     def test_register_page(self):
-        """Register sayfası çalışıyor mu?"""
+        """Register sayfasi gercekten kayit formu icermeli."""
         from app import create_app
 
         app = create_app()
         with app.test_client() as client:
             response = client.get("/register")
             assert response.status_code == 200
+            body = response.get_data(as_text=True).lower()
+            assert "<form" in body, "kayit formu yok"
+            assert (
+                'type="email"' in body or 'type="password"' in body
+            ), "e-posta/sifre alani yok"
+            assert "</html>" in body, "eksik HTML dokumani"
 
     def test_dashboard_page(self):
-        """Dashboard sayfası çalışıyor mu?"""
+        """Dashboard sayfasi TAM HTML dokumani donmeli."""
         from app import create_app
 
         app = create_app()
         with app.test_client() as client:
             response = client.get("/dashboard")
             assert response.status_code == 200
+            body = response.get_data(as_text=True)
+            assert "TOPRAK" in body, "dashboard kabuk sayfasi eksik"
+            assert "</html>" in body.lower(), "eksik HTML dokumani"
 
     def test_404_handler(self):
         """404 handler çalışıyor mu?"""
@@ -419,7 +432,7 @@ class TestPerformance:
             assert elapsed < 100  # 100ms altı
 
     def test_concurrent_requests(self):
-        """Eşzamanlı istekler çalışıyor mu?"""
+        """Eszamanli istekler kayip vermemeli; tum govde tutarli olmali."""
         import concurrent.futures
 
         from app import create_app
@@ -428,10 +441,11 @@ class TestPerformance:
 
         def make_request():
             with app.test_client() as client:
-                return client.get("/health").status_code
+                return client.get("/health").get_json()["status"]
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
             futures = [executor.submit(make_request) for _ in range(10)]
             results = [f.result() for f in concurrent.futures.as_completed(futures)]
 
-        assert all(r == 200 for r in results)
+        assert len(results) == 10, f"bazi istekler kayboldu: {len(results)}"
+        assert len(set(results)) == 1, f"eszamanli istekler tutarsiz: {set(results)}"

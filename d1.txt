@@ -1,0 +1,42 @@
+........................................................................ [ 24%]
+...................................................F.................... [ 48%]
+........................................................................ [ 72%]
+........................................................................ [ 97%]
+........                                                                 [100%]
+================================== FAILURES ===================================
+E   KeyError: 'longitude'
+---------------------------- Captured stderr setup ----------------------------
+2026-10-03 11:20:52 | INFO     | app.services.cache |  | Redis cache connected: redis://localhost:6379/0
+2026-10-03 11:20:52 | INFO     | app.services.monitoring |  | Prometheus metrics initialized at /metrics
+2026-10-03 11:20:52 | INFO     | app |  | MongoDB zaten bagli (tarim_web_test) - yeniden init atlandi
+2026-10-03 11:20:52 | INFO     | app |  | Index yonetimi tamamlandi: 0 olusturuldu, 34 atlandi (zaten var)
+2026-10-03 11:20:52 | INFO     | app |  | MongoDB indeksleri kontrol edildi
+2026-10-03 11:20:52 | WARNING  | app.email_templates |  | SMTP bilgileri ayarlanmamýþ, e-posta gonderilemedi
+2026-10-03 11:20:52 | INFO     | app.core.middleware |  | POST /api/users/register -> 201 (91.49ms) [cid=08a42264-ede7-49eb-a83d-19efad76420c]
+2026-10-03 11:20:52 | WARNING  | app.email_templates |  | SMTP bilgileri ayarlanmamýþ, e-posta gonderilemedi
+2026-10-03 11:20:52 | INFO     | app.core.middleware |  | POST /api/authentication/login -> 200 (89.98ms) [cid=4e3c7c6b-b1fd-4bb1-891c-97f4ea02b10e]
+2026-10-03 11:20:52 | INFO     | app.core.middleware |  | POST /api/farms -> 201 (1.33ms) [cid=771a8be7-4807-4ad3-9873-be06230add2f]
+----------------------------- Captured log setup ------------------------------
+INFO     app.services.cache:cache.py:77 Redis cache connected: redis://localhost:6379/0
+INFO     app.services.monitoring:monitoring.py:135 Prometheus metrics initialized at /metrics
+INFO     app:__init__.py:25 MongoDB zaten bagli (tarim_web_test) - yeniden init atlandi
+INFO     app:__init__.py:388 Index yonetimi tamamlandi: 0 olusturuldu, 34 atlandi (zaten var)
+INFO     app:__init__.py:285 MongoDB indeksleri kontrol edildi
+WARNING  app.email_templates:__init__.py:108 SMTP bilgileri ayarlanmamýþ, e-posta gonderilemedi
+INFO     app.core.middleware:middleware.py:57 POST /api/users/register -> 201 (91.49ms) [cid=08a42264-ede7-49eb-a83d-19efad76420c]
+WARNING  app.email_templates:__init__.py:108 SMTP bilgileri ayarlanmamýþ, e-posta gonderilemedi
+INFO     app.core.middleware:middleware.py:57 POST /api/authentication/login -> 200 (89.98ms) [cid=4e3c7c6b-b1fd-4bb1-891c-97f4ea02b10e]
+INFO     app.core.middleware:middleware.py:57 POST /api/farms -> 201 (1.33ms) [cid=771a8be7-4807-4ad3-9873-be06230add2f]
+---------------------------- Captured stderr call -----------------------------
+2026-10-03 11:20:52 | INFO     | app.core.middleware |  | PATCH /api/farms/6ac0bae4db82e3ae1292c8b7/devices/6ac0bae4db82e3ae1292c8b8/location -> 400 (1.18ms) [cid=b12bf469-37c1-4443-ae5a-965365ecf1b7]
+------------------------------ Captured log call ------------------------------
+INFO     app.core.middleware:middleware.py:57 PATCH /api/farms/6ac0bae4db82e3ae1292c8b7/devices/6ac0bae4db82e3ae1292c8b8/location -> 400 (1.18ms) [cid=b12bf469-37c1-4443-ae5a-965365ecf1b7]
+C:\Users\egead\PycharmProjects\tarimplatform\tests\test_devices_service_branches.py:891: KeyError: 'longitude'
+============================== warnings summary ===============================
+tests/test_ml_service.py::TestPredictYield::test_with_explicit_sensor_data
+  C:\Users\egead\AppData\Roaming\Python\Python314\site-packages\requests\__init__.py:113: RequestsDependencyWarning: urllib3 (2.8.0) or chardet (7.6.0)/charset_normalizer (3.4.7) doesn't match a supported version!
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_devices_service_branches.py::TestDeviceLocation::test_sinir_disi_boylam_400

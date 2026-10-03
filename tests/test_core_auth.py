@@ -112,10 +112,14 @@ class TestTokenRequired:
         assert resp.data[:2] == b"PK"
 
     def test_token_required_sets_current_user(self, client):
-        """Korunan uç çalıştığında ``g.current_user`` dolu olmalı."""
+        """Korunan uc calistiginda g.current_user dolu ve GOVDE dogru olmali."""
+
         token = _register_and_token(client, "guser@ciftci.com")
         resp = client.get("/api/farms", headers=auth_headers(token))
-        assert resp.status_code == 200
+        assert resp.status_code == 200, resp.get_data(as_text=True)
+        body = resp.get_json()
+        assert "farms" in body, body
+        assert body["count"] == len(body["farms"]), body
 
 
 class TestAdminRequired:
@@ -160,9 +164,15 @@ class TestAdminRequired:
         assert "application" in resp.get_json()
 
     def test_admin_endpoint_works_with_cookie_only(self, client):
+        """Cookie ile giris detayli saglik ucunu acmali (Authorization yok)."""
         self._admin_token(client, "admincookie@ciftci.com")
         resp = client.get("/api/monitoring/health/detailed")
-        assert resp.status_code == 200
+        assert resp.status_code == 200, resp.get_data(as_text=True)
+        body = resp.get_json()
+        assert body, "saglik govdesi bos"
+        assert (
+            "mongo" in body or "mongodb" in body
+        ), f"beklenmeyen anahtarlar: {sorted(body)}"
 
 
 class TestVerifyToken:

@@ -67,10 +67,14 @@ def test_search_does_not_leak_other_users_data(client):
 
 
 def test_search_limit_clamped(client):
+    """limit=1 yalnizca bir sonuc donebilmeli; govde zarfı korunmali."""
     token = setup_user(client)
-    # limit 1 ile en fazla 1 sonuç dönmeli
     resp = client.get("/api/search?q=a&limit=1", headers=auth_headers(token))
-    assert resp.status_code == 200
+    assert resp.status_code == 200, resp.get_data(as_text=True)
+    body = resp.get_json()
+    assert "results" in body, body
+    toplam = sum(len(v) for v in body["results"].values() if isinstance(v, list))
+    assert toplam <= 1, f"limit uygulanmadi: {toplam} sonuc"
 
 
 def test_suggest_endpoint(client):

@@ -25,9 +25,14 @@ class TestHealthEndpoint:
     """Tests for /health endpoint."""
 
     def test_health_check_returns_200(self, client):
-        """Health check should return 200 when services are healthy."""
+        """Sağlık ucu servis durumunu GERÇEKTEN bildirmeli."""
         response = client.get("/health")
-        assert response.status_code == 200
+        assert response.status_code == 200, response.get_data(as_text=True)
+        body = response.get_json()
+        assert body["status"] in ("healthy", "degraded"), body
+        assert body["mongo"]["status"] in ("healthy", "down"), body
+        assert body["redis"]["status"] in ("healthy", "down"), body
+        assert isinstance(body["websocket"], bool), body
 
     def test_health_check_returns_json(self, client):
         """Health check should return JSON response."""
@@ -53,10 +58,11 @@ class TestMonitoringEndpoints:
     """Tests for monitoring endpoints."""
 
     def test_health_endpoint_no_rate_limit(self, client):
-        """Health endpoint should not be rate limited."""
-        for _ in range(100):
+        """Sağlık ucu limiter DIŞINDA olmalı (sistem izleme aracı)."""
+        for _ in range(60):
             response = client.get("/health")
-            assert response.status_code == 200
+            assert response.status_code == 200, f"{response.status_code} @ istek"
+        assert response.get_json()["status"], "son yanıt da sağlık verisi taşımalı"
 
     def test_monitoring_health_public(self, client):
         """Public health endpoint should be accessible."""

@@ -192,7 +192,17 @@ class TestAIPredictor:
         from ai.services.anomaly_detector import AnomalyDetector
 
         detector = AnomalyDetector()
+        # soil_moisture=200 fiziksel olarak imkânsız (0-100) -> ANOMALI
         result = detector.check(
             {"soil_moisture": 200, "temperature": 30, "humidity": 50}
         )
         assert isinstance(result, list)
+        assert result, "imkânsız toprak nemi anomali olarak işaretlenmeli"
+        fields = {a.get("field") for a in result}
+        assert "soil_moisture" in fields, f"hangi alan? {result}"
+
+        # Normal okumalar anomali URETMEMELI
+        normal = detector.check(
+            {"soil_moisture": 45, "temperature": 22, "humidity": 55}
+        )
+        assert normal == [], f"normal okuma anomali sayıldı: {normal}"

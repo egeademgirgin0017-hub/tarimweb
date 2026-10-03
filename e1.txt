@@ -1,0 +1,39 @@
+.....................F...F.....FF.F.............F..                      [100%]
+================================== FAILURES ===================================
+E   AssertionError: status_code yalnýz kontrolü yakalanmadý: {'total': 1, 'no_assert': [], 'status_only': []}
+    assert 0 == 1
+     +  where 0 = len([])
+C:\Users\egead\PycharmProjects\tarimplatform\tests\test_assert_quality_tool.py:179: AssertionError: status_code yalnýz kontrolü yakalanmadý: {'total': 1, 'no_assert': [], 'status_only': []}
+E   assert 0 == 1
+     +  where 0 = len([])
+C:\Users\egead\PycharmProjects\tarimplatform\tests\test_assert_quality_tool.py:238: assert 0 == 1
+E   AssertionError: yalnýz-HTTP sayýsý beklenti dýþý: 0
+    assert 50 <= 0
+     +  where 0 = len([])
+C:\Users\egead\PycharmProjects\tarimplatform\tests\test_assert_quality_tool.py:340: AssertionError: yalnýz-HTTP sayýsý beklenti dýþý: 0
+E   AssertionError: kriter körleþti: hiçbir þey yakalanmýyor
+    assert []
+C:\Users\egead\PycharmProjects\tarimplatform\tests\test_assert_quality_tool.py:352: AssertionError: kriter körleþti: hiçbir þey yakalanmýyor
+E   AssertionError: ratchet ýsýrmadý: baseline tavaný görmezden gelindi
+    assert 0 == 1
+---------------------------- Captured stdout call -----------------------------
+== Test kalitesi denetimi (P0-15) ==
+toplam test fonksiyonu : 1
+doðrulama içermeyen    : 0
+yalnýz HTTP kodu       : 0
+C:\Users\egead\PycharmProjects\tarimplatform\tests\test_assert_quality_tool.py:400: AssertionError: ratchet ýsýrmadý: baseline tavaný görmezden gelindi
+E   AssertionError: baseline bayat: {'no_assert': 0, 'status_only': 56} != ölçülen {'no_assert': 0, 'status_only': 0} — python scripts/assert_quality.py --baseline .test-quality-baseline.json --update-baseline
+    assert {'no_assert':...tus_only': 56} == {'no_assert':...atus_only': 0}
+      
+      Omitting 1 identical items, use -vv to show
+      Differing items:
+      {'status_only': 56} != {'status_only': 0}
+      Use -v to get more diff
+C:\Users\egead\PycharmProjects\tarimplatform\tests\test_assert_quality_tool.py:501: AssertionError: baseline bayat: {'no_assert': 0, 'status_only': 56} != ölçülen {'no_assert': 0, 'status_only': 0} — python scripts/assert_quality.py --baseline .test-quality-baseline.json --update-baseline
+=========================== short test summary info ===========================
+FAILED tests/test_assert_quality_tool.py::TestAnalyse::test_yalniz_status_code_tespit_edilir
+FAILED tests/test_assert_quality_tool.py::TestAnalyse::test_istemci_cagrisi_yardimci_sayilmaz
+FAILED tests/test_assert_quality_tool.py::TestRealRepo::test_repo_geneli_olcum
+FAILED tests/test_assert_quality_tool.py::TestRealRepo::test_kriter_korlesmemis
+FAILED tests/test_assert_quality_tool.py::TestRatchet::test_baseline_dusukse_cli_tavani_gecersiz_kalir
+FAILED tests/test_assert_quality_tool.py::TestRepoBaseline::test_baseline_gercek_olcumle_ayni

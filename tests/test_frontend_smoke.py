@@ -133,14 +133,15 @@ def test_esp_data_tool_admin_only():
 
 
 def test_new_pages_served(client):
-    """Harita ve karşılaştırma sayfaları 200 dönmeli."""
-    resp = client.get("/harita")
-    assert resp.status_code == 200
-    assert b"TOPRAK" in resp.data
-
-    resp = client.get("/karsilastirma")
-    assert resp.status_code == 200
-    assert b"TOPRAK" in resp.data
+    """Harita ve karşılaştırma sayfaları TAM HTML dokümanı dönmeli."""
+    for path in ("/harita", "/karsilastirma"):
+        resp = client.get(path)
+        assert resp.status_code == 200, f"{path} -> {resp.status_code}"
+        body = resp.get_data(as_text=True)
+        head = body[:60].lower()
+        assert "<!doctype html>" in head or "<html" in head, f"{path} HTML değil"
+        assert "TOPRAK" in body, f"{path} kabuk sayfası eksik"
+        assert "</html>" in body.lower(), f"{path} eksik HTML dokümanı"
 
 
 def test_new_pages_use_map_and_chart_libraries():

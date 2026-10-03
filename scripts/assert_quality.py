@@ -279,19 +279,20 @@ def _calls_assert_helper(node: ast.AST) -> bool:
 def _verifies_body(node: ast.AST) -> bool:
     """Gövde içeriğine de bakıyor mu?
 
-    HTTP gövdesi (`resp.json()["k"]`, `resp.headers`, `resp.data`) kadar,
-    **kalıcı yan etki** de doğrulamadır: `db.devices.find_one(...)` sonucunu
-    assert etmek en az HTTP gövdesini okumak kadar güçlüdür — hatta daha
-    güçlüdür, çünkü 200 dönen bir uç yanlış veri yazıyorsa yalnız gövde
-    kontrolü onu yakalayamaz.
+    Doğrulama üç yerden gelebilir:
+      1. HTTP gövdesi   : `resp.json()["k"]`, `resp.headers`, `resp.data`
+      2. Kalıcı yan etki : `db.devices.find_one(...)` → assert
+      3. Beklenen hata    : `pytest.raises(...)` / `pytest.warns(...)`
 
-    Bu kalıp repo'da yaygın (`mongodb.devices.find_one(...)` → assert),
-    ancak araç yalnız HTTP tarafını bildiği için o testleri `status_only`
-    sayıyor ve gelişmeleri gereksiz yere cezalandırıyordu.
+    Not: karşılaştırma zinciri (`0 <= x <= 1`) ve `a and b` kalıpları
+    BİLİNÇLİ OLARAK kabul edilmez. Bunlar testin iç hazırlık adımlarında
+    (`id(node) not in seen` gibi) de geçtiği için `status_only` kuralını
+    tamamen işe yaramaz hale getiriyordu: ölçüm 44 → 0 düştü ve aracın
+    kendi regresyon testleri kırıldı. Kural dar tutulur; bu, "her şeyi
+    geçir" durumundan iyidir.
     """
     for child in ast.walk(node):
         if isinstance(child, ast.Subscript) and isinstance(child.value, ast.Attribute):
-            # body["key"] / resp.json()["key"]
             if child.value.attr in ("json", "headers", "data", "cookies"):
                 return True
         if isinstance(child, ast.Attribute) and child.attr in (
@@ -299,10 +300,14 @@ def _verifies_body(node: ast.AST) -> bool:
             "get_data",
             "iter_rows",
             "load_workbook",
+            # `resp.data.startswith(b"%PDF")`, `resp.data.decode()` gibi
+            # zincirli gövde kullanımları da doğrulamadır; önceki kural
+            # yalnız doğrudan `get_data()` gördüğü için bunları kaçırıyordu.
+            "decode",
+            "startswith",
         ):
             return True
         # Kalıcılık doğrulaması: test veritabanından okuyup assert ediyor.
-        # find_one / find / count_documents / aggregate tek noktada toplanır.
         if isinstance(child, ast.Call):
             func = child.func
             if isinstance(func, ast.Attribute) and func.attr in (
@@ -313,6 +318,11 @@ def _verifies_body(node: ast.AST) -> bool:
                 "aggregate",
             ):
                 return True
+            # pytest.raises(...) ile beklenen hata doğrulaması
+            name = _dotted_name(child.func) or ""
+            if name.rsplit(".", 1)[-1] in ("raises", "warns"):
+                return True
+    return False
     return False
 
 

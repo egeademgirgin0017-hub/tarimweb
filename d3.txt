@@ -1,0 +1,11 @@
+...........s............................................................ [ 43%]
+........................................................................ [ 86%]
+.......................                                                  [100%]
+============================== warnings summary ===============================
+tests/test_rate_limiting.py::TestRateLimiting::test_login_rate_limit_headers_present
+  C:\Users\egead\AppData\Roaming\Python\Python314\site-packages\requests\__init__.py:113: RequestsDependencyWarning: urllib3 (2.8.0) or chardet (7.6.0)/charset_normalizer (3.4.7) doesn't match a supported version!
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+SKIPPED [1] tests\test_comprehensive.py:64: MongoDB baðlantýsý yok

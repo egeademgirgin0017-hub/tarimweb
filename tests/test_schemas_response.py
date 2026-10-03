@@ -38,9 +38,12 @@ class TestSuccessResponse:
         assert resp.json["message"] == "Kaydedildi"
 
     def test_success_with_custom_status(self):
-        """Success with custom status code."""
+        """Ozel durum kodu govdeyi de dogru sekilde etiketlemeli."""
         resp, status = success_response(status_code=201)
         assert status == 201
+        body = resp.get_json()
+        assert body["success"] is True, body
+        assert "data" in body, body
 
     def test_success_with_meta(self):
         """Success response with meta."""

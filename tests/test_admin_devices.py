@@ -191,25 +191,27 @@ class TestAdminRegisterDevice:
         assert resp.status_code == 400
 
     def test_register_device_duplicate(self, client, admin_headers):
-        """Aynı ID ile tekrar kayıt."""
+        """Aynı ID ile tekrar kayıt 409 vermeli ve kayıt SAYISI artmamalı."""
+        govde = {"device_id": "ESP32-DUP", "device_name": "Duplicate"}
         resp1 = client.post(
-            "/api/admin/devices/register",
-            headers=admin_headers,
-            json={
-                "device_id": "ESP32-DUP",
-                "device_name": "Duplicate",
-            },
+            "/api/admin/devices/register", headers=admin_headers, json=govde
         )
-        assert resp1.status_code == 201
+        assert resp1.status_code == 201, resp1.get_data(as_text=True)
+
+        from app.database import db
+
+        once = db.devices.count_documents({"device_id": "ESP32-DUP"})
+
+        govde2 = {**govde, "device_name": "Duplicate 2"}
         resp2 = client.post(
-            "/api/admin/devices/register",
-            headers=admin_headers,
-            json={
-                "device_id": "ESP32-DUP",
-                "device_name": "Duplicate 2",
-            },
+            "/api/admin/devices/register", headers=admin_headers, json=govde2
         )
-        assert resp2.status_code == 409
+        assert resp2.status_code == 409, resp2.get_data(as_text=True)
+        assert resp2.get_json().get("error"), "çakışma hata mesajı taşımalı"
+
+        # İkinci kayıt hiçbir şey eklememeli
+        sonra = db.devices.count_documents({"device_id": "ESP32-DUP"})
+        assert sonra == once, f"duplicate kaydı yazdı: {once} -> {sonra}"
 
 
 class TestAdminAuthorizeDevice:

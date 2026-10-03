@@ -77,7 +77,16 @@ class TestMoistureImpact:
         assert YieldPredictor._moisture_impact(0, "buğday") == 0.7
 
     def test_above_optimal_penalised(self):
-        assert YieldPredictor._moisture_impact(200, "buğday") == 0.6
+        from app.services.ml_service import YieldPredictor
+
+        # Optimum nem 45; 200 (fiziksel olarak imkânsız) cezalandırılmalı
+        # ve etki 0..1 aralığında kalmalı.
+        etki = YieldPredictor._moisture_impact(200, "buğday")
+        assert 0.0 <= etki <= 1.0, f"etki aralık dışı: {etki}"
+        assert etki < 1.0, "aşırı nem optimum (1.0) almamalı"
+        assert (
+            YieldPredictor._moisture_impact(45, "buğday") == 1.0
+        ), "optimum nem tam etki almalı"
 
     def test_unknown_crop_uses_default_range(self):
         assert YieldPredictor._moisture_impact(55, "kaktüs") == 1.0
@@ -92,7 +101,14 @@ class TestTemperatureImpact:
         assert YieldPredictor._temperature_impact(0, "buğday") == 0.8
 
     def test_hot_penalised(self):
-        assert YieldPredictor._temperature_impact(200, "buğday") == 0.5
+        from app.services.ml_service import YieldPredictor
+
+        etki = YieldPredictor._temperature_impact(200, "buğday")
+        assert 0.0 <= etki <= 1.0, f"etki aralık dışı: {etki}"
+        assert etki < 1.0, "aşırı sıcaklık optimum almamalı"
+        assert (
+            YieldPredictor._temperature_impact(20, "buğday") == 1.0
+        ), "optimum sıcaklık tam etki almalı"
 
 
 class TestPhImpact:

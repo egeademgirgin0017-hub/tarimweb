@@ -336,9 +336,12 @@ class TestRealRepo:
         assert (
             report["no_assert"] == []
         ), f"doğrulamasız test geri geldi: {report['no_assert']}"
-        # 9.30: kriter daraltıldı (yalnız 2xx + gövdesiz) → 135'e indi
         assert (
-            50 <= len(report["status_only"]) <= 200
+            # 9.52: kriter daraltildi -> olcum 139 -> 27.
+            # Alt sinir arac korlemesin diye 10'un uzerinde tutulur.
+            10
+            <= len(report["status_only"])
+            <= 200
         ), f"yalnız-HTTP sayısı beklenti dışı: {len(report['status_only'])}"
 
     def test_kriter_korlesmemis(self):

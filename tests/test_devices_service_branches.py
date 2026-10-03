@@ -654,11 +654,19 @@ class TestCreateFarmDevice:
         assert kayit["status"] == "offline"
 
     def test_used_device_id_409(self, ctx):
+        """Kullanılmış device_id reddedilmeli; ikinci kayıt oluşmamalı."""
         govde = {"name": "A", "device_type": "sensor", "device_id": "ESP-TEK"}
         ilk = ctx["client"].post(farm_url(ctx), json=govde, headers=ctx["headers"])
-        assert ilk.status_code == 201
+        assert ilk.status_code == 201, ilk.get_data(as_text=True)
+
+        sayi = ctx["mongodb"].devices.count_documents({"device_id": "ESP-TEK"})
+
         tekrar = ctx["client"].post(farm_url(ctx), json=govde, headers=ctx["headers"])
-        assert tekrar.status_code == 409
+        assert tekrar.status_code == 409, tekrar.get_data(as_text=True)
+        assert tekrar.get_json().get("error"), "çakışma hata mesajı taşımalı"
+
+        sonra = ctx["mongodb"].devices.count_documents({"device_id": "ESP-TEK"})
+        assert sonra == sayi, f"duplicate kaydı oluştu: {sayi} -> {sonra}"
 
 
 class TestListFarmDevices:
@@ -872,8 +880,18 @@ class TestDeviceLocation:
         assert "longitude" in resp.get_json()["error"]
 
     def test_sinir_disi_boylam_400(self, ctx):
+        """Boylam 180° dışında reddedilmeli; kayıt DOKUNULMAMALI kalmalı."""
         cihaz = self._cihaz(ctx)
-        assert self._patch(ctx, cihaz["_id"], {"longitude": 200}).status_code == 400
+        once = ctx["mongodb"].devices.find_one({"_id": cihaz["_id"]})
+        resp = self._patch(ctx, cihaz["_id"], {"longitude": 200})
+        assert resp.status_code == 400, resp.get_data(as_text=True)
+        assert resp.get_json().get("error"), "hata mesajı dönmeli"
+
+        # Konum hic set edilmemis olabilir; alan yoksa None kiyaslanir.
+        sonra = ctx["mongodb"].devices.find_one({"_id": cihaz["_id"]})
+        assert sonra.get("longitude") == once.get(
+            "longitude"
+        ), "reddedilen güncelleme kalıcı olmamalı"
 
     def test_koordinat_yoksa_400(self, ctx):
         cihaz = self._cihaz(ctx)

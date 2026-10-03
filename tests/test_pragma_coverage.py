@@ -299,6 +299,7 @@ class TestAdminWebPages:
     def test_dashboard_renders_for_admin(self, client, admin_token):
         resp = client.get("/admin/dashboard", headers=auth_headers(admin_token))
         assert resp.status_code == 200
+        assert "Admin Dashboard" in resp.get_data(as_text=True)
 
     @pytest.mark.parametrize(
         "path",
@@ -306,11 +307,17 @@ class TestAdminWebPages:
     )
     def test_shared_admin_pages_render(self, client, admin_token, path):
         resp = client.get(path, headers=auth_headers(admin_token))
-        assert resp.status_code == 200
+        assert resp.status_code == 200, f"{path} -> {resp.status_code}"
+        body = resp.get_data(as_text=True)
+        assert (
+            "<!DOCTYPE html>" in body[:60].upper() or "<html" in body[:60].lower()
+        ), f"{path} HTML dokumani degil"
+        assert "TOPRAK" in body, f"{path} kabuk sayfasi eksik"
 
     def test_backup_page_renders(self, client, admin_token):
         resp = client.get("/admin/backup", headers=auth_headers(admin_token))
         assert resp.status_code == 200
+        assert "Yedekleme" in resp.get_data(as_text=True)
 
     def test_audit_page_renders(self, client, admin_token, mongodb):
         mongodb.audit_logs.insert_one(
@@ -321,6 +328,9 @@ class TestAdminWebPages:
             headers=auth_headers(admin_token),
         )
         assert resp.status_code == 200
+        body = resp.get_data(as_text=True)
+        assert "Denetim Kay" in body, "denetim sayfasi basligi yok"
+        assert "user.login" in body, "filtrelenen kayit render edilmedi"
 
     def test_health_page_and_api_render(self, client, admin_token):
         page = client.get("/admin/health", headers=auth_headers(admin_token))

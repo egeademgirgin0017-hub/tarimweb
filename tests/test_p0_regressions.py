@@ -646,7 +646,7 @@ class TestSearchSchemaAndSafety:
         assert body["results"]["crops"][0]["name"] == "Buğday"
 
     def test_gecersiz_regex_500_dondurmez(self, ctx):
-        """`q=[` gibi geçersiz regex sorguyu 500 yapmamalı."""
+        """Gecersiz regex sorgu 500 yapmamali; govde tutarli kalmali."""
         for payload in ("[", "(", "a(b", "\\"):
             for path in ("/api/search", "/api/search/suggest"):
                 resp = ctx["client"].get(
@@ -655,6 +655,7 @@ class TestSearchSchemaAndSafety:
                 assert (
                     resp.status_code == 200
                 ), f"{path} {payload!r} -> {resp.status_code}"
+                assert resp.get_json() is not None, f"{path} {payload!r} bos govde"
 
     def test_redos_girdisi_guvenli(self, ctx):
         """Kötü niyetli desen mongos'u kilitlememeli (ReDoS koruması)."""
@@ -665,7 +666,7 @@ class TestSearchSchemaAndSafety:
         assert resp.get_json()["count"] == 0
 
     def test_bozuk_limit_500_dondurmez(self, ctx):
-        """`?limit=abc` 500 vermemeli, güvenli varsayılana dönmeli."""
+        """Bozuk limit 500 vermemeli; guvenli varsayilana donmeli."""
         for payload in ("abc", "", "999", "-5", "1.5"):
             resp = ctx["client"].get(
                 "/api/search",
@@ -673,6 +674,8 @@ class TestSearchSchemaAndSafety:
                 headers=ctx["headers"],
             )
             assert resp.status_code == 200, f"limit={payload!r} -> {resp.status_code}"
+            body = resp.get_json()
+            assert "results" in body, f"limit={payload!r} govdesi bozuk: {body}"
 
     def test_bos_sorgu_200_bos_sonuc(self, ctx):
         resp = ctx["client"].get("/api/search", headers=ctx["headers"])
