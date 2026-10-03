@@ -1,0 +1,10 @@
+2026-10-04 01:24:40 | INFO     | app.services.cache |  | Redis cache connected: redis://localhost:6379/0
+2026-10-04 01:24:40 | INFO     | app.services.monitoring |  | Prometheus metrics initialized at /metrics
+2026-10-04 01:24:40 | INFO     | app |  | MongoDB baglandi: mongodb://localhost:27017//tarim_web_test
+2026-10-04 01:24:40 | INFO     | app |  | Index atlandi (esdeger mevcut): devices.idx_devices_farm_id -> farm_id_1
+2026-10-04 01:24:40 | INFO     | app |  | Index yonetimi tamamlandi: 0 olusturuldu, 34 atlandi (zaten var)
+2026-10-04 01:24:43 | INFO     | app.models.indexes |  | MongoDB indexes: 3 created, 58 skipped (already exist), 0 errors
+2026-10-04 01:24:43 | INFO     | app |  | MongoDB indeksleri kontrol edildi
+2026-10-04 01:24:43 | INFO     | app.core.middleware |  | POST /api/users/register -> 201 (147.33ms) [cid=47fa2393-6305-4752-b96f-2859f39e5231]
+SONUC farms_by_user anahtar tipleri: ['ObjectId']
+SONCU arama: 0 | dogrudan: 1

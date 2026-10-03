@@ -4470,3 +4470,76 @@ Kilit gercekten calisiyor; sadece "yesil" degil.
 | `tarim-mobile`: `npm audit --audit-level=critical` | **exit 0** |
 | `frontend`: `npm audit --audit-level=high` | **exit 0** (0 acik) |
 | Lock: 4 yamalı surum | dogrulandi |
+
+
+---
+
+## 9.63 — CI SENKRON HATASI + ADMIN PANELI TUFARLIK GOSTERIYORDU
+
+**Tarih:** 2026-10-03
+
+### HATA 1: `npm ci` -> lock/package.json SENKRON DEGIL
+
+9.62 commit'i push edildikten sonra CI'de:
+```
+npm error `npm ci` can only install packages when your package.json and
+package-lock.json ... are in sync.
+npm error Missing: decode-uri-component@0.2.2 from lock file
+npm error Missing: uuid@7.0.3 from lock file
+```
+
+**KOK NEDEN:** `package.json` icine `overrides` yazmis, ama
+`package-lock.json`in KOK girdisine (`packages[""]`) `overrides` alanini
+**yazmayi unutmusum.** Yerelde npm 11 bu farki tolere ediyor; CI'daki
+npm surumu kati davranip kurulumu reddediyor.
+
+Kanit:
+```
+package.json overrides  : {...4 kalem}
+lock root overrides    : None      <-- eksik
+AYNI MI: False
+```
+
+**DUZELTME:** lock kokune `overrides` senkronize edildi. Dogrulama:
+`node_modules` silinip `npm ci` -> **558 paket, hata yok**.
+
+> Ders: `overrides` degistiginde lock'u elle guncellemek yetmez; kok
+> `packages[""].overrides` alaninin da guncellenmesi gerekiyor.
+
+### HATA 2 (GERCEK URETIM HATASI): admin paneli tum istatistikleri SIFIR gosteriyordu
+
+`app/admin/dashboard.py::admin_overview` — kapsam taramasinda dusuk
+cikmisti, incelerken bulundu.
+
+```python
+farms_by_user.setdefault(f.get("user_id"), [])   # anahtar = ObjectId
+...
+farms = farms_by_user.get(uid, [])               # uid = str(uid)  !!!
+```
+
+Python'da `ObjectId("...") == "..."` **False** doner. Anahtarlar
+ObjectId ile kuruluyor, string ile araniyordu -> **hicbir eslesme yok**.
+
+**Canli dogrulama (1 tarla + 1 cihazi olan kullanici):**
+```
+GET /api/admin/overview -> 200
+farm_count: 0   device_count: 0   devices: []
+```
+
+Yani admin paneline gore **her kullanicinin sifir tarlasi, sifir cihazi,
+sifir cihazi online** varmis gibi gorunuyordu. Tasarimda "N+1 yerine
+toplu cekim" yorumu olan, optimize edilmis bir koddu — ve tam olarak
+bu yuzden kimse test etmemisti.
+
+**DUZELTME:** Once belgedeki degerle (`ObjectId`) aranir, bu olmazsa
+string'e dusulur (string olarak yazilmis eski kayitlar icin).
+
+### Dogrulama
+
+| Kontrol | Sonuc |
+|---|---|
+| `npm ci` (temiz, node_modules silinmis) | 558 paket, **hata yok** |
+| `npm audit --audit-level=critical` | **exit 0** |
+| CI kilit adimi (sentetik girdiyle) | calisiyor |
+| Python suite | 2051 test, 0 hata |
+| flake8 | 0 |

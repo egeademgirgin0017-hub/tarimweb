@@ -36,8 +36,17 @@ def admin_overview():
     overview = []
     for u in users:
         uid = str(u["_id"])
-        farms = farms_by_user.get(uid, [])
-        devices = devices_by_user.get(uid, [])
+        # 9.63 DÜZELTME: `farms_by_user` / `devices_by_user` anahtarları
+        # BELGEDEKİ DEĞERDEN (`user_id`, yani ObjectId) türetiliyordu, ama
+        # burada `str(uid)` ile aranıyordu. ObjectId("...") == "..." Python'da
+        # **False** döndüğü için hiçbir eşleşme olmuyordu.
+        #
+        # Canlı doğrulama: 1 tarla + 1 cihazı olan kullanıcı panelde
+        #   farm_count=0, device_count=0, devices=[]
+        # olarak görünüyordu — yani admin paneli TÜM kullanıcı istatistiklerini
+        # sıfır gösteriyordu.
+        farms = farms_by_user.get(u["_id"]) or farms_by_user.get(uid, [])
+        devices = devices_by_user.get(u["_id"]) or devices_by_user.get(uid, [])
 
         farm_list = []
         farm_name_by_id = {}
