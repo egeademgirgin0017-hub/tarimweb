@@ -7,8 +7,9 @@ from tests.conftest import register_user
 
 
 def setup_user(client):
-    register_user(client)
-    return login_and_token(client)
+    from tests.conftest import register_and_login
+
+    return register_and_login(client)
 
 
 def test_search_requires_auth(client):

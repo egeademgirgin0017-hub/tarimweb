@@ -5,15 +5,14 @@ endpoint hiç tanımlı değildi; istek `/api/users/<user_id>` route'una düşü
 `thresholds` geçersiz ObjectId sayıldığı için 400 dönüyordu.
 """
 
+from conftest import auth_headers
+from conftest import register_and_login
+
 from app.services.notifications import ALERT_TYPES
-from tests.conftest import auth_headers
-from tests.conftest import login_and_token
-from tests.conftest import register_user
 
 
 def setup_user(client):
-    register_user(client)
-    return login_and_token(client)
+    return register_and_login(client)
 
 
 def test_thresholds_requires_auth(client):
@@ -237,11 +236,8 @@ def test_no_repo_module_imports_dead_schemas():
 def test_analytics_dashboard_returns_data_not_500(client):
     """Bu uc 500 donuyordu. Simdi gercek ozet govdesi donmeli."""
     from tests.conftest import auth_headers
-    from tests.conftest import login_and_token
-    from tests.conftest import register_user
 
-    register_user(client)
-    token = login_and_token(client)
+    token = register_and_login(client)
     resp = client.get("/api/analytics/dashboard", headers=auth_headers(token))
     assert resp.status_code == 200, resp.get_data(as_text=True)
     # Govde bos olmamali: ozet en az anahtarlari icermeli
@@ -309,11 +305,8 @@ def test_backup_missing_mongodump_is_503_not_500(client, monkeypatch):
     import subprocess
 
     from tests.conftest import auth_headers
-    from tests.conftest import login_and_token
-    from tests.conftest import register_user
 
-    register_user(client)
-    token = login_and_token(client)
+    token = register_and_login(client)
 
     def _boom(*_a, **_kw):
         raise FileNotFoundError("mongodump")

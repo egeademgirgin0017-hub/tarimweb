@@ -15,11 +15,11 @@ from unittest.mock import MagicMock
 from unittest.mock import patch
 
 import pytest
+from conftest import auth_headers
 from pymongo.errors import PyMongoError
 
-from tests.conftest import auth_headers
-from tests.conftest import login_and_token
-from tests.conftest import register_user
+from tests.conftest import register_and_login
+from tests.conftest import register_and_login_email
 
 
 @pytest.fixture()
@@ -53,16 +53,14 @@ class TestWeatherApi:
         9.33: eski hâlde `int(...)` doğrudan çağrılıyordu → ValueError
         yakalanmıyordu ve 500 dönüyordu.
         """
-        register_user(client)
-        headers = auth_headers(login_and_token(client))
+        headers = auth_headers(register_and_login(client))
 
         resp = client.get(f"/api/weather/history?days={days}", headers=headers)
         assert resp.status_code == 400, resp.get_data(as_text=True)
 
     def test_history_gun_sayisi_ust_sinirla_kirpilir(self, client):
         """`days` 30'u aşsa 30'a kırpılmalı (sınırsız sorgu olmamalı)."""
-        register_user(client)
-        headers = auth_headers(login_and_token(client))
+        headers = auth_headers(register_and_login(client))
 
         fake_db = MagicMock()
         fake_db.weather_history.find.return_value.sort.return_value = []
@@ -75,8 +73,7 @@ class TestWeatherApi:
 
     def test_history_empty(self, client):
         """Geçmiş verisi olmayan şehir için boş liste dönmeli."""
-        register_user(client)
-        token = login_and_token(client)
+        token = register_and_login(client)
         headers = auth_headers(token)
 
         # db.weather_history koleksiyonu Collections whitelist'inde yok -> mock
@@ -95,8 +92,7 @@ class TestWeatherApi:
 
         from bson import ObjectId
 
-        register_user(client)
-        token = login_and_token(client)
+        token = register_and_login(client)
         headers = auth_headers(token)
 
         fake_db = MagicMock()
@@ -154,8 +150,7 @@ class TestUtilitiesRoutes:
         assert resp.status_code == 401
 
     def test_submit_feedback(self, client):
-        register_user(client)
-        token = login_and_token(client)
+        token = register_and_login(client)
         headers = auth_headers(token)
 
         # db.feedback koleksiyonu Collections whitelist'inde yok -> mock
@@ -176,8 +171,7 @@ class TestUtilitiesRoutes:
         assert resp.status_code == 401
 
     def test_clear_notifications(self, client):
-        register_user(client)
-        token = login_and_token(client)
+        token = register_and_login(client)
         headers = auth_headers(token)
 
         resp = client.post("/api/utilities/notifications/clear", headers=headers)
@@ -186,8 +180,7 @@ class TestUtilitiesRoutes:
 
     def test_feedback_db_error(self, client):
         """DB hatası olursa 500 dönmeli (except dali)."""
-        register_user(client)
-        token = login_and_token(client)
+        token = register_and_login(client)
         headers = auth_headers(token)
 
         fake_db = MagicMock()
@@ -203,8 +196,7 @@ class TestUtilitiesRoutes:
 
     def test_clear_notifications_db_error(self, client):
         """DB hatası olursa 500 dönmeli (except dali)."""
-        register_user(client)
-        token = login_and_token(client)
+        token = register_and_login(client)
         headers = auth_headers(token)
 
         fake_db = MagicMock()
@@ -223,9 +215,20 @@ class TestMapService:
     """app/map/service.py endpoint'leri."""
 
     def _auth_for(self, client):
-        register_user(client)
-        token = login_and_token(client)
+        token = register_and_login(client)
         return auth_headers(token)
+
+    def _auth_and_user(self, client):
+        """(headers, user_doc) — doğrudan Mongo kaydı gereken testler için.
+
+        `register_and_login` benzersiz e-posta ürettiği için testler
+        `test@ciftci.com` arayarak varlığı olmayan bir kullanıcıya
+        ulaşıyor ve `user["_id"]` yerine None ile çöküyordu.
+        """
+        from app.database import db
+
+        token, email = register_and_login_email(client)
+        return auth_headers(token), db.users.find_one({"email": email})
 
     def test_farms_requires_auth(self, client):
         resp = client.get("/api/map/farms")
@@ -300,8 +303,7 @@ class TestMapService:
 
         from app.database import db
 
-        headers = self._auth_for(client)
-        user = db.users.find_one({"email": "test@ciftci.com"})
+        headers, user = self._auth_and_user(client)
         db.farms.insert_one(
             {
                 "user_id": str(user["_id"]),
@@ -323,8 +325,7 @@ class TestMapService:
 
         from app.database import db
 
-        headers = self._auth_for(client)
-        user = db.users.find_one({"email": "test@ciftci.com"})
+        headers, user = self._auth_and_user(client)
         db.devices.insert_one(
             {
                 "user_id": str(user["_id"]),
@@ -349,8 +350,7 @@ class TestMapService:
 
         from app.database import db
 
-        headers = self._auth_for(client)
-        user = db.users.find_one({"email": "test@ciftci.com"})
+        headers, user = self._auth_and_user(client)
         db.fields.insert_one(
             {
                 "user_id": str(user["_id"]),

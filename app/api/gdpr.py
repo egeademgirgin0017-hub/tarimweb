@@ -8,6 +8,7 @@ from datetime import datetime
 
 from bson import ObjectId
 from flask import Blueprint
+from flask import current_app
 from flask import jsonify
 from flask import request
 from pymongo.errors import PyMongoError
@@ -182,5 +183,11 @@ def privacy_policy():
                 "Hesap silme (/api/gdpr/delete-account)",
                 "Veri düzeltme (PUT /api/users/me)",
             ],
+            # KVKK/GDPR: veri sorumlusunun iletisim adresi aciklanmak
+            # zorundadir. Bos birakildiginda "KVKK iletisim adresi zorunlu"
+            # sartini kullanan kullanicilar belgelenemiyordu.
+            "contact_email": current_app.config.get(
+                "ALERT_EMAIL", "egeademgirgin0017@gmail.com"
+            ),
         }
     )

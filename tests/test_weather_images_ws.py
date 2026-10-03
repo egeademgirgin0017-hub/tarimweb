@@ -11,6 +11,7 @@ import pytest
 
 from tests.conftest import auth_headers
 from tests.conftest import login_and_token
+from tests.conftest import register_and_login
 from tests.conftest import register_device_and_token
 from tests.conftest import register_user
 
@@ -29,8 +30,7 @@ class _FakeResponse:
 
 @pytest.fixture()
 def user_token(client):
-    register_user(client)
-    return login_and_token(client)
+    return register_and_login(client)
 
 
 def _current_payload():

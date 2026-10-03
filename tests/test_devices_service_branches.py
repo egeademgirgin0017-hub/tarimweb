@@ -13,8 +13,7 @@ import pytest
 from bson import ObjectId
 
 from tests.conftest import auth_headers
-from tests.conftest import login_and_token
-from tests.conftest import register_user
+from tests.conftest import register_and_login
 from tests.conftest import uuid_suffix
 
 DEVICES = "/api/devices"
@@ -25,8 +24,7 @@ FARM_URL = "/api/farms"
 @pytest.fixture()
 def ctx(client, app, mongodb):
     """Girisli kullanici + uretim semasiyla tarla (farms.user_id)."""
-    register_user(client)
-    headers = auth_headers(login_and_token(client))
+    headers = auth_headers(register_and_login(client))
 
     farm_resp = client.post(
         FARM_URL,

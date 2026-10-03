@@ -1,14 +1,15 @@
 """Harita (/api/map) uçlarının testleri."""
 
-from tests.conftest import auth_headers
+from conftest import auth_headers
+from conftest import register_and_login
+
 from tests.conftest import login_and_token
 from tests.conftest import register_device_and_token
 from tests.conftest import register_user
 
 
 def setup_user_with_farm(client):
-    register_user(client)
-    token = login_and_token(client)
+    token = register_and_login(client)
     headers = auth_headers(token)
 
     resp = client.post(

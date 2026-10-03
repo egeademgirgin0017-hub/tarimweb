@@ -13,11 +13,10 @@ import subprocess
 import types
 
 import pytest
+from conftest import auth_headers
 
 from app.api import backup
-from tests.conftest import auth_headers
-from tests.conftest import login_and_token
-from tests.conftest import register_user
+from tests.conftest import register_and_login_email
 
 CREATE_URL = "/api/backup"
 LIST_URL = "/api/backup"
@@ -33,10 +32,9 @@ class _Result:
 
 def _admin_headers(client, mongodb, role="admin"):
     """Kayit + giris; istenirse kullanici rolunu DB'den ayarla."""
-    register_user(client)
-    token = login_and_token(client)
+    token, email = register_and_login_email(client)
     if role:
-        mongodb.users.update_one({"email": "test@ciftci.com"}, {"$set": {"role": role}})
+        mongodb.users.update_one({"email": email}, {"$set": {"role": role}})
     return auth_headers(token)
 
 

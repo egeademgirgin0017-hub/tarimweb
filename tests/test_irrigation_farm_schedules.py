@@ -13,6 +13,7 @@ import pytest
 
 from tests.conftest import auth_headers
 from tests.conftest import login_and_token
+from tests.conftest import register_and_login
 from tests.conftest import register_user
 
 FARM_URL = "/api/farms"
@@ -22,8 +23,7 @@ SCHEDULE_URL = "/api/farms/{farm_id}/irrigation-schedules"
 @pytest.fixture()
 def ctx(client, app, mongodb):
     """Girisli kullanici + uretim semasiyla tarla ve cihaz."""
-    register_user(client)
-    headers = auth_headers(login_and_token(client))
+    headers = auth_headers(register_and_login(client))
 
     farm_resp = client.post(
         FARM_URL,

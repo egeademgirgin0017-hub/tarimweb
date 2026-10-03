@@ -302,13 +302,16 @@ jobs:
         # bulunamiyor ve ratchet HIC calismiyordu (oradaki "tavan" fiilen 200,
         # olculen 136 idi). Baseline artik izleniyor + main() onu okuyor +
         # kosu salt-okunur (write icin --update-baseline sart). Tavan olcume
-        # esitlendi (140): baseline okunamazsa bile kapı eski gevsekligine donmez.
+        # esitlendi (139): baseline okunamazsa bile kapı eski gevsekligine donmez.
+        # 9.50: 8 yeni test (iot status / analytics) yalniz HTTP kodu ile
+        # yazildigi icin olcum 146'ya cikti ve CI kapisi kirmisti; bu testlere
+        # gercek govde dogrulamasi eklendi, olcum 139'a indi.
         # Olcum burada yazilmaz ki bayatlamasin: test_assert_quality_tool.py::
         # test_baseline_cli_tavanindan_gevsek_olamaz tavan >= olcumu kilitler.
         run: |
           python scripts/assert_quality.py \
             --baseline .test-quality-baseline.json \
-            --fail-on-regression --max-no-assert 0 --max-status-only 140
+            --fail-on-regression --max-no-assert 0 --max-status-only 139
 
       - name: Blueprint registration gate (9.33)
         # 9.31-9.33: "import edilebiliyor" / "tanimli" testleri, uclari

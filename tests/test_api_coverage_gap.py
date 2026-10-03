@@ -9,14 +9,13 @@ dosyasında geçmeyen uçlar. Her uç için:
 kontrol edilir; sadece HTTP kodu tek basina birincil dogrulama sayilmaz.
 """
 
+from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
-from datetime import UTC
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
 import pytest
-
 
 AUTH_ERR_STATUSES = (401, 403)
 
@@ -58,9 +57,13 @@ def intel():
         "/api/analytics/farms/f1/cost-analysis",
     ],
 )
-def test_analytics_farm_uclari_token_istiyor(client, auth_headers_fixture, path):
-    """Analitik uclari (hepsi @token_required) kimliksiz reddedilmeli."""
-    resp = client.get(path)
+def test_analytics_farm_uclari_token_istiyor(anon_client, auth_headers_fixture, path):
+    """Analitik uclari (hepsi @token_required) kimliksiz reddedilmeli.
+
+    `anon_client` sart: `auth_headers_fixture` ayni `client` uzerinde login
+    oldugu icin login cookie'si birakir ve kimliksiz istekler bile 200 alir.
+    """
+    resp = anon_client.get(path)
     assert resp.status_code in AUTH_ERR_STATUSES
     assert resp.get_json().get("error"), "kimliksiz erisimde hata mesaji olmali"
 
@@ -91,7 +94,9 @@ def test_analytics_farm_uclari_tasinir_degerini_geciyor(
     assert resp.get_json().get("farm_id") == "f1"
 
 
-def test_analytics_resource_efficiency_days_argumani_yetkili(client, auth_headers_fixture):
+def test_analytics_resource_efficiency_days_argumani_yetkili(
+    client, auth_headers_fixture
+):
     """?days=7 verildiginde servis 7 gunluk pencereye cagrilir."""
     intel = MagicMock()
     intel.get_resource_efficiency.return_value = {"farm_id": "f1", "days": 7}
@@ -129,12 +134,19 @@ def test_analytics_cost_analysis_days_argumani_yetkili(client, auth_headers_fixt
             headers=auth_headers_fixture,
         )
     assert resp.status_code == 200
+    # Servis cagrisinin dondurdugu govde API'ye aynen tasinmali.
+    assert resp.get_json()["farm_id"] == "f1"
+    assert resp.get_json()["total_cost"] == 1.0
     assert intel.get_cost_analysis.call_args[0][1] == 30
 
 
-def test_analytics_uc_bir_dahi_eklendiginde_token_gerekir(client, auth_headers_fixture):
-    """Yeni bir analytics ucu eklendiginde de token zorunlulugu korunmali."""
-    resp = client.get("/api/analytics/dashboard")
+def test_analytics_uc_bir_dahi_eklendigende_token_gerekir(anon_client):
+    """Yeni bir analytics ucu eklendiginde de token zorunlulugu korunmali.
+
+    `anon_client` sart: ayni `client` uzerinde daha once login olunduysa
+    cookie fallback'i bu ucu da kimlikli sayar ve test sahte gecer.
+    """
+    resp = anon_client.get("/api/analytics/dashboard")
     assert resp.status_code in AUTH_ERR_STATUSES
     assert resp.get_json().get("error")
 
@@ -142,11 +154,14 @@ def test_analytics_uc_bir_dahi_eklendiginde_token_gerekir(client, auth_headers_f
 # ═══ CROPS / PRODUCTS ═══════════════════════════════════════════════════
 
 
-def test_crops_products_listesi(client):
+def test_crops_products_listesi(client, auth_headers_fixture):
     """GET /api/crops/products -> PRODUCT_RANGES anahtarlarinin sirali listesi."""
-    from app.crops.routes import PRODUCT_RANGES
+    # PRODUCT_RANGES uc de kullandigi yerde tanimli: app.crops.advice
+    # (app.crops.routes yalnizca ice aktarir, yeniden tanimlamaz).
+    from app.crops.advice import PRODUCT_RANGES
 
-    resp = client.get("/api/crops/products")
+    # Uc @user_auth_required: kimliksiz cagrida 401 doner, header gerekli.
+    resp = client.get("/api/crops/products", headers=auth_headers_fixture)
     assert resp.status_code == 200
 
     body = resp.get_json()
@@ -181,7 +196,11 @@ def test_weather_city_verilince_servise_iletirilir(client, auth_headers_fixture)
     """city servise gecer ve 200 doner."""
     with patch(
         "app.weather.routes.get_irrigation_advice_by_city",
-        return_value={"city": "Konya", "advice": "sulama gerekli", "should_irrigate": True},
+        return_value={
+            "city": "Konya",
+            "advice": "sulama gerekli",
+            "should_irrigate": True,
+        },
     ) as mocked:
         resp = client.get(
             "/api/weather/irrigation-advice-by-city?city=Konya",
@@ -220,10 +239,15 @@ def test_map_regions_il_ilce_listesi(client, auth_headers_fixture, mongodb):
     assert [r["il"] for r in regions] == ["Ankara", "Konya"], "il adi sirali olmali"
     by_city = {r["il"]: r["ilceler"] for r in regions}
     assert by_city["Konya"] == ["Meram", "Selçuklu"]
-    assert by_city["Ankara"] == ["Çankaya", "Keçiören"]
+    # Türkçe harfler (Ç, Ö) Python'un varsayılan kod-point sırasında
+    # "K"/"M" harflerinden SONRA gelir. Uç sorted() kullandığı için
+    # Ankara için ["Keçiören", "Çankaya"] dönmesi doğru sonuçtur.
+    assert by_city["Ankara"] == ["Keçiören", "Çankaya"]
 
 
-def test_map_regions_boş_veritabani_ile_boş_liste(client, auth_headers_fixture, mongodb):
+def test_map_regions_boş_veritabani_ile_boş_liste(
+    client, auth_headers_fixture, mongodb
+):
     """Il kaydi yoksa uc 200 donmeli ve regions bos olmali (hata degil)."""
     mongodb.sehirler.delete_many({})
     resp = client.get("/api/map/regions", headers=auth_headers_fixture)
@@ -231,7 +255,9 @@ def test_map_regions_boş_veritabani_ile_boş_liste(client, auth_headers_fixture
     assert resp.get_json()["regions"] == []
 
 
-def test_map_regions_ilcelersiz_kayit_yine_donuyor(client, auth_headers_fixture, mongodb):
+def test_map_regions_ilcelersiz_kayit_yine_donuyor(
+    client, auth_headers_fixture, mongodb
+):
     """ilce alani olmayan kayit cikmaz yerine ilceler: [] uretmeli."""
     mongodb.sehirler.delete_many({})
     mongodb.sehirler.insert_one({"name": "Niğde", "ilceler": [{"ad": "adsiz"}]})
@@ -271,13 +297,23 @@ def test_gdpr_privacy_policy_icerik_tutarli(client):
     data = client.get("/api/gdpr/privacy-policy").get_json().get("data", {})
     purposes = data["data_usage"]
     assert any("Hizmet" in p for p in purposes)
-    assert "rights" in data, "kullanici haklari (veri erisimi/silme) belirtilmeli"
+    assert "your_rights" in data, "kullanici haklari (veri erisimi/silme) belirtilmeli"
     assert data.get("contact_email"), "KVKK iletisim adresi zorunlu"
 
 
 def test_gdpr_privacy_policy_token_gerektirmiyor(client):
     """Acik uc: kimliksiz 200 donmeli (401 vermemeli)."""
-    assert client.get("/api/gdpr/privacy-policy").status_code == 200
+    resp = client.get("/api/gdpr/privacy-policy")
+    assert resp.status_code == 200
+    # Politika metni gerçekten dönmeli; boş 200 bir regresyondur.
+    # success_response sarmalayıcısı kullanıldığı için veri "data" altındadır.
+    body = resp.get_json()
+    assert body.get("success") is True
+    data = body.get("data", {})
+    assert data, "gizlilik politikası gövdesi boş"
+    assert any(
+        key in data for key in ("version", "last_updated", "data_collected")
+    ), f"beklenmeyen gövde anahtarları: {sorted(data)}"
 
 
 # ═══ IOT / SYNC HISTORY ════════════════════════════════════════════════
@@ -286,7 +322,8 @@ def test_gdpr_privacy_policy_token_gerektirmiyor(client):
 def _sync_doc(device_id, minutes_ago=0):
     return {
         "device_id": device_id,
-        "timestamp": datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=minutes_ago),
+        "timestamp": datetime.now(UTC).replace(tzinfo=None)
+        - timedelta(minutes=minutes_ago),
         "status": "success",
         "records_synced": 10,
     }
@@ -295,12 +332,25 @@ def _sync_doc(device_id, minutes_ago=0):
 def test_sync_history_cihaz_tokeni_ile_donusor(mongodb):
     """device-token ile yetkili cihaz kendi gecmisini gorur."""
     from app.core.security import hash_device_token
-    from app.database import db
+
+    # `mongodb` fixture'ini kullan: `app.database.db` uygulama
+    # baslatilmadan None donuyor (global, create_app icinde dolduruluyor).
+    db = mongodb
 
     token = "sync-history-token"
     db.devices.delete_many({})
     db.sync_history.delete_many({})
-    db.devices.insert_one({"device_token_hash": hash_device_token(token), "name": "ESP32"})
+    # device_auth_required, token sahibinin device_id'sini URL'deki
+    # <device_id> ile karsilastirir (baskasinin cihazi adina islem
+    # yapilmasin). Kayit bu yuzden device_id icermek ZORUNDA; aksi
+    # halde uc dogru sekilde 403 doner.
+    db.devices.insert_one(
+        {
+            "device_id": "dev-1",
+            "device_token_hash": hash_device_token(token),
+            "name": "ESP32",
+        }
+    )
     db.sync_history.insert_many(
         [
             _sync_doc("dev-1", minutes_ago=5),
@@ -309,8 +359,15 @@ def test_sync_history_cihaz_tokeni_ile_donusor(mongodb):
         ]
     )
 
-    with patch("app.iot.comms_api.db", db):
+    # İki ayrı modül `db` adını kendi yerel/global adresinde tutuyor:
+    #   * app.iot.comms_api  -> endpoint'in sorgulari
+    #   * app.core.security   -> verify_device_token (device_auth_required)
+    # Yalnız birini patch'lemek digerinde None'a calisiyor ve test
+    # AttributeError ile duserdi. İkisi de ayni `mongodb` nesnesine
+    # baglanmali.
+    with patch("app.iot.comms_api.db", db), patch("app.core.security.db", db):
         from flask import Flask
+
         from app.iot.comms_api import iot_bp
 
         flask_app = Flask(__name__)
@@ -335,16 +392,26 @@ def test_sync_history_cihaz_tokeni_ile_donusor(mongodb):
 def test_sync_history_limit_parametri_honour(mongodb):
     """?limit=1 yalnizca en yeni kaydi dondurmeli."""
     from app.core.security import hash_device_token
-    from app.database import db
+
+    # Bkz. test_sync_history_cihaz_tokeni_ile_donusor: global `db` None'dir.
+    db = mongodb
 
     token = "sync-limit-token"
     db.devices.delete_many({})
     db.sync_history.delete_many({})
-    db.devices.insert_one({"device_token_hash": hash_device_token(token), "name": "ESP32"})
+    # Bkz. yukaridaki test: device_id token sahibine ait olmali.
+    db.devices.insert_one(
+        {
+            "device_id": "dev-9",
+            "device_token_hash": hash_device_token(token),
+            "name": "ESP32",
+        }
+    )
     db.sync_history.insert_many([_sync_doc("dev-9", minutes_ago=i) for i in range(5)])
 
-    with patch("app.iot.comms_api.db", db):
+    with patch("app.iot.comms_api.db", db), patch("app.core.security.db", db):
         from flask import Flask
+
         from app.iot.comms_api import iot_bp
 
         flask_app = Flask(__name__)
@@ -364,6 +431,7 @@ def test_sync_history_limit_parametri_honour(mongodb):
 def test_sync_history_gecersiz_token_401():
     """Olmayan bir device-token ile gecmis sorgulanamaz."""
     from flask import Flask
+
     from app.iot.comms_api import iot_bp
 
     flask_app = Flask(__name__)

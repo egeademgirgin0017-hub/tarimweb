@@ -144,6 +144,22 @@ def client(app):
 
 
 @pytest.fixture
+def anon_client(app):
+    """Cookie'siz (oturumsuz) istemci.
+
+    Neden ayrı: `/api/authentication/login` yanıtı `token` **cookie'si** de
+    set eder ve `token_required` cookie'yi de kabul eder. Bu yüzden aynı
+    `client` üzerinde once login olmus bir fixture, sonraki "kimliksiz
+    erisim 401/403 vermeli" testlerini SAHTE olarak gecirir: istek
+    basligi bos olsa bile tarayici cookie'sini otomatik gonderir.
+
+    `anon_client` her cagrida **yepyeni** bir istemci dondurur; boylece
+    "kimliksiz" dogrulamalar gercekten kimliksiz olur.
+    """
+    return app.test_client()
+
+
+@pytest.fixture
 def runner(app):
     """Flask CLI test runner."""
     return app.test_cli_runner()
@@ -349,8 +365,21 @@ def auth_headers(token):
     return {"Authorization": f"Bearer {token}"}
 
 
-def register_user(client, email="test@ciftci.com"):
-    """Yardımcı: eksiksiz bir kullanıcı kaydı (/api/users/register)."""
+def register_user(client, email=None):
+    """Yardımcı: eksiksiz bir kullanıcı kaydı (/api/users/register).
+
+    `email` verilmezse **her çağrıda benzersiz** bir adres üretilir. Bu
+    şart: `cleanup_db` fixture'ı yalnızca testin SONUNDA koleksiyonları
+    siler, dolayısıyla sabit bir e-posta (`test@ciftci.com`) ikinci testte
+    `idx_users_email_unique` index'inden E11000 alır ve `login_and_token`
+    token alamaz. Testler sırasına bağlı olarak kırılırdı.
+
+    Dönüş: API yanıtı. Kullanılan e-posta `resp` içinde `email` alanıyla
+    bulunur; `login_and_token` ile eşleştirmek için
+    `register_and_login` yardımcısını tercih edin.
+    """
+    if email is None:
+        email = f"test_{uuid_suffix()}@ciftci.com"
     resp = client.post(
         "/api/users/register",
         json={
@@ -364,11 +393,65 @@ def register_user(client, email="test@ciftci.com"):
 
 
 def login_and_token(client, email="test@ciftci.com", password="12345678"):
-    """Yardımcı: giriş yapar ve JWT token döndürür (/api/authentication/login)."""
+    """Yardımcı: giriş yapar ve JWT token döndürür (/api/authentication/login).
+
+    `email` verilirse o kullanıcıya girilir. Verilmezse sabit adres
+    kullanılır; **benzersizlik isteyen testler** `register_and_login`
+    yardımcısını kullanmalıdır.
+    """
     resp = client.post(
         "/api/authentication/login", json={"email": email, "password": password}
     )
     return resp.get_json()["token"]
+
+
+def register_and_login(client):
+    """Yardımcı: benzersiz kullanıcı kaydeder ve **onun** token'ını döndürür.
+
+    `register_user` + `login_and_token` ikilisini tek çağrıda yapar; iki
+    çağrı arasında e-posta eşleşmesi kırılma riskini ortadan kaldırır.
+    """
+    email = f"test_{uuid_suffix()}@ciftci.com"
+    resp = client.post(
+        "/api/users/register",
+        json={
+            "name": "Test Çiftçi",
+            "email": email,
+            "password": "12345678",
+            "city": "Konya",
+        },
+    )
+    assert resp.status_code in (
+        200,
+        201,
+    ), f"kayit basarisiz: {resp.status_code} {resp.get_data(as_text=True)[:200]}"
+    return client.post(
+        "/api/authentication/login", json={"email": email, "password": "12345678"}
+    ).get_json()["token"]
+
+
+def register_and_login_email(client):
+    """`register_and_login` + kullanılan e-posta.
+
+    Rol yükseltme gibi işlemler `db.users.update_one({"email": ...})` ile
+    yapıldığı için testin **kendi** kullanıcısını hedeflemesi gerekir.
+    Sabit bir adresle aramak, kullanıcı artık benzersiz üretildiği için
+    sessizce 0 kaydı günceller ve yetki testleri sahte geçer.
+    """
+    email = f"test_{uuid_suffix()}@ciftci.com"
+    client.post(
+        "/api/users/register",
+        json={
+            "name": "Test Çiftçi",
+            "email": email,
+            "password": "12345678",
+            "city": "Konya",
+        },
+    )
+    token = client.post(
+        "/api/authentication/login", json={"email": email, "password": "12345678"}
+    ).get_json()["token"]
+    return token, email
 
 
 def register_device_and_token(client, token, **overrides):
@@ -390,6 +473,9 @@ def uuid_suffix():
 @pytest.fixture()
 def auth_headers_fixture(client):
     """Fixture: taze test kullanıcısı oluşturup kimlik doğrulamalı header döndürür."""
-    register_user(client)
-    token = login_and_token(client)
+    # Kayıt + giriş TEK yordamda: `register_user` benzersiz e-posta
+    # üretirken `login_and_token` varsayılan olarak sabit adrese giriş
+    # yapıyordu; ikisi eşleşmediği için login 401 dönüyor ve token
+    # alınamıyordu (KeyError: 'token').
+    token = register_and_login(client)
     return {"Authorization": f"Bearer {token}"}

@@ -22,6 +22,7 @@ from bson import ObjectId
 
 from tests.conftest import auth_headers
 from tests.conftest import login_and_token
+from tests.conftest import register_and_login
 from tests.conftest import register_device_and_token
 from tests.conftest import register_user
 
@@ -32,8 +33,7 @@ from tests.conftest import register_user
 
 @pytest.fixture()
 def user_token(client):
-    register_user(client)
-    return login_and_token(client)
+    return register_and_login(client)
 
 
 @pytest.fixture()

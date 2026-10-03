@@ -1,6 +1,8 @@
 """Sensör verisi, simülasyon, sulama ve bildirim uçlarının testleri."""
 
-from tests.conftest import auth_headers
+from conftest import auth_headers
+from conftest import register_and_login
+
 from tests.conftest import login_and_token
 from tests.conftest import register_device_and_token
 from tests.conftest import register_user
@@ -8,8 +10,7 @@ from tests.conftest import register_user
 
 def full_setup(client):
     """Kullanıcı + tarla + cihaz üretir; (token, device_token) döndürür."""
-    register_user(client)
-    token = login_and_token(client)
+    token = register_and_login(client)
     headers = auth_headers(token)
 
     farm_resp = client.post(

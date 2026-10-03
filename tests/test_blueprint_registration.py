@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.conftest import register_and_login
+
 APP_ROOT = Path(__file__).resolve().parents[1]
 
 # Kayıt defterinde **bulunması beklenen** blueprint adları. Bunlar kullanıcıya
@@ -155,14 +157,11 @@ class TestBlueprintRegistration:
         ister → kimliksiz 401, oturumlu 200.
         """
         from tests.conftest import auth_headers
-        from tests.conftest import login_and_token
-        from tests.conftest import register_user
 
         kimliksiz = client.get("/api/search?q=bulunamayacak")
         assert kimliksiz.status_code != 404, "arama ucu kayıtsız (404)"
 
-        register_user(client)
-        headers = auth_headers(login_and_token(client))
+        headers = auth_headers(register_and_login(client))
         resp = client.get("/api/search?q=bulunamayacak-bir-kayit", headers=headers)
 
         assert resp.status_code == 200, resp.get_data(as_text=True)

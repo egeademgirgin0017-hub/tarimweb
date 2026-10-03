@@ -2,9 +2,9 @@
 
 import io
 
-from tests.conftest import auth_headers
-from tests.conftest import login_and_token
-from tests.conftest import register_user
+from conftest import auth_headers
+from conftest import register_and_login
+from conftest import register_user
 
 
 def test_health_check(client):
@@ -68,8 +68,7 @@ def test_register_validation(client):
 
 def test_image_upload_validation(client):
     """Resim yükleme kuralları: uzantı, içerik türü ve yetki."""
-    register_user(client)
-    token = login_and_token(client)
+    token = register_and_login(client)
     headers = auth_headers(token)
 
     # Geçersiz uzantı (.html) → 400 (XSS engeli)
@@ -96,25 +95,27 @@ def test_image_upload_validation(client):
 
 
 def test_register_and_login(client):
-    resp = register_user(client)
+    # Duplicate register 409'unu dogrulayabilmek icin ayni e-posta
+    # IKI KEZ kaydedilmek zorunda; o yuzden burada sabit adres verilir.
+    resp = register_user(client, email="dup@test.com")
     assert resp.status_code == 201
     assert resp.get_json()["user_id"]
 
     # Duplicate register
-    resp = register_user(client)
+    resp = register_user(client, email="dup@test.com")
     assert resp.status_code == 409
 
     # Wrong password
     resp = client.post(
         "/api/authentication/login",
-        json={"email": "test@ciftci.com", "password": "wrong"},
+        json={"email": "dup@test.com", "password": "wrong"},
     )
     assert resp.status_code == 401
 
     # Correct login
     resp = client.post(
         "/api/authentication/login",
-        json={"email": "test@ciftci.com", "password": "12345678"},
+        json={"email": "dup@test.com", "password": "12345678"},
     )
     assert resp.status_code == 200
     assert resp.get_json()["token"]
@@ -126,8 +127,8 @@ def test_login_requires_fields(client):
 
 
 def test_forgot_password_and_reset(client):
-    register_user(client)
-    resp = client.post("/api/authentication/forgot", json={"email": "test@ciftci.com"})
+    register_user(client, email="forgot@test.com")
+    resp = client.post("/api/authentication/forgot", json={"email": "forgot@test.com"})
     assert resp.status_code == 200
     code = resp.get_json().get("reset_code")
 
@@ -136,7 +137,7 @@ def test_forgot_password_and_reset(client):
         bad = client.post(
             "/api/authentication/reset",
             json={
-                "email": "test@ciftci.com",
+                "email": "forgot@test.com",
                 "code": "000000",
                 "password": "yenisifre99",
             },
@@ -145,19 +146,19 @@ def test_forgot_password_and_reset(client):
 
         good = client.post(
             "/api/authentication/reset",
-            json={"email": "test@ciftci.com", "code": code, "password": "yenisifre99"},
+            json={"email": "forgot@test.com", "code": code, "password": "yenisifre99"},
         )
         assert good.status_code == 200
 
         # Eski şifreyle giriş başarısız, yeni şifreyle başarılı
         old = client.post(
             "/api/authentication/login",
-            json={"email": "test@ciftci.com", "password": "12345678"},
+            json={"email": "forgot@test.com", "password": "12345678"},
         )
         assert old.status_code == 401
         new = client.post(
             "/api/authentication/login",
-            json={"email": "test@ciftci.com", "password": "yenisifre99"},
+            json={"email": "forgot@test.com", "password": "yenisifre99"},
         )
         assert new.status_code == 200
 
@@ -168,11 +169,9 @@ def test_me_requires_auth(client):
 
 
 def test_me_and_update(client):
-    register_user(client)
     from tests.conftest import auth_headers
-    from tests.conftest import login_and_token
 
-    token = login_and_token(client)
+    token = register_and_login(client)
     resp = client.get("/api/users/me", headers=auth_headers(token))
     assert resp.status_code == 200
     body = resp.get_json()

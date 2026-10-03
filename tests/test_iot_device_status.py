@@ -62,6 +62,8 @@ def test_status_yoksa_mevcut_durum_silinmez(client, mongodb, iot_device):
     )
 
     assert resp.status_code == 200
+    # Govde de basarili islem bildirmeli (null donen bos 200 bir regresyon).
+    assert resp.get_json()["status"] == "success"
     assert _current_status(mongodb) == "online"
 
     # Telemetri alanlari yine yazilmali
@@ -79,6 +81,10 @@ def test_gecerli_status_yazilir(client, mongodb, iot_device):
     )
 
     assert resp.status_code == 200
+    # 200 donen ucun gonderdigi govde de dogrulanmali. Bu uc cihazin
+    # gercek durumunu degil, islem sonucunu ("success") bildirir;
+    # kalicilik ayrica _current_status ile denetlenir.
+    assert resp.get_json()["status"] == "success"
     assert _current_status(mongodb) == "maintenance"
 
 
@@ -91,6 +97,8 @@ def test_bos_payload_durumu_sifirlamaz(client, mongodb, iot_device):
     )
 
     assert resp.status_code == 200
+    # Govde de eski durumun silinmedigini bildirmeli (null degil).
+    assert resp.get_json()["status"] == "success"
     assert _current_status(mongodb) == "online"
 
 

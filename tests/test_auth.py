@@ -5,8 +5,9 @@ from datetime import datetime
 from datetime import timedelta
 
 import jwt
+from conftest import auth_headers
+from conftest import register_and_login
 
-from tests.conftest import auth_headers
 from tests.conftest import create_test_user
 from tests.conftest import login_and_token
 from tests.conftest import register_user
@@ -45,8 +46,7 @@ class TestAuthentication:
 
     def test_user_logout(self, client):
         """Test user logout."""
-        register_user(client)
-        token = login_and_token(client)
+        token = register_and_login(client)
         response = client.post(
             "/api/authentication/logout", headers=auth_headers(token)
         )
@@ -120,8 +120,7 @@ class TestAuthentication:
 
     def test_user_profile_access_authenticated(self, client):
         """Test accessing user profile when authenticated."""
-        register_user(client)
-        token = login_and_token(client)
+        token = register_and_login(client)
         response = client.get("/api/authentication/me", headers=auth_headers(token))
         assert response.status_code == 200
 
@@ -174,8 +173,7 @@ class TestAuthorizationRoles:
 
     def test_user_access_denied_admin(self, client):
         """Test regular user cannot access admin endpoints."""
-        register_user(client)
-        token = login_and_token(client)
+        token = register_and_login(client)
         response = client.get("/api/admin/overview", headers=auth_headers(token))
         assert response.status_code in [403, 401]
 

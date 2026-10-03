@@ -173,11 +173,9 @@ class TestSearchEngine:
         yeşilin tipik örneği. Artık gerçek uc çağrılıyor.
         """
         from tests.conftest import auth_headers
-        from tests.conftest import login_and_token
-        from tests.conftest import register_user
+        from tests.conftest import register_and_login
 
-        register_user(client)
-        headers = auth_headers(login_and_token(client))
+        headers = auth_headers(register_and_login(client))
         resp = client.get("/api/search?q=bulunamayacak", headers=headers)
         assert resp.status_code == 200, resp.get_data(as_text=True)
         assert "results" in resp.get_json()
@@ -258,11 +256,9 @@ class TestMLPredictions:
 
     def _auth(self, client):
         from tests.conftest import auth_headers
-        from tests.conftest import login_and_token
-        from tests.conftest import register_user
+        from tests.conftest import register_and_login
 
-        register_user(client, email="ml-pred@ciftci.com")
-        return auth_headers(login_and_token(client, email="ml-pred@ciftci.com"))
+        return auth_headers(register_and_login(client))
 
     def test_ml_predictions_module_exists(self):
         """ML tahmin modülü mevcut mu?"""

@@ -60,7 +60,9 @@ class AnalyticsIntelligence:
                 predictions.append(
                     {
                         "crop_type": crop_type,
-                        "predicted_yield_per_hectare": _round_or_zero(hist["avg_yield"]),
+                        "predicted_yield_per_hectare": _round_or_zero(
+                            hist["avg_yield"]
+                        ),
                         "confidence": min(0.9, hist["count"] * 0.1),
                         "hectares": crop.get("hectares", 0),
                         "estimated_total": _round_or_zero(
@@ -116,9 +118,11 @@ class AnalyticsIntelligence:
                     water.get("avg_per_session"), 1
                 ),
                 "liters_per_hectare": _round_or_zero(
-                    (water.get("total_water_liters") or 0) / total_hectares
-                    if total_hectares
-                    else 0,
+                    (
+                        (water.get("total_water_liters") or 0) / total_hectares
+                        if total_hectares
+                        else 0
+                    ),
                     1,
                 ),
             },

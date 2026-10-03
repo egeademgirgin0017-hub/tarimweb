@@ -4,16 +4,17 @@ from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 
+from conftest import auth_headers
+from conftest import register_and_login
+
 from app.database import db
-from tests.conftest import auth_headers
 from tests.conftest import login_and_token
 from tests.conftest import register_device_and_token
 from tests.conftest import register_user
 
 
 def setup_two_devices(client):
-    register_user(client)
-    token = login_and_token(client)
+    token = register_and_login(client)
     dev_a = register_device_and_token(client, token, device_name="Cihaz A")
     dev_b = register_device_and_token(client, token, device_name="Cihaz B")
     return token, dev_a["device_id"], dev_b["device_id"]

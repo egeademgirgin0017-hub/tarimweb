@@ -94,6 +94,14 @@ cov_out.txt
 cov_err.txt
 desktop.ini
 
+# Yerel test koşusu çıktıları (geliştirici makinelerine özgü)
+suite.xml
+suite_log.txt
+suite.done
+suite.pid
+run_suite.bat
+*.pid
+
 # Logs
 *.log
 logs/

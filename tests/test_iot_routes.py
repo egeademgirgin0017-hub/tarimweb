@@ -9,9 +9,16 @@ from tests.conftest import auth_headers
 from tests.conftest import login_and_token
 from tests.conftest import register_device_and_token
 from tests.conftest import register_user
+from tests.conftest import uuid_suffix
 
 
-def _user_token(client, email="test@ciftci.com"):
+def _user_token(client, email=None):
+    """Benzersiz kullanıcı kaydet + token al.
+
+    Sabit e-posta ikinci testte duplicate key (E11000) üretir.
+    """
+    if email is None:
+        email = f"iot_{uuid_suffix()}@ciftci.com"
     register_user(client, email=email)
     return login_and_token(client, email=email)
 
@@ -89,10 +96,13 @@ class TestIotStatsAndHealth:
         assert resp.status_code in (401, 403)
 
     def test_stats_returns_payload_for_admin(self, client, mongodb):
-        token = _user_token(client)
-        mongodb.users.update_one(
-            {"email": "test@ciftci.com"}, {"$set": {"role": "admin"}}
-        )
+        email = f"iot_admin_{uuid_suffix()}@ciftci.com"
+        token = _user_token(client, email=email)
+        # Rol, token sahibinin KENDİ kullanıcısına yükseltilmeli; sabit
+        # adresle aramak 0 kayıt günceller ve yetki kontrolü hiç
+        # tetiklenmeden test yeşil görünürdü.
+        res = mongodb.users.update_one({"email": email}, {"$set": {"role": "admin"}})
+        assert res.matched_count == 1, "admin rolü verilen kullanıcı bulunamadı"
 
         resp = client.get("/api/iot/stats", headers=auth_headers(token))
 

@@ -15,6 +15,7 @@ from bson import ObjectId
 
 from tests.conftest import auth_headers
 from tests.conftest import login_and_token
+from tests.conftest import register_and_login
 from tests.conftest import register_user
 from tests.conftest import uuid_suffix
 
@@ -695,8 +696,7 @@ _HASH_YOLLARI = ("list_devices", "get_device", "update_device", "list_farm_devic
 @pytest.fixture()
 def device_ctx(client, mongodb):
     """Sahiplik zinciri gerçek şemayla kurulur (farms.user_id)."""
-    register_user(client)
-    headers = auth_headers(login_and_token(client))
+    headers = auth_headers(register_and_login(client))
     user_id = str(mongodb.users.find_one({})["_id"])
     farm_id = str(
         mongodb.farms.insert_one(

@@ -3,14 +3,12 @@
 from bson import ObjectId
 
 from tests.conftest import auth_headers
-from tests.conftest import login_and_token
-from tests.conftest import register_user
+from tests.conftest import register_and_login
 
 
 def _setup(client):
     """Kayıt + giriş; JWT token döndür."""
-    register_user(client)
-    return login_and_token(client)
+    return register_and_login(client)
 
 
 def _create_farm(client, token, name="Merkez Tarla"):
@@ -51,6 +49,13 @@ class TestDeviceCRUD:
             headers=auth_headers(token),
         )
         assert response.status_code in [200, 201]
+        # Oluşturma yanıtı bilinçli olarak yalnız kimlik + mesaj döndürür
+        # (bkz. DeviceService.create_device -> {"message", "device_id"}).
+        # Gövde burada doğrulanmalı: 201 dönen ama kimlik üretmeyen bir
+        # yanıt, cihazın sonraki uçlarda kullanılamaz hale gelmesidir.
+        created = response.get_json()
+        assert created["message"] == "Cihaz oluşturuldu"
+        assert created["device_id"], "oluşturulan cihazın kimliği boş"
 
     def test_create_device_missing_fields(self, client):
         """Test device creation with missing fields."""
@@ -115,6 +120,9 @@ class TestDeviceCRUD:
             f"/api/farms/{farm_id}/devices/{device_id}", headers=auth_headers(token)
         )
         assert response.status_code in [200, 204]
+        # Silme cagrisinin dondurdugu govde de dogrulanmali.
+        if response.status_code == 200:
+            assert response.get_json().get("message")
 
         response = client.get(
             f"/api/farms/{farm_id}/devices/{device_id}", headers=auth_headers(token)

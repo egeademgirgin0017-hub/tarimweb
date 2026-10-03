@@ -10,12 +10,15 @@ Regresyonlar:
 Not: app/analytics/intelligence.py bu dosyadan once test kapsami disindaydi.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
 
 import pytest
-
-from app.analytics.intelligence import AnalyticsIntelligence, _round_or_zero
 from bson import ObjectId
+
+from app.analytics.intelligence import AnalyticsIntelligence
+from app.analytics.intelligence import _round_or_zero
 
 NOW = datetime.now(UTC).replace(tzinfo=None)
 
@@ -200,7 +203,11 @@ def test_efficiency_normal_hesaplama(app, mongodb, farm):
     mongodb.irrigation_logs.insert_many(
         [
             {"farm_id": farm, "timestamp": NOW, "water_used_liters": 200},
-            {"farm_id": farm, "timestamp": NOW - timedelta(hours=1), "water_used_liters": 200},
+            {
+                "farm_id": farm,
+                "timestamp": NOW - timedelta(hours=1),
+                "water_used_liters": 200,
+            },
         ]
     )
     try:
@@ -210,6 +217,8 @@ def test_efficiency_normal_hesaplama(app, mongodb, farm):
         assert result["water"]["irrigation_sessions"] == 2
         assert result["water"]["avg_per_session_liters"] == 200.0
         assert result["water"]["liters_per_hectare"] == 80.0
+        # Ucun dondurdugu govde de ayni pencereyi bildirmeli.
+        assert result["farm_id"] == farm
     finally:
         mongodb.irrigation_logs.delete_many({"farm_id": farm})
 

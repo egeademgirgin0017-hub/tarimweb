@@ -9,21 +9,20 @@ from datetime import datetime
 from types import SimpleNamespace
 
 import pytest
+from conftest import auth_headers
 from pymongo.errors import ConnectionFailure
 from pymongo.errors import PyMongoError
 from redis.exceptions import RedisError
 
-from tests.conftest import auth_headers
-from tests.conftest import login_and_token
+from tests.conftest import register_and_login_email
 from tests.conftest import register_user
 
 
 def _login_headers(client, mongodb, role="admin"):
     """Kullanıcı kaydı + giriş yapar; istenirse rolü DB'den yükseltir."""
-    register_user(client)
-    token = login_and_token(client)
+    token, email = register_and_login_email(client)
     if role != "user":
-        mongodb.users.update_one({"email": "test@ciftci.com"}, {"$set": {"role": role}})
+        mongodb.users.update_one({"email": email}, {"$set": {"role": role}})
     return auth_headers(token)
 
 

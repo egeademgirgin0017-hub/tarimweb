@@ -8,22 +8,31 @@ Bu dosya iki sınıfı da kilitler:
 """
 
 import pytest
+from conftest import auth_headers
 
-from tests.conftest import auth_headers
 from tests.conftest import login_and_token
+from tests.conftest import register_and_login_email
 from tests.conftest import register_user
+from tests.conftest import uuid_suffix
 
 GENERATE_URL = "/api/admin/esp/generate"
 CLEAR_URL = "/api/admin/esp/clear"
 STATUS_URL = "/api/admin/esp/status"
 
+# `device` fixture'ının kaydettiği kullanıcının token'ı (fixture doldurur)
+DEVICE_USER_TOKEN = None
+
 
 def _admin_headers(client, mongodb, role="admin"):
-    """Kayıt + giriş; istenirse kullanıcı rolünü DB'den ayarla."""
-    register_user(client)
-    token = login_and_token(client)
+    """Kayıt + giriş; istenirse kullanıcı rolünü DB'den ayarla.
+
+    Rol, **token sahibinin kendi** kullanıcısına yükseltilir; sabit bir
+    e-postayla aramak, benzersiz üretilen kullanıcıyı bulamaz ve 0 kayıt
+    güncellerdi (yetki testi sahte geçerdi).
+    """
+    token, email = register_and_login_email(client)
     if role:
-        mongodb.users.update_one({"email": "test@ciftci.com"}, {"$set": {"role": role}})
+        mongodb.users.update_one({"email": email}, {"$set": {"role": role}})
     return auth_headers(token)
 
 
@@ -34,24 +43,37 @@ def device(mongodb, client):
     Döndürdüğü değer `metadata.device_id` alanına yazılacak **kanonik**
     kimliktir (`str(_id)`, bkz. iot/routes.py:185). `user_id` GERÇEK
     kullanıcıya bağlıdır: `device_stats` sahiplik filtresi uygular.
+
+    Kullanıcı ve cihaz **benzersiz** üretilir ve fixture sonunda silinir:
+    sabit bir e-posta ikinci testte E11000 üretir, sabit bir cihaz ise
+    "tek cihaz" varsayan endpoint'lerde yanlış sonuç verir.
+
+    Kullanıcının token'ı `DEVICE_USER_TOKEN` modül seviyesinde yazılır;
+    `_user_token()` onu okur. Böylece çağıran testlerin imzası değişmez.
     """
-    register_user(client)
-    user = mongodb.users.find_one({"email": "test@ciftci.com"})
+    global DEVICE_USER_TOKEN
+    email = f"esp_fixture_{uuid_suffix()}@ciftci.com"
+    register_user(client, email=email)
+    user = mongodb.users.find_one({"email": email})
+    DEVICE_USER_TOKEN = login_and_token(client, email=email)
+    device_id = f"ESP-UNITTEST-{uuid_suffix()}"
     oid = mongodb.devices.insert_one(
         {
-            "device_id": "ESP-UNITTEST-1",
+            "device_id": device_id,
             "device_name": "Test Cihazı",
             "device_type": "sensor",
             "user_id": str(user["_id"]),
             "authorized": True,
         }
     ).inserted_id
-    return str(oid)
+    yield str(oid)
+    mongodb.devices.delete_one({"_id": oid})
+    mongodb.users.delete_one({"_id": user["_id"]})
 
 
 def _user_token(client):
     """Fixture'ın kaydettiği kullanıcının token'ı (cihazın sahibi)."""
-    return login_and_token(client)
+    return DEVICE_USER_TOKEN
 
 
 class TestAdminEspGuards:

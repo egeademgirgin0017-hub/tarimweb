@@ -1,14 +1,15 @@
 """Tarla, parsel (field), ekim planı (crop) ve cihaz uçlarının testleri."""
 
-from tests.conftest import auth_headers
+from conftest import auth_headers
+from conftest import register_and_login
+
 from tests.conftest import login_and_token
 from tests.conftest import register_device_and_token
 from tests.conftest import register_user
 
 
 def setup_user(client):
-    register_user(client)
-    token = login_and_token(client)
+    token = register_and_login(client)
     return token
 
 

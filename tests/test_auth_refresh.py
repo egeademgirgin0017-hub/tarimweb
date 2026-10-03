@@ -2,13 +2,20 @@
 
 from tests.conftest import auth_headers
 from tests.conftest import register_user
+from tests.conftest import uuid_suffix
 
 
 def _login(client):
-    register_user(client)
+    """Kayıt + giriş; ikisi aynı benzersiz kullanıcıya bağlı olmalı.
+
+    Sabit `test@ciftci.com` kullanılırsa ikinci testte E11000 (duplicate
+    key) alınır ve giriş 401 döner.
+    """
+    email = f"refresh_{uuid_suffix()}@ciftci.com"
+    register_user(client, email=email)
     return client.post(
         "/api/authentication/login",
-        json={"email": "test@ciftci.com", "password": "12345678"},
+        json={"email": email, "password": "12345678"},
     )
 
 
