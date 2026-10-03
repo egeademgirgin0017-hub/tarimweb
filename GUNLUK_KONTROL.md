@@ -4279,3 +4279,114 @@ taniminda yalniz `{"status": "unhealthy"}` var.
 - `/settings`: kimliksiz 401, normal kullanici 403, **admin 200**
   (admin testi `matched_count == 1` dogrulayarak rol yukseltmenin
   gercekten calistigini kanitlar — daha once sahte gecen bir desen)
+
+
+---
+
+## 9.61 — NPM AUDIT: braces CVE-2026-93687 (YAMALI SURUM YOK)
+
+**Tarih:** 2026-10-03
+**Belirti:** CI `npm audit --audit-level=high` -> 6 high, exit 1
+**Kapsam:** `frontend/package.json`, `frontend/package-lock.json`, `style.min.css`
+
+### KOK NEDEN: bu advisory ile duzeltilemez
+
+GitHub Advisory **GHSA-vfj7-8cjw-p6xm** sayfasinda:
+
+    Affected versions: <= 3.0.3
+    Patched versions:  **None**
+
+Yani `braces` 3.0.3 (piyasadaki son surum) de savunmasiz ve **yamalı
+sürüm YOK**. Bu yuzden `npm audit fix` calismiyor; advisory'nin
+onerdiği `--force` ile `postcss-cli@4.1.1` kurmak da cozum degil
+(tasiyorsun ama daha eski bir araca geri donuyorsun).
+
+**Kirilma zinciri (hepsi devDependency):**
+
+    postcss-cli@10 -> chokidar@3 -> braces
+                    -> globby -> fast-glob -> micromatch -> braces
+
+Yani 6 "high" bulgu aslinda **tek bir paketten** (`braces`) geliyor.
+
+### COZUM: zinciri kaldirmak (paketi degil, bagimliligi)
+
+Iki parcali:
+
+1. **`postcss-cli` 10.1.0 -> 11.0.1**
+   - Node >=18 gerektirir; CI node 20 kullaniyor -> uyumlu
+   - 12.0.0 de var ama Node **>=22** istiyor ve CI 20'de kaldi
+2. **`overrides`: `chokidar: ^4.0.3`**
+   - `chokidar@4` yalniz `readdirp` bagimlilikligi tasiyor;
+     `braces` ve `globby` zinciri **tamamen devreden cikiyor**
+
+Sonuc: lock dosyasinda `braces` **hic bulunmuyor** (`braces var mi: False`).
+
+### DOGRULAMA — CI'in 3 adimi birebir
+
+| Adim | Sonuc |
+|---|---|
+| `npm ci` (temiz lockfile kurulumu) | **exit 0** — "found 0 vulnerabilities" |
+| `npm audit --audit-level=high` | **exit 0** — "found 0 vulnerabilities" |
+| `npm run build` | **exit 0** |
+
+### Uretim kaybina bakildi (build "calisiyor" demek yetmez)
+
+CSS'i kaynakla karsilastirdim:
+
+| Olcut | Sonuc |
+|---|---|
+| Toplam sinif | 4483 -> **4483** (kayip **yok**) |
+| `@media` bloklari | 45 -> 44 |
+| Eski dosyada olup yeni dosyada **olmayan** media | **[] (bos)** |
+| Beyaz yorum, kritik siniflar (.btn/.card/.modal/.toast) | yerinde |
+
+Dosya 768 KB -> 582 KB **kuculdu**. Sebep: `postcss-cli@11` `--env
+production` ile bir fazla `@media` blogu ve `!important` birlestiriyor
+(tekrar eden kurallari birlestirme). Icerik kaybi **yok**, boyle
+kuculmesi ise tersi — daha iyi.
+
+> Not: `.py` kac sinifinin "kayboldugunu" sanmistik; `.py` bir CSS sinifi
+> degil, bir yorum satiri icindeki `_gen_utils.py` dosya adiydi. Yanlis
+> alarm — dogruruladim.
+
+### Git'e ne girdi, ne girmedi
+
+- `package.json`, `package-lock.json`, `style.min.css` -> girdi
+- `frontend/static/sw.js` -> **GIRMEDI.** `prebuild` scripti
+  (`update-sw-cache.js`) her build'de `CACHE_NAME`'i `Date.now()` ile
+  degistiriyor; commit etmek her calistirmada sahte diff uretirdi.
+  `git checkout --` ile geri alindi.
+
+### Etkilemeyenler
+
+`tarim-mobile/` hic degismedi (ayri `package.json`, ayri lock).
+Python tarafi: flake8 **0**, kalite kapisi **exit 0**.
+
+### YAPTIGIM HATA: CSS'i yanlis komutla urettim
+
+Bu bolumun sonunda `npm run build` calistirip `style.min.css` urettim ve
+**depoya koymayi onedim**. Bu YANLIS bir adimdi:
+
+- Bu projede CSS uretimi **`python scripts/minify_css.py`** ile yapiliyor
+  (CI'daki `--check` adiminin pytest karsiligi: `tests/test_minify_css.py`).
+- `npm run build` de ayni dosyayi yaziyor ama **farkli** bir sonuc
+  veriyordu: 768 KB yerine **582 KB** (postcss-cli@11 farkli birlestirme
+  yapmisti).
+- Sonuc: `test_repo_min_css_matches_source` 582 KB'yi 768 KB ile
+  `==` karsilastirmaya calisti; pytest bu karsilastirmanin fark
+  ciktisini uretirken **calisma zamani asimina takildi** ve JUnit XML
+  hic yazilmadi.
+
+Tespit etme yontemim: suite 3 kez "0 FAILED ama JUnit yok" ile bitti.
+Once MongoDB baglantisini supheliyim (yanlis iz), sonra log'da
+`pymongo socket_checker` izini gordum, koleksiyon sirasindan
+**test_minify_css.py** araligini hesapladim ve dosyayi tek basina
+calistirarak suphemi dogruladim.
+
+**Duzeltme:** `python scripts/minify_css.py` calistirildi -> CSS 768 KB'ye
+dondu ve `git diff` **0 satir** gosterdi (yani uretilen dosya depodaki
+dosyayla **birebir ayni**). 19/19 minify testi gecti.
+
+> Ders: bir build aracindan gelen ciktiyi depoya koymadan once
+> **projenin kendi uretim komutuyla** dogrulamak gerekir. Burada iki
+> farkli uretim yolu vardi ve ben yanlisini secmistim.

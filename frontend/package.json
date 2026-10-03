@@ -16,6 +16,10 @@
     "cssnano": "^6.1.0",
     "esbuild": "^0.25.12",
     "postcss": "^8.4.32",
-    "postcss-cli": "^10.1.0"
+    "postcss-cli": "^11.0.1"
+  },
+  "//overrides": "9.60: braces CVE-2026-93687 (stack exhaustion) YAMALI SURUM YOK. postcss-cli@10 zinciri postcss-cli -> chokidar@3 -> braces + globby -> fast-glob -> micromatch -> braces ile geliyordu. Duzeltme iki parca: (1) postcss-cli 11'e cikildi; (2) chokidar 4'e sabitlendi — chokidar@4 yalniz readdirp kullanir, braces ve globby zinciri tamamen devreden cikar. Node >=18 gerektirir, CI 20 kullaniyor.",
+  "overrides": {
+    "chokidar": "^4.0.3"
   }
 }
