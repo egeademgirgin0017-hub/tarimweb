@@ -4543,3 +4543,68 @@ string'e dusulur (string olarak yazilmis eski kayitlar icin).
 | CI kilit adimi (sentetik girdiyle) | calisiyor |
 | Python suite | 2051 test, 0 hata |
 | flake8 | 0 |
+
+
+---
+
+## 9.64 — ADMIN PANELI HATASI: REGRESYON TESTI + MUTASYON DOGRULAMASI
+
+**Tarih:** 2026-10-03
+**Kapsam:** `tests/test_admin_dashboard_api.py` (yeni, 13 test)
+
+### Neden ayri dosya
+
+9.63'te admin panelindeki ObjectId/string karisimini DUZELTMISTIM ama
+regresyon testi yazmamistim. Ayni hata bir sonraki refactor'da sessizce
+geri gelebilirdi. Bu dosya onu kilitler.
+
+`/api/admin/overview` icin daha once **hic test yoktu** — bu yuzden
+hata fark edilemedi.
+
+### Testler ne kanitliyor
+
+| Test | Kanit |
+|---|---|
+| `test_kullanicinin_tarlasi_gorunur` | 2 tarla -> `farm_count == 2` (9.63'te 0 idi) |
+| `test_kullanicinin_cihazi_gorunur` | 3 cihaz -> `device_count == 3` (9.63'te 0 idi) |
+| `test_online_cihaz_sayimi_dogru` | 2 online + 1 offline -> `online_devices == 2` |
+| `test_cihaz_tarla_adiyle_eslesir` | cihazin tarla **adi** dolu gelmeli (`None` degil) |
+| `test_verisiz_kullanici_sifir_gorunur` | verisi olmayan kullanici 0 gormeli (**bu dogru**) |
+| `test_birden_fazla_kullanici_ayri_listelenir` | kullanicilarin verisi KARIŞMAMALI |
+| `test_istatistik_sayaci_uyumlu` | `count == len(users)` |
+| `test_stats_*` | tum sayac alanlari int ve **degerleri dogru** |
+| yetki (4 test) | kimliksiz 401, normal kullanici 403 |
+
+### MUTASYON DOGRULAMASI — testler gercekten koruyor mu?
+
+Yeni test yazip "yesil" oldugunu gormek **yeterli degil**. Duzeltmeyi
+kasitli olarak geri alip testin kirildigini gordum:
+
+| Durum | Sonuc |
+|---|---|
+| Duzeltme yerinde | 13/13 gecti |
+| `farms_by_user.get(u["_id"]) or ...` -> `.get(uid, [])` (9.63 hatali hali) | **3 test KIRILDI** |
+
+Kirilanlar:
+- `test_kullanicinin_tarlasi_gorunur`
+- `test_cihaz_tarla_adiyle_eslesir`
+- `test_birden_fazla_kullanici_ayri_listelenir`
+
+Bu, testlerin gercekten o davranisi korudugunun kaniti. (9.48'de ayni
+sebeple bir CI kilidi "hic tetiklenmemisti" diye bulunmustu.)
+
+### Kendi testimde yaptigim hata
+
+`test_cihaz_tarla_adiyle_eslesir` ilk yazımda cihazin `farm` alanının
+**farm ID** donmesini bekliyordu; kod ise kasitli olarak tarla **adi**
+donuyor (`farm_name_by_id`). Testi gercek davranisa gore duzelttim —
+yanlis olan testti, kod degil.
+
+### Dogrulama
+
+| Kontrol | Sonuc |
+|---|---|
+| Yeni test dosyasi | 13/13 yesil |
+| Mutasyon (duzeltme geri alindi) | **3 test kirildi** -> koruma calisiyor |
+| Tam suite | 2064 test, 0 hata |
+| flake8 / kalite kapisi | 0 / exit 0 |
