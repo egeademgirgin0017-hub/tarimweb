@@ -16,6 +16,8 @@ from ai.services.anomaly_detector import AnomalyDetector
 from ai.services.crop_recommender import CropRecommender
 from ai.services.irrigation_predictor import IrrigationPredictor
 from ai.services.model_registry import current_models
+from app import limiter
+from app.core.auth import token_required
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +56,14 @@ def _device_id(device):
 
 
 @dashboard_bp.route("/overview", methods=["GET"])
+# 9.59 GUVENLIK: bu blueprint HICBIR ucunda `token_required` yoktu.
+# Canli dogrulama: kimliksiz istemciyle 4 GET ucu 200 donuyordu.
+# `/irrigation-command` ise cihaza sulama komutu YAZIYOR — kimliksiz
+# biri ciftcinin tarlasini sulandirabilirdi.
+# @token_required EN USTTE olmali: aksi halde govde dogrulamasi yetkiden
+# once calisir ve 401 yerine 400 doner.
+@token_required
+@limiter.limit("60 per minute")
 def overview():
     """AI dashboard genel bakış."""
     devices = collector.get_all_devices()
@@ -84,6 +94,8 @@ def overview():
 
 
 @dashboard_bp.route("/recommendations", methods=["GET"])
+@token_required
+@limiter.limit("60 per minute")
 def recommendations():
     """AI önerileri."""
     # Son sensör verilerini al
@@ -117,6 +129,8 @@ def recommendations():
 
 
 @dashboard_bp.route("/crops", methods=["POST"])
+@token_required
+@limiter.limit("30 per hour")
 def crop_suggestions():
     """Mahsul önerileri."""
     data = request.get_json()
@@ -128,6 +142,8 @@ def crop_suggestions():
 
 
 @dashboard_bp.route("/history", methods=["GET"])
+@token_required
+@limiter.limit("60 per minute")
 def history():
     """Cihaz bazli gecmis tahmin kayitlari."""
     device_id = request.args.get("device_id", "")
@@ -154,12 +170,16 @@ def history():
 
 
 @dashboard_bp.route("/models", methods=["GET"])
+@token_required
+@limiter.limit("30 per hour")
 def models():
     """Egitilmis model surumleri ve metrikler."""
     return jsonify({"models": current_models()})
 
 
 @dashboard_bp.route("/irrigation-command", methods=["POST"])
+@token_required
+@limiter.limit("30 per hour")
 def irrigation_command():
     """
     Sulama komut zinciri: sensör verisi -> AI tahmini -> esik degerlendirme ->
@@ -175,16 +195,31 @@ def irrigation_command():
     if not device_id:
         return jsonify({"error": "device_id gerekli"}), 400
 
-    features = {
-        "soil_moisture": float(data.get("soil_moisture", 0)),
-        "air_temperature": float(data.get("air_temperature", 0)),
-        "air_humidity": float(data.get("air_humidity", 0)),
-        "soil_ph": float(data.get("soil_ph", 6.5)),
-        "light_intensity": float(data.get("light_intensity", 0)),
+    # 9.59 DUZELTME: `float(data.get(...))` korumasizdi - istemci metin
+    # gonderdiginde (ornegin soil_moisture: "abc") 500 firlatiyordu.
+    # Bozuk kullanici girdisi 400 olmali, sunucu hatasi degil.
+    SAYISAL_ALANLAR = {
+        "soil_moisture": 0.0,
+        "air_temperature": 0.0,
+        "air_humidity": 0.0,
+        "soil_ph": 6.5,
+        "light_intensity": 0.0,
     }
+    features = {}
+    for alan, varsayilan in SAYISAL_ALANLAR.items():
+        ham = data.get(alan, varsayilan)
+        try:
+            features[alan] = float(ham)
+        except (TypeError, ValueError):
+            return jsonify({"error": f"{alan} sayisal olmali"}), 400
 
-    from ai.services.irrigation_predictor import predictor
-
+    # 9.59 DÜZELTME: burada `from ai.services.irrigation_predictor import predictor`
+    # yaziliyordu ama modulde **`predictor` ADLI BIR SEY YOK** — dosyada
+    # yalniz `IrrigationPredictor` sinifi tanimli. Sonuc: uc HER ZAMAN
+    # `ImportError` ile cokuyordu, yani AI sulama komutu hicbir zaman
+    # calismiyordu (canli dogrulama: ImportError, 500).
+    # Dosyanin ustunde zaten modul seviyesinde `predictor` nesnesi var
+    # (satir 24) — onu kullanmak dogru ve ek nesne yaratmaz.
     prediction = predictor.predict(features)
     minutes = int(prediction.get("minutes", 0))
     should_irrigate = minutes <= 0 and features["soil_moisture"] < 30

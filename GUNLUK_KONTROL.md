@@ -4112,3 +4112,88 @@ SONRASI:   kullanici 0  tarla 0  yabanci 1   <- baska kullanici korundu
 2. `db` erisimi Flask **uygulama baglami** istiyor
 3. Canli dogrulama script'inde `MONGO_DB_NAME` ayarlanmamisti -> kayit 400
    donuyordu, "hata" saniyordum; ortam eksikligiydi
+
+
+---
+
+## 9.59 — AI DASHBOARD: KORUMASIZ UC + CALISMAYAN KOMUT + 500'LER
+
+**Tarih:** 2026-10-03
+**Kapsam:** `ai/api/dashboard.py` (3 duzeltme) + `tests/test_ai_dashboard_api.py` (26 test)
+**Kapsam:** %28 -> dogrulandi
+
+### BULGU 1 (GUVENLIK): hicbir uc kimlik dogrulamasi istemiyordu
+
+```
+Canli dogrulama (kimliksiz istemci):
+  GET  /api/ai/dashboard/overview        -> 200
+  GET  /api/ai/dashboard/recommendations -> 200
+  GET  /api/ai/dashboard/models          -> 200
+  GET  /api/ai/dashboard/history?device_id=x -> 200
+  POST /api/ai/dashboard/irrigation-command -> 201 (komut yazildi!)
+```
+
+**Sonuc:** `/irrigation-command` cihaza sulama komutu YAZIYOR. Kimliksiz
+bir istek, tarla kimligi bilinen herhangi bir ciftcinin tarlasini
+sulandirebilirdi. Ayrica AI tahminleri ve gecmisi herkese acikti.
+
+**Duzeltme:** 6 ucun 6'sina `@token_required` + `@limiter.limit(...)`.
+Dogrulama sonrasi: 5 uc **401**, kimlikli istek **201** ve komut
+gercekten `irrigation_commands` tablosuna yaziliyor.
+
+### BULGU 2: sulama komut ucu HER ZAMAN cokuyordu
+
+```python
+from ai.services.irrigation_predictor import predictor
+# ImportError: cannot import name 'predictor'
+```
+
+`ai/services/irrigation_predictor.py` icinde **yalniz `IrrigationPredictor`
+sinifi** var; modul seviyesinde `predictor` nesnesi **yok**. Sonuc: uc
+her istekte `ImportError` -> 500. AI sulama komutu **hicbir zaman
+calismiyordu**.
+
+**Duzeltme:** Dosyanin ustunde zaten `predictor = IrrigationPredictor()`
+var (satir 24) — onu kullanmak dogru.
+
+### BULGU 3: bozuk girdi 500 firlatiyordu
+
+```python
+"soil_moisture": float(data.get("soil_moisture", 0))   # ValueError
+```
+
+`{"soil_moisture": "abc"}` gonderilince 500. Bozuk kullanici girdisi
+**400** olmali.
+
+**Duzeltme:** Alan alan `try/except` ile cozulur, hata adini soyleyen
+400 doner: `{"error": "soil_moisture sayisal olmali"}`.
+
+### Testlerde kanitlanan davranislar (26 test)
+
+- 5 ucun 5'i kimliksiz **401** (GET+POST ayrimiyla)
+- gecersiz (sahte) token **401**
+- **Kimlikli erisim calisir** — güvenlik eklerken uclar bozulmadi
+- kuru tarla -> `irrigation_start` + `queued`
+- islak tarla -> `irrigation_skip` + `skipped` (gereksiz su harcanmaz)
+- **Komut veritabanina GERCEKTEN yazilir** (cihaz kuyruktan çektiği
+  için şart; 9.59'da yalniz cevapta gorunuyordu)
+- `?limit=abc` -> 400 (9.34 duzeltmesinin regresyon korumasi)
+- ozellikler varsayilan degerlerle doluyor (`soil_ph` = 6.5)
+
+### Duzeltme sirasindaki kapsam taramasi (genel)
+
+| Metrik | Deger |
+|---|---:|
+| Genel kapsam | **%86.6** (8851/10215) |
+| `ai/api/dashboard.py` | %28 |
+| `ai/services/__init__.py` | %26 |
+| `app/api/system.py` | %36 |
+| `app/admin/dashboard.py` | %38 |
+
+### Duzeltilmis bir yanlislik
+
+Daha once "create_app 410 satirlik tek fonksiyon, bolunmeli" demistim.
+Olcudum: **384 satirlik dosyada `create_app` yalnizca ~57 satir** ve
+sorumluluklari (logging, CORS, limiter, cache, monitoring, middleware)
+zaten ayri bloklar halinde. Bolme onerisi **hataliydi**; gercek eksik
+kaplama, monolit dosya degil test edilmemiş moduller.
