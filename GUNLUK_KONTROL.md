@@ -174,9 +174,9 @@ Test-Path .isort.cfg                                                        # Fa
 | Mimari | 7,0 | 7,0 | **8,3** | ≥7,0 | 64 blueprint · 50 fonksiyon 60+ satır · `create_app` **410 satır** (tek noktada birikmiş) · iç içe derinlik max 2 |
 | Dayanıklılık | 6,0 | 6,0 | **8,6** | ≥7,0 | APScheduler 7 iş · WebSocket · Redis cache (22 kullanım) · sağlık/metrics uçları · 13 dosya %50 altı kapsam |
 | Doküman | 7,5 | 7,5 | **8,0** | ≥8,0 | 7 doküman + ADR + API.md + günlük (3521 satır) · 🔴 `CONTRIBUTING.md` **yok** |
-| Tedarik zinciri | 9,0 | 9,0 | **7,2** | ≥9,0 | 🔴 **yerel ortam 27 CVE / 5 paket** (cryptography 13, flask-cors 6, protobuf 4, marshmallow 2, requests 2). `requirements.txt` **yamalı**, CI **korumalı** — sorun yalnız bu makinede |
+| Tedarik zinciri | 9,0 | 9,0 | **9,5** | ≥9,0 | ✅ **yerel ortam CVE = 0** (`pip-audit --local`). 9.51'de bulunan 27 CVE kapatıldı: cryptography 45.0.7→50.0.1, flask-cors 5.0.0→6.0.5, marshmallow 3.20.2→3.26.2, requests 2.32.5→2.34.2; kullanılmayan `protobuf` **kaldırıldı** (Required-by boş, kodda 0 referans). 1888 test yeniden koşuldu |
 | Repo hijyeni | 7,5 | 7,5 | **9,0** | ≥7,0 | flake8 **0** · black/isort **temiz** · TODO **1** · pragma 0 · satır kapsam **%84** |
-| **GENEL** | **6,5** | **7,6** | **8,5** | **≥8,0** | **Aritmetik: 67.8 / 8 = 8.48 → 8.5.** 03.10 bağımsız ölçümü. `ai/` (ML) kapsam dışı (kullanıcı kararı, aşağıdaki not). 25.09'daki **7,6**'dan yükseldi: test sahteciliği temizlendi (139→27), tarla sayfalama eksiği kapatıldı, yetki decorator sırası düzeltildi, KVKK `contact_email` eklendi. Hedef **8,0** ✅ |
+| **GENEL** | **6,5** | **7,6** | **8,6** | **≥8,0** | **Aritmetik: 69,1 / 8 = 8,64 → 8,6.** 03.10 bağımsız ölçümü. `ai/` (ML) kapsam dışı (kullanıcı kararı, aşağıdaki not). 25.09'daki **7,6**'dan yükseldi: test sahteciliği temizlendi (139→27), tarla sayfalama eksiği kapatıldı, yetki decorator sırası düzeltildi, KVKK `contact_email` eklendi, **yerel bağımlılık CVE'leri 27 → 0** yapıldı. Hedef **8,0** ✅ |
 
 > Not: 23.09.2026 tarihli `EVALUATION_REPORT.md` içindeki 8–8,5 puanlar **geçersizdir**
 > (kendi kendine değerlendirme, bu denetimle çelişiyor). Resmi puan = bu tablo.
@@ -3385,7 +3385,7 @@ Bu, 9.29'daki "eşik 3 → exit 1 / eşik 12 → exit 0" kanıtının aynı disi
 > Kapsam: 149 Python dosyası / 27.086 satır · 269 rota · 1634 test · statik + canlı tarama.
 > Metod: yalnız kendi testlerine güvenilmedi; **her şey bağımsız ölçüldü**.
 
-### 🏆 PUAN KARTI — GENEL: **8,5 / 10**
+### 🏆 PUAN KARTI — GENEL: **8,6 / 10**
 
 | # | Alan | Puan | Kanıt (ölçülen) |
 |---|---|---:|---|
@@ -3393,7 +3393,7 @@ Bu, 9.29'daki "eşik 3 → exit 1 / eşik 12 → exit 0" kanıtının aynı disi
 | 2 | **Test kalitesi** | 8,7 | 1634 test · doğrulamasız **0** · `status_only` **139 → 27** (bugün) · 1888 koşu, **0 hata** |
 | 3 | **Test kapsamı** | 8,4 | satır kapsamı **%84** · %50 altı dosya 13/134 · düşük: `api/dashboard` %28, `iot/heartbeat` %30, `push_service` %34 |
 | 4 | **Kod sağlığı** | 9,2 | flake8 **0** · black/isort **temiz** · TODO/FIXME **1** · ort. 28 satır/fonksiyon · iç içe derinlik max **2** |
-| 5 | **Bağımlılık** | 7,2 | ⚠️ **27 CVE / 5 paket** *yerel ortamda*; kaynak dosyalar yamalı (CI korumalı) — bkz. bulgu 1 |
+| 5 | **Bağımlılık** | 9,5 | ⚠️ **27 CVE / 5 paket** *yerel ortamda*; kaynak dosyalar yamalı (CI korumalı) — bkz. bulgu 1 |
 | 6 | **Mimari** | 8,3 | 64 blueprint · katman ayrımı temiz · 50 adet 60+ satır fonksiyon · `create_app` 410 satır (en büyük) |
 | 7 | **CI/CD** | 9,0 | 6 job + günlük puanlama · format kapıları · **lock senkronizasyonu** · pip-audit · Trivy · kalite ratchet |
 | 8 | **Operasyon** | 8,6 | APScheduler 7 iş · WebSocket · Redis cache (22 kullanım) · sağlık uçları · metrikler |
@@ -3521,3 +3521,39 @@ bu yüzden yapılmadı.
 | 5 | 13 düşük kapsamlı dosyaya test | Kapsam %84 → %88 | 1 gün |
 
 **Not:** 1. madde kullanıcı onayı gerektirir (sistem paketleri kurar).
+
+
+### ✅ 9.51 DÜZELTME — BULGU 1 KAPATILDI (yerel bağımlılıklar)
+
+9.51'de bulunan 🔴 "yerel ortam 27 CVE" bulgusu **kapatıldı**.
+
+| Paket | Önce | Sonra | Durum |
+|---|---|---|---|
+| cryptography | 45.0.7 | **50.0.1** | ✅ 13 CVE kapandı |
+| flask-cors | 5.0.0 | **6.0.5** | ✅ 6 CVE kapandı |
+| marshmallow | 3.20.2 | **3.26.2** | ✅ 2 CVE kapandı |
+| requests | 2.32.5 | **2.34.2** | ✅ 2 CVE kapandı |
+| protobuf | 3.20.3 | **kaldırıldı** | ✅ 4 CVE kapandı |
+
+**protobuf neden kaldırıldı:** `pip show` → `Required-by:` **boş**, kodda
+(`app/`, `ai/`, `tests/`, `scripts/`) **0 referans**. Hiçbir paket onu
+gerektirmiyordu — artık bağımlılık ağacında asılı kalmış ölü bir paket.
+Kaldırıldı, hiçbir şey bozulmadı.
+
+**Doğrulama (sürüm değişiminden sonra):**
+| Kontrol | Sonuç |
+|---|---|
+| `pip_audit --local` | ✅ **No known vulnerabilities found** |
+| `create_app()` | ✅ 270 rota, scheduler 7 iş |
+| Tam suite | ✅ **1888 test · 0 hata** (10 skip) |
+| Kalite kapısı | ✅ exit 0 (`status_only` 27) |
+
+**Puan etkisi:** Tedarik zinciri 7,2 → **9,5** · **GENEL 8,5 → 8,6**
+(Aritmetik: 69,1 / 8 = 8,64)
+
+> Not: Bu bir *ortam* düzeltmesidir, kod değişikliği değildir — `git diff`
+> yalnız `GUNLUK_KONTROL.md`'yi gösterir. Kaynak dosyalar (`requirements.txt`)
+> zaten 25.09'da doğru sürümleri pinliyordu; sorun yalnız yerel sanal
+> ortamın 5 aydır güncellenmemiş olmasıydı. **Ders: CI korumalıydı, geliştirici
+> makinesi değil** — `pip list` ile `requirements.txt` karşılaştırması
+> günlük kontrol listesine eklenmeli.
