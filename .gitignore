@@ -114,6 +114,22 @@ s2_server_*.log
 final.txt
 final.xml
 
+# 9.63: npm denemelerinden kalan cikti dosyalari. Bunlar once yanlislikla
+# commit'lendi (ci.txt, ci2.txt, cov_now.json, ad.txt, t.txt...). Koken
+# oncesi "git add -A" yuzunden depoya girdi; kalic olarak dislaniyor.
+ci.txt
+ci2.txt
+ci*.done
+cov_now.json
+cov_all.json
+cov_run.log
+cov*.done
+ad.txt
+t.txt
+v.txt
+audit.json
+a.json
+
 # Logs
 *.log
 logs/
