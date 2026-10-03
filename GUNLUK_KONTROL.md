@@ -4197,3 +4197,85 @@ Olcudum: **384 satirlik dosyada `create_app` yalnizca ~57 satir** ve
 sorumluluklari (logging, CORS, limiter, cache, monitoring, middleware)
 zaten ayri bloklar halinde. Bolme onerisi **hataliydi**; gercek eksik
 kaplama, monolit dosya degil test edilmemiş moduller.
+
+
+---
+
+## 9.60 — SISTEM SAGLIK UCU: ALTYAPI HARITASI + HATA MESAJLARI SIZIYORDU
+
+**Tarih:** 2026-10-03
+**Kapsam:** `app/api/system.py` duzeltmeleri + `tests/test_system_api.py` (14 test)
+**Kapsam:** `app/api/system.py` %36 -> test edildi
+
+### BULGU 1: kimliksiz cagri tum altyapi haritasini aciyordu
+
+`/api/system/health/external` `@limiter.exempt` ve kimlik dogrulamasi
+istemiyor. Canli dogrulama (kimliksiz istemci):
+
+    200 {"overall": "healthy",
+         "services": {"mongodb": {...}, "redis": {...},
+                      "websocket": {...}, "weather_api": {...}}}
+
+Hangi servislerin ayakta oldugu, Redis/Mongo kullanilip kullanilmadigi
+ve WebSocket'in aktif olup olmadigi — butunu ogrenmek, altyapi
+keşfi (recon) icin bedava. Ustelik bu bilgi **herkese acik**.
+
+**Duzeltme:** Kimliksiz cagrilara yalnizca `{"overall", "timestamp"}`
+donuyor. Ayrintili servis haritasi icin `?detailed=1` **ve** gecerli
+token gerekiyor.
+
+### BULGU 2: coken servislerin HAM HATA MESAJI yayimlaniyordu
+
+```python
+results["services"]["weather_api"] = {"status": "unhealthy",
+                                      "error": str(e)[:100]}
+```
+
+Canli dogrulama (gecersiz API anahtari ile):
+
+    {"weather_api": {"status": "unhealthy",
+                     "error": "HTTP Error 401: Unauthorized"}}
+
+Ayni desen redis/mongodb/websocket icin de vardi. Ham hata mesaji
+saldiriga altyapi hakkinda ek bilgi verir (hangi anahtar gecersiz,
+hangi sunucuya ulasilamiyor).
+
+**Duzeltme:** Hata mesajlari yalniz **sunucu loguna** yaziliyor; yanit
+taniminda yalniz `{"status": "unhealthy"}` var.
+
+### Dogrulama (canli)
+
+    kimliksiz           -> {"overall", "timestamp"}          (servis haritasi YOK)
+    kimliksiz+detailed  -> {"overall", "timestamp"}          (parametre tek basina yetki degil)
+    sahte token+detailed-> {"overall", "timestamp"}          (gecersiz jeton reddediliyor)
+    kimlikli+detailed   -> 4 servis: mongodb, redis, websocket, weather_api
+
+### Dogrulama sirasinda karsilastigim 4 hata (hepsi benim)
+
+1. `g.current_user` bu ucte **doldurulmuyor** — `g` yalniz
+   `@token_required` ile set ediliyor. Ilk denemem `getattr(g,
+   "current_user", None)` idi ve kimli kisi bile ayrintili harita
+   alamiyordu. Cozum: `_gecerli_token_var()` yardimcisi (Bearer
+   basligi dogrulanir).
+2. Giris `401` donuyordu ve "hata" sandim — aslinda **cagrimin `name`
+   alani tek karakter** ("V") ve kayit 400 ile reddediliyordu. Script
+   hatasiydi, uretim hatasi degil.
+3. `error_response()` `{"success", "message"}` donuyor; ben
+   `{"error": ...}` bekliyordum. Testi gercek semaya gore duzelttim.
+4. `app.extensions["limiter"]` bir **set** (limiter dekoratör kaydı) —
+   gerçek yol `limiter.enabled`.
+
+### 14 test ne kanitliyor
+
+- Ana saglik sinyali **kimliksiz calisir** (uptime/load balancer icin
+  gerekli; kimlik zorunlu olsaydi bu bir regresyon olurdu)
+- Kimliksiz cagri **servis haritasi sizdirmaz** — ve servis adlarinin
+  yanit metninde **hic gecmedigi** tek tek dogrulaniyor
+- `?detailed=1` tek basina yetki degil; sahte jeton da yetmez
+- Kimli+detailed **4 servisi de** gosterir (islev bozulmadi)
+- Hata mesaji **hicbir** kovada yanita tasinmaz
+- `/info` gizli bilgi sizdirmaz (`secret_key`, `password`,
+  `mongodb://`, `redis://`, `smtp` aranmaz)
+- `/settings`: kimliksiz 401, normal kullanici 403, **admin 200**
+  (admin testi `matched_count == 1` dogrulayarak rol yukseltmenin
+  gercekten calistigini kanitlar — daha once sahte gecen bir desen)

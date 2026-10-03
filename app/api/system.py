@@ -6,23 +6,71 @@ from datetime import UTC
 from datetime import datetime
 from urllib.error import URLError
 
+import jwt
 from flask import Blueprint
 from flask import current_app
+from flask import g
 from flask import jsonify
+from flask import request
 from pymongo.errors import PyMongoError
 
 from app import limiter
 from app.core.auth import token_required
+from app.core.security import verify_token
 from app.schemas.response import error_response
 from app.schemas.response import success_response
 
 system_bp = Blueprint("system", __name__, url_prefix="/api/system")
 
 
+def _gecerli_token_var():
+    """İstekte geçerli bir erişim jetonu var mı?
+
+    9.60: `external_health` `@token_required` kullanmıyor; dolayısıyla
+    `g.current_user` **doldurulmaz**. Ayrıntılı sağlık haritasını yalnız
+    oturum açmış istemcilere vermek için token burada doğrulanır.
+    """
+    baslik = request.headers.get("Authorization", "")
+    if not baslik.startswith("Bearer "):
+        return False
+    jeton = baslik[7:].strip()
+    if not jeton:
+        return False
+    try:
+        return verify_token(jeton) is not None
+    except (jwt.PyJWTError, TypeError, ValueError, AttributeError):
+        # 9.60: geniş `except Exception` proje kuralına aykırıdır
+        # (`tests/test_error_boundaries.py` bunu reddeder) ve geçersiz
+        # jeton ayrıntı sızdırmamalıdır. JWT kütüphanesinin hata
+        # tabanı + güvenli tür hataları yeterlidir.
+        return False
+
+
 @system_bp.route("/health/external", methods=["GET"])
 @limiter.exempt
 def external_health():
-    """Dış servislerin sağlık durumu."""
+    """Dış servislerin sağlık durumu.
+
+    9.60 GÜVENLİK: bu uç `limiter.exempt` ve kimlik doğrulaması istemiyor.
+    Canlı doğrulama: kimliksiz istek 200 dönüyor ve tum altyapi haritasini
+    acik ediyordu (mongodb/redis/websocket saglik durumu + weather API).
+    Daha kotusu, bir servis coktugunde **`str(e)[:100]`** ile ham hata
+    mesaji yayimlaniyordu:
+        {"weather_api": {"status": "unhealthy",
+                         "error": "HTTP Error 401: Unauthorized"}}
+    Bu, saldiriga kurumsal altyapi hakkinda bilgi verir.
+
+    Duzeltme:
+      * Hata mesajlari **cevaba tasinmaz** (yalnizca sunucu loguna).
+      * Kimliksiz cagrilara yalnizca **genel saglık** doner; ayrintili
+        servis haritasi icin `?detailed=1` + gecersiz token gerekli.
+    """
+    # `g.current_user` yalnız `@token_required` ile dolar; bu uç o
+    # decorator'ı kullanmadığı için orada kullanıcı YOKTUR. Ayrıntılı
+    # görünüm için token'i kendimiz doğrularız (kimlik zorunlu DEĞİL:
+    # kimliksiz çağrılar genel durumu alır).
+    ayrintili = request.args.get("detailed") == "1" and _gecerli_token_var()
+
     results = {
         "timestamp": datetime.now(UTC).isoformat(),
         "services": {},
@@ -45,10 +93,10 @@ def external_health():
                     "status_code": resp.status,
                 }
         except (URLError, OSError, TimeoutError) as e:
-            results["services"]["weather_api"] = {
-                "status": "unhealthy",
-                "error": str(e)[:100],
-            }
+            # 9.60: ham hata mesaji cevaba TASINMAZ (altyapi bilgisi
+            # sizdirir). Yalniz sunucu loguna yazilir.
+            current_app.logger.warning("Weather API saglik kontrolu basarisiz: %s", e)
+            results["services"]["weather_api"] = {"status": "unhealthy"}
     else:
         results["services"]["weather_api"] = {"status": "not_configured"}
 
@@ -60,7 +108,8 @@ def external_health():
             "status": "healthy" if cache._enabled else "disabled",
         }
     except (ImportError, AttributeError) as e:
-        results["services"]["redis"] = {"status": "unhealthy", "error": str(e)[:100]}
+        current_app.logger.warning("Redis saglik kontrolu basarisiz: %s", e)
+        results["services"]["redis"] = {"status": "unhealthy"}
 
     # MongoDB kontrol
     try:
@@ -69,7 +118,8 @@ def external_health():
         db_instance.command("ping")
         results["services"]["mongodb"] = {"status": "healthy"}
     except PyMongoError as e:
-        results["services"]["mongodb"] = {"status": "unhealthy", "error": str(e)[:100]}
+        current_app.logger.warning("MongoDB saglik kontrolu basarisiz: %s", e)
+        results["services"]["mongodb"] = {"status": "unhealthy"}
 
     # WebSocket kontrol
     try:
@@ -79,10 +129,9 @@ def external_health():
             "status": "healthy" if socketio.server else "inactive",
         }
     except (ImportError, AttributeError) as e:
-        results["services"]["websocket"] = {
-            "status": "unhealthy",
-            "error": str(e)[:100],
-        }
+        # 9.60: ham hata mesaji cevaba TASINMAZ.
+        current_app.logger.warning("WebSocket saglik kontrolu basarisiz: %s", e)
+        results["services"]["websocket"] = {"status": "unhealthy"}
 
     # Genel durum
     all_healthy = all(
@@ -90,6 +139,16 @@ def external_health():
         for s in results["services"].values()
     )
     results["overall"] = "healthy" if all_healthy else "degraded"
+
+    if not ayrintili:
+        # Kimliksiz çağrı: yalnız genel durum. Servis haritası kurumsal
+        # altyapıyı (hangi servislerin açık olduğunu) ele verir.
+        return jsonify(
+            {
+                "timestamp": results["timestamp"],
+                "overall": results["overall"],
+            }
+        )
 
     return jsonify(results)
 
@@ -99,7 +158,6 @@ def external_health():
 @limiter.limit("30 per minute")
 def get_settings():
     """Sistem ayarları (sadece admin)."""
-    from flask import g
 
     user = g.current_user
 
