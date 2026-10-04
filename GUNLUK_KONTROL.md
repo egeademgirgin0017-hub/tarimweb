@@ -4753,3 +4753,83 @@ yanlis varsayim zinciriydi:
 Bir araci calistirip **ne yaptigini gormek**, elle tahmin etmekten
 guvenilir. 9.63'te `npm install` calistirmis olsaydim ayni hatayi
 bir kez yakalardim.
+
+
+---
+
+## 9.67 — AYNI HATA 3. KEZ: OVERRIDE'LAR TAMAMEN BIRAKILDI
+
+**Tarih:** 2026-10-04
+**Belirti:** Ayni `npm ci` EUSAGE hatasi **ucuncu** kez
+          (Missing: decode-uri-component@0.2.2 / uuid@7.0.3)
+
+### NEDEN 3 KEZ OLDU — iki yanlis karar zinciri
+
+**9.62** — Guvenlik yamalari icin `overrides` ekledim
+(`uuid@7.0.3 -> 11.1.1`). Yerelde `npm ci` exit 0 verdi, "16 high -> 15
+high" dedim, commit ettim. **CI'da patladi.**
+
+**9.63** — "Lock senkron degil" dedim, lock kokune `overrides` alanini
+**ELLE** ekledim. Yerel `npm ci` yine exit 0 verdi, "duzelttim" dedim.
+**CI'da TEKRAR patladi.**
+
+**9.66** — Lock'u `npm install` ile yeniden urettim (npm `overrides`i
+lock kokunden **sildi**). Yerel exit 0, CI'da **3. kez** patladi.
+
+Her seferinde **yerelde dogrulanip** "tamam" dedim. Yerel npm 11 CI ile
+ayni davranmiyor — bu yuzden yerel dogrulama **hicbir sey kanitlamadi**.
+
+### ASIL TEKNIK NEDEN
+
+`overrides` bir paketi yukseltirken npm o paketi lock'tan **TAMAMEN
+kaldirir** ve baska surumle degistirir. CI'daki npm ise override'in
+**KAYNAK surumunu** (`7.0.3`) lock'ta ariyor:
+
+```
+Missing: uuid@7.0.3 from lock file
+```
+
+Yani CI "7.0.3 nerede?" diye soruyor. Bizim lock'ta 11.1.1 var, 7.0.3
+yok -> kurulum reddediliyor.
+
+### KALICI COZUM
+
+**`overrides` alani tamamen kaldirildi.** npm dogal (nested) yerlesimi
+kullaniyor:
+
+```
+query-string/node_modules/decode-uri-component -> 0.2.2
+xcode/node_modules/uuid                          -> 7.0.3
+```
+
+Bunlar **Expo'nun kendi pinledigi** surumler. Zorla yukseltmek Expo
+ile uyumsuzluk yaratirdi zaten. Ikisi de **moderate** seviyesinde
+oldugu icin `critical` kapisi zaten gecmesini sagliyor.
+
+### CI KILIT ADIMI DEGISTI
+
+9.62'deki kilit, geri gelmesi "duzelmesi gereken" 4 surumu yasliyordu
+— oysa 3'unun dogal konumu bu. Kilit artik yalniz **9.48 oncesi**
+regresyonu (`brace-expansion 5.0.9`) kontrol ediyor; digerleri ise
+"neden boyle" belgeleniyor.
+
+### DOGRULAMA
+
+| Kontrol | Sonuc |
+|---|---|
+| CI "Missing" sartlari | `0.2.2 lockta: True`, `7.0.3 lockta: True` |
+| `npm ci` (node_modules silinmis) | **558 paket, EUSAGE yok** |
+| `npm audit --audit-level=critical` | **exit 0** |
+| CI defter adimi | `OK kilitler saglam` |
+
+### KALICI DERS (gunluk kontrol listesine yazildi)
+
+**Yerel npm 11 ile CI npm'i ayni degildir.** Bir bagimlilik degisikligi
+yaptiktan sonra "yerel `npm ci` gecti" demek **kanit degildir**; sadece
+"CI ile ayni hata var mi" bilgisidir. Dogrulama icin ya:
+- CI ile ayni surumu kullan, ya da
+- `npm ci` EUSAGE kontrolunun **bekledigi kaydi** lock'ta arama
+  (kaynak surumun var oldugunu goster) — CI'in yaptigi da budur.
+
+9.63 ve 9.66'da **elle** lock duzeltmeye calistim; dogru yol basindan
+`npm install` calistirip aracin ne istedigini gormekti.

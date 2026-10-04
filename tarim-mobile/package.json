@@ -25,11 +25,5 @@
     "@babel/core": "^7.20.0",
     "babel-plugin-module-resolver": "^5.0.0"
   },
-  "overrides": {
-    "brace-expansion@5.0.9": "5.0.12",
-    "brace-expansion@2.1.4": "2.1.6",
-    "decode-uri-component@0.2.2": "0.5.0",
-    "uuid@7.0.3": "11.1.1"
-  },
   "private": true
 }

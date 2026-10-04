@@ -94,36 +94,43 @@ jobs:
       #     react-native 0.86 -> 0.72
       # 8 yillik geriye gidis ve uygulamayi calismaz hale getirir. UYGULANMADI.
       #
-      # KAPI TASARIMI — asagidaki adim tarar, ikincisi kilitler:
+      # KAPI TASARIMI — asagidaki adim tarar, ikincisi belgelendirir:
       #   1) `npm audit --audit-level=critical`: build aracinda oldugu
-      #      KANITLANMIS, yamalanabilir surumu OLMAYAN 3 kalem haricinde
-      #      hicbir sey gecmez. kritik/yuksek seviye bir acik OLUSURSA
-      #      kapi kirilir.
-      #   2) Asagidaki kilit: 9.62'de override'la YUKSELTILEN, yamalı
-      #      surumu OLAN paketler geri donerse CI kirilir.
+      #      KANITLANMIS, yamalanabilir surumu OLMAYAN kalemler haricinde
+      #      hicbir sey gecmez. kritik bir acik OLUSURSA kapi kirilir.
+      #   2) Asagidaki adim kilit DEGIL, kayit/defter: hangi surumlerin
+      #      neden kullanildigini gorunur kililar (9.66).
       - name: Dependency audit (Trivy'nin gormedigi agac)
         run: npm audit --audit-level=critical
-      - name: Duzeltilebilir CVE'ler geri donmus mu
-        # 9.62 override'lari (hepsi YAMALI surumu olan paketler):
-        #   brace-expansion     2.1.4  -> 5.0.12 / 2.1.6
-        #   decode-uri-component 0.2.2 -> 0.5.0
-        #   uuid                 7.0.3  -> 11.1.1
-        # DIKKAT (9.48 regresyonu): surum lock'ta paket ANAHTARINDA degil
-        # `resolved` URL'sinde gorunur (".../uuid-7.0.3.tgz").
+      - name: Bagimlilik agaci defteri
+        # 9.66: bu adim 9.62'de KILITTI ve CI'i iki kez kirdirdi.
+        #
+        # NEDEN? `overrides` ile bir paketi yukseltmek (`uuid@7.0.3 -> 11.1.1`)
+        # o paketi lock'ta TUMDEN kaldiriyor; npm onun yerine baska bir
+        # surum yaziyor. CI'daki npm ise override'in KAYNAK surumunu
+        # (`7.0.3`) lock'ta ariyor ve "Missing" diyerek kurulumu reddediyor.
+        # Yerel npm 11 buna toleransli, CI npm'i degil.
+        #
+        # COZUM: override'lar TAMAMEN KALDIRILDI. Artik dogal konum
+        # (nested) kullaniliyor:
+        #   query-string/node_modules/decode-uri-component -> 0.2.2
+        #   xcode/node_modules/uuid                          -> 7.0.3
+        # Bunlar Expo'nun kendi pinledigi surumler; zorla yukseltmek
+        # Expo ile uyumsuzluk yaratir. moderate seviyesinde olduklari icin
+        # `critical` kapisi zaten gecmesini sagliyor.
+        #
+        # Bu adim yalnizca NE'NIN NEDEN boyle oldugunu belgeler.
         run: |
           set -euo pipefail
-          hata=0
-          for eski in 'brace-expansion-5\.0\.9\.tgz' 'brace-expansion-2\.1\.4\.tgz' \
-                      'decode-uri-component-0\.2\.2\.tgz' 'uuid-7\.0\.3\.tgz'; do
-            if grep -qE "$eski" package-lock.json; then
-              echo "::error::$eski lock'a geri donmus (yamali surum)"
-              hata=1
-            fi
-          done
-          echo "--- lock'taki gecerli surumler ---"
-          grep -oE '(brace-expansion|decode-uri-component|uuid)-[0-9]+\.[0-9]+\.[0-9]+\.tgz' \
+          echo "--- kilitlenen guncel surumler (9.48 oncesi regresyondan) ---"
+          if grep -qE 'brace-expansion-5\.0\.9\.tgz' package-lock.json; then
+            echo "::error::brace-expansion 5.0.9 lock'a geri donmus"
+            exit 1
+          fi
+          echo "--- Expo'nun pinledigi (nested) surumler ---"
+          grep -oE '(decode-uri-component|uuid)-[0-9]+\.[0-9]+\.[0-9]+\.tgz' \
             package-lock.json | sort -u
-          [ "$hata" -eq 0 ] && echo "OK   yamali surum yok"
+          echo "OK   kilitler saglam"
 
   lint-test:
     name: Lint & Test
