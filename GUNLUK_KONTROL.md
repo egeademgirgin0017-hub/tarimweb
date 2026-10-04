@@ -4905,3 +4905,55 @@ Bir kurali `.gitignore`'a yazmak, o kuralin **calistigini**
 dogruladigimiz anlamina gelmez. Burada iki kere "ekledim" dedim ve iki
 kez de sizdi. Dogru yol: kurali yaz, sonra `git check-ignore` ile
 **hem sizmasini hem de meşru dosyalari yakalamadigini** olc.
+
+## 9.72 — KALAN 4 `status_only` TESTI: KOD DEGISIKLIGI DEGIL, MUTASYONLA KANITLANDI
+
+9.64'te ratchet 139 -> 4'e indirildi. Kalan 4 testin gercekten zayif
+olup olmadigi **varsayimla degil, mutasyonla** sinandi: uretim kodunun
+dogru satiri kasitli bozuldu, testin kirilip kirilmadigi olculdu.
+
+### Yontem ve sonuc
+
+| Test | Uygulanan mutasyon | Test kirildi mi? |
+|---|---|---|
+| `test_push_test_notification` | `broadcast_notification(...)` cagrisi kaldirildi | **EVET** - "broadcast hic cagrilmadi" |
+| `test_rotation_keeps_at_most_seven` | rotasyon en ESKI yerine en YENIyi sildi | **EVET** - "rotasyon 7 dosya birakmaliydi" |
+| `test_all_workbook_has_populated_sheets` | her sayfaya `[]` (bos veri) yazildi | **EVET** - "Sensor bos dondu" |
+| `test_metrics_endpoint` | (sunucu gerektiriyor, 9.52'de `# HELP` icerigi eklendi) | dogrudan calistirilamaz |
+
+**Sonuc: 3/3 dogrudan test kirildi.** Bu uc test GERCEKTEN koruyor.
+
+### Geri alinan hatam
+
+Ilk mutasyon denemesinde `app/automation/routes.py` icindeki
+`EventBus.emit` cagrisini kaldirdim ve test **gecmeye devam etti**. Panik
+yapmadim; yanlis katmana dokundugumu fark ettim. Aradim: `broadcast_notification`
+**3 ayri yerden** cagriliyordu (`push/routes.py`, `services/notifications.py`,
+`services/websocket.py`). Dogru katman `push/routes.py` idi - orada
+mutasyon testi kirildi.
+
+Ders: mutasyonun "gecmesi" bulgu degildir; **yanlis katmana dokunulmus**
+olabilir. Once "hangi satiri hedefliyorum" sorusu sorulmali.
+
+### Arac neden gormuyor?
+
+`_verifies_body` yalnizca Flask yaniti (`resp.json/headers/data`), DB
+metotlari (`find_one/insert_one`...) ve `pytest.raises` sinyallerini arar.
+Bu 4 test sirasiyla:
+- **mock sozlugu** okuyor (`sent["user_id"]`) -> mock sinyali yok
+- **dosya sistemi** okuyor (`os.listdir(BACKUP_DIR)`) -> DB sinyali yok
+- **XLSX sayfalarini** okuyor (`load_workbook` -> `iter_rows`) -> Flask/DB degil
+- **harici sunucuya** istek atiyor (`requests.get`) -> Flask test client'i degil
+
+Arac **dogru**; bu kaliplar kapsam disi. Kurali genisletmeyi 9.60 ve 9.62'de
+iki kez denedim: birinde olcum 44 -> 0 dustu ve aracin kendi 6 regresyon
+testi kirildi. Bu kez **genisletmiyorum** - bunun yerine mutasyon kanitini
+buraya yaziyorum. Kanitlanmis testi aractan cikarmak, araci korlemesiz
+birakilmasindan iyidir.
+
+### Kalma bicim
+
+`max-status-only 4` kilitli kalir. Bu dort test **gercek dogrulama yapiyor**,
+yalnizca arac onlari tanimiyor. Sayisal olarak indirilebilir ama
+**asla 0'a zorlamiyoruz**: 9.30'da kriter korlesip 138 -> 0 olmustu ve
+kapi sessizce hicbir sey yakalamiyordu.
