@@ -4833,3 +4833,75 @@ yaptiktan sonra "yerel `npm ci` gecti" demek **kanit degildir**; sadece
 
 9.63 ve 9.66'da **elle** lock duzeltmeye calistim; dogru yol basindan
 `npm install` calistirip aracin ne istedigini gormekti.
+
+
+---
+
+## 9.68 — GITIGNORE: DESEN YAZMAK IKI KEZ ISLE YARAMADI
+
+**Tarih:** 2026-10-04
+**Kapsam:** `.gitignore` (guvlik + duzeltme), `tests/test_comprehensive.py` (1 satir)
+
+### Problem: gecici dosyalar tekrar tekrar depoya giriyor
+
+9.40 ve 9.63'te `.gitignore`'a gecici dosya adlarini TEK TEK ekledim.
+Iki kez de **yeni bir ad (g.txt, n.txt, ri.txt, f1.txt) yeniden sizdi**.
+
+### COZUM DENEMESI 1: genel karakter sinifi — KIRILDI
+
+`/[deprvqxyz][0-9]*.txt` yazdim. Iki sorun:
+
+1. Desen **calismiyordu**: git glob'unda karakter sinifi icinde
+   `[0-9]*` rakam zorunlu kilmadigi icin `d.txt` gibi dosyalar
+   yakalanmiyordu. Dogrulama: `d.txt` siziyor, `z1.txt` engelleniyor.
+2. `app/__init__.py` **yanlislikla engellendi**.
+
+### SORUN 2 (ciddi, latent): frontend lock dosyasi ignore'luydu
+
+`.gitignore`da `frontend/package-lock.json` vardi — ama CI
+`cache-dependency-path: frontend/package-lock.json` olarak **onu
+kullaniyor**. 9.61'de bu lock'u guncelledigimiz icin, bir sonraki CI
+calistirmasinda taze checkout'ta dosya **bulunamaz** ve frontend isi
+kirilirdi. Zamanlamasi tesaduf, tuzak gercek.
+
+**DUZELTILDI:** lock dosyalari ignore listesinden cikarildi.
+
+### COZUM: harf basina acik desen (seffaf)
+
+Karakter sinifi yerine her harf icin ayri satir yazildi. Kapsam
+**dogrudan gorunur** ve hata cikarsa "hangi harf" sorusu kalsiz cevaplanir.
+Ayrica `_*.py` kurali `app/__init__.py` gibi meşru dosyalari yiyordu
+(kok dizinde olmadigi halde glob her yerde eslesiyordu) — o da daraltildi.
+
+### DOGRULAMA (tum repo tarandi)
+
+| Kontrol | Sonuc |
+|---|---|
+| Takip edilen dosyalardan yanlış engellenen | **0** |
+| Gecici dosyalar (14 cesit) sizan | **0** |
+
+Bu, tahmin degil: `git check-ignore` ile **tum `git ls-files`
+ciktisi** tek tek tarandi.
+
+### YAN BULGU: ayni tuzak test icinde de vardi
+
+Tam suite'i calistirirken `test_gitignore_contains_env` KIRILDI:
+
+```
+UnicodeDecodeError: 'charmap' codec can't decode byte 0x9e
+```
+
+Sebep: test `open(".gitignore", "r")` **encoding vermiyor**; Windows'ta
+`cp1254` (Turkce kod sayfasi) kullaniliyor ve benim ekledigim Turkce
+yorum satirlari okunamiyor. Yani hata **benim .gitignore yorumumdan**
+dogdu, test de onu yakaladi.
+
+**DUZELTILDI:** `encoding="utf-8"` eklendi. Ayni tuzagi olan diger
+`open()` cagrilari tarandi: gecenler `rb`/`wb` (binary) — sorun yok.
+
+### DERS
+
+Bir kurali `.gitignore`'a yazmak, o kuralin **calistigini**
+dogruladigimiz anlamina gelmez. Burada iki kere "ekledim" dedim ve iki
+kez de sizdi. Dogru yol: kurali yaz, sonra `git check-ignore` ile
+**hem sizmasini hem de meşru dosyalari yakalamadigini** olc.

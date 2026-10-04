@@ -399,8 +399,14 @@ class TestSecurity:
         assert os.path.exists(".gitignore")
 
     def test_gitignore_contains_env(self):
-        """Gitignore .env içeriyor mu?"""
-        with open(".gitignore", "r") as f:
+        """Gitignore .env içeriyor mu?
+
+        9.67: burada `encoding` verilmediği için Windows'ta `cp1254`
+        (Türkçe kod sayfası) kullanılıyordu; `.gitignore` içindeki
+        Türkçe karakterli yorum satırları `UnicodeDecodeError` fırlatıyor
+        ve test kiriliyordu. Dosya UTF-8; acikca belirtmek zorunlu.
+        """
+        with open(".gitignore", "r", encoding="utf-8") as f:
             content = f.read()
         assert ".env" in content
 

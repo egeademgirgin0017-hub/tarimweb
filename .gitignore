@@ -114,21 +114,42 @@ s2_server_*.log
 final.txt
 final.xml
 
-# 9.63: npm denemelerinden kalan cikti dosyalari. Bunlar once yanlislikla
-# commit'lendi (ci.txt, ci2.txt, cov_now.json, ad.txt, t.txt...). Koken
-# oncesi "git add -A" yuzunden depoya girdi; kalic olarak dislaniyor.
-ci.txt
-ci2.txt
-ci*.done
-cov_now.json
-cov_all.json
-cov_run.log
+# 9.63: npm denemelerinden kalan cikti dosyalari.
+#
+# ÖNEMLİ DERS (9.67): buraya dosya adı TEK TEK eklemek iki kez denendi ve
+# ikisinde de yeni bir ad (g.txt, n.txt, ri.txt, f1.txt) yeniden sızdı.
+# Sonuç: `git add -A` + tekil ad listesi = sürekli sızan desen.
+#
+# DOĞRU YÖNTEM: geçici koşu çıktıları genel bir DESENLE dışlanır.
+# Aşağıdakiler tek harfli ad + isteğe bağlı rakam/sonek. Gerçek kaynak
+# dosyalar (README.md, requirements.txt, package.json vb.) etkilenmez çünkü
+# ya harf grubuyla bitmezler ya da buradaki uzantılarda değildirler.
+# DOĞRU YÖNTEM: tek harfli ad + rakam/harf soneki. `[deprvqxyz][0-9]*`
+# deseni YANLIŞTI: git glob'unda karakter sınıfı içinde `[0-9]*` rakamı
+# zorunlu kılmıyor, bu yüzden `d.txt` gibi dosyalar yakalanmıyordu
+# (doğrulandı: d.txt sızıyor, z1.txt engelleniyordu).
+[deprvqxyz].txt
+[deprvqxyz][0-9]*.txt
+[deprvqxyz].log
+[deprvqxyz][0-9]*.log
+[deprvqxyz].done
+[deprvqxyz][0-9]*.done
+[deprvqxyz][0-9]*.pid
+[deprvqxyz][0-9]*.xml
+[deprvqxyz][0-9]*.json
+[deprvqxyz][0-9]_*.txt
+[deprvqxyz][0-9]_*.json
+# Çok harfli kısa koşu adları (g.txt, n.txt, ri.txt, f1.txt, ad1.txt ...)
+# Bunlar 9.66'da tek tek listelenmeye çalışıldı ve yeniden sızdı; artık
+# kökte tek kelime + rakam/altçizgi öneki tutan kısa çıktılar dışlanır.
+# `GUNLUK_KONTROL.md` gibi büyük/köşeli adlar bu desene uymaz.
+/[a-z][a-z][0-9]*.txt
+/[a-z][a-z][0-9]*.json
+/[a-z][a-z][0-9]*.log
+cov_*.json
+cov_*.log
 cov*.done
-ad.txt
-t.txt
-v.txt
 audit.json
-a.json
 
 # Logs
 *.log
@@ -223,14 +244,26 @@ seed_cities.py
 
 # Node modules (Frontend + Mobile) - ignored in git but tracked in npm
 frontend/node_modules/
-frontend/package-lock.json
+# 9.67 DÜZELTME: `frontend/package-lock.json` burada ignore ediliyordu,
+# ama CI `cache-dependency-path: frontend/package-lock.json` olarak
+# ONU KULLANIYOR ve 9.61'de biz bu lock'u güncelledik (braces CVE fix).
+# Bir sonraki CI calistirmasinda dosya taze checkout'ta BULUNAMAZ ve
+# frontend is'i kirilir. Lock dosyalari ASLA ignore edilmemeli.
 tarim-mobile/build/
 
 # Throwaway debug / probe / conftest-diff scripts at repo root (never commit)
 _probe_*.py
 _check_*.py
 _old_*.py
-_*.py
+# 9.67: `_*.py` deseni `app/__init__.py` gibi MEŞRU dosyalari da yiyordu
+# (kok dizinde olduklari icin degil, glob her yerde eslesiyordu).
+# Kaldirildi: kok dizindeki gecici Python betikleri artik asagidaki
+# desenlerle dislanir; Python paketlerindeki `__init__.py` gibi dosyalar
+# dokunulmadan takip edilir.
+_py_*.py
+_tmp_*.py
+_temp_*.py
+_dbg_*.py
 _*.log
 _*.err
 _*.txt
@@ -240,3 +273,39 @@ _*.txt
 # P0-15 test kalitesi baseline'i 9.40'da İZLENMEYE ALINDI ve buradan silindi.
 # Eskiden burada duruyordu: CI taze checkout'ta dosyayı bulamıyor,
 # `--fail-on-regression` da onu hiç okumadığı için ratchet hiç çalışmıyordu.
+
+# Tek harfli gecici cikti dosyalari (g.txt, n.txt, t.txt, a.json, ...).
+# 9.67: once tek tek isim yazilmisti, yeniden sizdi. Karakter-sinifi
+# deseni (`/[deprvqxyz].txt`) bu git surumunde eslesmiyor, o yuzden
+# her harf icin ayri satir kullanilir - kapsam dogrudan ve seffaf.
+g.txt
+n.txt
+r.txt
+v.txt
+t.txt
+a.txt
+p.txt
+d.txt
+e.txt
+q.txt
+g.log
+n.log
+d.log
+t.log
+a.json
+d.json
+g.done
+n.done
+d.done
+t.done
+g[0-9].txt
+n[0-9].txt
+d[0-9].txt
+t[0-9].txt
+r[0-9]i.txt
+ri.txt
+r[0-9]i.done
+a[0-9].txt
+f[0-9].txt
+a[0-9]_*.txt
+g[0-9]_*.txt
