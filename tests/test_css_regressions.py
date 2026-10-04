@@ -194,3 +194,70 @@ def test_minify_bakini_yorumlari_sayiyor(css_text):
     assert not bozuk, "yorumlarinda suslu parantez var, minify guard'i patlar: " + str(
         [" ".join(y.split())[:60] for y in bozuk[:2]]
     )
+
+
+# ══════════════════════════════════════════════════════════════
+# 3) TANIMSIZ CSS DEGISKENI (9.76)
+# ══════════════════════════════════════════════════════════════
+
+# `var(--x)` tanimsizsa tarayici o OZELLIGI TUMDEN UYGULAMAZ
+# (inherit olur). Yani renk/kenarlik sessizce KAYBOLUR.
+TANIMSIZ_KULLANILAN = ["--ink-200", "--red"]
+
+
+@pytest.mark.parametrize("degisken", TANIMSIZ_KULLANILAN)
+def test_degisken_style_css_te_tanimli(degisken, css_text):
+    """Template'lerde kullanilan degisken style.css'te tanimli OLMALI."""
+    assert re.search(
+        re.escape(degisken) + r"\s*:", css_text
+    ), f"{degisken} kullaniliyor ama style.css'te tanimsiz -> gorsel ozellik uygulanmiyor"
+
+
+@pytest.mark.parametrize("degisken", TANIMSIZ_KULLANILAN)
+def test_degisken_temde_gercekten_kullaniliyor(degisken):
+    """Bu tanimlar template'lerde GERCEKTEN kullaniliyor olmali.
+
+    Kullanilmiyorsa tanim eklemek gereksiz; test bunu ispat eder.
+    """
+    import glob
+
+    kullanim = 0
+    for f in glob.glob(str(CSS_PATH.parent.parent.parent / "templates" / "*.html")):
+        html = Path(f).read_text(encoding="utf-8", errors="replace")
+        kullanim += len(re.findall(re.escape(f"var({degisken})"), html))
+    assert kullanim > 0, f"{degisken} hicbir template'te kullanilmiyor; tanim gereksiz"
+
+
+def test_root_blogu_bozulmamis(css_text):
+    """:root blogu yorum icinde kalmamali (9.76'da boyle bozduk).
+
+    Noktali virgul yanlislikla silinince `/* ... */` yorumu
+    :root'un ICINDE kaliyor ve yuzlerce degisken tanimsiz kaliyordu.
+    """
+    i = css_text.find(":root{")
+    assert i >= 0, ":root bulunamadi"
+    son = css_text.find("}", i)
+    blok = css_text[i : son + 1]
+    assert "/*" not in blok, ":root blogunun icinde yorum var; tanimlar kaybolur"
+    # butun degiskenler gercekten tanimli mi
+    tanimlanan = set(re.findall(r"(--[a-zA-Z0-9-]+)\s*:", blok))
+    assert len(tanimlanan) > 100, f":root beklenmedik sekilde kucuk ({len(tanimlanan)})"
+
+
+def test_tum_template_degiskenleri_tanimli(css_text):
+    """Guvenlik agi: template'lerdeki HICBIR var(--x) tanimsiz olmamali."""
+    import glob
+
+    templates = CSS_PATH.parent.parent.parent / "templates"
+    tanimli = set(re.findall(r"(--[a-zA-Z0-9-]+)\s*:", css_text))
+    eksikler = {}
+    for f in sorted(glob.glob(str(templates / "*.html"))):
+        html = Path(f).read_text(encoding="utf-8", errors="replace")
+        for v in set(re.findall(r"var\(\s*(--[a-zA-Z0-9-]+)", html)):
+            if v not in tanimli:
+                eksikler.setdefault(v, []).append(Path(f).name)
+    assert (
+        not eksikler
+    ), "template'lerde kullanilan ama style.css'te TANIMSIZ degiskenler: " + "; ".join(
+        f"{k} ({len(v)} dosya)" for k, v in sorted(eksikler.items())
+    )

@@ -5193,3 +5193,118 @@ engelliyor; bu yuzden fixture kendi HTTP sunucusunu kuruyor.
 | 10 breakpoint parcali (6 blok -> 1 blok) | dokunulmadi — cakisma analizi 0 cikti ama kaynak sirasi degisebilir |
 | Kontrast "ihlalleri" | **yanlis pozitifti** — beyaz metin koyu zeminde; tarayicida 21:1 olculdu |
 | `!important` (45 adet) | dokunulmadi — cogu kasitli; toplu temizlik riskli |
+
+## 9.76 — CSS REFACTOR: GUVENLIK AGI + 2 TANIMSIZ DEGISKEN HATASI
+
+9.75'te iki hata bulundu. Bu turda "CSS'i kusursuz yap" istegi uzerine
+toplu temizlik denendi. Once **gorsel regresyon tespit agi** kuruldu,
+sonra refactor yapildi.
+
+### 1) Yeni arac: `scripts/css_fingerprint.py`
+
+823 KB / 17.000 kurallik CSS'i toplu degistirmek icin **once olcme
+sistemi** kuruldu. Arac:
+- 26 template x 3 viewport (1280/768/375) = **78 sayfa-vp**
+- **68.553 element** icin 61 `getComputedStyle` ozelligi
+- her degisiklik sonrasi iki fingerprint TAM karsilastirilir
+
+Kritik karar: bu arac **kendisi de mutasyonla kanitlandi**:
+
+| Test | Sonuc |
+|---|---|
+| ayni kod, `--check` | `REGRESYON YOK (849be28e == 849be28e)` |
+| `.stat-card` rengi `#ff0000` yapildi | **`stat-card: color 'rgb(24,42,31)' -> 'rgb(255,0,0)'`** |
+
+Arac olcum yapmiyor, **farkin NEREDE oldugunu** da gosteriyor.
+
+### 2) Arac kurarken 5 hatam (hepsi tutarsizlik, hepsi duzeltildi)
+
+| Hata | Belirti | Karsiligi |
+|---|---|---|
+| 404: `/static/` yolu eslenmemisti | hicbir sayfa yuklenmedi | handler yazildi |
+| **21 sayfa BOS olculuyordu** | `{% extends %}` silinince `<body>` ici `{% block %}` idi | blok etiketleri kaldirildi |
+| `--check` de baseline YAZIYORDU | "temiz" sonucu sonra baseline bozuluyordu | `if not (compare or check)` |
+| `if not args.compare` | `--check` bu dala giriyordu | duzeltildi |
+| animasyon gurultusu | ayni kod 10 sayfa "farkli" diyordu | `boxShadow`/`transform` cikarildi + yuvarlama |
+
+`pulse-dot` her karede `box-shadow` degistiriyor; durdurmak yetmedi
+(hangi kareye denk geldigi belirsiz). Son care: iki animasyonlu ozellik
+**karsilastirmadan cikarildi**. Diger 59 ozellik olculuyor.
+
+### 3) 🔴 Refactor'i DURDURDUM — 2 tanimsiz degisken buldum
+
+Olu degiskenleri silmek üzereydim ki `var(--x)` kullanimini
+**CSS disinda** taradim:
+
+```
+var(--ink-200)  x1   -> style.css'te TANIMSIZ
+var(--red)      x2   -> style.css'te TANIMSIZ
+```
+
+**Gecersiz `var()` ozelligi TUMDEN UYGULAMAZ** (inherit olur), yani
+bu yerler sessizce bozuktu. Chromium'da olculdu:
+
+```
+#a  color: var(--red)      -> rgb(24,42,31)   (kirmizi DEGIL, miras)
+#b  border: var(--ink-200) -> 0px             (kenarlik YOK)
+```
+
+**Etkilenen yerler:** `admin-takip.html` cevrimdisi rozetleri
+kirmizi degil; `ayarlar.html` 2FA "Iptal" butonu kenarliksiz.
+
+**Bir de tuzak:** `--ink-600` style.css icinde **kullanilmiyor**
+(olu gorunuyordu) ama **7 template** kullaniyordu. Silseydim 7 yer
+kirilirdi. Bu yuzden olu degisken temizligi **bu turda yapilmadi**.
+
+### 4) 🔴 Duzeltirken CSS'i BOZDUM — fingerprint yakaladi
+
+`--red`'i eklerken noktali virgulu sildim; `/* yorum */` blogu
+`:root`'un **icine** düstü ve **yuzlerce degisken kayboldu**:
+
+```
+error-code: color rgb(141,198,63) -> rgb(0,0,0)
+toast:      borderLeftWidth 4px -> 0px
+admin-tag:  color rgb(91,155,213) -> rgb(24,42,31)
+```
+
+Fingerprint olmasa bu **canliya cikardi** (minify error vermez,
+testler gecer). `git checkout` ile geri alindi, dogru yere tek
+satirlik eklendi. Sonra **yorumu `:root` disina** tasidim: blok
+icinde yorum teknik olarak gecerli ama noktali virgul hatasinda
+tanimlari yutuyor.
+
+### 5) Dogrulama
+
+| Kontrol | Sonuc |
+|---|---|
+| Tarayici: `var(--red)` | `rgb(193,82,60)` — kirmizi |
+| Tarayici: `var(--ink-200)` | `2px rgb(194,201,194)` — kenarlik |
+| Tarayici: `var(--p)` (bozulma kontrolu) | `rgb(141,198,63)` — degismedi |
+| Fingerprint | **`REGRESYON YOK (849be28e == 849be28e)`** |
+| min.css senkron | OK |
+
+Hash birebir ayni: eklenen tanimlar **hicbir sayfada zaten
+uygulanmiyordu**, bu yuzden gorsel fark yok. Tam da beklenen.
+
+### 6) Yeni testler (11 -> 17)
+
+- `test_root_blogu_bozulmamis` — `:root` icinde yorum olmamali
+- `test_tum_template_degiskenleri_tanimli` — **guvenlik agi**:
+  template'lerdeki HICBIR `var(--x)` tanimsiz olmamali
+- `test_degisken_temde_gercekten_kullaniliyor` — gereksiz tanim olmasin
+- `test_degisken_style_css_te_tanimli` (2 parametre)
+
+### Gitignore
+
+`.css_fingerprint.json`, `fp*.txt/done`, `run_fp*.bat` eklendi ve
+**6/6 `git check-ignore` ile dogrulandi** (9.40 ve 9.63'te ayni
+hatayi iki kez yapmistim: "ekledim" dedim, dosyalar yine depoya girdi).
+
+### Yapilmayanlar (bilinçli)
+
+| Konu | Neden |
+|---|---|
+| 90 olu degisken silme | `--ink-600` tuzagi: 7 template kullaniyor |
+| 6 `:root` blogunu birlestirme | buyuk refactor; once ag kuruldu, sonraki tur |
+| 710 coklu tanimli secici | ayni |
+| `!important` (45 adet) | cogu kasitli |
