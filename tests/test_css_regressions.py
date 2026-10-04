@@ -79,6 +79,22 @@ class _QuietHandler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+def _prob_temizle(target):
+    """Prob dosyasini sil; yoksa sessizce gec.
+
+    Fixture'dan AYRI bir fonksiyon olmasi tesaduf degil: 9.84'te
+    dogrudan `unlink` idi ve hicbir test bunu denetlemiyordu - satir
+    silinse bile tum testler yesil kaliyordu. Ayri fonksiyon sayesinde
+    `test_prob_temizligi_kalinti_birmaz` bunu dogrulayabiliyor.
+    """
+    try:
+        target.unlink(missing_ok=True)
+    except OSError:
+        # Dosya kilitliyse sessizce gec: testin asil amaci CSS
+        # dogrulamak, prob temizligi onu BOZMAMALI.
+        pass
+
+
 @pytest.fixture(scope="module")
 def probe_html():
     """Dort bileseni iceren prob sayfasini yazar."""
@@ -96,8 +112,14 @@ def probe_html():
     )
     target = CSS_PATH.parent.parent / "_css_probe.html"
     target.write_text(html, encoding="utf-8")
-    yield target
-    target.unlink(missing_ok=True)
+    try:
+        yield target
+    finally:
+        # 9.84: dogrudan `unlink` yerine `finally`. Test iptal
+        # edilirse (pytest-timeout, Ctrl+C) `yield` sonrasi kod
+        # CALISMAZ ve prob dosyasi depoda kalir; gorulen: mutasyon
+        # kosusunda pytest-timeout sonrasi untracked dosya belirdi.
+        _prob_temizle(target)
 
 
 # ══════════════════════════════════════════════════════════════
@@ -484,3 +506,56 @@ def test_olu_sinif_listesi_olculebiliyor(css_text):
     tanimli = _css_siniflari(css_text)
     bozuk = [s for s in olu if s not in tanimli]
     assert not bozuk, f"olu listede CSS'te olmayan kayit var: {bozuk[:5]}"
+
+
+# ══════════════════════════════════════════════════════════════
+# 5) PROB KALINTISI (9.84)
+# ══════════════════════════════════════════════════════════════
+# Bulgu: `probe_html` fixture'i dosyayi `yield` SONRASINDA siliyordu.
+# Test iptal edilirse (pytest-timeout, Ctrl+C) o satir calismaz ve
+# `frontend/static/_css_probe.html` depoda kalir. 9.84'te goruldu:
+# mutasyon kosusu timeout'landiktan sonra `git status` untracked
+# dosya gosterdi.
+#
+# Yan etki ciddi: kalinti "kendi degisikligim" sanilir ve commit'e
+# yanlislikla girer. Dokuman 9.40 ve 9.63'te ayni hata iki kez
+# yasandi.
+#
+# Ikinci katman: once fixture'da `unlink` satiri vardi ve HICBIR test
+# bunu denetlemiyordu - satir silinse testler yesil kaliyordu.
+# Simdi temizlik ayri fonksiyonda ve asagidaki test onu dogrular.
+
+
+def test_prob_temizligi_kalinti_birmaz():
+    """_prob_temizle yazilmis dosyayi siler, yoksa sessizce gecer."""
+    gecici = CSS_PATH.parent.parent / "_prob_testi.html"
+    try:
+        gecici.write_text("<html></html>", encoding="utf-8")
+        assert gecici.exists(), "gecici dosya yazilamadi"
+        _prob_temizle(gecici)
+        assert not gecici.exists(), "_prob_temizle dosyayi silmedi"
+        # Ikinci cagri (dosya yok) PATLATMAMALI: fixture ayni yolu
+        # iki kez gezerse sessizce gecmesi gerekiyor.
+        _prob_temizle(gecici)
+    finally:
+        gecici.unlink(missing_ok=True)
+
+
+def test_prob_fixture_hata_durumunda_da_temizler():
+    """Fixture iptal edilse bile prob dosyasi silinmeli (`finally`)."""
+    target = CSS_PATH.parent.parent / "_css_probe.html"
+    # Fixture'in govdesini, tuketmeden once dosyayi yazdirmak icin
+    # gercekekten cagirip YIELD eden noktada durduruyoruz.
+    gen = probe_html.__wrapped__()
+    yol = next(gen)
+    try:
+        assert yol.exists(), "fixture yazmadi"
+    finally:
+        # Bu, pytest'in iptal davranisini taklit eder: tuketmeden
+        # biraktigimizda `finally` (ve dolayisiyla temizlik) saga
+        # kalmalidir.
+        gen.close()
+    assert not target.exists(), (
+        "fixture tuketilmeden birakildiginda prob dosyasi kaldi; "
+        "`finally` yerine dogrudan `yield` sonrasi unlink var"
+    )

@@ -5877,3 +5877,77 @@ dediginde ilk soru "**calisma aninda uretiliyor mu?**" olmali.
 
 Ve: bir aracin ciktisi guvenilir olmadan **uzerine karar kurulmaz**.
 Bu turda silsem 426 sinif giderdi - dogru mu? Kanitim yok.
+
+
+---
+
+## 9.84 — TEST KALINTISI DÜZELTILDI: `finally` + KALICI SAVUNMA
+
+9.83 mutasyonundan sonra `git status`ta `frontend/static/_css_probe.html`
+untracked gorundu. Normal kosuda **yoktu** - yani kalinti rastgele degil,
+belirli bir kosulda olusuyor. Takip ettim.
+
+### Kok neden: `yield` sonrasi `unlink`
+
+```python
+yield target
+target.unlink(missing_ok=True)   # <-- iptal edilirse CALISMAZ
+```
+
+Fixture'in govdesi `yield` ile duraklar. Test iptal edilirse
+(pytest-timeout, Ctrl+C, beklenmedik hata) `yield` sonrasi hicbir satir
+calismaz. 9.83'te pytest-timeout dustukten sonra dosya kalmisti - ayni
+senaryo.
+
+### Yan etki ciddi
+
+Kalinti dosya "benim degisikligim" sanilir ve commit'e **yanlislikla**
+girer. Dokuman 9.40 ve 9.63'te ayni hata iki kez yasandi; burada
+tekrar ediyordu.
+
+### Duzeltme
+
+```python
+try:
+    yield target
+finally:
+    _prob_temizle(target)
+```
+
+### 🔴 Asil bulgu: temizligi KIMSE denetlemiyordu
+
+Mutasyonla denedim: fixture'daki `unlink` satirini **sildim** -
+tum testler **yesil** kaldi. Yani 9.75'ten beri o satir olsa da
+olmasa da kimse fark etmiyordu.
+
+Bu, 9.82'de karsilastigim "test kural degil bugunku olcumu denetliyor"
+tuzaginin tersi: **hicbir test, denetlenmesi gereken kodu
+denetlemiyordu.**
+
+Cozum iki katmanli:
+
+| Katman | Ne yapiyor |
+|---|---|
+| 1. `try/finally` | Iptal durumunda da siler |
+| 2. `_prob_temizle()` + 2 test | Temizliğin kendisi testlenir |
+
+Ayrica `.gitignore`'a 3 desen ekledim (**3/3 `git check-ignore` ile
+dogrulandi** - "ekledim" demek yetmiyor, 9.40/9.63'te ayni tuzak iki
+kez yasamisti).
+
+### Mutasyon kaniti
+
+| Mutasyon | Sonuc |
+|---|---|
+| `finally` -> dogrudan `unlink` (eski hal) | 🔴 yakalandi |
+| `_prob_temizle` hicbir sey yapmaz | 🔴 yakalandi (2 test birden) |
+
+### Ogrenim
+
+**Bir fixture'in temligi, fixture'in kendi sorumlulugunda degil,
+cagiranin sorumlulugundadir.** `yield` sonrasi kod calismaya devam
+eder - *toplanti biterse*.
+
+Ayrica: "sadece `finally` ekledim, sorun bitti" dememek eksik
+olurdu; satir kaldirilirsa sessizce bozulurdu. Duzeltme ile
+dogrulamayi **ayri ayri** yapmak gerekiyor.

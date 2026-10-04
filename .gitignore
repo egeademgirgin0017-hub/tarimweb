@@ -321,3 +321,10 @@ fpo.*
 fpc.*
 fpf.*
 run_fp*.bat
+
+# 9.84: testlerin yazdigi gecici prob/kanit dosyalari. Fixture
+# `finally` ile temizliyor, ama test iptal edilirse (pytest-timeout,
+# Ctrl+C) dosya kalir ve commit'e yanlislikla girebilir.
+frontend/static/_css_probe.html
+frontend/static/_*.js
+frontend/templates/_*.html
