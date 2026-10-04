@@ -5686,3 +5686,108 @@ Tersi yandan, `test_degisken_temde_gercekten_kullaniliyor` testinin
 **sadece template'e bakmasi** bir delik: bir degisken JS icinde uretilirse
 test gecer, kod kirlir. JS taramasi eklenmemeli.
 
+---
+
+## 9.82 — TEST DELIGI KAPATILDI + TESTLER MUTASYONLA KANITLANDI
+
+9.81 son notu bir borcu isaret etmisdi: "JS taramasi eklenmeli". Bu tur
+onu yaptim. Deligi kapatmak kolaydi; **deligin gercekten kapandigini
+kanitlamak** zor oldu - iki test birbirini tutturmadi.
+
+### Once delik gercek miydi
+
+Olcuyorum: uretim JS'inde `var(--x)` veya `setProperty('--x')` **yok**
+(7 dosya tarandi). Ama **5 template'te `var(--x)` yalniz inline
+`<script>` icinde** geciyor:
+
+```
+cihazlar.html      --ink-400
+dashboard.html     --ink-400
+ekim-plani.html    --paper-100
+login.html         --field-500
+register.html      --err --field-500 --paper-100 --sprout-400 --wheat-400
+```
+
+Bugun kirlilik yok (hepsi tanimli). Ama test **kapsam disi**ydi: JS'te
+uretilen bir degisken testi gecer, kod sessizce kirilirdi.
+
+### Kural yerine bugunku olcumu yazan ilk testim YANLISTI
+
+Ilk yazdigim test su diyordu: "haritada `.js` kaynakli bir kullanim
+gorunmeli". Bu **kural degil, bugunku olcumu** denetliyordu - ve
+dogru olarak KIRMIZI oldu. Iki hata birden:
+
+1. Bugun JS kullanimi yok, o yuzden test gecmiyor
+2. Yarindan sonra JS'e `var(--x)` eklesem test yesil olurdu - yani
+   **kapsam dogrulanmadan** guvenlik hissi verirdi
+
+Dogru soru: *"JS'i tarayan kol gercekten dosyalari okuyor mu?"*
+Bunu **gecici dosya enjekte ederek canli kanitliyorum**:
+
+```python
+gecici.write_text("el.style.setProperty('--kanit-js-123','1');"
+                  "el.style.cssText='color: var(--kanit-js-123)';")
+harita = _kullanim_haritasi()
+assert any("_kanit_testi.js" in k ...)
+gecici.unlink()          # + iz birakmadigini da dogrula
+```
+
+### 🔴 Ikinci bulgu: ilk test bir mutasyonu KACIRDI
+
+Testler yazildi, yesildi. 9.x dokumaninin tekrar tekrar sukladigi
+"status_only test" tuzagi tam burada duruyordu. Mutasyonla denedim:
+
+| Mutasyon | Sonuc |
+|---|---|
+| JS taramasini kapat | 🔴 yakalandi |
+| **inline script taramasini kapat** | 🟢 **KACTI - test yesil kaldi** |
+| `setProperty` regex'ini boz | 🔴 yakalandi |
+
+Kacti. Kok neden: inline script dongusunde `setProperty('--x')`
+**hic kullanilmadigi** icin 0 eslesme uretiyordu. Yani o dongu
+bugun **olu kod** - hicbir sey katmiyor ve hicbir sey bozamaz da.
+Mutasyon onu kapatinca fark olmuyor.
+
+Cozum: donguye anlamli bir **kanit testi** ekledim. Artik inline
+script yolu da `test_degisken_haritasi_inline_script_yolunu_da_okuyor`
+ile ayri ayri kanitlaniyor ve **mutasyon kacirmiyor**.
+
+### Kapsam
+
+| Once | Sonra |
+|---|---|
+| `templates/*.html` | `templates/*.html` + inline `<script>` + `static/**/*.js` |
+| `var(--x)` | `var(--x)` + `setProperty('--x')` |
+| testler ayri kural yaziyordu (kapsam farkliydi) | tek `_kullanim_haritasi()`, ikisi de ayni haritaya bakiyor |
+
+`js/dist/` kopyalari **bilerek dislandi**: kaynak degil, derleme cikti.
+Dahil edilseydi ayni degisken iki kez sayilir ve kaynakta olmadigi
+icin tanimsiz gibi gorunurdi.
+
+### Dogrulama
+
+| Katman | Sonuc |
+|---|---|
+| CSS testleri | 83 gecti (19 dosyada) |
+| **Mutasyon 1** (JS taramasi kapali) | 🔴 yakalandi |
+| **Mutasyon 2** (inline script kapali) | 🔴 yakalandi (ilk denemede KACIRDI) |
+| **Mutasyon 3** (setProperty regex bozuk) | 🔴 yakalandi |
+| Kalinti kontrolu | kanit dosyalari silinmis |
+| `assert_quality.py` | EXIT=0 (1802 test fonksiyonu) |
+
+### Ogrenim
+
+**Bir testin yesil olmasi, dogru test yazdigin kaniti degildir.**
+Ilk testim yesildi, dogruydu, ve bir mutasyonu kacti. Tek fark su:
+"bugun dogru mu" ile "yarin da dogru kalir mi" farkli sorulardir.
+
+Testin **kurali**, mevcut verinin **sonucunu** denetlememeli.
+Denetleyecegi veriyi testin kendisi uretmeli (burada gecici dosya
+enjekte etmek) ve urettigini de temizlemeli.
+
+Ayrica: `_js_dosyalari()` icinde `if "dist" not in p.parts` yazdim.
+`Path.parts` bir **tuple** dondugu icin bu kontrol "yolun herhangi
+bir yerinde `dist` gecen mi" degil, **"tam olarak `dist` segmenti
+var mi"** sorusudur. Sozel-yol denetimi (`"dist" in str(p)`) yapsaydim
+Windows'ta `distribution` gibi baska klasorleri de yanlis dislamak
+gibi bir hata olurdu. Segment esitligi burada dogru olan.

@@ -204,6 +204,77 @@ def test_minify_bakini_yorumlari_sayiyor(css_text):
 # (inherit olur). Yani renk/kenarlik sessizce KAYBOLUR.
 TANIMSIZ_KULLANILAN = ["--ink-200", "--red"]
 
+# ══════════════════════════════════════════════════════════════
+# 3b) DEGISKEN KULLANIM HARITASI (9.81)
+# ══════════════════════════════════════════════════════════════
+# Neden ayri fonksiyon? `test_degisken_temde_gercekten_kullaniliyor`
+# ve `test_tum_template_degiskenleri_tanimli` **ayni soruyu iki farkli
+# yerden** soruyordu ve ikisinin kapsami farkliydi:
+#
+#   * template testi  -> sadece `templates/*.html`
+#   * tanimsiz testi  -> sadece `templates/*.html`
+#
+# Oysa 5 template'te `var(--x)` **inline <script> icinde** geciyor
+# (cihazlar, dashboard, ekim-plani, login, register). JS'te uretilen
+# bir degisken bu testleri GECER, kodu kiralirdi.
+#
+# Burada tek bir tarayici kuruluyor: HTML + inline script + JS dosyalari
+# birlikte taranir. Kural tek yerde yasar; testler ayni haritaya bakar.
+
+_PROJE_KOK = Path(__file__).resolve().parent.parent
+_VAR_KULLANIM = re.compile(r"var\(\s*(--[A-Za-z0-9_-]+)")
+_SCRIPT_BLOCK = re.compile(r"<script[^>]*>(.*?)</script>", re.S | re.I)
+_SET_PROPERTY = re.compile(r"""setProperty\(\s*['"](--[A-Za-z0-9_-]+)""")
+
+
+def _js_dosyalari():
+    """Uretim JS'i. `js/dist/` kopyalarini atla: kaynak degil, kopya.
+
+    Atlanmazsa `dist/app.js` icindeki degisken hem sayilir hem de
+    kaynakta olmadigi icin tanimsiz gibi gorunur.
+    """
+    static = _PROJE_KOK / "frontend" / "static"
+    return [p for p in sorted(static.rglob("*.js")) if "dist" not in p.parts]
+
+
+def _tum_kullanim_noktalari():
+    """(degisken, kaynak_etiketi) ikilileri: var(--x) ve setProperty('--x').
+
+    Kaynak etiketi kuralin KENDISINI belgeler: "bu degisken JS'ten mi,
+    inline script'ten mi, yoksa HTML'den mi geldi?"
+    """
+    noktalar = []
+    templates = _PROJE_KOK / "frontend" / "templates"
+    for f in sorted(templates.glob("*.html")):
+        html = f.read_text(encoding="utf-8", errors="replace")
+        for v in _VAR_KULLANIM.findall(html):
+            noktalar.append((v, f.name))
+        # Inline <script> icinde uretilen degiskenler. `var(--x)` HTML
+        # taramasinda zaten sayiliyor; buradaki deger `setProperty` olanlar.
+        # JS ile ayni yol: uretilen degisken de tanimli olmak ZORUNDA.
+        for blok in _SCRIPT_BLOCK.findall(html):
+            for v in _SET_PROPERTY.findall(blok):
+                noktalar.append((v, f"{f.name} <script>"))
+    for js in _js_dosyalari():
+        metin = js.read_text(encoding="utf-8", errors="replace")
+        for v in _VAR_KULLANIM.findall(metin):
+            noktalar.append((v, js.name))
+        for v in _SET_PROPERTY.findall(metin):
+            noktalar.append((v, js.name))
+    return noktalar
+
+
+def _kullanim_haritasi():
+    """{degisken: (toplam, [dosya...])}"""
+    harita = {}
+    for v, kaynak in _tum_kullanim_noktalari():
+        toplam, dosyalar = harita.setdefault(v, (0, []))
+        harita[v] = (toplam + 1, dosyalar + [kaynak])
+    return harita
+
+
+_DEGISKEN_KULLANIMI = _kullanim_haritasi()
+
 
 @pytest.mark.parametrize("degisken", TANIMSIZ_KULLANILAN)
 def test_degisken_style_css_te_tanimli(degisken, css_text):
@@ -215,17 +286,19 @@ def test_degisken_style_css_te_tanimli(degisken, css_text):
 
 @pytest.mark.parametrize("degisken", TANIMSIZ_KULLANILAN)
 def test_degisken_temde_gercekten_kullaniliyor(degisken):
-    """Bu tanimlar template'lerde GERCEKTEN kullaniliyor olmali.
+    """Bu tanimlar GERCEKTEN kullaniliyor olmali.
 
     Kullanilmiyorsa tanim eklemek gereksiz; test bunu ispat eder.
-    """
-    import glob
 
-    kullanim = 0
-    for f in glob.glob(str(CSS_PATH.parent.parent.parent / "templates" / "*.html")):
-        html = Path(f).read_text(encoding="utf-8", errors="replace")
-        kullanim += len(re.findall(re.escape(f"var({degisken})"), html))
-    assert kullanim > 0, f"{degisken} hicbir template'te kullanilmiyor; tanim gereksiz"
+    9.81: kapsam `templates/*.html` ile sinirliydi; inline `<script>`
+    ve `static/**/*.js` kaciyordu. JS'te uretilen bir degisken testi
+    gecer, kod kirlirdi. Artik `_DEGISKEN_KULLANIMI` tum kaynaklari
+    tarar.
+    """
+    toplam, _ = _DEGISKEN_KULLANIMI.get(degisken, (0, []))
+    assert (
+        toplam > 0
+    ), f"{degisken} hicbir kaynakta kullanilmiyor (html + inline script + js); tanim gereksiz"
 
 
 def test_root_blogu_bozulmamis(css_text):
@@ -244,20 +317,86 @@ def test_root_blogu_bozulmamis(css_text):
     assert len(tanimlanan) > 100, f":root beklenmedik sekilde kucuk ({len(tanimlanan)})"
 
 
-def test_tum_template_degiskenleri_tanimli(css_text):
-    """Guvenlik agi: template'lerdeki HICBIR var(--x) tanimsiz olmamali."""
-    import glob
+def test_tum_kaynaklarda_degiskenler_tanimli(css_text):
+    """Guvenlik agi: hicbir kaynaktaki var(--x) tanimsiz olmali.
 
-    templates = CSS_PATH.parent.parent.parent / "templates"
+    9.81: kapsam `templates/*.html` ile sinirliydi; JS icinde uretilen
+    bir degisken testi gecer, kod sessizce kirilirdi. Artik inline
+    `<script>` ve uretim JS dosyalari da taraniyor.
+    """
     tanimli = set(re.findall(r"(--[a-zA-Z0-9-]+)\s*:", css_text))
     eksikler = {}
-    for f in sorted(glob.glob(str(templates / "*.html"))):
-        html = Path(f).read_text(encoding="utf-8", errors="replace")
-        for v in set(re.findall(r"var\(\s*(--[a-zA-Z0-9-]+)", html)):
-            if v not in tanimli:
-                eksikler.setdefault(v, []).append(Path(f).name)
-    assert (
-        not eksikler
-    ), "template'lerde kullanilan ama style.css'te TANIMSIZ degiskenler: " + "; ".join(
-        f"{k} ({len(v)} dosya)" for k, v in sorted(eksikler.items())
+    for v, dosyalar in _DEGISKEN_KULLANIMI.items():
+        if v not in tanimli:
+            eksikler[v] = dosyalar
+    assert not eksikler, "kullanilan ama style.css'te TANIMSIZ degiskenler: " + "; ".join(
+        f"{k} ({len(v)} yer: {', '.join(sorted(set(v))[:3])})"
+        for k, v in sorted(eksikler.items())
+    )
+
+
+def test_degisken_haritasi_js_kapsamini_gercekten_okuyor(monkeypatch):
+    """Tarayici JS dosyalarini GERCEKTEN okuyor mu?
+
+    9.81'de yazdigim ilk deneme "haritada `.js` kaynagi gorunmeli"
+    diyordu ve KIRMIZI oldu: bugun uretim JS'inde `var(--x)` /
+    `setProperty('--x')` **yok**. Yani o test kural degil, bugunku
+    olcumu denetliyordu - yarin bir JS `var(--x)` ekledigimde
+    kapsam dogrulanmadan yesile donerdi.
+
+    Dogru soru su: "JS'i tarayan kol gercekten dosyalari okuyor mu?"
+    Bunu gecici bir dosya enjekte ederek CANLI kanitliyorum.
+    """
+    gecici = _PROJE_KOK / "frontend" / "static" / "_kanit_testi.js"
+    gecici.write_text(
+        "el.style.setProperty('--kanit-js-123', '1');"
+        "el.style.cssText = 'color: var(--kanit-js-123)';",
+        encoding="utf-8",
+    )
+    try:
+        harita = _kullanim_haritasi()
+        kaynaklar = {k for _, dosyalar in harita.values() for k in dosyalar}
+        assert any("_kanit_testi.js" in k for k in kaynaklar), (
+            "JS taramasi dosyayi okumadi; var(--x) ve setProperty('--x') "
+            "JS icinde yakalanmiyor"
+        )
+    finally:
+        gecici.unlink(missing_ok=True)
+
+    # Kanit dosyasi silindikten sonra harita yeniden kurulmali ve
+    # gecici degisken ORTANMALI: yoksa test kendi pisligini birakirdi.
+    temiz = _kullanim_haritasi()
+    assert not any("kanit" in v for v in temiz), (
+        "kanit dosyasi kalinti birakmadi; test iz birakmiyor"
+    )
+
+
+def test_degisken_haritasi_inline_script_yolunu_da_okuyor():
+    """Ayni kanit, bu kez INLINE <script> icin.
+
+    Yukaridaki test JS dosyasini kanitladi; bu, `templates/*.html`
+    icindeki `<script>` bloklarinin da tarandigini gosterir. Iki yol
+    ayri koptuysa (JS kapali, inline kapali) harita sessizce yarim
+    kalir ve "her kaynak taraniyor" iddiasi yalan olur.
+    """
+    gecici = _PROJE_KOK / "frontend" / "templates" / "_kanit_inline.html"
+    gecici.write_text(
+        "<script>el.style.setProperty('--kanit-inline-9', '1');</script>",
+        encoding="utf-8",
+    )
+    try:
+        harita = _kullanim_haritasi()
+        assert "--kanit-inline-9" in harita, (
+            "inline <script> taramasi calismiyor; setProperty('--x') "
+            "template icinde yakalanmiyor"
+        )
+        toplam, dosyalar = harita["--kanit-inline-9"]
+        assert any("<script>" in d for d in dosyalar), (
+            f"inline kaynak etiketi isaretsiz geldi: {dosyalar}"
+        )
+    finally:
+        gecici.unlink(missing_ok=True)
+
+    assert "--kanit-inline-9" not in _kullanim_haritasi(), (
+        "kanit template'i kalinti birakmadi; test iz birakmiyor"
     )
