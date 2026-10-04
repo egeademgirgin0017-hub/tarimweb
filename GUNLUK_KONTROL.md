@@ -5615,3 +5615,74 @@ Toplu metin donusumunden once uc soru:
 2. **Arac ne yapacagini bana gosteriyor mu?** (bu kez `raw == run1 == run2` yazdirdim)
 3. **Kimse gercekten okuyor mu?** (min.css birebir ayni = okuyan etkilenmedi)
 
+---
+
+## 9.81 — 6 OLU DEGISKEN SILINDI, 3 TANE "OLU" GORUNUYDU AMA KANITLANMIS KULLANIMDAYDI
+
+9.80 sonrasi kalan borcun en dusuk riskli kalemi: olu tasarim jetonlari.
+Bu tur once olctum, sonra sildim.
+
+### Olcum: 9 olu gorunuyordu, 3'u YANLI pozitifti
+
+```
+TANIMLI 177 | KULLANILAN 168 | OLU 9
+```
+
+Ama `var()` sayimi **tek basina yeterli degildi** - 9.76'daki `--ink-600`
+tuzagi tam olarak bu: CSS'te kullanilmiyor, **template'lerde** kullaniliyor
+(9.76'da 7 template sayilmis, bu turda yeniden olculdu: 2 - fark donem
+olabilir, muhtemelen o turda daha fazla tanim taranmisti).
+
+Projede `test_degisken_temde_gercekten_kullaniliyor` testi bu tuzagi
+kapatiyor - ama o test **sadece template'lere** bakiyor. JS ve py yok.
+
+4 kaynaktan capraz taradim:
+
+| Degisken | CSS icerik | template | JS | py | Karar |
+|---|---:|---:|---:|---:|---|
+| `--ink-200` | 0 | **1** (ayarlar) | 0 | 0 | **DOKUNMA** |
+| `--ink-600` | 0 | **2** (ayarlar, ekim-plani) | 0 | 0 | **DOKUNMA** |
+| `--red` | 0 | **1** (admin-takip) | 0 | 0 | **DOKUNMA** |
+| `--g-950` | 0 | 0 | 0 | 0 | silindi |
+| `--c-600` | 0 | 0 | 0 | 0 | silindi |
+| `--fw-black` | 0 | 0 | 0 | 0 | silindi |
+| `--sp-12` | 0 | 0 | 0 | 0 | silindi |
+| `--sh-inset` | 0 | 0 | 0 | 0 | silindi |
+| `--z-max` | 0 | 0 | 0 | 0 | silindi |
+
+**Ilk 3'unu silseydim 4 yer krilirdi.** Sayim tek basina karar vermeye yetmiyor.
+
+### Silinenler tek tek tanimli miydi
+
+Yeniden tanim var mi diye **her tanimin tum kullanim yerini** taradim
+(`--x:`, `--x,`, `--x}`): 6 tanimin her biri **tek yerde**, hicbiri
+`[data-theme=dark]` gibi baska bir blogta yeniden tanimli degil.
+
+Bunlar `TASARIM SISTEMI v3` blogunun (satir 913-976) olu uclari:
+- `--fw-black` tek basina duruyor (diger `--fw-*` yok)
+- `--sp-12` tek basina duruyor (tek aralik olcegi)
+- `--z-max` tek basina duruyor (tek z-katmani)
+
+### Dogrulama (5 katman)
+
+| Katman | Sonuc |
+|---|---|
+| **Gorsel fingerprint** | `849be28e42d6 == 849be28e42d6` - **hash ayni** |
+| **Suslu parantez** | 13.635 == 13.635 (acik/kapali birebir ayni) |
+| **Noktali virgul** | 7.389 -> 7.383 = tam **6** (her tanim 1 noktali virgul) |
+| **`:root` blogu** | 171 tanim, **icinde yorum yok** (9.76 tuzagi) |
+| **CSS testleri** | 81 test gecti (5 dosya) |
+
+659.641 -> 659.523 bayt (-118). min.css 610.986 -> 610.868.
+
+### Ogrenim
+
+`var()` sayaci **tuzaga acik bir olcum**: tanimin *tutulmus* olup
+*hic kullanilmamis* olmasi mumkun, ya da CSS disinda kullanilmis olabilir.
+"Bir seyin olu oldugu" iddiasi, **en az iki kaynakla** desteklenmeden
+silme gerekcesi degildir. Bu turda 3/9 yanlis pozitifti - %33 hata orani.
+
+Tersi yandan, `test_degisken_temde_gercekten_kullaniliyor` testinin
+**sadece template'e bakmasi** bir delik: bir degisken JS icinde uretilirse
+test gecer, kod kirlir. JS taramasi eklenmemeli.
+

@@ -914,7 +914,7 @@ body.error-500{background:linear-gradient(135deg,#f093fb,#f5576c)}
   /* --- Yesil (birincil marka) --- */
   --g-50:#f4faec;--g-100:#e6f4d4;--g-200:#cfe9a9;--g-300:#b3dd7f;
   --g-400:#9ed15a;--g-500:#8dc63f;--g-600:#6fa82a;--g-700:#578520;
-  --g-800:#41651a;--g-900:#2e4713;--g-950:#182608;
+  --g-800:#41651a;--g-900:#2e4713;
   /* --- Toprak (ikincil) --- */
   --t-50:#faf8f3;--t-100:#f3f1e8;--t-200:#ece8da;--t-300:#ddd4bd;
   --t-400:#c9b98f;--t-500:#b49d67;--t-600:#9c8350;--t-700:#7d683f;
@@ -927,7 +927,7 @@ body.error-500{background:linear-gradient(135deg,#f093fb,#f5576c)}
   /* --- Bugday --- */
   --w-300:#e8c468;--w-400:#d9ad45;--w-500:#c2912e;--w-600:#9c7422;
   /* --- Kil --- */
-  --c-400:#c98a4b;--c-600:#8f5a2d;
+  --c-400:#c98a4b;
   /* --- Kirmizi / hata --- */
   --r-50:#fdf2ef;--r-100:#fbe0d8;--r-200:#f5b8a5;--r-300:#e88f75;
   --r-400:#d97157;--r-500:#c1523c;--r-600:#a13e2c;--r-700:#7c2f21;--r-800:#571f16;
@@ -948,10 +948,10 @@ body.error-500{background:linear-gradient(135deg,#f093fb,#f5576c)}
   --fs-lg:1.15rem;--fs-xl:1.35rem;--fs-2xl:1.7rem;--fs-3xl:2.1rem;
   --lh-tight:1.15;--lh-snug:1.35;--lh-normal:1.6;--lh-loose:1.85;
   --ls-tight:-.015em;--ls-wide:.04em;--ls-wider:.08em;
-  --fw-black:800;
+  
   /* --- Aralik olcegi --- */
 
-  --sp-12:96px;
+  
   /* --- Kose olcegi --- */
   --rs:6px;--r:10px;--rl:14px;--rxl:20px;--rxxl:28px;--rf:9999px;
   /* --- Golge olcegi --- */
@@ -962,14 +962,14 @@ body.error-500{background:linear-gradient(135deg,#f093fb,#f5576c)}
   --sh-4:0 16px 40px rgba(24,42,31,.16);
   --sh-5:0 24px 64px rgba(24,42,31,.22);
   --sh-p:0 4px 14px rgba(141,198,63,.35);
-  --sh-inset:inset 0 2px 4px rgba(24,42,31,.06);
+  
   /* --- Hareket --- */
   --ts:.15s var(--ease);--tn:.25s var(--ease);
   --ease:cubic-bezier(.4,0,.2,1);--ease-in:cubic-bezier(.4,0,1,1);
   --ease-out:cubic-bezier(.16,1,.3,1);--ease-spring:cubic-bezier(.34,1.56,.64,1);
   /* --- Z-katmanlari --- */
 
-  --z-max:900;
+  
   /* --- Yerlesim --- */
   --topbar-h:64px;--content-max:1440px;
   --gutter:24px;
