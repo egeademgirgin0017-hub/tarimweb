@@ -5791,3 +5791,89 @@ bir yerinde `dist` gecen mi" degil, **"tam olarak `dist` segmenti
 var mi"** sorusudur. Sozel-yol denetimi (`"dist" in str(p)`) yapsaydim
 Windows'ta `distribution` gibi baska klasorleri de yanlis dislamak
 gibi bir hata olurdu. Segment esitligi burada dogru olan.
+
+
+---
+
+## 9.83 — OLU SINIF ENVANTERI: 426 KAYIT VAR, SILINMEDI
+
+9.82'den sonra sira geldi: **kullanilmayan CSS siniflari**.
+
+### Once olctum, sonra karar verdim
+
+```
+CSS'te tanimli sinif : 567
+Kaynakta hic gecmeyen: 426  (accordion, alert, avatar, anim-*, ...)
+```
+
+Bunlar buyuk bir **bilesen kutuphanesi** ve muhtemelen bilincli olarak
+hazirlanmis. **Silmedim.** Bilesen kutuphanesi olu kod degildir; silmek
+"temizlik" degil, ileride geri yazmak demek.
+
+### Silmememin tek somut kaniti
+
+`.is-hidden` CSS'te tanimli, template'lerde **hic gecmiyor** - ilk bakista
+"olu" gorunuyor. Ama JS calisma aninda uretiyor. Silseydim her gizleme/
+gosterme islemi sessizce bozulurdu. 9.76'daki `--ink-600` tuzaginin
+sinif muadili.
+
+### Ilk olcum YANLISTI - 4.755 dedim, gercek 567
+
+```
+Ilk regex  : \.([A-Za-z_][\w-]*)          -> 4.755 sinif
+Duzeltilmis: \.(-?[A-Za-z_][\w-]*)(?=[...]) ->   567 sinif
+```
+
+Sebep: `margin:.35s` gibi **ondalik degerler** de sinif kalipla eslesiyor.
+Yani 9.81'deki olcum emniyetsizdi, sadece o ise yaramadi.
+
+Bu, onceki turda olu degisken olcumunde yasadigim seyin aynisi: **sayim
+once dogrulanmali.** Fark: orada 3/9 yanlis pozitifti, burada tek bir
+regex hatasi tum listeyi 8x buyutmustu.
+
+### Silmek yerine kurali koda gomdum
+
+Iki test ekledim - ikisi de **karsi lastirma degil, tarama butunlugu**:
+
+| Test | Ne korur |
+|---|---|
+| `test_sinif_sayaci_bozulmamis` | 100 < sinif < 2000 araligi; ondalik kacagi donerse kirilir |
+| `test_olu_sinif_listesi_olculebiliyor` | liste uretilebiliyor, bos degil, kayitlar gercek |
+
+Boylece ileride biri "426 olu sinif silinsin" dediginde elinde hazir
+kanit olur. Dokumanin **9.79 dersi**: once saymaya guvenme, soruyu
+sormadan yutma.
+
+### Mutasyon kaniti
+
+| Mutasyon | Sonuc |
+|---|---|
+| Ondalik kacagini taklit eden bozuk regex | 🔴 yakalandi (pytest-timeout) |
+| `_kaynakta_gecen_mi` -> daima True | 🔴 yakalandi ("hic olu sinif bulunamadi") |
+
+Ilk mutasyon **timeout ile** yakalandi, assert ile degil: bozuk regex
+taranacak sinif sayisini patlatiyor ve test dongusu donuyor. Bu da bir
+sinyal - "kirmizi" olmasa da test yavaslamasi bir bozulma belirtisidir.
+
+### Hatam: 91 satirlik eklemimi git checkout ile sildim
+
+Mutasyon sirasinda yedek dosya `_a.py` temizleme komutuyla **yaris**
+dustu; hem yedek hem kaynak gitti. `git checkout -- tests/...` ile
+kurtardim ama o komut **9.82'den gelen degisiklikleri de** sildi.
+
+Iki ders:
+1. Degistirilen dosyayi **mutasyondan once** yedeklemek yetmez -
+   yedek de ayni temizleme komutunun hedefi olabilir
+2. `git checkout` "degisiklikleri geri al" demektir; **neyin commit
+   edilmemis** oldugunu bilmeden calistirmamak gerekir
+
+Sonra bölümü sifirdan, dogrulanmis halde yazdim.
+
+### Ogrenim
+
+**"Kullanilmiyor" olcumunun en tehlikeli yeri, dinamik olanlardir.**
+`is-hidden` kaynakta yok, tarayicida var. Bir refactor araci "kullanilmiyor"
+dediginde ilk soru "**calisma aninda uretiliyor mu?**" olmali.
+
+Ve: bir aracin ciktisi guvenilir olmadan **uzerine karar kurulmaz**.
+Bu turda silsem 426 sinif giderdi - dogru mu? Kanitim yok.

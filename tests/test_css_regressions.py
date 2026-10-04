@@ -400,3 +400,87 @@ def test_degisken_haritasi_inline_script_yolunu_da_okuyor():
     assert "--kanit-inline-9" not in _kullanim_haritasi(), (
         "kanit template'i kalinti birakmadi; test iz birakmiyor"
     )
+
+
+# ══════════════════════════════════════════════════════════════
+# 4) OLU SINIF ENVANTERI (9.83)
+# ══════════════════════════════════════════════════════════════
+# Neden var?
+#
+# Tarayida 567 sinif tanimli; 426 tanesi template/JS'te HICBIR yerde
+# gecmiyor (accordion, alert, avatar, anim-* ...). Bunlar buyuk bir
+# bilesen kutuphanesi ve muhtemelen BILINCCI olarak hazirlanmis.
+# **Silmedim** - bilesen kutuphanesi silinmez.
+#
+# Ama dokumanin 9.76 tuzagi burada da gecerli: kaynakta gorunmeyen
+# sey SILINEMEZ. `is-hidden` tam ornegi - CSS'te var, template'te
+# yok, JS calisma aninda uretiliyor.
+#
+# Bu bolum bir karar degil, bir KURAL. Amaci: ileride biri olu sinif
+# silmek isteyip gorsel dogrulama yaparsa, elinde hazir kanit olsun.
+# Kural koda gomuldugu icin sonraki tur ayni tuzagi yasamaz.
+
+_SINIF_SECICI = re.compile(r"\.(-?[A-Za-z_][\w-]*)(?=[\s,:>+~.#\[])")
+
+
+def _TUM_KAYNAKLAR():
+    """Taranacak kaynak dosyalar: template'ler + uretim JS."""
+    templates = _PROJE_KOK / "frontend" / "templates"
+    return sorted(templates.glob("*.html")) + _js_dosyalari()
+
+
+def _css_siniflari(css_text):
+    """Secici konumundaki siniflar. Yorumlar once atilir.
+
+    Ondalik degerler (`margin:.35s`) sinif SANILMASIN: 9.83'te ilk
+    olcum 4.755 sinif dedi, gercek sayi 567. Yanlissa liste de yanliss
+    olur - o yuzden once sayimin makul oldugu sabitleniyor.
+    """
+    return set(_SINIF_SECICI.findall(re.sub(r"/\*.*?\*/", "", css_text, flags=re.S)))
+
+
+def _kaynakta_gecen_mi(sinif):
+    """Sinif herhangi bir kaynakta gecer mi? (tam kelime siniri)
+
+    `is-hidden` gibi durum siniflari JS'te uretilir: kaynakta
+    gorunmezler ama SILINEMEZLER.
+    """
+    desen = re.compile(r"\b" + re.escape(sinif) + r"\b")
+    return any(
+        desen.search(yol.read_text(encoding="utf-8", errors="replace"))
+        for yol in _TUM_KAYNAKLAR()
+    )
+
+
+def _olu_siniflar(css_text):
+    return sorted(s for s in _css_siniflari(css_text) if not _kaynakta_gecen_mi(s))
+
+
+def test_sinif_sayaci_bozulmamis(css_text):
+    r"""Sinif sayaci gercekten sinif sayiyor mu?
+
+    9.83'te ilk olcum 4.755 sinif dedi; gercek sayi 567. Sebep:
+    `margin:.35s` gibi ondaliklar da `.(\w+)` kalipla eslesiyordu.
+
+    Aralik genis birakildi: proje buyuyunce kirilmaz, ama ondalik
+    kacagi geri donerse (bir ondalik binlerce sinif sayabilir)
+    hemen yakalanir.
+    """
+    toplam = len(_css_siniflari(css_text))
+    assert 100 < toplam < 2000, (
+        f"CSS sinif sayisi makul degil ({toplam}); eslesme regex'i bozulmus olabilir"
+    )
+
+
+def test_olu_sinif_listesi_olculebiliyor(css_text):
+    """Olu sinif listesi uretilebiliyor ve karar icin hazir.
+
+    Burada KARSILASTIRMA yok: su an bir sey silmek istenmiyor. Oyunun
+    amaci, liste uretilebilsin ki ileride silme karari verildiginde
+    kanit hazir olsun.
+    """
+    olu = _olu_siniflar(css_text)
+    assert olu, "hic olu sinif bulunamadi; tarama bozulmus olabilir"
+    tanimli = _css_siniflari(css_text)
+    bozuk = [s for s in olu if s not in tanimli]
+    assert not bozuk, f"olu listede CSS'te olmayan kayit var: {bozuk[:5]}"
