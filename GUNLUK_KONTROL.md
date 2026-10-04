@@ -4957,3 +4957,142 @@ birakilmasindan iyidir.
 yalnizca arac onlari tanimiyor. Sayisal olarak indirilebilir ama
 **asla 0'a zorlamiyoruz**: 9.30'da kriter korlesip 138 -> 0 olmustu ve
 kapi sessizce hicbir sey yakalamiyordu.
+
+## 9.73 — 9.55'TEKI "OLU KOD" TESPITIM TERS CIKTI (DURUSTLUK KAYDI)
+
+9.55'te su tezini kurmustum: "`app/iot/heartbeat.py` olu kod, canli
+takip `app/services/iot_manager.py` uzerinden yuruyor". Bu turde import
+zincirini **gercekten tarayarak** kontrol ettim. **Tezim TERSTI.**
+
+### Olculen gercek
+
+| Modul | Production kodu tarafindan import ediliyor mu? | Durum |
+|---|---|---|
+| `app/iot/manager.py` (296. sat) | **EVET** - `app/iot/routes.py:26` | **CANLI** |
+| `app/services/iot_manager.py` (253. sat) | **HAYIR** - sadece `iot_manager = IoTDeviceManager()` kendi icinde uretiyor | **OLU KOD** |
+| `app/iot/heartbeat.py` (109. sat) | **HAYIR** - yalniz `test_iot_heartbeat.py` | **OLU KOD** |
+| scheduler (`_check_device_health`) | hicbir manager'i cagrimiyor, **dogrudan `db.devices`** yaziyor | **CANLI** |
+
+### Hatam nasil olustu?
+
+9.55'te `heartbeat.py` icin "`HeartbeatMonitor`'i hicbir modul import
+etmiyor" demistim - bu dogruydu. Ama **diger** dosya icin "`services/iot_manager.py`
+canli yoldur" dedim; **hic import edilmedigi hic aranmadi**. Yani:
+
+- **Dogru tespit** (heartbeat.py olu kod) -> **yanlis cikarim** (canli yol
+  services/iot_manager.py) -> **yanlis cift-sinif tezi**
+
+Tespit dogruydu, cikarim yanlisti. Aradaki iki adimi kanitlamadan
+bagladim. Su an `app/iot/routes.py` icindeki 9 cagri (`iot_manager.heartbeat`,
+`.get_all_devices`, `.send_command`, `.get_stats`, `.check_stale_devices`)
+hangi sinifi kullandigini birebir izledim.
+
+### Gercek yol haritasi
+
+```
+HTTP istegi  ->  app/iot/routes.py
+                    |
+                    v  (from app.iot.manager import iot_manager)
+             app/iot/manager.py  ::  IoTDeviceManager   <-- CANLI
+                    |
+                    v
+               db.devices / db.commands
+
+Zamanlayici  ->  app/services/scheduler.py::_check_device_health
+                    |
+                    v
+               db.devices (dogrudan, manager uzerinden DEGIL)
+```
+
+Yani **iki ayri yol** dogru tespit; ama "canli olan" yer degistirmis.
+
+### Kapsama etkisi (9.55 -> simdi)
+
+9.55'te `app/iot/heartbeat.py` icin "%30 -> %100 yaptim" demistim. Dogru
+ama **kazanc sahte**: olu kodun kapsamini yukseltmek, canli yolun
+kapsamini yukseltmemis oldu. 9.60 ve 9.63'te ayni hatayi tekrarladim
+(`app/iot/comms_api.py` ve `app/devices/service.py` duzeltmeleri dogru
+yoldaydi, ama `heartbeat.py` degildi).
+
+### Ders (yazilmis kural)
+
+"Bir modulun olu kod oldugunu" kanitlamak icin **kendisinin** import
+edilmemesi yeterli degildir. Ayni soru **canli yolun** da import
+edildigini gostermelidir. 9.55'te ikinci yariyi hic aramadim.
+
+Ayrica: olu koda test yazmak kazanc degildir. Bu dosyalar icin dogru
+eylem **silmek** (karar gerekli) - kapsam yukseltmek yanlis hedef.
+
+### Oneri (karar gerekli)
+
+1. `app/services/iot_manager.py` (253 satir) - sil
+2. `app/iot/heartbeat.py` (109 satir) - sil
+3. `tests/test_iot_heartbeat.py` (~470 satir) - sil
+
+Toplam ~830 satir olu kod. Silmek geri alinamaz; bu yuzden **onay
+bekliyor**. 9.72'de yaptigim gibi mutasyonla once kanitlamak gerek:
+`app/iot/routes.py`'yi `services.iot_manager`'a cevirip 2064 testi
+kosmak, gercekten hicbir seyin kirilmadigini gosterecek.
+
+## 9.74 — KAPSAM OLÇUMU + YENI OLU KOD BULGUSU
+
+### Genel kapsam
+
+```
+GENEL  %87.7   (8994 / 10256 satir)
+%100 olan dosya : 33 / 111
+```
+
+Onceki kayit %86.6 idi; bu turda olculdu.
+
+### En dusuk 12 dosya (>=20 satir)
+
+| % | satir | eksik | dosya |
+|---:|---:|---:|---|
+| 26.2 | 42 | 31 | `ai/services/__init__.py` |
+| 39.0 | 41 | 25 | `app/export/services.py` |
+| 41.9 | 74 | 43 | `app/services/websocket_manager.py` |
+| 45.8 | 59 | 32 | `app/services/audit.py` |
+| 48.3 | 29 | 15 | `app/api/docs.py` |
+| 51.4 | 35 | 17 | `ai/api/__init__.py` |
+| 52.3 | 44 | 21 | `app/analytics/optimization.py` |
+| 52.7 | 55 | 26 | `app/iot/device_manager.py` |
+| 56.5 | 62 | 27 | `ai/services/anomaly_detector.py` |
+| 57.3 | 82 | 35 | `app/export/__init__.py` |
+
+### 🔴 BULGU — `ai/services/__init__.py` de olu kod
+
+En dusuk kapsamli dosya incelendiginde **42 satirlik `IrrigationPredictor`
+sinifi** bulundu. Kontrol:
+
+```
+ai/services/__init__.py:19            class IrrigationPredictor:   <- olu
+ai/services/irrigation_predictor.py:17 class IrrigationPredictor: <- CANLI
+```
+
+Import zinciri tarandı:
+- `ai/api/dashboard.py:17` -> `irrigation_predictor` (canli)
+- `ai/__init__.py:12` -> `irrigation_predictor` (canli)
+- `tests/test_ai_services.py:9` -> `irrigation_predictor` (canli)
+- **`from ai.services import IrrigationPredictor` -> HICBIR YERDE**
+
+Yani dosya **hic import edilmiyor**. `ai/services/__init__.py` yalnizca
+paket isaretleyici (`__init__`) olmasi gereken bir dosyada, calismayan
+bir model sinifi tasiyor.
+
+### Neden bu onemli?
+
+9.72'de olu koda test yazmanin **kazanc olmadigini** yazmistim. Bu
+dosya bunun canli ornegi: %26 kapsam, 42 satir, ve test yazmak o
+zaman kaybi olurdu.
+
+### Oneri (karar gerekli)
+
+- `ai/services/__init__.py` icindeki sinifi **sil**, dosya yalnizca
+  `__all__`/`from .irrigation_predictor import IrrigationPredictor`
+  yonlendirmesi tursun (Bu, `ai/__init__.py:12`'nin zaten yaptigi gibi).
+- Ya da dosyayi oldugu gibi birak ve `__init__.py`'deki sinifin
+  "legacy" oldugunu yorumla isaretle.
+
+**Onay olmadan silmiyorum** - 9.55'te yaptigim hatayi (dogru tespit +
+yanlis cikarim) tekrarlamamak icin bu kez her iki yari de kanitladim.
