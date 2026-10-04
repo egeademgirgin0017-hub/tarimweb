@@ -5482,3 +5482,136 @@ de "bu CSS refactor'unun sonucu DEGIL" diye isaretlendi.
 | 322 cakisan secici | kaynak sirasi karari gerekiyor |
 | `!important` (45) | cogu kasitli |
 | 6 `:root` blogu | iki nesil tasarim sistemi (9.77) |
+
+## 9.79 — BIRLEŞTIRME DENEMESI: ISTATISTIK "YAPILABILIR" DEDI, YAPILAMADI
+
+9.78'de 101 "birlestirilebilir" secici kaldi. Bu tur onlari
+birlestirmeyi denedim ve **Vazgecindim**.
+
+### Analiz ne dedi
+
+```
+coklu tanimli tek secici : 375
+  -> cakisma var          : 343   (dokunulmaz)
+  -> birlestirilebilir   : 32    (ozellik cakismasi yok)
+```
+
+32 "birlestirilebilir" gorunuyordu. Uyguladim:
+
+```
+6 birlestirme sonrasi: 653.496 -> 94.050 bayt
+                       13.635 kural -> 2.090 kural
+                       12.480 satir -> 1.017 satir
+```
+
+**11.580 satir silinmisti.** 6 birlestirme bunu YAPAMAZ.
+
+### 🔴 Neden oluyor
+
+`git checkout` ile geri alip inceledim. Ayni secicinin iki tanimi
+arasinda **her zaman** baska kurallar var:
+
+```python
+.badge{...}          # L1
+.card{...}           # L2   <- aradaki bu YUTULDU
+.badge{...}          # L3
+```
+
+Script'im `bas = ilk kuralin baslangici`, `end = son kuralin bitisi`
+alip aradaki her seyi siliyordu. Arada yorum, baska kural, hatta
+`@media` blogu olabilir.
+
+Dogrulama:
+
+```
+AYNI secici ARDISIK satirta: 0
+```
+
+**Hiçbiri ardışık değil.** Yani "32 birlestirilebilir" denilen
+secicinin hicbiri birlestirilemez; birlestirme her zaman aradaki
+içeriği yutar.
+
+### Karar
+
+**Yapilmadi.** Bu refactor "birlestirme" degil, "aradaki kurallari
+silme" olurdu. 9.76'da ayni tuzagi yasamistik: noktali virgul
+hatasinda yuzlerce degisken kaybolmus, fingerprint yakalamisti.
+Burada fingerprint de yakalardi ama **kurtarma istenilen degil,
+kural zaten hataliydi**.
+
+### Kalan borcun gercek yapisi
+
+| Kategori | Adet | Durum |
+|---|---:|---|
+| coklu tanimli tek secici, cakisma var | 343 | kaynak sirasi karari gerekiyor |
+| coklu tanimli tek secici, cakisma yok | 32 | **birlestirilemez** (ardisik degil) |
+| `!important` | 46 (22 kuralda) | cogu kasitli (inline/yardimci override) |
+| `:root` blogu | 6 | iki nesil tasarim sistemi (9.77) |
+
+### Ogrenim
+
+Istatistik "bu 32'si birlestirilebilir" dediginde, **ilk soru
+"birlestirme neyi yutuyor?"** olmali. Ben once saymaya, sonra
+denemeye guvendim; denemek 5 dakika, geri almak 1 dakika oldu.
+Kontrol listesine ekledim: *toplu metin degisikliginden once
+"aradaki icerik ne olur" sorusu*.
+
+### Dogrulama
+
+Degisiklik yapilmadi; calisma agaci temiz, min.css senkron
+(`665.975 -> 610.986`), fingerprint baseline'i degismedi.
+
+---
+
+## 9.80 - BOS SATIR KALINTILARI TEMIZLENDI (3164 SILINDI, GORSEL ETKI YOK)
+
+### Ne bulundu
+
+9.78deki saf tekrar temizliginden **kalan kalinti**: silinen her kural
+`style.css`de **bos bir satirla degil, bos bir BLOKLA** yerini birakmisti.
+
+| Olcum | Once (9.78 sonrasi) | Sonra |
+|---|---:|---:|
+| Toplam satir | 12.480 | **9.315** |
+| Bos satir | 3.546 | **381** |
+| Silinen kalinti | - | **3.165** |
+| Dolu satir | 8.934 | **8.934** (degismedi) |
+
+### Kural: 2+ bosluklu bloklari kaldir, tekliyi koru
+
+156 adet **11 bosluk** ve 156 adet **8 bosluk** blok vardi - tesaduf degil,
+her ikisi de 156: `fb0c038` commitindeki tekrar temizligi kalintisi.
+Kullanimda olmayan aralarda **tekli bosluk** normal ayirici; onlara dokunulmadi.
+
+### Dogrulama (4 katman)
+
+| Katman | Sonuc |
+|---|---|
+| **Dolu satir korunumu** | 8.934 == 8.934 - icerik kaybi **yok** |
+| **Idempotentlik** | ham == run1 == run2 (hash ayni) |
+| **min.css** | `git diff` **bos** - cikti birebir ayni |
+| **Gorsel fingerprint** | 68.553 element / 78 sayfa x viewport -> **hash ayni** |
+
+Fingerprint sonucu: `[OK] GORSEL REGRESYON YOK (849be28e42d6 == 849be28e42d6)`.
+Bu en guclu kanit: tarayicida **her elementin hesaplanmis stili** karsilastirildi,
+tek bir fark yok.
+
+### Hatam
+
+Ilk denemede **satir sayisi degismiyordu** (12.480 = 12.480): kurallari
+*silmemis*, yalniz *bosaltmisim*. Bu yuzden "satir sayisi sabit" gozlemi
+cerrahi temigin mumkun oldugunu kanitlamadi - sadece *hizalamanin* korundugunu
+gosterdi. Esleme yapmadan once **cift tarafli dogrulama** yapmaliydim.
+
+Ayrica iki kez `Start-Process` ile suite baslattim; onceki turdan kalma bir
+pytest yaris haldeydi, ikisi ayni `suite.xml`e yaziyordu. Ilk kosu **%65te
+kesildi** ama "bitti" gorunuyordu. Canli surec sayilarina bakmadan
+"suite bitti" demeyi **durust olmayan bir basari** sayiyorum.
+
+### Ogrenim
+
+Toplu metin donusumunden once uc soru:
+1. **Format degisiyor mu, icerik degisiyor mu?** (burada: sadece bosluk)
+2. **Arac ne yapacagini bana gosteriyor mu?** (bu kez `raw == run1 == run2` yazdirdim)
+3. **Kimse gercekten okuyor mu?** (min.css birebir ayni = okuyan etkilenmedi)
+
