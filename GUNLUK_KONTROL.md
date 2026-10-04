@@ -5096,3 +5096,100 @@ zaman kaybi olurdu.
 
 **Onay olmadan silmiyorum** - 9.55'te yaptigim hatayi (dogru tespit +
 yanlis cikarim) tekrarlamamak icin bu kez her iki yari de kanitladim.
+
+## 9.75 — CSS DENETIMI: 2 GERCEK HATA (TARAYICIDA OLCULDU)
+
+CSS'e "kusursuz" istegiyle baslandi. 821 KB / 12.182 satirlik tek dosya
+tarandi ve **iki kullaniciya gorunur hata** bulundu. Ikisi de Chromium
+ile olculerek dogrulandi; tahmin kullanilmadi.
+
+### 🔴 HATA 1 — `.stat-grid` mobilde tek kolon olmuyordu
+
+`.stat-grid` 12 kez tanimli. Dosyanin EN SONU (L5965) bunu
+`repeat(auto-fit,minmax(200px,1fr))` ile tanimliyor. Ayni ozguluktaki
+mobil kurali ise dosyanin ustunde kalmisti:
+
+```
+L469   @media(max-width:768px) .stat-grid { grid-template-columns:1fr }
+L5965  .stat-grid { grid-template-columns:repeat(auto-fit,minmax(200px,1fr)) }
+```
+
+Ayni ozguluk -> **kaynak sirasi kazanir** -> L5965 hep eziyordu.
+
+Playwright olcumu (4 kart ile):
+
+| Viewport | ONCE | SONRA |
+|---|---|---|
+| 375px | 4 satir | 4 satir |
+| **768px** | **3 kolon, 2 satir** | **1 kolon, 4 satir** |
+| 1024px | 4 kolon | 4 kolon |
+
+768px tam kirilim noktasinda bozuktu. **8 template** bu bileseni
+kullaniyor: dashboard, admin_dashboard, cihazlar, sulama,
+esp_kontrol_panel, admin_analytics, admin_base.
+
+Duzeltme: mobil kural auto-fit'ten SONRA gelecek sekilde dosyanin
+sonuna tasindi. `!important` bilerek kullanilmadi — kaynak sirasi
+yeterli ve baska kurali ezmez.
+
+### 🔴 HATA 2 — 4 girdide odak gostergesi tamamen yok (WCAG 2.4.7)
+
+4 bilesen base kuralda `outline:none` yaziyor, ama `:focus` kurallari
+yalnizca `border-color` degistiriyor:
+
+| Bilesen | `:focus` kurali | Sonuc |
+|---|---|---|
+| `.cmdk-input` | **hic yok** | outline-style: none |
+| `.cmd-palette-input` | **hic yok** | outline-style: none |
+| `.chat-input-area input` | `border-color:var(--p)` | outline-style: none |
+| `.comment-form textarea` | `border-color:var(--p)` | outline-style: none |
+
+`.search-box input` ve `.tags-input input` **muaf**: onlarin `:focus`
+kuralinda 3px `box-shadow` var, kendi gostergelerini tasiyorlar.
+
+Dosyada 14 `outline:none` var; 12'si `box-shadow` ile telafi ediyor.
+Sorun olan 4'unde telafi de yok.
+
+Duzeltme: dosya sonuna tek blok — dort bilesene `outline:2px solid
+var(--p); outline-offset:2px`.
+
+### Kendi yanlislarim (3)
+
+1. **`:where()` ile basladim, HIC ise yaramadi.** Sifir ozguluk
+   yuzunden `.chat-input-area input` (0-1-1) benim kuralimi eziyordu.
+   Tarayicida fark ettim; seciciyi 0-1-1 yapip duzelttim.
+2. **Yorumda suslu parantez yazdim** (`@media(...){...}`) — minify
+   bakinin kurali yorumlari da sayiyor, CI'da kirmisti. Guard'i
+   tesadufen bozdu; sorunu notla birlikte duzelttim.
+3. **Testlerimde 3 hata vardi**: fixture sirasi (`page` prob dosyasindan
+   once aciliyordu), `rfind` `.stat-grid` yerine dosyanin sonundaki
+   baska bir `auto-fit`'i buluyordu, viewport tanimsizdi (Chromium
+   varsayilani 1280px -> mobil kurallar hic uygulanmazdi).
+
+### Mutasyon kaniti
+
+| Mutasyon | Kacti test kirildi |
+|---|---|
+| mobil kural silindi | **2** (tarayici + metin) |
+| odak blogu `outline:none` yapildi | **3** (a, pl, ch) |
+
+Testler gercekten koruyor.
+
+### Yeni dosya
+
+`tests/test_css_regressions.py` — 11 test, 2 katman:
+- **tarayici** (Chromium + yerel HTTP sunucusu): gercek `getComputedStyle`
+- **metin**: kaynak sirasi, `:focus` kurallari, minify guard'i
+
+NOT: `file://` ile yuklemek `cssRules` okumayi `SecurityError` ile
+engelliyor; bu yuzden fixture kendi HTTP sunucusunu kuruyor.
+
+### Gozden gecirip dokunmadiklarim
+
+| Konu | Karar |
+|---|---|
+| 258 degisken, 6 `:root` blogu (146 tanesi coklu tanimli) | dokunulmadi — buyuk refactor, onay gerekli |
+| 90 olu degisken (tanimli, hic kullanilmiyor) | dokunulmadi — dokunmak riskli, kazanci belirsiz |
+| 10 breakpoint parcali (6 blok -> 1 blok) | dokunulmadi — cakisma analizi 0 cikti ama kaynak sirasi degisebilir |
+| Kontrast "ihlalleri" | **yanlis pozitifti** — beyaz metin koyu zeminde; tarayicida 21:1 olculdu |
+| `!important` (45 adet) | dokunulmadi — cogu kasitli; toplu temizlik riskli |

@@ -5963,6 +5963,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
    STATS
    ============================================================ */
 .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+/* 9.75 (regresyon): bu kural dosyanin EN SONUNDA oldugu icin ayni
+   ozguluktaki mobil kurallari EZDIYDI. Tarayicida olculdu:
+     768px genislikte 3 kolon -> kartlar 2 satira bolluyordu.
+   Asagidaki media blogu, mobilde tek kolon kuralini bu kuraldan SONRA
+   getirerek kaynak sirasini duzeltir. `!important` bilerek kullanilmadi:
+   zaten kaynak sirasi yeterli ve baska bir kurali ezmez.
+   NOT: bu yorumda bilerek suslu parantez YAZILMAZ; minify bakinin
+   kurali (scripts/minify_css.py) yorumlari da sayiyor. */
+@media(max-width:768px){.stat-grid{grid-template-columns:1fr}}
 .stat-card{display:flex;align-items:center;gap:16px;padding:20px;background:#fff;border-radius:var(--rl);box-shadow:var(--shadow-sm);transition:all var(--ts)}
 [data-theme=dark] .stat-card{background:var(--surface-100)}
 .stat-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-md)}
@@ -12428,3 +12437,38 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 /* APPEARANCE */
 .appearance-auto{appearance:auto}.appearance-none{appearance:none}
+
+/* ============================================================
+   9.75 — ODAK GORUNURLUGU (WCAG 2.4.7 Focus Visible)
+   ------------------------------------------------------------
+   Sorun: bazi girdi bilesenleri base kuralda `outline:none`
+   yaziyor, fakat `:focus` kurallari yalnizca `border-color`
+   degistiriyor. Sonuc: odak gostergesi TAMAMEN kayboluyor.
+
+   Tarayicida olculdu (getComputedStyle):
+     .chat-input-area input:focus -> outline-style: none
+     .comment-form textarea:focus -> outline-style: none
+     .cmdk-input:focus             -> outline-style: none
+     .cmd-palette-input:focus      -> outline-style: none
+
+   Cozum: `:focus-visible` ile degil, dogrudan `:focus` uzerinden
+   geri cagiriyoruz. Boylece hem fare hem klavye icin gosterge
+   geliyor ve taban kurallarin `outline:none` degeri yenilmis oluyor.
+
+   Neden `:where()` degil: sifir ozguluk yuzunden
+   `.chat-input-area input` (0-1-1) bu kurali eziyordu - ilk
+   denemede bu yuzden HIC ise yaramadi, tarayicida dogrulandi.
+   Burada secici ozgulugu taban kurallarla ayni (0-1-1) ve
+   dosyanin sonunda oldugu icin kaynak sirasiyla kazanir.
+
+   `.search-box input` ve `.tags-input input` haric: onlarin
+   `:focus` kuralinda zaten 3px `box-shadow` var; kendi
+   gostergelerini tasimiyorlar, dokunulmadi.
+   ============================================================ */
+.cmdk-input:focus,
+.cmd-palette-input:focus,
+.chat-input-area input:focus,
+.comment-form textarea:focus{
+  outline:2px solid var(--p);
+  outline-offset:2px;
+}
