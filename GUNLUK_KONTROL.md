@@ -4681,3 +4681,75 @@ ile yapilmissa) varsayilan hic kullanilmaz. Test ortami degisikligini
 | CI taklidi (.env gizli) | contact_email dolu |
 | Yerel (.env var) | degismedi |
 | flake8 | 0 |
+
+
+---
+
+## 9.66 — AYNI CI HATASI TEKRARLADI: 9.63'TEKI DUZELTME YANLISTI
+
+**Tarih:** 2026-10-04
+**Belirti:** Ayni `npm ci` EUSAGE hatasi ikinci kez
+          (`Missing: decode-uri-component@0.2.2 / uuid@7.0.3`)
+
+### 9.63'TE NE YANLIS YAPTIM
+
+Lock'un kokune `overrides` alanini **elle ekledim** ve "senkronlastim" dedim:
+
+```json
+"packages": { "": { "devDependencies": {...},
+                    "overrides": { 4 kalem }   <-- BEN ELEDIM
+```
+
+Yerel npm 11 bunu tolere etti, `npm ci` exit 0 verdi, ben de "duzelttim"
+dedim. **Yanlis yerden basladim.**
+
+### GERCEK NEDEN
+
+CI'in Node surumu **20**, benim yerel npm **11.16**. CI'daki npm, lock kokunde
+`overrides` **GORMESIYOR** — ve "overrides tanimli ama lock'ta o paketin
+kaynak surumu (0.2.2, 7.0.3) kaydi yok" diye EUSAGE veriyor.
+
+Ayni komutu (`npm install`) calistirip **kendi eliyle** ne yaptigini
+gosterdim:
+
+```
+-      "overrides": {
+-        "brace-expansion@5.0.9": "5.0.12",
+-        "brace-expansion@2.1.4": "2.1.6",
+-        "decode-uri-component@0.2.2": "0.5.0",
+-        "uuid@7.0.3": "11.1.1"
+-      }
+```
+
+**npm `overrides` alanini lock kokune YAZMAZ** — kaldirir. Yani benim
+9.63 "duzeltmem" lock'u **bozuyordu**; npm11 sessizce katip gecmisti,
+CI'deki npm ise reddediyordu.
+
+### DUZELTME
+
+Lock, `npm install --package-lock-only` ile **kendisinin istedigi gibi**
+yeniden uretildi (6 satir silindi). `package.json`daki `overrides`
+**KALDIYI** — yani guvenlik yamalari kaybolmadi, sadece lock dogru
+sekilde uretildi.
+
+### DOGRULAMA
+
+| Kontrol | Sonuc |
+|---|---|
+| `npm install --package-lock-only` | lock'tan overrides'i **kendisi sildi** |
+| `npm ci` (node_modules silinmis) | **558 paket, EUSAGE yok** |
+| `npm audit --audit-level=critical` | **exit 0** |
+| CI kilit adimi (birebir) | `OK yamali surum yok` |
+| Lock'taki yamalı surumler | brace-expansion 2.1.6 + 5.0.12, decode-uri 0.5.0, uuid 11.1.1 |
+
+### DERS (gunluge yazildi)
+
+9.63'te ayni hatayi yaptim ve "yerelde gecti" diye kapattim. Iki
+yanlis varsayim zinciriydi:
+1. "CI ayni npm surumunu kullanir" — hayir (Node 20 vs npm 11)
+2. "Lock senkron demek icin overrides'i lock'a yazmak gerekir" — hayir,
+   npm onu **yazmaz**
+
+Bir araci calistirip **ne yaptigini gormek**, elle tahmin etmekten
+guvenilir. 9.63'te `npm install` calistirmis olsaydim ayni hatayi
+bir kez yakalardim.
