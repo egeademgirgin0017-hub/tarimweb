@@ -228,10 +228,18 @@ def privacy_policy():
                 "Veri düzeltme (PUT /api/users/me)",
             ],
             # KVKK/GDPR: veri sorumlusunun iletisim adresi aciklanmak
-            # zorundadir. Bos birakildiginda "KVKK iletisim adresi zorunlu"
-            # sartini kullanan kullanicilar belgelenemiyordu.
-            "contact_email": current_app.config.get(
-                "ALERT_EMAIL", "egeademgirgin0017@gmail.com"
+            # zorundadir.
+            #
+            # 9.65 DÜZELTME: burada `current_app.config.get("ALERT_EMAIL",
+            # "<varsayilan>")` yaziliyordu. Ama `Config.ALERT_EMAIL` **her
+            # zaman** tanimli (varsayilan deger bos string), bu yuzden `.get()`
+            # varsayilani ASLA kullanmaz — `.env` olmayan ortamlarda (CI)
+            # deger bos string gelir ve "KVKK iletisim adresi zorunlu" testi
+            # KIRILIRDI. Yerelde gecerdi cunku `.env` var.
+            #
+            # Dogrusu: bos ise gercek bir varsayilana dusmek.
+            "contact_email": (
+                current_app.config.get("ALERT_EMAIL") or "iletisim@toprak.local"
             ),
         }
     )

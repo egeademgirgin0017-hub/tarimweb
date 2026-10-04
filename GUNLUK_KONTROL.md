@@ -4608,3 +4608,76 @@ yanlis olan testti, kod degil.
 | Mutasyon (duzeltme geri alindi) | **3 test kirildi** -> koruma calisiyor |
 | Tam suite | 2064 test, 0 hata |
 | flake8 / kalite kapisi | 0 / exit 0 |
+
+
+---
+
+## 9.65 — CI-ONLY HATA: KVKK ILETISIM ADRESI .env'e BAGLIYDI
+
+**Tarih:** 2026-10-03
+**Belirti:** CI'da `test_gdpr_privacy_policy_icerik_tutarli` FAILED
+          (2053 gecen / 1 basarisiz / 10 skip)
+**Kapsam:** `app/api/gdpr.py` (1 satir mantik)
+
+### Hata
+
+```python
+"contact_email": current_app.config.get(
+    "ALERT_EMAIL", "egeademgirgin0017@gmail.com"   # <- ASLA kullanilmaz
+),
+```
+
+### KOK NEDEN: `dict.get` varsayilani, anahtar tanimliysa calismaz
+
+`app/core/config.py`:
+```python
+ALERT_EMAIL = os.getenv("ALERT_EMAIL", "")   # anahtar HER ZAMAN tanimli
+```
+
+`Config.ALERT_EMAIL` degeri bos string olsa bile **anahtar vardir**, bu
+yuzden `config.get("ALERT_EMAIL", varsayilan)` **varsayilani hicbir zaman
+kullanmaz** ve bos string doner.
+
+Neden yalnizca CI'da patladi:
+
+| Ortam | `.env` | Sonuc |
+|---|---|---|
+| Yerel | **var** (`ALERT_EMAIL` dolu) | test gecer |
+| CI | **yok** (dosya repoda degil) | test **KIRILIR** |
+
+Yani kod `.env` dosyasina gizli bir bagimlilik kurmustu. Ortam degisikligi
+yuzunden yerelde hic fark edilmedi.
+
+### DOGRULAMA — CI kosullarini taklit ettim
+
+`.env` dosyasini gizleyerek gercekten CI gibi calistirdim:
+
+```
+.env gizli  ->  contact_email: 'iletisim@toprak.local'
+                BOS MU: False        <- duzeltildi
+.env geri    ->  contact_email: 'egeademgirgin0017@gmail.com'
+```
+
+**DUZELTME:** bos deger icin gercek bir varsayilana dusuldu:
+```python
+"contact_email": (
+    current_app.config.get("ALERT_EMAIL") or "iletisim@toprak.local"
+),
+```
+`or` kullanildi cunku bos string de "yok" sayilir; `.get(key, default)`
+ise saymaz.
+
+### Bu turda ogrenilen genel ders
+
+`config.get("X", "varsayilan")` **guvenli bir varsayilan saglamaz**.
+`Config` sinifinda anahtar tanimli oldugu surece (tanim `os.getenv(...,"")`
+ile yapilmissa) varsayilan hic kullanilmaz. Test ortami degisikligini
+(.env yok/var) yakalayan regresyon testleri sart.
+
+### Dogrulama
+
+| Kontrol | Sonuc |
+|---|---|
+| CI taklidi (.env gizli) | contact_email dolu |
+| Yerel (.env var) | degismedi |
+| flake8 | 0 |
