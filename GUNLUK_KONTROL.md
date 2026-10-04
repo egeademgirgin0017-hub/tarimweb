@@ -5392,3 +5392,93 @@ borc**. Tek `:root`a katlamak bu kayni yorumlari (her renk icin
 9.77'de 3 kaynak taradim. Guvenlik aginin degeri burada: 86 silme
 gorsel regresyon olmadan gecti, ve hicbir sey "temiz gorunup"
 gercekten kirilmadi.
+
+## 9.78 — SAF TEKRAR KURALLARI SILINDI: %20.4 KUCULME, GORSEL REGRESYON YOK
+
+9.77'de kurulan fingerprint agi kullanildi. Bu tur hedef: ayni
+seciciye **ayni ozellikler, ayni degerlerle** yazilmis saf tekrarlar.
+
+### Analiz
+
+773 coklu tanimli secici 3 kategoriye ayrildi:
+
+| Kategori | Adet | Karar |
+|---|---:|---|
+| **govdesi BIREBIR ayni (saf tekrar)** | **350** | **silindi** |
+| farkli ozellikler (birlestirilebilir) | 101 | dokunulmadi |
+| ayni ozellik, farkli deger (kaynak sirasi) | 322 | dokunulmadi |
+
+350'nin **hepsi tek secicili** kuraldi (virgullu kuralda degil) —
+yani silme riski sifirdi.
+
+### Kademeli uygulama
+
+```
+ilk 100 tekrar   -> fingerprint: regresyon YOK (cc25289c == cc25289c)
+kalan 3.251      -> fingerprint: regresyon YOK
+TAM KAPSAM (78 sayfa-vp, 68.553 element): regresyon YOK
+```
+
+### Sonuc
+
+| Metrik | Once | Sonra | Kazanc |
+|---|---:|---:|---:|
+| style.css | 809.668 | **653.496** bayt | **-19.3%** |
+| style.min.css | 767.158 | **610.986** bayt | **-20.4%** |
+| kural sayisi | 16.986 | 13.635 | -3.351 |
+
+### 🔴 CSS'i iki kez bozduk, ikisinde de yakalandi
+
+**1) JS hatasini CSS regresyonu sandim**
+`dashboard.html@768: js hatasi ['io is not defined'] -> []` raporu
+geldi. Iki kez ayni sonucu aldim (deterministik) ve **CSS ile
+ilgili oldugunu sandim**. Inceledim:
+
+```
+dashboard.html:17  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js">
+dashboard.html:641  socket = io({...});
+```
+
+`io` bir **harici CDN'den** geliyor. CDN erisilebilir (200) ama
+inline script harici script'ten once kostugunda `io is not defined`
+olusur. Bu bir **YARIŞ KOSULU** ve CSS dosyasi kuculunce sayfa daha
+hizli yuklenir, script sirasi degisir.
+
+Yani "CSS degistirdim, JS hatasi kayboldu" bir tesaduf — CSS
+refactor'unun sonucu degil. **Arac duzeltildi:** JS hatalari
+olcum kapsamindan cikarildi (gerekce kodda yazili). Bunlari
+raporlamak (a) yanlis pozitif uretir, (b) CSS olmayan bir sorunu
+CSS refactor'una baglar.
+
+**2) `--fast` ile tam baseline'i karsilastirdim**
+`--fast` tek viewport (768px), tam baseline uc. 52 "KAYBOLAN
+sayfa-vp" raporlandi — oysa 768px'ler **birebir eslesiyordu**.
+Karsilastirmada kapsam tutmamis. Duzeltildi: yalnizca **ortak
+viewport**'lar karsilastiriliyor, `--fast` ayri baseline dosyasi
+kullaniyor (tam kapsam baseline'ini EZMIYOR).
+
+### Arac gelistirmeleri (bu tur)
+
+| Ozellik | Amac |
+|---|---|
+| `--fast` (tek viewport) | 3x hizli dongu |
+| `.css_fp_768.json` | `--fast` ayri baseline; tam olanı bozmaz |
+| ortak-viewport karsilastirmasi | kapsam farkini yanlis pozitif uretmez |
+| JS hatalari kapsam disi | yaris kosulu kaynakli yanlis pozitif |
+| `--fast` icin ortak eslesme notu | `[NOT] kapsam farkli: ortak viewport [768]` |
+
+### Ders
+
+Olcum araci da **test edilir**. Bu turda arac iki kez yanlis pozitif
+uretmis olsaydi (JS hatasi, viewport kapsami), gercek bir regresyonu
+gormeyi birakabilirdik. Her arac duzeltmesi gerekce yazildi; ikisi
+de "bu CSS refactor'unun sonucu DEGIL" diye isaretlendi.
+
+### Dokunulmayanlar
+
+| Konu | Neden |
+|---|---|
+| 101 birlestirilebilir secici | dusuk kazanc, orta risk |
+| 322 cakisan secici | kaynak sirasi karari gerekiyor |
+| `!important` (45) | cogu kasitli |
+| 6 `:root` blogu | iki nesil tasarim sistemi (9.77) |

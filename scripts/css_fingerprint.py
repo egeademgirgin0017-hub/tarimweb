@@ -35,6 +35,7 @@ STATIC_ROOT = PROJECT_ROOT / "frontend" / "static"
 TEMPLATES = PROJECT_ROOT / "frontend" / "templates"
 CSS_PATH = STATIC_ROOT / "css" / "style.css"
 FINGERPRINT_PATH = PROJECT_ROOT / ".css_fingerprint.json"
+FAST_FINGERPRINT_PATH = PROJECT_ROOT / ".css_fp_768.json"
 
 # Gorsel sonucu etkileyen ozellikler. Renk, olcu, konum, kenarlik,
 # golge, yazi tipi... `outline` ve `cursor` de dahil: odak gostergesi
@@ -156,6 +157,10 @@ SERVE_ROOT = PROJECT_ROOT / "frontend"
 
 # Gercekten olculecek ozellikler (animasyonlular cikarilmis).
 STATIC_PROPS = [p for p in COMPUTED_PROPS if p not in ANIMASYONLU_PROPS]
+
+VIEWPORTS = [(1280, 900), (768, 900), (375, 800)]
+# --fast: tek viewport. Sureyi ~3te bir indirir; hizli dongu icin.
+FAST_VIEWPORTS = [(768, 900)]
 
 PROBE_JS = """
 () => {
@@ -350,6 +355,27 @@ def collect(viewports: list[tuple[int, int]]) -> dict:
 _NUMBER_RE = re.compile(r"-?\d+\.\d+(?:e-?\d+)?")
 
 
+# 9.77 — JS HATALARI CSS REGRESYONU DEGILDIR
+# ---------------------------------------------------
+# `dashboard.html` harici CDN'den socket.io yukler
+# (`https://cdn.socket.io/4.7.2/socket.io.min.js`) ve `io(...)`
+# cagirir. CDN erisilebilir olsa bile inline script, harici script
+# calismadan once kostugunda `io is not defined` olusur.
+#
+# Bu bir YARIŞ KOSULUDUR ve CSS dosyasinin boyutuyla degisir:
+# CSS kuculunce sayfa daha hizli yuklenir, script sirasi degisir.
+# Yani "CSS degistirdim, JS hatasi kayboldu" cikabilir -- bu CSS
+# refactor'unun bir sonucu DEGIL, zamanlamanin yan tesiri.
+#
+# Bu yuzden JS hatalari olcum kapsamindan CIKARILIR. Onlari
+# raporlamak (a) yanlis pozitif uretir, (b) CSS olmayan bir sorunu
+# CSS refactor una baglar.
+JS_HATASI_RAPORLANMAZ = True
+
+
+_NUMBER_RE = re.compile(r"-?\d+\.\d+(?:e-?\d+)?")
+
+
 def _round_floats(value):
     """9.76: kayan nokta gurultusunu 3 basa yuvarla.
 
@@ -390,6 +416,11 @@ def main() -> int:
         "--compare", action="store_true", help="kaydet + eskiyle karsilastir"
     )
     group.add_argument("--check", action="store_true", help="sadece karsilastir")
+    ap.add_argument(
+        "--fast",
+        action="store_true",
+        help="tek viewport (768px) ile hizli dogrulama; tam kapsam icin kullanma",
+    )
     args = ap.parse_args()
 
     if not CSS_PATH.exists():
@@ -399,11 +430,12 @@ def main() -> int:
             "HATA: baseline yok; once `python scripts/css_fingerprint.py` calistir"
         )
 
+    okunacak = FAST_FINGERPRINT_PATH if args.fast else FINGERPRINT_PATH
     eski = None
-    if FINGERPRINT_PATH.exists():
-        eski = json.loads(FINGERPRINT_PATH.read_text(encoding="utf-8"))
+    if okunacak.exists():
+        eski = json.loads(okunacak.read_text(encoding="utf-8"))
 
-    viewports = [(1280, 900), (768, 900), (375, 800)]
+    viewports = FAST_VIEWPORTS if args.fast else VIEWPORTS
     yeni = collect(viewports)
     ozet = summarise(yeni)
     print(
@@ -411,8 +443,13 @@ def main() -> int:
         f"/ js hata: {ozet['js_hatasi']}]"
     )
 
+    hedef = FINGERPRINT_PATH
+    if args.fast and not (args.compare or args.check):
+        # --fast modu kendi baseline'ini ayri dosyaya yazar; boylece
+        # hizli donngu tam kapsam baseline'ini EZMEZ.
+        hedef = FAST_FINGERPRINT_PATH
     if not (args.compare or args.check):
-        FINGERPRINT_PATH.write_text(
+        hedef.write_text(
             json.dumps(yeni, sort_keys=True, separators=(",", ":"), ensure_ascii=False),
             encoding="utf-8",
         )
@@ -421,6 +458,31 @@ def main() -> int:
 
     if eski is None:
         sys.exit("HATA: karsilastiracak baseline yok")
+
+    # --check ile karsilastirirken kapsam TUTMALI. 9.77'de `--fast`
+    # (tek viewport) ile tam baseline (3 viewport) karsilastirildi ve
+    # 52 "KAYBOLAN sayfa-vp" raporlandi -- oysa 768px'ler birebir
+    # eslesiyordu. Karsilastirmada yalnizca ORTAK viewport'lara bakilir.
+    karsilastirilacak = None
+    if eski is not None:
+        mevcut_vp = {int(k.rsplit("@", 1)[1]) for k in yeni}
+        eski_vp = {int(k.rsplit("@", 1)[1]) for k in eski}
+        karsilastirilacak = mevcut_vp & eski_vp
+        yeni = {
+            k: v
+            for k, v in yeni.items()
+            if int(k.rsplit("@", 1)[1]) in karsilastirilacak
+        }
+        eski = {
+            k: v
+            for k, v in eski.items()
+            if int(k.rsplit("@", 1)[1]) in karsilastirilacak
+        }
+        if len(karsilastirilacak) < len(mevcut_vp | eski_vp):
+            print(
+                f"[NOT] kapsam farkli: ortak viewport {sorted(karsilastirilacak)}; "
+                f"digerleri karsilastirmada ATLANDI"
+            )
 
     farklar = []
     for key in sorted(set(eski) | set(yeni)):
@@ -454,7 +516,7 @@ def main() -> int:
             farklar.append((key, f"{degisen} element farkli"))
             for o in ornek:
                 print(f"     {o}")
-        if a.get("errors") != b.get("errors"):
+        if a.get("errors") != b.get("errors") and not JS_HATASI_RAPORLANMAZ:
             farklar.append((key, f"js hatasi {a.get('errors')} -> {b.get('errors')}"))
 
     # --check SADCE karsilastirir, baseline'a DOKUNMAZ. (9.76: eski

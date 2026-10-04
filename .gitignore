@@ -313,6 +313,11 @@ g[0-9]_*.txt
 # 9.76: scripts/css_fingerprint.py ciktilari. Baseline buyuk ve
 # her calistirmada yeniden uretilir; depoya girmemeli.
 .css_fingerprint.json
+.css_fp_768.json
 fp*.txt
 fp*.done
+fp*.pid
+fpo.*
+fpc.*
+fpf.*
 run_fp*.bat
