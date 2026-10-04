@@ -5,7 +5,7 @@
    kirmizi degil kaliyordu. Degerler mevcut olcege gore. Yorum bilerek
    :root blogunun DISINDA: iceride kalsaydi noktali virgul hatasinda
    butun :root tanimlari yorum icine gomuluyordu. */
-:root{--border:var(--paper-200);--content-max:1200px;--ease:cubic-bezier(.4,0,.2,1);--ease-bounce:cubic-bezier(.68,-.55,.27,1.55);--ease-in:cubic-bezier(.4,0,1,1);--ease-in-out:cubic-bezier(.4,0,.2,1);--ease-out:cubic-bezier(0,0,.2,1);--ease-spring:cubic-bezier(.175,.885,.32,1.275);--fs-xs:.75rem;--fs-sm:.875rem;--fs-base:1rem;--fs-md:1.0625rem;--fs-lg:1.125rem;--fs-xl:1.25rem;--fs-2xl:1.5rem;--fs-3xl:1.875rem;--gutter:24px;--lh-loose:2;--lh-normal:1.5;--lh-snug:1.375;--lh-tight:1.25;--ls-tight:-0.025em;--ls-wide:0.025em;--ls-wider:0.05em;--orange:#f4845f;--rxxl:24px;--rose:#e84a5f;--shadow-2xl:0 25px 50px rgba(0,0,0,.15);--shadow-lg:0 10px 15px rgba(0,0,0,.1);--shadow-md:0 4px 6px rgba(0,0,0,.07);--shadow-sm:0 1px 2px rgba(0,0,0,.05);--shadow-xl:0 20px 25px rgba(0,0,0,.1);--slate:#475569;--surface:#f8f8f5;--surface-100:#f8f8f5;--surface-200:#e5e5e0;--surface-300:#e0ddd5;--surface-400:#c8c4bb;--surface-50:#fbfaf5;--surface-500:#a8a49b;--surface-600:#88847b;--surface-700:#68645b;--surface-alt:var(--paper-100);--t-base:.2s ease;--t-slow:.35s ease;--teal:#2a9d8f;--topbar-h:60px;--violet:#7c5cbf;--wheat:#e8c468;--w-300:#fef3c7;--w-400:#fbbf24;--w-500:#f59e0b;--w-600:#d97706;--y-100:#fef9c3;--y-200:#fef08a;--y-300:#fde047;--y-400:#facc15;--y-500:#eab308;--y-600:#ca8a04;--r-50:#fef2f2;--r-100:#fee2e2;--r-200:#fecaca;--r-300:#fca5a5;--r-400:#f87171;--r-500:#ef4444;--r-600:#dc2626;--r-700:#b91c1c;--r-800:#991b1b;--g-50:#f0fdf4;--g-100:#dcfce7;--g-200:#bbf7d0;--g-300:#86efac;--g-400:#4ade80;--g-500:#22c55e;--g-600:#16a34a;--g-700:#15803d;--g-800:#166534;--g-900:#14532d;--t-50:#f0fdfa;--t-100:#ccfbf1;--t-200:#99f6e4;--t-300:#5eead4;--t-400:#2dd4bf;--t-500:#14b8a6;--t-600:#0d9488;--t-700:#0f766e;--t-800:#115e59;--t-900:#134e4a;--n-50:#fafafa;--n-100:#f5f5f5;--n-200:#e5e5e5;--n-300:#d4d4d4;--n-400:#a3a3a3;--n-500:#737373;--n-600:#525252;--n-700:#404040;--n-800:#262626;--n-900:#171717;--s-50:#f8fafc;--s-100:#f1f5f9;--s-200:#e2e8f0;--s-300:#cbd5e1;--s-400:#94a3b8;--s-500:#64748b;--s-600:#475569;--s-700:#334155;--s-800:#1e293b;--sh-1:0 1px 2px rgba(0,0,0,.05);--sh-2:0 1px 3px rgba(0,0,0,.1);--sh-3:0 4px 6px rgba(0,0,0,.07);--sh-4:0 10px 15px rgba(0,0,0,.1);--sh-5:0 25px 50px rgba(0,0,0,.15);--sh-p:0 4px 14px rgba(141,198,63,.25);--c-400:#38bdf8;--f-700:#374151;--f-800:#1f2937;--f-900:#111827;--e-100:#fef2ef;--e-300:#d3725e;--e-400:#c1523c;--e-500:#a0422e;--e-600:#803424;--e-700:#60261a;--gauge-value:90deg;--p:#8dc63f;--pl:#9ed15a;--pd:#6fa82a;--sky:#5b9bd5;--p0:#fbfaf5;--p100:#f3f1e8;--p200:#ece8da;--i900:#182a1f;--i600:#4b5c50;--i400:#7c8c80;--i200:#b0bfb5;--ok:#4caf50;--warn:#e8a400;--err:#c1523c;--info:#5b9bd5;--ms:'Manrope',sans-serif;--mf:'Fraunces',serif;--mm:'JetBrains Mono',monospace;--r:10px;--rs:6px;--rl:14px;--rxl:20px;--rf:9999px;--ts:.15s ease;--tn:.25s ease;--p376:#8dc63f;--p376-2:#9ed15a;--p376-3:#7ab933;--p376-4:#b3dd7f;--p376-5:#6fa82a;--field-800:#1c3526;--field-700:#234030;--field-500:#3a6b47;--sprout-400:#7fb069;--sprout-300:#9ecb85;--wheat-300:#e8c468;--wheat-400:#d9ad45;--sky-400:#5b9bd5;--clay-400:#c98a4b;--paper-0:#fbfaf5;--paper-100:#f3f1e8;--paper-200:#ece8da;--ink-900:#182a1f;--ink-600:#4b5c50;--ink-400:#7c8c80;--err-bg:#fdf2ef;--ink-200:#c2c9c2;--red:#c1523c}
+:root{--border:var(--paper-200);--content-max:1200px;--ease:cubic-bezier(.4,0,.2,1);--ease-bounce:cubic-bezier(.68,-.55,.27,1.55);--ease-in:cubic-bezier(.4,0,1,1);--ease-in-out:cubic-bezier(.4,0,.2,1);--ease-out:cubic-bezier(0,0,.2,1);--ease-spring:cubic-bezier(.175,.885,.32,1.275);--fs-xs:.75rem;--fs-sm:.875rem;--fs-base:1rem;--fs-md:1.0625rem;--fs-lg:1.125rem;--fs-xl:1.25rem;--fs-2xl:1.5rem;--fs-3xl:1.875rem;--gutter:24px;--lh-loose:2;--lh-normal:1.5;--lh-snug:1.375;--lh-tight:1.25;--ls-tight:-0.025em;--ls-wide:0.025em;--ls-wider:0.05em;--orange:#f4845f;--rxxl:24px;--rose:#e84a5f;--shadow-2xl:0 25px 50px rgba(0,0,0,.15);--shadow-lg:0 10px 15px rgba(0,0,0,.1);--shadow-md:0 4px 6px rgba(0,0,0,.07);--shadow-sm:0 1px 2px rgba(0,0,0,.05);--shadow-xl:0 20px 25px rgba(0,0,0,.1);--slate:#475569;--surface:#f8f8f5;--surface-100:#f8f8f5;--surface-200:#e5e5e0;--surface-300:#e0ddd5;--surface-400:#c8c4bb;--surface-50:#fbfaf5;--surface-500:#a8a49b;--surface-600:#88847b;--surface-700:#68645b;--surface-alt:var(--paper-100);--t-base:.2s ease;--t-slow:.35s ease;--teal:#2a9d8f;--topbar-h:60px;--violet:#7c5cbf;--wheat:#e8c468;--w-300:#fef3c7;--w-400:#fbbf24;--w-500:#f59e0b;--w-600:#d97706;--y-100:#fef9c3;--y-200:#fef08a;--y-300:#fde047;--y-400:#facc15;--y-500:#eab308;--y-600:#ca8a04;--r-50:#fef2f2;--r-100:#fee2e2;--r-200:#fecaca;--r-300:#fca5a5;--r-400:#f87171;--r-500:#ef4444;--r-600:#dc2626;--r-700:#b91c1c;--r-800:#991b1b;--g-50:#f0fdf4;--g-100:#dcfce7;--g-200:#bbf7d0;--g-300:#86efac;--g-400:#4ade80;--g-500:#22c55e;--g-600:#16a34a;--g-700:#15803d;--g-800:#166534;--g-900:#14532d;--t-50:#f0fdfa;--t-100:#ccfbf1;--t-200:#99f6e4;--t-300:#5eead4;--t-400:#2dd4bf;--t-500:#14b8a6;--t-600:#0d9488;--t-700:#0f766e;--t-800:#115e59;--t-900:#134e4a;--n-50:#fafafa;--n-100:#f5f5f5;--n-200:#e5e5e5;--n-300:#d4d4d4;--n-400:#a3a3a3;--n-500:#737373;--n-600:#525252;--n-700:#404040;--n-800:#262626;--n-900:#171717;--s-50:#f8fafc;--s-100:#f1f5f9;--s-200:#e2e8f0;--s-300:#cbd5e1;--s-400:#94a3b8;--s-500:#64748b;--s-600:#475569;--s-700:#334155;--s-800:#1e293b;--sh-1:0 1px 2px rgba(0,0,0,.05);--sh-2:0 1px 3px rgba(0,0,0,.1);--sh-3:0 4px 6px rgba(0,0,0,.07);--sh-4:0 10px 15px rgba(0,0,0,.1);--sh-5:0 25px 50px rgba(0,0,0,.15);--sh-p:0 4px 14px rgba(141,198,63,.25);--c-400:#38bdf8;--f-700:#374151;--f-800:#1f2937;--f-900:#111827;--e-100:#fef2ef;--e-300:#d3725e;--e-400:#c1523c;--e-500:#a0422e;--e-600:#803424;--e-700:#60261a;--gauge-value:90deg;--p:#8dc63f;--pl:#9ed15a;--pd:#6fa82a;--sky:#5b9bd5;--p0:#fbfaf5;--p100:#f3f1e8;--p200:#ece8da;--i900:#182a1f;--i600:#4b5c50;--i400:#7c8c80;--i200:#b0bfb5;--ok:#4caf50;--warn:#e8a400;--err:#c1523c;--info:#5b9bd5;--ms:'Manrope',sans-serif;--mf:'Fraunces',serif;--mm:'JetBrains Mono',monospace;--r:10px;--rs:6px;--rl:14px;--rxl:20px;--rf:9999px;--ts:.15s ease;--tn:.25s ease;--p376:#8dc63f;--p376-2:#9ed15a;--p376-3:#7ab933;--p376-4:#b3dd7f;--p376-5:#6fa82a;--field-800:#1c3526;--field-700:#234030;--field-500:#3a6b47;--sprout-400:#7fb069;--wheat-300:#e8c468;--wheat-400:#d9ad45;--sky-400:#5b9bd5;--clay-400:#c98a4b;--paper-0:#fbfaf5;--paper-100:#f3f1e8;--paper-200:#ece8da;--ink-900:#182a1f;--ink-600:#4b5c50;--ink-400:#7c8c80;--err-bg:#fdf2ef;--ink-200:#c2c9c2;--red:#c1523c}
 [data-theme=dark]{--p0:#1a1a2e;--p100:#16213e;--p200:#1f2b47;--i900:#eaeaea;--i600:#b0b0b0;--i400:#808080;--i200:#505050}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
@@ -129,13 +129,13 @@ tr:hover td{background:var(--p100)}
    TASARIM SISTEMI v2 — JETONLAR
    ============================================================ */
 :root{
---sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:24px;--sp-6:32px;--sp-7:48px;--sp-8:64px;
+
 --sh-1:0 1px 2px rgba(24,42,31,.08);
 --sh-2:0 4px 12px rgba(24,42,31,.1);
 --sh-3:0 8px 24px rgba(24,42,31,.12);
 --sh-4:0 16px 40px rgba(24,42,31,.16);
 --sh-p:0 4px 14px rgba(141,198,63,.35);
---z-top:200;--z-modal:400;--z-toast:500;--z-tip:600;
+
 --surface:#fff;--surface-alt:var(--p100);--border:var(--p200);
 --fs-xs:.75rem;--fs-sm:.85rem;--fs-md:.95rem;--fs-lg:1.15rem;--fs-xl:1.5rem;--fs-2xl:2rem;
 --ease:cubic-bezier(.4,0,.2,1);--ease-out:cubic-bezier(.16,1,.3,1);--ease-spring:cubic-bezier(.34,1.56,.64,1);
@@ -926,14 +926,14 @@ body.error-500{background:linear-gradient(135deg,#f093fb,#f5576c)}
   --t-400:#c9b98f;--t-500:#b49d67;--t-600:#9c8350;--t-700:#7d683f;
   --t-800:#5c4d2f;--t-900:#3d3320;
   /* --- Tarla (koyu yesil yuzeyler) --- */
-  --f-500:#3a6b47;--f-600:#2f5739;--f-700:#234030;--f-800:#1c3526;--f-900:#122418;
+  --f-700:#234030;--f-800:#1c3526;--f-900:#122418;
   /* --- Gok mavisi --- */
   --s-50:#eef6fc;--s-100:#d9ecf7;--s-200:#b8d9ee;--s-300:#8fc0e2;
   --s-400:#5b9bd5;--s-500:#3d7fb8;--s-600:#2c6291;--s-700:#204a6e;--s-800:#16334b;
   /* --- Bugday --- */
-  --w-200:#f5e2ae;--w-300:#e8c468;--w-400:#d9ad45;--w-500:#c2912e;--w-600:#9c7422;
+  --w-300:#e8c468;--w-400:#d9ad45;--w-500:#c2912e;--w-600:#9c7422;
   /* --- Kil --- */
-  --c-300:#d8a86f;--c-400:#c98a4b;--c-500:#b0703a;--c-600:#8f5a2d;
+  --c-400:#c98a4b;--c-600:#8f5a2d;
   /* --- Kirmizi / hata --- */
   --r-50:#fdf2ef;--r-100:#fbe0d8;--r-200:#f5b8a5;--r-300:#e88f75;
   --r-400:#d97157;--r-500:#c1523c;--r-600:#a13e2c;--r-700:#7c2f21;--r-800:#571f16;
@@ -951,17 +951,17 @@ body.error-500{background:linear-gradient(135deg,#f093fb,#f5576c)}
   --ok:var(--e-500);--warn:var(--y-400);--err:var(--r-500);--info:var(--s-400);
   /* --- Tipografi olcegi --- */
   --fs-xs:.72rem;--fs-sm:.82rem;--fs-md:.95rem;--fs-base:1rem;
-  --fs-lg:1.15rem;--fs-xl:1.35rem;--fs-2xl:1.7rem;--fs-3xl:2.1rem;--fs-4xl:2.8rem;
+  --fs-lg:1.15rem;--fs-xl:1.35rem;--fs-2xl:1.7rem;--fs-3xl:2.1rem;
   --lh-tight:1.15;--lh-snug:1.35;--lh-normal:1.6;--lh-loose:1.85;
   --ls-tight:-.015em;--ls-wide:.04em;--ls-wider:.08em;
-  --fw-regular:400;--fw-medium:500;--fw-semibold:600;--fw-bold:700;--fw-black:800;
+  --fw-black:800;
   /* --- Aralik olcegi --- */
-  --sp-0:0;--sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:20px;
-  --sp-6:24px;--sp-7:32px;--sp-8:40px;--sp-9:48px;--sp-10:64px;--sp-11:80px;--sp-12:96px;
+  
+  --sp-12:96px;
   /* --- Kose olcegi --- */
   --rs:6px;--r:10px;--rl:14px;--rxl:20px;--rxxl:28px;--rf:9999px;
   /* --- Golge olcegi --- */
-  --sh-0:none;
+  
   --sh-1:0 1px 2px rgba(24,42,31,.07),0 1px 3px rgba(24,42,31,.05);
   --sh-2:0 2px 6px rgba(24,42,31,.08),0 4px 12px rgba(24,42,31,.07);
   --sh-3:0 8px 24px rgba(24,42,31,.12);
@@ -970,15 +970,15 @@ body.error-500{background:linear-gradient(135deg,#f093fb,#f5576c)}
   --sh-p:0 4px 14px rgba(141,198,63,.35);
   --sh-inset:inset 0 2px 4px rgba(24,42,31,.06);
   /* --- Hareket --- */
-  --ts:.15s var(--ease);--tn:.25s var(--ease);--tf:.4s var(--ease-out);--tx:.6s var(--ease-spring);
+  --ts:.15s var(--ease);--tn:.25s var(--ease);
   --ease:cubic-bezier(.4,0,.2,1);--ease-in:cubic-bezier(.4,0,1,1);
   --ease-out:cubic-bezier(.16,1,.3,1);--ease-spring:cubic-bezier(.34,1.56,.64,1);
   /* --- Z-katmanlari --- */
-  --z-base:0;--z-raised:10;--z-sticky:100;--z-top:200;--z-nav:150;--z-fab:180;
-  --z-drawer:300;--z-modal:400;--z-toast:500;--z-tip:600;--z-max:900;
+  
+  --z-max:900;
   /* --- Yerlesim --- */
-  --topbar-h:64px;--sidebar-w:250px;--sidebar-w-sm:72px;--content-max:1440px;
-  --gutter:24px;--radius-ring:9999px;
+  --topbar-h:64px;--content-max:1440px;
+  --gutter:24px;
 }
 /* --- Karanlik mod eslemesi --- */
 [data-theme=dark]{
@@ -1078,7 +1078,7 @@ h1.display,h2.display,h3.display{letter-spacing:var(--ls-tight)}
 .btn:hover::before{opacity:1}
 .btn-loading{color:transparent!important;pointer-events:none}
 .btn-loading::after{content:'';position:absolute;width:18px;height:18px;border:2.5px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
-.btn-primary{--btn-shadow:var(--sh-p)}
+.btn-primary{}
 .btn-outline{background:transparent;color:var(--pd);border-color:var(--p)}
 .btn-outline:hover{background:rgba(141,198,63,.1)}
 .btn-outline-danger{background:transparent;color:var(--err);border-color:var(--r-300)}
@@ -4795,7 +4795,7 @@ meter::-moz-meter-bar{background:var(--g-500);border-radius:var(--rf)}
 /* ============================================================
    EK ROOT VARIABLES
    ============================================================ */
-:root{--p300:#a8d96c;--p700:#5a8f1f;--p800:#4a7a18;--p900:#3a6512;--sky-300:#7db8e8;--sky-500:#3a7bbf;--sky-600:#2a5f9f;--sky-700:#1a4480;--sky-800:#0a2a60;--ok-300:#6fcf73;--ok-500:#3d9a42;--ok-600:#2d7a32;--ok-700:#1d5a22;--ok-800:#0d3a12;--warn-300:#f0c44a;--warn-500:#c8940e;--warn-600:#a0760b;--warn-700:#7a5808;--warn-800:#543a05;--err-300:#d3725e;--err-500:#a0422e;--err-600:#803424;--err-700:#60261a;--err-800:#401810;--info-300:#7db8e8;--info-500:#3a7bbf;--info-600:#2a5f9f;--info-700:#1a4480;--info-800:#0a2a60;--surface-50:#fefefe;--surface-100:#f8f8f5;--surface-300:#e0ddd5;--surface-400:#c8c4bb;--surface-500:#a8a49b;--surface-600:#88847b;--surface-700:#68645b;--surface-800:#48443b;--surface-900:#28241b;--shadow-sm:0 1px 2px rgba(0,0,0,.05);--shadow-md:0 4px 6px rgba(0,0,0,.07);--shadow-lg:0 10px 15px rgba(0,0,0,.1);--shadow-xl:0 20px 25px rgba(0,0,0,.1);--shadow-2xl:0 25px 50px rgba(0,0,0,.15);--shadow-inner:inset 0 2px 4px rgba(0,0,0,.06);--t-fast:.1s ease;--t-base:.2s ease;--t-slow:.35s ease;--t-slower:.5s ease;--ease-in:cubic-bezier(.4,0,1,1);--ease-out:cubic-bezier(0,0,.2,1);--ease-in-out:cubic-bezier(.4,0,.2,1);--ease-bounce:cubic-bezier(.68,-.55,.27,1.55);--ease-elastic:cubic-bezier(.68,-0.6,.32,1.6);--lh-none:1;--lh-tight:1.25;--lh-snug:1.375;--lh-normal:1.5;--lh-relaxed:1.625;--lh-loose:2;--tracking-tighter:-0.05em;--tracking-tight:-0.025em;--tracking-normal:0;--tracking-wide:0.025em;--tracking-wider:0.05em;--tracking-widest:0.1em}
+:root{--surface-50:#fefefe;--surface-100:#f8f8f5;--surface-300:#e0ddd5;--surface-400:#c8c4bb;--surface-500:#a8a49b;--surface-600:#88847b;--surface-700:#68645b;--shadow-sm:0 1px 2px rgba(0,0,0,.05);--shadow-md:0 4px 6px rgba(0,0,0,.07);--shadow-lg:0 10px 15px rgba(0,0,0,.1);--shadow-xl:0 20px 25px rgba(0,0,0,.1);--shadow-2xl:0 25px 50px rgba(0,0,0,.15);--t-base:.2s ease;--t-slow:.35s ease;--ease-in:cubic-bezier(.4,0,1,1);--ease-out:cubic-bezier(0,0,.2,1);--ease-in-out:cubic-bezier(.4,0,.2,1);--ease-bounce:cubic-bezier(.68,-.55,.27,1.55);--lh-tight:1.25;--lh-snug:1.375;--lh-normal:1.5;--lh-loose:2;}
 
 /* ============================================================
    SPACING UTILITIES (margin & padding)

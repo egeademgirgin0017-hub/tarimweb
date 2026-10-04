@@ -5308,3 +5308,86 @@ hatayi iki kez yapmistim: "ekledim" dedim, dosyalar yine depoya girdi).
 | 6 `:root` blogunu birlestirme | buyuk refactor; once ag kuruldu, sonraki tur |
 | 710 coklu tanimli secici | ayni |
 | `!important` (45 adet) | cogu kasitli |
+
+## 9.77 — OLU DEGISKEN TEMIZLIGI (86 TANIM SILINDI, GORSEL ETKI YOK)
+
+9.76'da kurulan olcum agi kullanildi. Ilk denemede tuzak kesfedildi,
+sonra kademeli silindi.
+
+### Tuzak: olu degisken 3 KAYNAKTAN kontrol edilmeli
+
+```
+style.css icinde tanimli              : 260
+style.css icinde var() ile kullanilan : 168
+CSS DISINDA (template + js) kullanilan : 15    <-- bunu ilk denemede atladim
+--> guvenli silinebilecek              : 89
+```
+
+`--ink-600` CSS icinde **hic kullanilmiyor** ama **7 template**
+kullaniyordu. Silseydim 7 yer sessizce kirilirdi. Ayrica dinamik
+`var()` uretimi olmadigi da tarandi (`var(\`` , `setProperty(`) — yok.
+
+### Kademeli silme
+
+1. **ilk 10 degisken** silindi -> fingerprint: **regresyon yok**
+   (`849be28e == 849be28e`)
+2. **kalan 80** silindi -> fingerprint: **regresyon yok** (ayni hash)
+
+Bu iki adim olmasaydi "hepsini bir seferde sildim" deyip tek
+kontrol edecektim; ilk 10'un bir kurali bozsa 80'in de bozdugunu
+olcemeden anlayamazdim.
+
+### Sonuc
+
+| Metrik | Once | Sonra |
+|---|---:|---:|
+| tanimli degisken | 260 | **177** |
+| style.css | 811.281 | 809.668 bayt |
+| style.min.css | 768.772 | **767.158 bayt** |
+| kural sayisi | 16.986 | 16.986 (degismedi) |
+
+Silinen: 86 tanim (bazi degiskenler birden fazla yerde tanimliydi).
+Fingerprint hash'i **birebir ayni** kaldi — yani bu tanimlar gercekten
+hicbir yerde etkili degilmis.
+
+Yapi butunlugu her adimda denetlendi: `{` = `}` = 16986, minify guard
+gecti, `:root` blogu yorum icinde degil, renk/tipografi/olcek/efekt
+ailelerinin hayati tanimlari yerinde.
+
+### :root bloglari — INCELENDI, BIRLEŞTIRILMADI
+
+6 `:root` blogu var, 134 degisken coklu tanimli:
+
+| Durum | Adet | Karar |
+|---|---:|---|
+| ayni degerle tekrarli | 24 | birlestirilebilirdi |
+| **farkli degerle tekrarli** | **110** | **dokunulmadi** |
+
+Sebep: dosya **iki nesil tasarim sistemi** ic ice:
+
+```
+L129   TASARIM SISTEMI v2 — JETONLAR
+L916   TASARIM SISTEMI v3 — TAM JETON KUMASI
+L4798  TASARIM SISTEMI v2 — JETONLAR   (tekrar)
+```
+
+`v3` en yeni; `v2` onun tarafindan **kasitli olarak** eziliyor
+(`--content-max` 1200px -> 1440px gibi). Bu bir hata degil, **mimari
+borc**. Tek `:root`a katlamak bu kayni yorumlari (her renk icin
+"v2'de su, v3'te su") kaybolmaya zorlar.
+
+### Yapilmayanlar
+
+| Konu | Neden |
+|---|---|
+| `:root` birlestirme | iki nesil tasarim sistemi; mimari karar gerekiyor |
+| 710 coklu tanimli secici | ayni |
+| `!important` (45 adet) | cogu kasitli |
+
+### Ders
+
+"Bir sey kullanilmiyor" demek icin **tek kaynak yeterli degil**.
+9.76'da `--ink-600` tuzagini yalnizca CSS'e bakarak gormustum;
+9.77'de 3 kaynak taradim. Guvenlik aginin degeri burada: 86 silme
+gorsel regresyon olmadan gecti, ve hicbir sey "temiz gorunup"
+gercekten kirilmadi.
