@@ -7,6 +7,14 @@ Sürümün kaynağı: `pyproject.toml [project].version`.
 ## [Unreleased]
 
 ### Added
+- `tests/test_e2e.py` artık **varsayılan koşuda toplanıyor** (9.96): `pytest.ini`
+  ekleme listesinden çıkarıldı; `E2E_BASE_URL`'de canlı sunucu varsa 7 E2E testi
+  gerçekten koşuyor (8090'da **7/7**), yoksa gerekceli skip oluyor. Bu turda
+  testin kayıç ucu da düzeltildi: `POST /api/authentication/register`
+  **404** veriyordu (öyle bir uç yok) — gerçek uç `POST /api/users/register`.
+  Daha önce hiç canlı koşamayan bir suit, kapıya alınmadan önce yakalanmış oldu.
+
+### Added
 - `tests/test_devices_service_branches.py` — `DeviceService` için 114 test (15 sınıf):
   `app/devices/service.py` **%61 → %100 satır + %100 branch**; kayıt/listeleme, CRUD,
   istatistik, tarla taşıma, durum geçmişi, sağlık, farm-kapsamlı uçlar, koordinat

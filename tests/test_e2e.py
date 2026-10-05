@@ -109,9 +109,9 @@ class TestAuthFlow:
         email = f"e2e-{uuid.uuid4().hex[:8]}@test.com"
         password = "E2eTest123!"
 
-        # Kayit
+        # Kayit (9.96: kayit ucu /api/authentication'da degil, /api/users altinda)
         r = requests.post(
-            f"{BASE_URL}/api/authentication/register",
+            f"{BASE_URL}/api/users/register",
             json={"name": "E2E Test", "email": email, "password": password},
             timeout=10,
         )
