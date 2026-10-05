@@ -6012,3 +6012,35 @@ kendine `style=""` mi. Her katmanin dark karsiligi AYRI yazilmak zorunda.
 Araclarin olcumu da olculur: body zemin kontrolu alpha'yi ihmal edince
 dogru calisan bir sayfa bile "BODY KOYU DEGIL" diye isaretlendi.
 
+## 9.86 — CI'da css_regressions'in 6 testi ERROR: chromium kurulmuyordu (2026-10-05)
+
+**Belirti (CI "Test result summary" adimi):**
+
+```
+TOPLAM 2081 | gecen 2065 | FAILED 0 | ERROR 6 | SKIP 10
+BASARISIZ tests.test_css_regressions :: test_stat_grid_mobilde_tek_kolon
+BASARISIZ tests.test_css_regressions :: test_stat_grid_mobil_kurali_dosyanin_sonunda
+BASARISIZ tests.test_css_regressions :: test_girdi_bilesenlerinde_odak_halkasi_var[a|pl|ch|c]
+```
+
+**Kok neden:** FAILED 0 / ERROR 6 -> assertion degil, `page` fixture'i
+(Playwright) patliyor. `requirements-dev.lock` icinde `playwright==1.49.1`
+pip paketi kuruluyor (importorskip geciyor) ama hicbir adim
+`playwright install chromium` CALISTIRMIYOR -> `chromium.launch()`
+"Executable doesn't exist" ile ERROR. Atlanan 9 E2E testi ise
+`test_e2e_playwright.py` icinde kalici `@pytest.mark.skip` (10. skip =
+mongodb ping; liste CI ile birebir ayni).
+
+**Yerel dogrulama (chromium kurulu makinede):**
+
+| Komed | Sonuc |
+|---|---|
+| `pytest tests/test_css_regressions.py -q` | **23/23** |
+| `pytest tests -q --timeout=120 --junitxml=pytest-junit.xml` + CI ozet script'i | `TOPLAM 2087 | gecen 2077 | FAILED 0 | ERROR 0 | SKIP 10`, exit 0 |
+
+**Cozum:** `.github/workflows/ci.yml` -> hash-pinned install'ın hemen
+ardina `python -m playwright install --with-deps chromium` adimi eklendi
+(surum lock'tan gelir; ~60-90sn). Test atlanmadi: "yesil yalan" yerine
+kapinin gercekten olcusu CI'a tasinildi; docstring'deki "CI'da kuruludur"
+iddiasi artik gercek.
+
