@@ -4,7 +4,8 @@ Bu dosya dort seyi kilitler:
 1) Yetkilendirme: her uc endpoint de admin-only, anonim ve normal kullanici reddedilir.
 2) Path traversal: _safe_backup_path yalnizca kendi urettigimiz dosya adini kabul eder.
 3) Hata siniflari: subprocess TimeoutExpired/FileNotFoundError/OSError ve returncode!=0
-   durumlarinda 504/500 doner, istisna route'tan tasmaz.
+   durumlarinda 504/503/500 doner, istisna route'tan tasmaz. Arac eksikligi (FileNotFoundError)
+   kullanici hatasi degil sunucu yapilandirma eksigidir: create/restore ikisinde de 503 (9.97).
 4) Yedek rotasyonu: olusturma sonrasi en fazla 7 yedek kalir.
 """
 
@@ -356,9 +357,14 @@ class TestRestoreBackup:
         resp = client.post(RESTORE_URL, json={"filename": self.NAME}, headers=headers)
         assert resp.status_code == 504
 
-    def test_missing_mongorestore_returns_500(
+    def test_missing_mongorestore_returns_503(
         self, client, mongodb, backup_dir, monkeypatch
     ):
+        """mongorestore kurulu degilse 500 DEGIL 503 donmeli.
+
+        create_backup ile tutarli (9.97): arac eksikligi sunucunun
+        yapilandirma eksigidir; 500 "sunucu coktu" yanlis sinyali verir.
+        """
         _make_backup_file(backup_dir, self.NAME)
 
         def run_impl(args, **kwargs):
@@ -367,7 +373,8 @@ class TestRestoreBackup:
         _patch_subprocess(monkeypatch, run_impl)
         headers = _admin_headers(client, mongodb)
         resp = client.post(RESTORE_URL, json={"filename": self.NAME}, headers=headers)
-        assert resp.status_code == 500
+        assert resp.status_code == 503
+        assert "MongoDB Database Tools" in resp.get_json()["message"]
 
     def test_oserror_returns_500(self, client, mongodb, backup_dir, monkeypatch):
         _make_backup_file(backup_dir, self.NAME)

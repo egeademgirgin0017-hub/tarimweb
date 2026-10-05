@@ -170,6 +170,17 @@ def restore_backup():
     except subprocess.TimeoutExpired:
         return error_response("Geri yükleme zaman aşımına uğradı", 504)
     except FileNotFoundError:
-        return error_response("mongorestore bulunamadı", 500)
+        # Aynı gerekçe create_backup'teyle aynı (bkz. oradaki yorum): bu durum
+        # sunucunun yapılandırma eksigidir, kullanıcı hatası değil. 500 dönmek
+        # "sunucu çöktü" sinyali verir; 503 + kurulum yönlendirmesi doğrudur.
+        # 9.97: restore ucu create_backup ile tutarlı hâle getirildi.
+        current_app.logger.error(
+            "mongorestore bulunamadi - MongoDB Database Tools kurulu degil"
+        )
+        return error_response(
+            "Geri yükleme aracı (mongorestore) sunucuda kurulu değil. "
+            "MongoDB Database Tools kurulmalı.",
+            503,
+        )
     except OSError as e:
         return error_response(f"Hata: {str(e)}", 500)
