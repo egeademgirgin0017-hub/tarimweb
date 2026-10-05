@@ -124,7 +124,10 @@ def page_auth(chromium):
     prob.write_text(
         "<!doctype html><html><head>"
         '<link rel="stylesheet" href="/css/style.css"></head>'
-        '<body class="auth"><div class="wrap"><div class="card"><h1>Giris</h1>'
+        '<body class="auth"><div class="wrap"><div class="card">'
+        # 9.94: gercek auth sablonlarindaki rozet (nokta + metin)
+        '<div class="brand-mark"><span class="dot"></span><span>TOPRAK</span></div>'
+        "<h1>Giris</h1>"
         "</div></div></body></html>",
         encoding="utf-8",
     )
@@ -135,9 +138,18 @@ def page_auth(chromium):
 
         def _olc(theme):
             return pg.evaluate(
-                "t => {"
-                "document.documentElement.setAttribute('data-theme', t);"
-                "return {bg: getComputedStyle(document.body).backgroundImage};"
+                "t => {" "document.documentElement.setAttribute('data-theme', t);"
+                # 9.94: rozet olcusu - 56x56 ikon kutusu yerine icerik kadar
+                # genis, 32px yuksek, nokta ezilmemis, tasma olmamis olmali.
+                "const bm = document.querySelector('.brand-mark');"
+                "const dot = document.querySelector('.brand-mark .dot');"
+                "const lbl = bm && bm.querySelector('span:last-child');"
+                "const box = el => el ? [Math.round(el.getBoundingClientRect().width),"
+                "                         Math.round(el.getBoundingClientRect().height)] : null;"
+                "return {bg: getComputedStyle(document.body).backgroundImage,"
+                "        bm: box(bm), dot: box(dot), lbl: box(lbl),"
+                "        overflow: bm ? bm.scrollWidth > bm.clientWidth + 1 : null,"
+                "        radius: bm ? getComputedStyle(bm).borderRadius : null};"
                 "}",
                 theme,
             )
@@ -764,3 +776,65 @@ def test_auth_govdesi_karanlik_temada_yesil_degil(page_auth):
         + " -> dark temanin diger yuzeyleri lacivert (H~217-240); "
         "login/register govdesi de ayni tarafta olmali"
     )
+
+
+# ══════════════════════════════════════════════════════════════
+# 7) BRAND-MARK ROZETI - 56x56 IKON KUTUSU DEGIL (9.94)
+# Bulgu: `.brand-mark` 56x56'lik kutu olarak tanimliydi ama tek
+# kullanim yeri 3 auth sablonu, hepsi de `nokta + metin` rozeti
+# koyuyor. Sonuc: 56px kutuya 80px yazi sigmiyordu (tasma) ve
+# nokta flex ezilmesiyle 0x8 kalmisti. Olcum (_verify2.py):
+#   eski: bmBox [56,56] / lblBox [80,55] / overflow True / dot [0,8]
+#   yeni: bmBox [205,32] / lblBox [163,18] / overflow False / dot [8,8]
+# ══════════════════════════════════════════════════════════════
+
+_BRAND_MARK_KURALI = re.compile(r"\.brand-mark\{([^}]*)\}")
+_BRAND_DOT_KURALI = re.compile(r"\.brand-mark \.dot\{([^}]*)\}")
+
+
+def test_brand_mark_rozet_kurali(css_text):
+    """`.brand-mark` 56x56 kutu degil, icerik kadar genis rozet olmali.
+
+    Metin denetimi: `width:auto` + `height:32px` + `border-radius:999px`
+    (rozet) ve `.dot`'ta `flex:none` (ezilme korumasi). 56px kutuya
+    geri donulurse kirmizi duser.
+    """
+    kural = _BRAND_MARK_KURALI.search(css_text)
+    assert kural, ".brand-mark kurali bulunamadi; kural yazimi degismis olabilir"
+    govde = kural.group(1)
+
+    assert (
+        "width:auto" in govde
+    ), ".brand-mark sabit genislikte (rozet DEGIL); 56px kutuya tasma geri gelir"
+    assert "height:32px" in govde, ".brand-mark yuksekligi rozet yuksekliginde degil"
+    assert "border-radius:999px" in govde, ".brand-mark yuvarlak rozet kenari kayip"
+
+    dot = _BRAND_DOT_KURALI.search(css_text)
+    assert dot, ".brand-mark .dot kurali bulunamadi"
+    assert "flex:none" in dot.group(
+        1
+    ), ".brand-mark .dot flex:none icermez; nokta flex ezilmesiyle 0x8 kalir"
+
+
+def test_brand_mark_rozet_olcusu(page_auth):
+    """Tarayicida OLCEK: rozet tasmadan, nokta ezilmeden oturuyor mu?
+
+    Metin denetimi kuralin varligini kanitlar ama gercek boyutlari
+    kanitlamaz. Bu test 1280px auth prob sayfasinda gercek olcum yapar
+    (9.94 kaniti: eski hata [56,56]/[80,55]/True/[0,8]).
+    """
+    olcu = page_auth("light")
+
+    assert olcu["bm"], "brand-mark sayfada bulunamadi; prob HTML degismis olabilir"
+    w, h = olcu["bm"]
+    assert h == 32, f"rozet yuksekligi {h}px (beklenen 32)"
+    assert w > 80, (
+        f"rozet genisligi {w}px - icerigini sigmiyor (eski hata: 56px kutu, "
+        "lblBox 80px, overflow True)"
+    )
+    assert not olcu["overflow"], "brand-mark icinde yazi tasiyor (overflow)"
+    assert olcu["dot"] == [
+        8,
+        8,
+    ], f"nokta {olcu['dot']} (beklenen [8, 8]); eski hata flex ezilmesiyle [0, 8]"
+    assert olcu["radius"] == "999px", f"rozet kenari {olcu['radius']} (beklenen 999px)"
