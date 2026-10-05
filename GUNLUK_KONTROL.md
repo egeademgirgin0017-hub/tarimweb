@@ -6,6 +6,15 @@
 > Kapanan maddeler satırdan silinmez; `✅ KAPANDI (tarih)` olarak işaretlenir.
 > Yeni oturumlarda bu dosya **önce okunur**, sonra işe başlanır.
 > Denetim kaydı: commit `7e077e3` dönemi · Sonraki resmi puanlama: **ayda bir** (bölüm 7).
+>
+> ## 🔔 HER OTURUM KAPANIŞI — 3 ZORUNLU ADIM (biri eksikse gün eksiktir)
+> 1. **TARİH AT** — günlük girişi bugünün tarihiyle `### YYYY-MM-DD` başlığıyla açılır;
+>    tarih panodan kopyalanır, eskisinden kopyalanmaz, tahmin edilmez. Başlıksız kayıt, kayıt değildir.
+> 2. **YAPILANLAR + GÜN SONU PUANI** — girişe bugün kapatılan işler, geçen/başarısız
+>    kapılar ve `quality_score.py` çıktısı (**X/10**) madde madde yazılır.
+> 3. **TÜM DEĞERLENDİRME RAPORU HER GÜN** — bölüm 1.1–1.6 aynı gün çalışır: CI + format
+>    + bandit + OSV/pip-audit + secret + karanlık audit + tam suite + gün sonu puanı.
+>    (Bölüm 9 acımasız puanlama ayda birtir; **günlük olan bu rapordur**.)
 
 ---
 
@@ -49,9 +58,18 @@ Test-Path .isort.cfg                                                        # Fa
 ```
 - [ ] (a) boş sonuç, (b) `False`, (c) ≤ bir önceki hafta (artarsa gerekçe yaz).
 
-### 1.6 Günlük kayıt
-- [ ] Bölüm 8’deki şablonu doldur (tarih + 1-3 satır).
-- [ ] Otomatik kanıt skorunu çalıştır: `python scripts/quality_score.py --coverage-json daily-coverage.json --junit-xml daily-junit.xml`
+### 1.6 Günlük kayıt (GÜN SONU — 3 zorunlu adım; unutulursa gün eksiktir)
+> 🔔 Bu adımın sırası: **tarihli başlık → yapılanlar → gün sonu puanı**.
+> Üçü de aynı `### YYYY-MM-DD` girişinde toplanır; başlık eksikse gün yok sayılır.
+
+- [ ] **Bugünün tarihiyle** giriş aç (bölüm 8 şablonu) — tarih panodan kopyalanır, eskisinden alınmaz.
+- [ ] Şablonu doldur: CI + **Yapılanlar** (hangi numaralı iş kapandı, hangi kapı geçti/başarısız)
+      + Bulgu/ihlal + Yarın.
+- [ ] Otomatik kanıt skorunu çalıştır ve **sonucu güne yaz**:
+      `python scripts/quality_score.py --coverage-json daily-coverage.json --junit-xml daily-junit.xml`
+      → tabloya satır otomatik düşer; **çıktı (ör. 9.4/10) girişe "Gün sonu puanı" satırı olarak elle yazılır.**
+- [ ] **Tüm değerlendirme raporu HER GÜN toplanır** (1.1–1.5 + bu adım): tek eksik varsa
+      "Bulgu/ihlal" satırına dürüstçe yazılır — unutulan gün, unutulmayan borçtur.
 
 ---
 
@@ -237,7 +255,11 @@ Test-Path .isort.cfg                                                        # Fa
 - Yapıldı: (1-3 madde; P0/P1 tablosundan hangisi ilerledi)
 - Bulgu/ihlal: (yoksa “yok”)
 - Yarın: (tek madde)
+- Gün sonu puanı: (X/10 — quality_score çıktısı; tablodaki satırla aynı değer)
 ```
+
+> 🔔 **Hatırlatma:** bu bloğun dört zorunlu alanı varsa gün tamdır: **tarihli başlık**,
+> **yapılanlar**, **bulgu**, **gün sonu puanı**. Tarih veya puan unutulursa kayıt eksik sayılır.
 
 ### 2026-09-23
 - CI: Docker build kırılması `7e077e3` ile düzeltildi (`/root/.local` → `/usr/local`); lint-test yeşil.
@@ -956,6 +978,9 @@ regex girdisi 200 döner, ReDoS deseni kilitlemez, 5 bozuk `limit`
 - CI: yerel ölçüm (uzak koşu teyidi hâlâ yapılamıyor — özel repo, `gh` yok); tam suite
   **2.094 toplanan / 0 başarısız / 0 hata / 10 skip** (JUnit XML); black 259 dosya,
   isort, flake8 `E9,F63,F7,F82` 0 hata.
+- **Gün sonu puanı: 9.4/10** (`quality_score.py`; satır **%87,7** · branch **%76,3** ·
+  kategoriler: Güvenlik 10 · Test 10 · CI/CD 10 · Mimari 9 · Dayanıklılık 8 ·
+  Doküman 10 · Tedarik 10 · Hijyen 6 — hijyen 6 Ekim boyunca yapısal aynı).
 - Yapıldı: **9.93** (SW statik önbelleği: CSS/JS artık network-first — düzeltilmiş
   CSS ilk yüklemede kullanıcıya ulaşıyor; `test_sw_css_js_network_first`) ve
   **9.94** (`.brand-mark` rozet ölçüsü, 2 kapı) kapandı; CHANGELOG `Unreleased`
