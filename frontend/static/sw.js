@@ -1,5 +1,5 @@
 /* TOPRAK — Service Worker (offline cache v1) */
-const CACHE_NAME = 'toprak-cache-v1791203825462';
+const CACHE_NAME = 'toprak-cache-v1791212024185';
 const OFFLINE_URL = '/login';
 
 // Ngrok free-tier, tarayici benzeri isteklere JS/CSS/JSON yerine kendi uyari

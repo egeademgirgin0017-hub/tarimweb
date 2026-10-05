@@ -47,36 +47,104 @@ def css_text():
 
 
 @pytest.fixture(scope="module")
-def page(probe_html):
-    """Stil dosyasini yerel HTTP uzerinden yukleyen Chromium sayfasi.
+def statik_sunucu():
+    """style.css dosyasini yerel HTTP uzerinden sunan gecici sunucu.
 
     file:// ile yuklemek cssRules okumayi SecurityError ile engelliyor;
     bu yuzden gercek bir HTTP sunucusu kuruluyor.
     """
-    pw = pytest.importorskip("playwright.sync_api")
-
     static_root = CSS_PATH.parent.parent
     handler = functools.partial(_QuietHandler, directory=str(static_root))
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    port = server.server_address[1]
+    try:
+        yield server.server_address[1]
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.fixture(scope="module")
+def chromium(statik_sunucu):
+    """Paylasilan tarayici. `port` = statik sunucunun portu.
+
+    9.90: `page` ve `page_auth` fixture'lari AYRI AYRI `sync_playwright().start()`
+    cagirip ikisi de module-scope oldugu icin ikinci cagri ilkinin asyncio
+    loop'u ICINDE kaliyordu. Sonuc: dosya TEK BASINA calistiginda `page`
+    hic kurulmadigi icin hata gorunmuyor, dosya TAMAMETEN calistiginda
+    `page_auth` kurulumda ERROR veriyordu:
+        "It looks like you are using Playwright Sync API inside the asyncio
+         loop. Please use the Async API instead."
+    Tek tarayici + tek sync_playwright ayni anda paylasilirsa bu
+    ic ice acma tamamen ortadan kalkiyor.
+    """
+    pw = pytest.importorskip("playwright.sync_api")
 
     pw_st = pw.sync_playwright().start()
-    browser = pw_st.chromium.launch()
-    # Viewport 768px: mobil kirilim noktasi. Varsayilan 1280px olsaydi
-    # mobil kurallar hic uygulanmaz ve test yanlis gecerdi.
-    pg = browser.new_page(viewport={"width": 768, "height": 900})
-    pg.goto(f"http://127.0.0.1:{port}/_css_probe.html")
-    pg.wait_for_timeout(500)
-    yield pg
-    browser.close()
-    pw_st.stop()
-    server.shutdown()
+    browser = None
+    try:
+        browser = pw_st.chromium.launch()
+        yield browser, statik_sunucu
+    finally:
+        # Tarayiciyi pw_st.stop() ONCESI kapatmak sart: stop() ilk
+        # baglantiyi kapatirken asagida "Target page/browser closed"
+        # yaziyor ve pytest teardown'ini kirletiyor.
+        if browser is not None:
+            browser.close()
+        pw_st.stop()
 
 
 class _QuietHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
+
+
+@pytest.fixture(scope="module")
+def page(chromium, probe_html):
+    """Stil dosyasini yukleyen 768px Chromium sayfasi (mobil kirilim + odak halkasi)."""
+    browser, port = chromium
+    # Viewport 768px: mobil kirilim noktasi. Varsayilan 1280px olsaydi
+    # mobil kurallar hic uygulanmaz ve test yanlis gecerdi.
+    pg = browser.new_page(viewport={"width": 768, "height": 900})
+    pg.goto(f"http://127.0.0.1:{port}/_css_probe.html")
+    pg.wait_for_timeout(500)
+    return pg
+
+
+@pytest.fixture(scope="module")
+def page_auth(chromium):
+    """`body.auth` govdesini gercekten yukleyen Chromium sayfasi.
+
+    `page`'den ayri tutuluyor: viewport 1280px ve govde `class="auth"`.
+    Tek fixture'da birlestirilseydi prob HTML'i degisince auth olcumu
+    sessizce yanlis olcume donusurdu.
+    """
+    browser, port = chromium
+    prob = CSS_PATH.parent.parent / "_css_auth_probe.html"
+    prob.write_text(
+        "<!doctype html><html><head>"
+        '<link rel="stylesheet" href="/css/style.css"></head>'
+        '<body class="auth"><div class="wrap"><div class="card"><h1>Giris</h1>'
+        "</div></div></body></html>",
+        encoding="utf-8",
+    )
+    try:
+        pg = browser.new_page(viewport={"width": 1280, "height": 900})
+        pg.goto(f"http://127.0.0.1:{port}/_css_auth_probe.html")
+        pg.wait_for_timeout(400)
+
+        def _olc(theme):
+            return pg.evaluate(
+                "t => {"
+                "document.documentElement.setAttribute('data-theme', t);"
+                "return {bg: getComputedStyle(document.body).backgroundImage};"
+                "}",
+                theme,
+            )
+
+        yield _olc
+    finally:
+        _prob_temizle(prob)
 
 
 def _prob_temizle(target):
@@ -560,4 +628,139 @@ def test_prob_fixture_hata_durumunda_da_temizler():
     assert not target.exists(), (
         "fixture tuketilmeden birakildiginda prob dosyasi kaldi; "
         "`finally` yerine dogrudan `yield` sonrasi unlink var"
+    )
+
+
+# ══════════════════════════════════════════════════════════════
+# 6) AUTH GOVDE GRADIENT'I - KOYU TEMA KARSILIGI (9.89)
+# Bulgu: `body.auth` arka plani 6 durakli yeşil gradient kullanir
+# (`--p376-4/-2/--p376/-3/-5/-2`). `[data-theme=dark]` blogu bu
+# token'lardan YALNIZCA `--p376-4`'u tanimliyordu; digerleri
+# `:root`'taki parlak yesilleri (8dc63f / 9ed15a / 7ab933 / 6fa82a)
+# miras aliyordu. Sonuc: koyu temada giris ekraninin arka plani
+# HALA YESIL kaldi - kullanici bunu canli gormus ve bildirmisti.
+#
+# Koyu tema denetimi (`scripts/dark_mode_audit.py`) bunu yakalayamadi:
+# o denetim kart ICI ogeleri olcuyor, govde gradient'i degil. Yani
+# "0 acik yuzey / 0 dusuk kontras" yeşildi ama sayfa yanlışti.
+# Asagidaki test gercegi kisitlar: koyu tema, auth gradient'inin
+# kullandigi HER token'i yeniden tanimlamali.
+# ══════════════════════════════════════════════════════════════
+
+_AUTH_GOVDE_KURALI = re.compile(r"body\.auth\{[^}]*\}", re.DOTALL)
+# Dosyada BIRDEN FAZLA `[data-theme=dark]` blogu var: 9.75'te eklenen eski
+# `--p0/--p100/--i900` blogu (satir 9) ve tam jeton kumesini tasoyan buyuk
+# blok. `--p376` tanimlari buyuk blogun icinde. Sadece ILK blogu okuyan
+# regex, tanimlarin varligini yanlis negatif verirdi - test ilk kosuda
+# kirmizi dustu, oysa degerler mevcuttu. Bu yuzden TUM bloklar birlestirilir.
+_KARANLIK_BLOKLAR = re.compile(r"\[data-theme=dark\]\s*\{([^}]*)\}")
+
+
+def _karanlik_temada_tanimli(css_text):
+    """Dosyadaki TUM `[data-theme=dark]` bloklarindaki tanimlarin kumesi."""
+    return {
+        tanim
+        for blok in _KARANLIK_BLOKLAR.findall(css_text)
+        for tanim in re.findall(r"(--[A-Za-z0-9_-]+)\s*:", blok)
+    }
+
+
+def _auth_gradient_tokenlari(css_text):
+    """`body.auth` kuralindaki `var(--x)` token'lari."""
+    kural = _AUTH_GOVDE_KURALI.search(css_text)
+    assert kural, "body.auth kurali bulunamadi; kural yazimi degismis olabilir"
+    return sorted(set(_VAR_KULLANIM.findall(kural.group(0))))
+
+
+def test_auth_govdesi_hic_kullanilmiyor_mu():
+    """Guvenlik agi: asagidaki test gercekten token buluyor mu?
+
+    `body.auth` kurali yeniden yazilirsa (ozellikle sinif adi
+    degisirse) eslesme sessizce bos kalir ve test "hepsi tanimli"
+    deyip yesil olurdu - 9.89'daki hatanin ayni sekilde kacmasi.
+    """
+    tokenlar = _auth_gradient_tokenlari(CSS_PATH.read_text(encoding="utf-8"))
+    assert len(tokenlar) >= 5, (
+        f"body.auth gradient'i beklenen token'lari bulamadi ({tokenlar}); "
+        "kural yazimi degismis olabilir"
+    )
+
+
+def test_auth_gradient_tokenlari_karanlik_temada_tanimli(css_text):
+    """Koyu temada auth gradient'inin kullandigi HER token tanimli OLMALI.
+
+    Eksik token sessizce `:root`'a duser ve koyu temada parlak yesil
+    kalir. Test once tanimsizlari listeleyip sonra net bir mesaj verir.
+    """
+    tanimli = _karanlik_temada_tanimli(css_text)
+    assert _KARANLIK_BLOKLAR.findall(css_text), "[data-theme=dark] blogu bulunamadi"
+
+    eksik = [t for t in _auth_gradient_tokenlari(css_text) if t not in tanimli]
+    assert not eksik, (
+        "koyu temada tanimsiz auth gradient token'lari: "
+        + ", ".join(eksik)
+        + " -> :root'taki degerleri miras aliyorlar, giris ekrani koyu temada "
+        "acik kalir"
+    )
+
+
+def test_auth_gradient_karanlik_temada_acik_yesil_degil(page_auth):
+    """Tarayicida OLCEK: koyu temada gradient gercekten koyu mu?
+
+    Metin kontrolu token'lerin varligini kanitlar ama degerin gercekten
+    koyulastigini kanitlamaz. Bu test hesaplanmis `background-image`
+    icindeki stop renklerini okur ve koyu temada parlak yesil kalmis
+    bir stop varsa kirmizi doner (9.89 hatasinin tarayicida olcumu).
+    """
+    import re as _re
+
+    stops = _re.findall(r"rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+", page_auth("dark")["bg"])
+    assert len(stops) >= 5, f"gradient stop okunamadi: {stops}"
+    parlak = []
+    for stop in stops:
+        r, g, b = (int(x) for x in _re.findall(r"\d+", stop)[:3])
+        # yesil tonlarda "parlak" = yesil kanali cok yuksek ve doygunluk yuksek
+        if g > 150 and g - max(r, b) > 55:
+            parlak.append(stop)
+    assert not parlak, (
+        "koyu temada auth gradient'inde parlak yesil stop kaldi: "
+        + ", ".join(parlak)
+        + " (9.89 hatasi: token'lar :root'a dusuyor)"
+    )
+
+
+def test_auth_govdesi_karanlik_temada_yesil_degil(page_auth):
+    """9.91: `body.auth` koyu temada LACIVERT olmali, yesil degil.
+
+    Yukaridaki test yalnizca "parlaklik" olcer (yesil kanali > 150).
+    Oysa gercek hatada stop'lar koyu YESILDI: rgb(77,122,58) gibi
+    degerler parlaklik esiginin ALTINDA kaldigi icin test yesildi.
+    Ayrica `[data-theme=dark]` blogu `--p376*` token'larini "koyu yesil"
+    yaptigi icin token tanimliydi de, token'lar varlik testi de gecti.
+
+    Burada ton (hue) olculuyor: yesil seridi ~70-160 derece.
+    Dark temanin geri kalani lacivert (--p0 #1a1a2e H=240, --surface
+    #20304a H=217) oldugu icin giris govdesi de ayni tarafta olmali.
+    """
+    import colorsys
+    import re as _re
+
+    bg = page_auth("dark")["bg"]
+    stops = _re.findall(r"rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)", bg)
+    assert len(stops) >= 5, f"gradient stop okunamadi: {bg}"
+
+    yesil_merkez = []
+    for r_s, g_s, b_s in stops:
+        r, g, b = (int(v) / 255 for v in (r_s, g_s, b_s))
+        h, _l, s = colorsys.rgb_to_hls(r, g, b)
+        hue = h * 360
+        # Doygun ve yesil tonlarda olan stop'lar: gercekten yesil mi?
+        if s > 0.15 and 70 <= hue <= 160:
+            yesil_merkez.append(f"rgb({r_s},{g_s},{b_s}) hue={hue:.0f}")
+
+    assert not yesil_merkez, (
+        "koyu temada auth govdesi YESIL kaldi: "
+        + ", ".join(yesil_merkez)
+        + " -> dark temanin diger yuzeyleri lacivert (H~217-240); "
+        "login/register govdesi de ayni tarafta olmali"
     )

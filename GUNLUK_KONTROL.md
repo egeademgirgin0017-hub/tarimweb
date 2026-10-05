@@ -6141,3 +6141,100 @@ adimi onceki adimdan once durdu, junit uretilmedi). `black` ile
 formatlandi; black/isort/flake8 kontrolleri yerelde tam yesil, testler
 23/23. Frontend gate ise bu run'da **SUCCESS** -> CSS build kapisı acik.
 
+### 9.89 — BUG (canli, kullanici bildirimi): giris ekrani koyu temada YESIL kaldi
+
+**Belirti:** Kullanici koyu temada giriş sayfasının arka planının
+"hala yesil" kaldığını bildirdi. Gerçek sayfa: `/login` (ayrıca
+`/register`, `/sifremi-unuttum` — üçü de `<body class="auth">`).
+
+**Kök neden (jeton mirası):** `style.css:969` →
+
+    body.auth{background: radial-gradient(... rgba(255,255,255,.22) ...),
+      linear-gradient(-45deg, var(--p376-4) 0%, var(--p376-2) 20%,
+      var(--p376) 40%, var(--p376-3) 60%, var(--p376-5) 80%, var(--p376-2) 100%)}
+
+Gradyan **6 duraklı** ve 5 farklı `--p376*` jetonu kullanıyor. Koyu
+tema bloğu bunlardan **YALNIZCA `--p376-4`**'ü tanımlıyordu
+(`#314913`); `--p376`, `--p376-2`, `--p376-3`, `--p376-5` tanımsız
+olduğu için özgülülük sırası gereği `:root`'taki **parlak yeşillere**
+(#8dc63f / #9ed15a / #7ab933 / #6fa82a) düşüyordu. 6 duraktan 5'i
+açık yeşil olduğu için sonuç "koyu temada yeşil ekran" oldu.
+
+**Neden denetim yakalamadı:** `scripts/dark_mode_audit.py` kart İÇİ
+öğeleri ölçüyor (0 açık yüzey / 0 düşük kontrast yeşildi) — `body`
+gradient'i kapsam dışı. Ayrıca `test_css_regressions.py` o ana kadarki
+testleri `style.css` METNİ üzerinden denetliyordu; jeton varlığı
+ayrı bir kural olarak hiç sorgulanmıyordu.
+
+**Çözüm:**
+1. Koyu tema bloğunda `--p376` ailesinin **6 üyesinin tamamı** koyu
+   tonlara bağlandı: `#3f6130 / #4d7a3a / #2f4a1f / #263d16 / #1a2c0e`.
+2. `--auth-glow` jetonu eklendi; `body.auth`'daki parlak beyaz halka
+   `rgba(255,255,255,.22)` → koyu temada `rgba(255,255,255,.07)`.
+3. Savunma amaçlı **açık kural**: `[data-theme=dark] body.auth{...}` —
+   koyu temada gövde gradient'i koyu lacivert yüzeylere
+   (`--p100/--p200/--p0/--surface-*`) bağlandı. Böylece yeşil jetonlar
+   yeniden bir yerde kullanılsa bile giriş ekranı yeşile dönemez.
+
+### 9.90 — BUG (test altyapısı): iki Playwright fixture'ı iç içe açılıyordu
+
+**Belirti:** `page_auth` fixture'ı kurulumda ERROR:
+*"It looks like you are using Playwright Sync API inside the asyncio loop."*
+
+**Kök neden ve tuzak:** `page` ve `page_auth` **ikisi de
+module-scope** ve ikisi de kendi `sync_playwright().start()` çağrısını
+yapıyordu. İkinci çağrı, ilkinin açık asyncio loop'unun İÇİNDE
+kalıyordu. Dosya **tek başına** çalıştırıldığında `page` hiç
+kullanılmadığı için hata görünmüyordu; hata ancak **dosyanın tamamı**
+koşarken ortaya çıkıyordu — yani "tek tek yeşil, toplu koşumda kırmızı"
+denetimi vardı.
+
+**Çözüm:** Tek `chromium` fixture'ı (`sync_playwright` + tarayıcı +
+statik sunucu) modül ömrü boyunca paylaşılıyor; `page` ve `page_auth`
+yalnızca **viewport/sayfa** farkıyla ondan türetiliyor. Tarayıcı
+`pw_st.stop()`'tan **önce** kapatılıyor (aksi halde "Target
+page/browser closed" yazısı teardown çıktısını kirletiyor).
+
+### 9.91 — Regresyon testi 1: "parlaklık" eşiği yeşil hattı kaçırıyordu
+
+İlk yazılan tarayıcı testi yalnızca `g > 150 && g - max(r,b) > 55`
+koşuluna bakıyordu. Gerçek hatadaki stop'lar `rgb(77,122,58)` gibi
+**koyu yeşiller**di; parlaklık eşiğinin altında kaldıkları için test
+YEŞİL geçiyordu — hata varken yeşil. Düzeltilen hatayı ölçen test,
+hatayı göremezdi.
+
+**Düzeltilen test:** ton (hue) ölçülüyor: doygunluk `s > 0.15` ve
+`70 ≤ hue ≤ 160` → yeşil. Koyu temanın geri kalanı lacivert
+(`--p0 #1a1a2e` H=240, `--surface #20304a` H=217) olduğu için giriş
+gövdesi de aynı tarafta olmalı. Token tanım testi de "yeşil yaptım"
+diye koyu yeşil seçilince geçeceği için **kırmızıya** döndü.
+
+### 9.92 — Regresyon testi 2: metin kontrolü + kuralın gerçekten yakalandığı
+
+- `test_auth_gradient_tokenlari_karanlik_temada_tanimli`: `body.auth`
+  kuralındaki **her** `var(--x)` koyu temada tanımlı olmalı; eksikler
+  isim listelenerek raporlanır. Tüm `[data-theme=dark]` blokları
+  birleştirilerek taranır (dosyada 5 blok var; yalnız ilkini okuyan
+  regex varlığa rağmen yanlış negatif veriyordu).
+- `test_auth_govdesi_hic_kullanilmiyor_mu` (güvenlik ağı): kural
+  yeniden yazılırsa eşleşme boşalır ve test "hepsi tanımlı" deyip
+  **yanlış yeşil** olurdu; en az 5 token bulunduğunu doğrular.
+- `test_auth_gradient_karanlik_temada_acik_yesil_degil`: hesaplanan
+  `background-image` içinde kalmış parlak yeşil stop arar.
+
+**Doğrulama (canlı sayfa, Chromium, gerçek `/login`):**
+
+| tema | yesil baskın stop | açık stop | hesaplanan arka plan |
+|---|---|---|---|
+| light | 6/8 | 6 | `rgb(179,221,127) …` (yeşil — **beklenen**) |
+| dark  | **0/8** | **0** | `rgb(22,33,62) / rgb(31,43,71) …` (lacivert) |
+
+**Suite:** `tests=2091, failures=0, errors=0, skipped=10` (402 sn).
+`test_css_regressions.py` içinde 4 yeni test. black/isort temiz.
+
+**Kullanıcı tarafı notu:** `sw.js` statik varlıklarda **cache-first**
+çalışıyor; yeni `CACHE_NAME` (`toprak-cache-v1791212024185`) +
+`skipWaiting` + `clients.claim` sayesinde eski önbellek bir sonraki
+yüklemede düşüyor. Yine de tarayıcıda **1 kez sert yenileme**
+(CTRL+SHIFT+R) gerekebilir.
+
