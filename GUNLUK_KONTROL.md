@@ -6044,3 +6044,31 @@ ardina `python -m playwright install --with-deps chromium` adimi eklendi
 kapinin gercekten olcusu CI'a tasinildi; docstring'deki "CI'da kuruludur"
 iddiasi artik gercek.
 
+---
+
+## 9.87 — CSS build hatasi: secicisiz tema-artigi blogu (CI build job)
+
+**Belirti (CI):** `npm run build` -> `postcss` -> `CssSyntaxError:
+frontend/static/css/style.css:177:1 Unexpected }`. Test job'i bu hatadan
+once kosulamadi; run `5a6f947`'de build job fail.
+
+**Kok neden:** `77bb500` (karanlik tema denetimi) icinde "Kalan duzeltmeler
+(olcum sonrasi)" yorumunun arkasina secici/slus yazmadan girdigi3 satirlik
+govde (`background:var(--surface-300)` / `color:var(--i900)` /
+`border:1px solid rgba(255,255,255,.16)`) + kapanis `}` kalmis. Satirlar
+dosyanin 604-608'indeki secicili `[data-theme=dark] .theme-toggle` kuralinin
+birebir kopyasi: kopya-artigi, hic islevi yok, yalnizca PostCSS parse'ini
+kesiyor. css_regressions testleri yakalamadi cunku onlar metin/regex
+denetimi; derleme yapmaz.
+
+**Cozum:** Secicisiz `}` blogu `style.css`'ten silindi; geri karanlik tema
+kurallari (178+) ve `.theme-toggle` kurali (600-609) oldugu gibi duruyor.
+Kaynak + artifact (`style.min.css`, `sw.js`) birlikte guncellendi.
+
+**Yerel dogrulama:**
+
+| Komut | Sonuc |
+|---|---|
+| `cd frontend; npm run build` (CI'yla ayni adim: sw-cache + postcss + esbuild) | **exit 0** |
+| `pytest tests/test_css_regressions.py -q` | **23/23** |
+

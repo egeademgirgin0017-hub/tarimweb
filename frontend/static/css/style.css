@@ -171,10 +171,6 @@ a[href^="http"]::after{content:" (" attr(href) ")";font-size:10px;color:#666}
    - acik temaya ozel gri tonlari: #888 / #768 / #3a6b47 / #4b5c50
      koyu zeminde 2.2-4.5 kontrast veriyor; AA esigi 4.5
    - .action-btn: beyaz yazi + yesil zemin = 2.0 */
-  background:var(--surface-300);
-  color:var(--i900);
-  border:1px solid rgba(255,255,255,.16);
-}
 [data-theme=dark] h3,
 [data-theme=dark] .stat-card h3,
 [data-theme=dark] .card h3{color:#d5e0ef}
