@@ -16,6 +16,20 @@ Sürümün kaynağı: `pyproject.toml [project].version`.
   (`app`+`ai` toplam `pragma: no cover` = 0 durumu bu dosyayla kilitli).
 
 ### Fixed
+- **Düzeltme artık ilk yüklemede görünüyor** (`frontend/static/sw.js`): statik
+  `/static/` altındaki CSS/JS önbellekte **cache-first** servis ediliyordu;
+  `cache-control: no-cache` başlığı SW tarafından hiç okunmadığı için yeşil
+  giriş ekranı düzeltmesi kullanıcıya **ikinci** yüklemede ulaşıyordu ("hâlâ
+  yeşil" bildiriminin kök nedeni). CSS/JS için **network-first** (çevrimdışı
+  fallback korunarak) uygulandı; ikon/font/gorsel cache-first, API network-only
+  kaldı. Kapı: `test_sw_css_js_network_first`.
+- **Giriş ekranı rozeti taşması** (`frontend/static/css/style.css`):
+  `.brand-mark` 56×56 ikon kutusu olarak tanımlıysa da üç auth şablonunda
+  `nokta + metin` rozeti olarak kullanılıyordu — 80px yazı 56px kutuya
+  sığmıyor, nokta flex ezilmesiyle 0×8 kalıyordu. Rozet davranışı
+  (`width:auto`, `height:32px`, `border-radius:999px`, `.dot { flex:none }`)
+  ile [56,56]/[80,55]/taşma/**[0,8]** → [205,32]/[163,18]/taşma yok/**[8,8]**.
+  Kapılar: `test_brand_mark_rozet_kurali`, `test_brand_mark_rozet_olcusu`.
 - **Karanlık tema denetimi sıfırlandı** (`scripts/dark_mode_audit.py`): 24 sayfada
   **açık yüzey 0 | düşük kontrast 0** (önce: 22 düşük kontrast + açık yüzeyler).
   Kök nedenler ve düzeltmeler: (1) `:root`'taki 171 değişkenin yalnız 26'sının

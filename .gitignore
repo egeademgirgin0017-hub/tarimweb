@@ -100,6 +100,10 @@ suite_log.txt
 suite.done
 suite.pid
 run_suite.bat
+daily.log
+daily.done
+daily-coverage.json
+daily-junit.xml
 *.pid
 
 # Tek harfli geçici koşu dosyaları (d1.txt, e2.log, p3.done vb.).

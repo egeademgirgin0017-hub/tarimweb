@@ -210,7 +210,7 @@ Test-Path .isort.cfg                                                        # Fa
 <!-- DAILY_QUALITY_SCORE_START -->
 | Tarih | Güv. | Test | CI/CD | Mimari | Day. | Dok. | TZ | Hij. | Genel | Geçen/Toplam | Satır % | Branch % | Broad |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 2026-10-05 | 10,0 | 10,0 | 10,0 | 10,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,5 | 2087/2071 | 88,0 | 76,6 | 0 |
+| 2026-10-05 | 10,0 | 10,0 | 10,0 | 9,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,4 | 2094/2084 | 87,7 | 76,3 | 0 |
 | 2026-10-04 | 10,0 | 10,0 | 10,0 | 10,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,5 | 2081/2065 | 88,0 | 76,6 | 0 |
 | 2026-10-03 | 10,0 | 10,0 | 10,0 | 10,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,5 | 1827/1817 | 84,0 | 70,9 | 0 |
 | 2026-10-02 | 10,0 | 10,0 | 10,0 | 10,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,5 | 1827/1817 | 84,0 | 70,9 | 0 |
@@ -951,6 +951,28 @@ regex girdisi 200 döner, ReDoS deseni kilitlemez, 5 bozuk `limit`
 200 döner, yabancının verisi görünmez.
 
 
+
+### 2026-10-05
+- CI: yerel ölçüm (uzak koşu teyidi hâlâ yapılamıyor — özel repo, `gh` yok); tam suite
+  **2.094 toplanan / 0 başarısız / 0 hata / 10 skip** (JUnit XML); black 259 dosya,
+  isort, flake8 `E9,F63,F7,F82` 0 hata.
+- Yapıldı: **9.93** (SW statik önbelleği: CSS/JS artık network-first — düzeltilmiş
+  CSS ilk yüklemede kullanıcıya ulaşıyor; `test_sw_css_js_network_first`) ve
+  **9.94** (`.brand-mark` rozet ölçüsü, 2 kapı) kapandı; CHANGELOG `Unreleased`
+  altına 2 madde yazıldı; karanlık tema auditi yeniden doğrulandı (24 sayfa
+  **0 açık yüzey / 0 düşük kontrast**); geçici kanıt betikleri/ekran görüntüleri
+  temizlendi (`git status` yalnız 8 track dosyası).
+- Bulgu/ihlal: **pip-audit lock ile Windows'ta koşulamıyor** — lock
+  `--python-platform linux` ile derlendiği için yerel pip kuramıyor; kapı
+  **OSV querybatch** (pip-audit'in de kullandığı veritabanı) ile ölçüldü:
+  **185 paket / 0 CVE**. bandit **0 bulgu**, secret hijyeni temiz
+  (yalnız `.env.example` + `.env.prod.example`), `except Exception` baz 0
+  (yalnız 2 yorum satırı) — app/ değişmedi.
+- Yarın: (1) `.venv`'e `pip-audit` kuruldu; lock linux olduğu için yerelde yine
+  çalışmayacak — CI'a bırak, OSV alternatifini not et; (2) SW `fetchDidRespond`
+  canlı teyidi + admin panellerinde dark+kontras denetimi (9.85'in kalanı).
+- Commit'ler: `73ba11a` (fix(sw) — network-first), `ce8c019` (fix(css) — rozet
+  ölçüsü + 2 kapı).
 
 ---
 
@@ -6237,4 +6259,71 @@ diye koyu yeşil seçilince geçeceği için **kırmızıya** döndü.
 `skipWaiting` + `clients.claim` sayesinde eski önbellek bir sonraki
 yüklemede düşüyor. Yine de tarayıcıda **1 kez sert yenileme**
 (CTRL+SHIFT+R) gerekebilir.
+
+
+## 9.93 — BUG (canlı): SW cache-first, CSS düzeltmesini kullanıcıdan gizliyordu
+
+**Belirti:** 9.89/9.92 düzeltmesi (`fcea908`) sunucuya ulaştığı hâlde kullanıcı
+"hâlâ yeşil" bildirdi. `_live_dark.py` (SIFIR SW: yeni context, servis worker
+kaydı yok) dosyanın doğru olduğunu, `_sw_proof.py` ise eski stratejiyle
+işaretin TEK yenilemede GELMEDİĞİNİ gösterdi — yani "dosya yanlış" değil,
+"tarayıcı bayat" dedikodu!
+
+**Kök neden:** `sw.js` `/static/` altında **cache-first** çalışıyordu. Statik
+dosyalar `cache-control: no-cache` taşıdığı için normal tarayıcı önbelleği
+kendisi düşürürdü — ama SW önbelleği hiç sorgulamadığı için bu başlık hiç
+okunmuyordu. Sonuç: düzeltme ancak **IKINCI** yüklemede görünüyordu. Önceki
+kayıttaki "1 kez sert yenileme gerekebilir" notu aslında bu hatanın geçici
+maskesiydi.
+
+**Çözüm:** `/static/` altında **CSS/JS için network-first**: `fetch(withSkipHeader(req))`
+→ taze yanıtı `cacheStaticResponse` ile önbelleğe yaz → çevrimdışıysa
+`caches.match(req)` fallback (offline davranışı aynen korunur). İkon/font/gorsel
+cache-first, API network-only, navigasyon network-first olduğu gibi kaldı.
+`CACHE_NAME` yeni sürüme çekildi (`toprak-cache-v1791216472913`).
+
+**Kanıt:** `python _sw_proof.py true` (canlı `/login`, işaret deploy taklidi):
+
+```
+simdiki strateji (network-first): isaret GELDI (beklenen: True) -> DOGRU
+```
+
+**Kapı:** `tests/test_frontend_smoke.py::test_sw_css_js_network_first` —
+CSS/JS dalı ÖNCE `fetch` etmeli; eski `hit ||` (cache-hit öncelikli)
+deseni dallanmaya geri gelirse kırmızı döner.
+
+---
+
+## 9.94 — BUG: brand-mark 56x56 ikon kutusu, ama 3 auth şablonu rozet koyuyor
+
+**Belirti:** Giriş ekranında rozet taşması. `brand-mark` kutusu 56px, üstündeki
+yazı 80px; nokta flex ezilmesiyle 0x8. Ölçüm (`_verify2.py`, 1252px, `/login`):
+`bmBox [56,56] / lblBox [80,55] / overflow True / dot [0,8]`.
+
+**Kök neden:** `.brand-mark` kuralı 56x56'lık **ikon kutusu** için yazılmış;
+tek kullanım yeri olan 3 auth şablonu (login/register/sifremi-unuttum)
+ise `nokta + metin` **rozeti** koyuyor. Kural ile kullanım yerinin
+beklentisi baştan çelişkiliydi.
+
+**Çözüm:** Rozet gibi davranıyor: `width:auto; height:32px;
+padding:0 14px 0 10px; border-radius:999px` + `.dot`'a `flex:none`
+(ezilme koruması) + `span`'a `white-space:nowrap` (taşma değil, tek
+satır).
+
+**Doğrulama (`_verify2.py`, light ve dark aynı geometri):**
+
+| ölçüm | eski (hata) | yeni |
+|---|---|---|
+| `bmBox` | [56, 56] | **[205, 32]** |
+| `lblBox` | [80, 55] | [163, 18] |
+| `overflow` | True | **False** |
+| `dot` | [0, 8] | **[8, 8]** |
+| `radius` | 14px | 999px |
+
+**Kapılar (`tests/test_css_regressions.py`, +2):**
+- `test_brand_mark_rozet_kurali` — metin: `width:auto` / `height:32px` /
+  `border-radius:999px` / `.dot`'ta `flex:none`; 56px kutuya dönüş kırmızı.
+- `test_brand_mark_rozet_olcusu` — tarayıcı: gerçek `/login` geometrisi
+  (`page_auth` fixture'ı rozet ölçümüne genişletildi: bm/dot/lbl kutuları,
+  overflow, radius).
 
