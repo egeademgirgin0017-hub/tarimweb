@@ -5951,3 +5951,64 @@ eder - *toplanti biterse*.
 Ayrica: "sadece `finally` ekledim, sorun bitti" dememek eksik
 olurdu; satir kaldirilirsa sessizce bozulurdu. Duzeltme ile
 dogrulamayi **ayri ayri** yapmak gerekiyor.
+
+## 9.85 — KARANLIK TEMA DENETIMI SIFIRLANDI: 0 ACIK YUZEY / 0 DUSUK KONTRAST
+
+**Hedef:** `scripts/dark_mode_audit.py` bulgularını (dusuk kontras + acik
+yuzey) sifira indirmek.
+
+### Once / sonra
+
+| Olcum | Once | Sonra |
+|---|---|---|
+| Dusuk kontras (<4.5) | 22 | **0** |
+| Acik yuzey (koyu temada acik kalan) | 1+ (sayfalarda dagilimli) | **0** |
+| `BODY KOYU DEGIL` etiketi | admin_users | **yok** |
+| Kapsam | 24 sayfa, 68.553 element | ayni |
+
+### Kok nedenler (ucu)
+
+1. **Degisken karsiliklari eksik.** `:root`'taki 171 degiskenin yalnizca
+   26'sinin `[data-theme=dark]` karsiligi vardi; kalan 145'u light degerde
+   kaliyordu. Dosya sonuna HSL L-donusumuyle uretilen tam blok eklendi.
+2. **Inline `<style>` bloklari dark kurallari eziyordu.** `admin_base`,
+   `admin`, `admin_login` sayfalarinin kendi `<style>` bloklari style.css'ten
+   SONRA geldigi icin esit specificity'de kaynak sirasiyla kazaniyordu.
+   Cozum: her blok icine `[data-theme=dark]` kapsamli kural seti.
+3. **`style=""` oznitelikleri her normal kurali ezer.** `#h-mongo`,
+   `.action-btn` (ayarlardaki inline butonlar) dark kurallarina
+   `!important` aldi; `admin_health` `opacity:.7` basliklari `.health-label`
+   sinifina tasindi; `admin_backup` inline `color:#555` kaldirildi.
+
+Ek: `--ink-600`/`--field-500` dark kopyalarinda light degerler duzeltildi,
+Leaflet attribution bar dark kurali eklendi, `admin_base` `body` govde
+kurali dark'a alindi.
+
+### Denetim araci duzeltmesi (dark_mode_audit.py)
+
+Body zemin olcumu alpha-DUYARLI yapildi: transition bitisinde computed
+`rgba(244,246,249,0)` (light RGB + alpha 0) oluyor; eski kod alpha'yi
+ihmal edip "acik" etiketi koyuyordu. Artik alpha<0.5 ise asil zemin olan
+`<html>` bg'sine bakiliyor.
+
+### Dogrulama
+
+| Kontrol | Sonuc |
+|---|---|
+| `python scripts/dark_mode_audit.py --save` | **0 / 0**,24 sayfa, etiket yok |
+| `python -m pytest tests/security/test_bandit_audit.py` | **7/7** |
+| `python -m pytest tests/test_minify_css.py` | **19/19** |
+| `python scripts/css_fingerprint.py --check` | **GORSEL REGRESYON YOK** (ab46912b == f24ad452, 78 sayfa-vp) |
+| `python scripts/minify_css.py` | 672.210 -> 617.631 bayt |
+
+### Ogrenim
+
+**"Esit specificity" yarisi kaynak sirasina kalmistir** - ve `<style>`
+bloklari `<link>`'ten sonra geldigi icin sayfa-ozel kurallar hep kazanir.
+Dark tema eklerken sorulacak ilk soru: "bu kural hangi KATMANDA?" -
+`:root` degiskeni mi, stil dosyasi mi, sayfa `<style>` mi, yoksa elemanin
+kendine `style=""` mi. Her katmanin dark karsiligi AYRI yazilmak zorunda.
+
+Araclarin olcumu da olculur: body zemin kontrolu alpha'yi ihmal edince
+dogru calisan bir sayfa bile "BODY KOYU DEGIL" diye isaretlendi.
+

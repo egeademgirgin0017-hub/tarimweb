@@ -16,6 +16,21 @@ Sürümün kaynağı: `pyproject.toml [project].version`.
   (`app`+`ai` toplam `pragma: no cover` = 0 durumu bu dosyayla kilitli).
 
 ### Fixed
+- **Karanlık tema denetimi sıfırlandı** (`scripts/dark_mode_audit.py`): 24 sayfada
+  **açık yüzey 0 | düşük kontrast 0** (önce: 22 düşük kontrast + açık yüzeyler).
+  Kök nedenler ve düzeltmeler: (1) `:root`'taki 171 değişkenin yalnız 26'sının
+  `[data-theme=dark]` karşılığı vardı — dosya sonuna eksik 145 karşılık eklendi
+  (HSL L-dönüşümüyle üretilen renkler), (2) `admin_base.html`/`admin.html`/
+  `admin_login.html` inline `<style>` blokları style.css'teki dark kurallarını
+  **kaynak sırasıyla eziyordu** — her bloğa `[data-theme=dark]` kapsamı eklendi,
+  (3) eleman `style=""` öznitelikleri her normal kuralı ezer — `#h-mongo`,
+  `.action-btn` (ayarlardaki inline butonlar) dark kurallarına `!important`;
+  `admin_health` `opacity:.7` başlıkları `.health-label` sınıfına taşındı,
+  `admin_backup` inline `color:#555` kaldırıldı. Ayrıca `--ink-600`/`--field-500`
+  dark kopyalarında light değerler düzeltildi, Leaflet attribution barı ve
+  `body` govde kuralı dark'a alındı. Audit'te body zemin ölçümü alpha-duyarlı
+  yapıldı (transition bitişinde `rgba(244,246,249,0)` yanlış "açık" etiketi
+  veriyordu).
 - **Arama uçlarında ReDoS ve 500 riski kapandı** (`app/search/__init__.py`).
   Kullanıcı metni doğrudan `$regex`'e konuyordu: `?q=[` **500** veriyordu,
   `(a+)+$` gibi bir desen sorguyu kilitleyebilirdi. Artık `re.escape` ile

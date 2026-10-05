@@ -328,3 +328,7 @@ run_fp*.bat
 frontend/static/_css_probe.html
 frontend/static/_*.js
 frontend/templates/_*.html
+
+# 9.87: dark_mode_audit.py ciktisi; docstring: depoya girmez
+.dark_mode_audit.json
+

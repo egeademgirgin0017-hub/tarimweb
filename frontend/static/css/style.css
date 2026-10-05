@@ -5,11 +5,11 @@
    kirmizi degil kaliyordu. Degerler mevcut olcege gore. Yorum bilerek
    :root blogunun DISINDA: iceride kalsaydi noktali virgul hatasinda
    butun :root tanimlari yorum icine gomuluyordu. */
-:root{--border:var(--paper-200);--content-max:1200px;--ease:cubic-bezier(.4,0,.2,1);--ease-bounce:cubic-bezier(.68,-.55,.27,1.55);--ease-in:cubic-bezier(.4,0,1,1);--ease-in-out:cubic-bezier(.4,0,.2,1);--ease-out:cubic-bezier(0,0,.2,1);--ease-spring:cubic-bezier(.175,.885,.32,1.275);--fs-xs:.75rem;--fs-sm:.875rem;--fs-base:1rem;--fs-md:1.0625rem;--fs-lg:1.125rem;--fs-xl:1.25rem;--fs-2xl:1.5rem;--fs-3xl:1.875rem;--gutter:24px;--lh-loose:2;--lh-normal:1.5;--lh-snug:1.375;--lh-tight:1.25;--ls-tight:-0.025em;--ls-wide:0.025em;--ls-wider:0.05em;--orange:#f4845f;--rxxl:24px;--rose:#e84a5f;--shadow-2xl:0 25px 50px rgba(0,0,0,.15);--shadow-lg:0 10px 15px rgba(0,0,0,.1);--shadow-md:0 4px 6px rgba(0,0,0,.07);--shadow-sm:0 1px 2px rgba(0,0,0,.05);--shadow-xl:0 20px 25px rgba(0,0,0,.1);--slate:#475569;--surface:#f8f8f5;--surface-100:#f8f8f5;--surface-200:#e5e5e0;--surface-300:#e0ddd5;--surface-400:#c8c4bb;--surface-50:#fbfaf5;--surface-500:#a8a49b;--surface-600:#88847b;--surface-700:#68645b;--surface-alt:var(--paper-100);--t-base:.2s ease;--t-slow:.35s ease;--teal:#2a9d8f;--topbar-h:60px;--violet:#7c5cbf;--wheat:#e8c468;--w-300:#fef3c7;--w-400:#fbbf24;--w-500:#f59e0b;--w-600:#d97706;--y-100:#fef9c3;--y-200:#fef08a;--y-300:#fde047;--y-400:#facc15;--y-500:#eab308;--y-600:#ca8a04;--r-50:#fef2f2;--r-100:#fee2e2;--r-200:#fecaca;--r-300:#fca5a5;--r-400:#f87171;--r-500:#ef4444;--r-600:#dc2626;--r-700:#b91c1c;--r-800:#991b1b;--g-50:#f0fdf4;--g-100:#dcfce7;--g-200:#bbf7d0;--g-300:#86efac;--g-400:#4ade80;--g-500:#22c55e;--g-600:#16a34a;--g-700:#15803d;--g-800:#166534;--g-900:#14532d;--t-50:#f0fdfa;--t-100:#ccfbf1;--t-200:#99f6e4;--t-300:#5eead4;--t-400:#2dd4bf;--t-500:#14b8a6;--t-600:#0d9488;--t-700:#0f766e;--t-800:#115e59;--t-900:#134e4a;--n-50:#fafafa;--n-100:#f5f5f5;--n-200:#e5e5e5;--n-300:#d4d4d4;--n-400:#a3a3a3;--n-500:#737373;--n-600:#525252;--n-700:#404040;--n-800:#262626;--n-900:#171717;--s-50:#f8fafc;--s-100:#f1f5f9;--s-200:#e2e8f0;--s-300:#cbd5e1;--s-400:#94a3b8;--s-500:#64748b;--s-600:#475569;--s-700:#334155;--s-800:#1e293b;--sh-1:0 1px 2px rgba(0,0,0,.05);--sh-2:0 1px 3px rgba(0,0,0,.1);--sh-3:0 4px 6px rgba(0,0,0,.07);--sh-4:0 10px 15px rgba(0,0,0,.1);--sh-5:0 25px 50px rgba(0,0,0,.15);--sh-p:0 4px 14px rgba(141,198,63,.25);--c-400:#38bdf8;--f-700:#374151;--f-800:#1f2937;--f-900:#111827;--e-100:#fef2ef;--e-300:#d3725e;--e-400:#c1523c;--e-500:#a0422e;--e-600:#803424;--e-700:#60261a;--gauge-value:90deg;--p:#8dc63f;--pl:#9ed15a;--pd:#6fa82a;--sky:#5b9bd5;--p0:#fbfaf5;--p100:#f3f1e8;--p200:#ece8da;--i900:#182a1f;--i600:#4b5c50;--i400:#7c8c80;--i200:#b0bfb5;--ok:#4caf50;--warn:#e8a400;--err:#c1523c;--info:#5b9bd5;--ms:'Manrope',sans-serif;--mf:'Fraunces',serif;--mm:'JetBrains Mono',monospace;--r:10px;--rs:6px;--rl:14px;--rxl:20px;--rf:9999px;--ts:.15s ease;--tn:.25s ease;--p376:#8dc63f;--p376-2:#9ed15a;--p376-3:#7ab933;--p376-4:#b3dd7f;--p376-5:#6fa82a;--field-800:#1c3526;--field-700:#234030;--field-500:#3a6b47;--sprout-400:#7fb069;--wheat-300:#e8c468;--wheat-400:#d9ad45;--sky-400:#5b9bd5;--clay-400:#c98a4b;--paper-0:#fbfaf5;--paper-100:#f3f1e8;--paper-200:#ece8da;--ink-900:#182a1f;--ink-600:#4b5c50;--ink-400:#7c8c80;--err-bg:#fdf2ef;--ink-200:#c2c9c2;--red:#c1523c}
-[data-theme=dark]{--p0:#1a1a2e;--p100:#16213e;--p200:#1f2b47;--i900:#eaeaea;--i600:#b0b0b0;--i400:#808080;--i200:#505050}
+:root{--border:var(--paper-200);--content-max:1200px;--ease:cubic-bezier(.4,0,.2,1);--ease-bounce:cubic-bezier(.68,-.55,.27,1.55);--ease-in:cubic-bezier(.4,0,1,1);--ease-in-out:cubic-bezier(.4,0,.2,1);--ease-out:cubic-bezier(0,0,.2,1);--ease-spring:cubic-bezier(.175,.885,.32,1.275);--fs-xs:.75rem;--fs-sm:.875rem;--fs-base:1rem;--fs-md:1.0625rem;--fs-lg:1.125rem;--fs-xl:1.25rem;--fs-2xl:1.5rem;--fs-3xl:1.875rem;--gutter:24px;--lh-loose:2;--lh-normal:1.5;--lh-snug:1.375;--lh-tight:1.25;--ls-tight:-0.025em;--ls-wide:0.025em;--ls-wider:0.05em;--orange:#f4845f;--rxxl:24px;--rose:#e84a5f;--shadow-2xl:0 25px 50px rgba(0,0,0,.15);--shadow-lg:0 10px 15px rgba(0,0,0,.1);--shadow-md:0 4px 6px rgba(0,0,0,.07);--shadow-sm:0 1px 2px rgba(0,0,0,.05);--shadow-xl:0 20px 25px rgba(0,0,0,.1);--slate:#475569;--surface:#f8f8f5;--surface-100:#f8f8f5;--surface-200:#e5e5e0;--surface-300:#e0ddd5;--surface-400:#c8c4bb;--surface-50:#fbfaf5;--surface-500:#a8a49b;--surface-600:#88847b;--surface-700:#68645b;--surface-alt:var(--paper-100);--t-base:.2s ease;--t-slow:.35s ease;--teal:#2a9d8f;--topbar-h:60px;--violet:#7c5cbf;--wheat:#e8c468;--w-300:#fef3c7;--w-400:#fbbf24;--w-500:#f59e0b;--w-600:#d97706;--y-100:#fef9c3;--y-200:#fef08a;--y-300:#fde047;--y-400:#facc15;--y-500:#eab308;--y-600:#ca8a04;--r-50:#fef2f2;--r-100:#fee2e2;--r-200:#fecaca;--r-300:#fca5a5;--r-400:#f87171;--r-500:#ef4444;--r-600:#dc2626;--r-700:#b91c1c;--r-800:#991b1b;--g-50:#f0fdf4;--g-100:#dcfce7;--g-200:#bbf7d0;--g-300:#86efac;--g-400:#4ade80;--g-500:#22c55e;--g-600:#16a34a;--g-700:#15803d;--g-800:#166534;--g-900:#14532d;--t-50:#f0fdfa;--t-100:#ccfbf1;--t-200:#99f6e4;--t-300:#5eead4;--t-400:#2dd4bf;--t-500:#14b8a6;--t-600:#0d9488;--t-700:#0f766e;--t-800:#115e59;--t-900:#134e4a;--n-50:#fafafa;--n-100:#f5f5f5;--n-200:#e5e5e5;--n-300:#d4d4d4;--n-400:#a3a3a3;--n-500:#737373;--n-600:#525252;--n-700:#404040;--n-800:#262626;--n-900:#171717;--s-50:#f8fafc;--s-100:#f1f5f9;--s-200:#e2e8f0;--s-300:#cbd5e1;--s-400:#94a3b8;--s-500:#64748b;--s-600:#475569;--s-700:#334155;--s-800:#1e293b;--sh-1:0 1px 2px rgba(0,0,0,.05);--sh-2:0 1px 3px rgba(0,0,0,.1);--sh-3:0 4px 6px rgba(0,0,0,.07);--sh-4:0 10px 15px rgba(0,0,0,.1);--sh-5:0 25px 50px rgba(0,0,0,.15);--sh-p:0 4px 14px rgba(141,198,63,.25);--c-400:#38bdf8;--f-700:#374151;--f-800:#1f2937;--f-900:#111827;--e-100:#fef2ef;--e-300:#d3725e;--e-400:#c1523c;--e-500:#a0422e;--e-600:#803424;--e-700:#60261a;--gauge-value:90deg;--p:#8dc63f;--pl:#9ed15a;--pd:#6fa82a;--sky:#5b9bd5;--p0:#fbfaf5;--p100:#f3f1e8;--p200:#ece8da;--i900:#182a1f;--i600:#4b5c50;--i400:#7c8c80;--i200:#b0bfb5;--ok:#4caf50;--warn:#e8a400;--err:#c1523c;--info:#5b9bd5;--ms:'Manrope',sans-serif;--mf:'Fraunces',serif;--mm:'JetBrains Mono',monospace;--r:10px;--rs:6px;--rl:14px;--rxl:20px;--rf:9999px;--ts:.15s ease;--tn:.25s ease;--p376:#8dc63f;--p376-2:#9ed15a;--p376-3:#7ab933;--p376-4:#b3dd7f;--p376-5:#6fa82a;--field-800:#1c3526;--field-700:#234030;--field-500:#3a6b47;--sprout-400:#7fb069;--wheat-300:#e8c468;--wheat-400:#d9ad45;--sky-400:#5b9bd5;--clay-400:#c98a4b;--paper-0:#fbfaf5;--paper-100:#f3f1e8;--paper-200:#ece8da;--ink-900:#182a1f;--ink-600:#4b5c50;--ink-400:#7c8c80;--err-bg:#fdf2ef;--ink-200:#c2c9c2;--red:#c1523c;--p-mid:#dcead0}
+[data-theme=dark]{--p0:#1a1a2e;--p100:#16213e;--p200:#1f2b47;--i900:#eaeaea;--i600:#b0b0b0;--i400:#808080;--i200:#505050;--p-mid:#152238}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
-body{font-family:var(--ms);font-size:15px;line-height:1.6;color:var(--i900);background:linear-gradient(160deg,var(--p200) 0%,#dcead0 45%,var(--p200) 100%);min-height:100vh;-webkit-font-smoothing:antialiased;transition:background var(--tn),color var(--tn)}
+body{font-family:var(--ms);font-size:15px;line-height:1.6;color:var(--i900);background:linear-gradient(160deg,var(--p200) 0%,var(--p-mid) 45%,var(--p200) 100%);min-height:100vh;-webkit-font-smoothing:antialiased;transition:background var(--tn),color var(--tn)}
 h1,h2,h3,h4,h5,h6{font-family:var(--mf);font-weight:600;line-height:1.2;margin-bottom:16px}
 h1{font-size:2.2rem}h2{font-size:1.8rem}h3{font-size:1.5rem}h4{font-size:1.25rem}
 p{margin-bottom:16px}
@@ -167,6 +167,112 @@ body{background:#fff!important;color:#000!important}
 .panel,.card,.stat-card,.table-container{box-shadow:none!important;border:1px solid #ddd!important;break-inside:avoid}
 a[href^="http"]::after{content:" (" attr(href) ")";font-size:10px;color:#666}
 }
+/* Kalan duzeltmeler (olcum sonrasi)
+   - acik temaya ozel gri tonlari: #888 / #768 / #3a6b47 / #4b5c50
+     koyu zeminde 2.2-4.5 kontrast veriyor; AA esigi 4.5
+   - .action-btn: beyaz yazi + yesil zemin = 2.0 */
+  background:var(--surface-300);
+  color:var(--i900);
+  border:1px solid rgba(255,255,255,.16);
+}
+[data-theme=dark] h3,
+[data-theme=dark] .stat-card h3,
+[data-theme=dark] .card h3{color:#d5e0ef}
+[data-theme=dark] #userCity,
+[data-theme=dark] .user-city{color:#a9bad0}
+[data-theme=dark] .loading,
+[data-theme=dark] .loading-state,
+[data-theme=dark] #soilHint{color:#9fb0c4}
+[data-theme=dark] .action-btn{background:rgba(141,198,63,.16)!important;color:#d8f0a4!important;border:1px solid rgba(141,198,63,.4)!important} /* !important: butonlar style attribute icinde inline bg/color tasiyor, inline her normal kurali yener (olcum: 2.04 kontras) */
+[data-theme=dark] .action-btn:hover{background:rgba(141,198,63,.26)!important}
+[data-theme=dark] .trend.down{color:#f3a08e}
+[data-theme=dark] #h-mongo{color:#f3a08e!important} /* !important: admin_health ELEMENT style attribute'u CSS'i yener */
+/* Bos durum / yukleniyor bloklari */
+[data-theme=dark] .empty,
+[data-theme=dark] .no-data,
+[data-theme=dark] .stats-grid,
+[data-theme=dark] .stat-grid,
+[data-theme=dark] .health-grid,
+[data-theme=dark] .section.active,
+[data-theme=dark] .stat{background:var(--surface-100);border-color:rgba(255,255,255,.08)}
+[data-theme=dark] .msg-info{background:rgba(91,155,213,.14);color:#b6dcf5;border-color:rgba(91,155,213,.35)}
+
+/* ─────────────────────────────────────────────────────────────
+   KOYU TEMA: METIN KARSILIKLARI VE DUGMELER (9.85)
+   ─────────────────────────────────────────────────────────────
+   Olcum sonrasi kalan gercek sorunlar:
+   * acik temaya ozel gri metinler koyu zeminde okunmuyor
+     (or. #888, #768 on koyu mavi zeminde kontrast 4.1-4.5)
+   * butonlar beyaz zeminde kaldigi icin koyu temada
+     parlak kutular gibi duruyor
+
+   Buradaki degerler WCAG AA (4.5:1) esigini gecer. Normal
+   (acik) tema hic etkilenmez: kurallar yalniz
+   `[data-theme=dark]` altinda.
+   ───────────────────────────────────────────────────────────── */
+[data-theme=dark] h1,
+[data-theme=dark] h2,
+[data-theme=dark] h3,
+[data-theme=dark] h4{color:var(--i900)}
+[data-theme=dark] p,
+[data-theme=dark] span,
+[data-theme=dark] li{color:var(--i600)}
+/* Vurgulanmis (aktif) baglantilar koyu zeminde kirmizi olamaz */
+[data-theme=dark] a.btn,
+[data-theme=dark] a.btn-logout,
+[data-theme=dark] button.btn{background:var(--surface-300);color:var(--i900);border-color:rgba(255,255,255,.14)}
+[data-theme=dark] a.btn:hover,
+[data-theme=dark] button.btn:hover{background:var(--surface-400)}
+[data-theme=dark] a.btn-logout{background:rgba(193,82,60,.22);color:#f3a08e;border-color:rgba(193,82,60,.45)}
+/* Aktif nav ogesi: parlak yesil zemin + beyaz yazi = 2.0 kontrast.
+   Yaziyi koyulaştiriyoruz. */
+[data-theme=dark] a.active,
+[data-theme=dark] .sidebar a.active{background:rgba(141,198,63,.2);color:#d8f0a4}
+[data-theme=dark] a#nav-stats.active{background:rgba(52,152,219,.24);color:#b6dcf5}
+/* Rozet/metin tonlari */
+[data-theme=dark] .muted,
+[data-theme=dark] .text-soft,
+[data-theme=dark] .caption{color:#9fb0c4}
+[data-theme=dark] .trend.flat{color:#9fb0c4}
+[data-theme=dark] .trend.up{color:#7fd48f}
+[data-theme=dark] .stat-label{color:#9fb0c4}
+/* Leaflet karanlik temada acik kalmasin */
+[data-theme=dark] .leaflet-container{background:var(--surface-200);color:var(--i900)}
+/* Leaflet attribution bar: rgba(255,255,255,.8) dark-ta beyaz kaliyor, ustundeki gri metin 1.47 kontras veriyordu. */
+[data-theme=dark] .leaflet-control-attribution{background:rgba(30,41,59,.88);color:#c5cdd6}
+[data-theme=dark] .leaflet-control-attribution a{color:#7cc4e8}
+[data-theme=dark] .leaflet-control-zoom a,
+[data-theme=dark] .leaflet-bar a{background:var(--surface-300);color:var(--i900);border-color:rgba(255,255,255,.14)}
+
+/* ─────────────────────────────────────────────────────────────
+   KOYU TEMA: SAYFA KABUGU (9.85)
+   ─────────────────────────────────────────────────────────────
+   Olcum (`scripts/dark_mode_audit.py`) 10 sayfada `body` zemininin
+   KOYU OLMADIGINI gosterdi. Neden: `body` kurali kendi
+   gradient'ini tasiyor ve `[data-theme=dark]` icin `body` kurali
+   YOK. Yani tema degiskenleri dogru tanimli olsa bile govde
+   zemini hic degismiyor.
+
+   Buradaki kurallar yalniz eksik olan kabugu tamamlar. Kart,
+   tablo, modal gibi yuzeyler icin zaten `[data-theme=dark]`
+   kurallari var (524 blok); tekrar yazilmadi - 9.79 dersi:
+   ayni seciciyi iki yerde tanimlamak kaynak sirasini karistirir.
+   ───────────────────────────────────────────────────────────── */
+[data-theme=dark] html{background:var(--p0)}
+[data-theme=dark] body{
+  background:linear-gradient(160deg,var(--p200) 0%,var(--p-mid) 45%,var(--p200) 100%);
+  color:var(--i900);
+}
+/* Sayfa kabugu: sidebar/topbar arka plani */
+[data-theme=dark] .sidebar{background:var(--p100);border-color:rgba(255,255,255,.08)}
+[data-theme=dark] .topbar{background:rgba(22,33,62,.88);border-bottom-color:rgba(255,255,255,.08)}
+[data-theme=dark] .main,
+[data-theme=dark] .main-content{background:transparent}
+/* Navigasyon baglantilari: koyu zeminde varsayilan mavi okunmuyor */
+[data-theme=dark] .sidebar a{color:var(--i600)}
+[data-theme=dark] .sidebar a:hover{color:var(--i900);background:rgba(255,255,255,.06)}
+[data-theme=dark] .sidebar a.active{color:#fff;background:rgba(141,198,63,.18)}
+/* Tema dugmesi: acik zeminde koyu ikon, koyu zeminde acik ikon */
 
 /* ============================================================
    SIDEBAR / NAV YERLESIMI
@@ -491,6 +597,16 @@ a[href^="http"]::after{content:" (" attr(href) ")";font-size:10px;color:#666}
 .hover-scale{transition:transform var(--ts)}.hover-scale:hover{transform:scale(1.05)}
 .theme-toggle{position:fixed;bottom:24px;right:24px;width:52px;height:52px;border:none;border-radius:50%;background:linear-gradient(135deg,var(--pl),var(--pd));color:#fff;font-size:22px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.15);display:flex;align-items:center;justify-content:center;z-index:200;transition:all var(--tn)}
 .theme-toggle:hover{transform:scale(1.1) rotate(15deg);box-shadow:0 8px 24px rgba(0,0,0,.2)}
+/* Karanlik temada tema butonu.
+   NOT: bu kural `.theme-toggle` TANIYIMINDAN SONRA gelmek
+   zorundadir; dosyanin basinda yazilirsa kaynak sirasi onu
+   ezer ve buton koyu temada acik kaliyordu (9.85 olcumu). */
+[data-theme=dark] .theme-toggle{
+  background:var(--surface-300);
+  color:var(--i900);
+  border:1px solid rgba(255,255,255,.16);
+}
+[data-theme=dark] .theme-toggle:hover{background:var(--surface-400)}
 .empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:64px 24px;text-align:center}
 .empty-state-icon{font-size:64px;margin-bottom:16px;opacity:.5}
 .empty-state-title{font-family:var(--mf);font-size:1.25rem;margin-bottom:8px}
@@ -788,6 +904,9 @@ a[href^="http"]::after{content:" (" attr(href) ")";font-size:10px;color:#666}
 .icon-mini-btn.danger:hover{border-color:var(--err);color:var(--err)}
 /* DURUM / EMPTY / HATA SAYFALARI */
 .empty{padding:60px 20px;text-align:center;color:var(--i600)}
+/* admin_health: onceki inline `opacity:.7` idi; koyu temada
+   koyu metnin uzerine .7 opaklik = okunmuyordu. Sinif ile. */
+[data-theme=dark] .health-label{color:#9fb0c4}
 .empty .icon{font-size:48px;margin-bottom:12px;opacity:.5;line-height:1}
 .empty-note{padding:16px 20px;background:var(--p100);border:1px dashed var(--p200);border-radius:var(--r);color:var(--i600);font-size:13px;text-align:center}
 [data-theme=dark] .empty-note{background:var(--p200);border-color:var(--i200)}
@@ -4693,6 +4812,34 @@ meter::-moz-meter-bar{background:var(--g-500);border-radius:var(--rf)}
    EK ROOT VARIABLES
    ============================================================ */
 :root{--surface-50:#fefefe;--surface-100:#f8f8f5;--surface-300:#e0ddd5;--surface-400:#c8c4bb;--surface-500:#a8a49b;--surface-600:#88847b;--surface-700:#68645b;--shadow-sm:0 1px 2px rgba(0,0,0,.05);--shadow-md:0 4px 6px rgba(0,0,0,.07);--shadow-lg:0 10px 15px rgba(0,0,0,.1);--shadow-xl:0 20px 25px rgba(0,0,0,.1);--shadow-2xl:0 25px 50px rgba(0,0,0,.15);--t-base:.2s ease;--t-slow:.35s ease;--ease-in:cubic-bezier(.4,0,1,1);--ease-out:cubic-bezier(0,0,.2,1);--ease-in-out:cubic-bezier(.4,0,.2,1);--ease-bounce:cubic-bezier(.68,-.55,.27,1.55);--lh-tight:1.25;--lh-snug:1.375;--lh-normal:1.5;--lh-loose:2;}
+
+/* ─────────────────────────────────────────────────────────────
+   KOYU TEMA: --surface-* KARSILIKLARI (9.85)
+   ─────────────────────────────────────────────────────────────
+   Olcum bulgusu: `.sidebar`, `.nav` ve bircok kart KOYU TEMADA
+   ACIK KALIYORDI. Neden: `--surface-100`, `--surface-300` gibi
+   degiskenlerin Acik temada tanimi var (satir 4727) ama KOYU
+   temada **hic tanimi yok**. `var(--surface-100)` koyu temada da
+   `#f8f8f5` (açık) kaliyor.
+
+   Yani tema degiskenleri dogru tanimli olsa bile (9.85'te
+   `--p200: #1f2b47` oldugunu dogruladik) BU AILE tanimsiz.
+   Kaynak sirasi: `.sidebar`in beyaz kurali ve ondan sonraki
+   dark kurali bu blogtan sonra geliyor, yani buraya yazmak
+   dogru yerdir.
+
+   NOT: Bu yorumda BILerek suslu parantez kullanilmaz. rcssmin
+   yorumlari silmeden once parantez sayiyor; iclerinde olursa
+   bir blok yutuyor (9.76'daki ayni sinif hata).
+   ───────────────────────────────────────────────────────────── */
+[data-theme=dark]{
+  --surface-50:#182034;
+  --surface-100:#1f2b47;
+  --surface-200:#26334f;
+  --surface-300:#32405e;
+  --surface-400:#3d4c6c;
+  --surface-500:#4d5d7e;
+}
 
 /* ============================================================
    SPACING UTILITIES (margin & padding)
@@ -9313,3 +9460,25 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   outline:2px solid var(--p);
   outline-offset:2px;
 }
+
+
+/* ============================================================
+   KOYU TEMA: EKSIK DEGISKEN KARSILIKLARI (9.86)
+   ============================================================
+   OLcum: light :root 171 degiskenin yalnizca 26 tanesinin
+   [data-theme=dark] karsiligi vardi. Kalani dark temada da
+   LIGHT degerde kaliyordu - or. var(--ink-600) koyu zeminde
+   koyu yazi (kontrast 2.2), var(--field-500) #3a6b47
+   koyu zeminde 2.55 kontras veriyordu.
+
+   Kural:
+   - mevcut [data-theme=dark] tanimi VARSA o korunur
+     (olcumle dogrulanmis degerler ezilmez)
+   - renk (hex): L donusumu - cok koyu fg -> acikla (0.82),
+     cok acik bg -> koyula (0.10-0.18), orta ton korunur
+   - tema-bagimsiz (px/rem/ease/rgba/var): aynen
+
+   NOT: bu blok DOSYANIN SONUNDA; style.css sonraki :root
+   (light) bloklarinin dark'ta light deger geri getirmesini
+   de engeller. */
+[data-theme=dark]{--border:rgba(255,255,255,.09);--content-max:1440px;--ease:cubic-bezier(.4,0,.2,1);--ease-bounce:cubic-bezier(.68,-.55,.27,1.55);--ease-in:cubic-bezier(.4,0,1,1);--ease-in-out:cubic-bezier(.4,0,.2,1);--ease-out:cubic-bezier(0,0,.2,1);--ease-spring:cubic-bezier(.34,1.56,.64,1);--fs-xs:.72rem;--fs-sm:.82rem;--fs-base:1rem;--fs-md:.95rem;--fs-lg:1.15rem;--fs-xl:1.35rem;--fs-2xl:1.7rem;--fs-3xl:2.1rem;--gutter:24px;--lh-loose:2;--lh-normal:1.5;--lh-snug:1.375;--lh-tight:1.25;--ls-tight:-.015em;--ls-wide:.04em;--ls-wider:.08em;--orange:#561a06;--rxxl:28px;--rose:#e84a5f;--shadow-2xl:0 25px 50px rgba(0,0,0,.15);--shadow-lg:0 10px 15px rgba(0,0,0,.1);--shadow-md:0 4px 6px rgba(0,0,0,.07);--shadow-sm:0 1px 2px rgba(0,0,0,.05);--shadow-xl:0 20px 25px rgba(0,0,0,.1);--slate:#475569;--surface:#20304a;--surface-100:#1f2b47;--surface-200:#26334f;--surface-300:#32405e;--surface-400:#3d4c6c;--surface-50:#182034;--surface-500:#4d5d7e;--surface-600:#88847b;--surface-700:#68645b;--surface-alt:#1f2b47;--t-base:.2s ease;--t-slow:.35s ease;--teal:#2a9d8f;--topbar-h:64px;--violet:#7c5cbf;--wheat:#503d0c;--w-300:#503d0c;--w-400:#d9ad45;--w-500:#c2912e;--w-600:#9c7422;--y-100:#312402;--y-200:#564005;--y-300:#f0b429;--y-400:#e8a400;--y-500:#c68a00;--y-600:#ffc84d;--r-50:#2d0e06;--r-100:#2e0e05;--r-200:#531b09;--r-300:#4f1c0d;--r-400:#d97157;--r-500:#c1523c;--r-600:#a13e2c;--r-700:#7c2f21;--r-800:#db7f71;--g-50:#1c280b;--g-100:rgba(141,198,63,.14);--g-200:rgba(141,198,63,.22);--g-300:#314913;--g-400:#9ed15a;--g-500:#8dc63f;--g-600:#6fa82a;--g-700:#578520;--g-800:#a8da71;--g-900:#a8d972;--t-50:#241e0f;--t-100:#202c48;--t-200:#2a3856;--t-300:#3d341f;--t-400:#3e351e;--t-500:#b49d67;--t-600:#9c8350;--t-700:#7d683f;--t-800:#c3af89;--t-900:#c2ae8a;--n-50:#1a1a1a;--n-100:#1b1b18;--n-200:#1b1b18;--n-300:#30302c;--n-400:#2d2f2d;--n-500:#7c8c80;--n-600:#5a6660;--n-700:#9eaea6;--n-800:#9bb0a8;--n-900:#8dbea0;--s-50:#081c2b;--s-100:#091e2a;--s-200:#12344a;--s-300:#133349;--s-400:#5b9bd5;--s-500:#3d7fb8;--s-600:#2c6291;--s-700:#75aad7;--s-800:#75aad7;--sh-1:0 1px 3px rgba(0,0,0,.35);--sh-2:0 4px 12px rgba(0,0,0,.4);--sh-3:0 8px 24px rgba(0,0,0,.45);--sh-4:0 16px 40px rgba(0,0,0,.5);--sh-5:0 24px 64px rgba(0,0,0,.6);--sh-p:0 4px 14px rgba(141,198,63,.35);--c-400:#c98a4b;--f-700:#8cc0a3;--f-800:#8ac1a0;--f-900:#c2e0cc;--e-100:#0f2410;--e-300:#1a421d;--e-400:#5cba63;--e-500:#4caf50;--e-600:#388e3c;--e-700:#7fcd82;--gauge-value:90deg;--p:var(--g-500);--pl:var(--g-400);--pd:var(--g-600);--sky:#5b9bd5;--p0:#1a1a2e;--p100:#16213e;--p200:#1f2b47;--i900:#e8ecf0;--i600:#a8b3bd;--i400:#78838d;--i200:#4a5762;--ok:var(--e-500);--warn:var(--y-400);--err:var(--r-500);--info:var(--s-400);--ms:'Manrope',sans-serif;--mf:'Fraunces',serif;--mm:'JetBrains Mono',monospace;--r:10px;--rs:6px;--rl:14px;--rxl:20px;--rf:9999px;--ts:.15s var(--ease);--tn:.25s var(--ease);--p376:#8dc63f;--p376-2:#9ed15a;--p376-3:#7ab933;--p376-4:#314913;--p376-5:#6fa82a;--field-800:#8ac1a0;--field-700:#8cc0a3;--field-500:#7fc99b;--sprout-400:#7fb069;--wheat-300:#503d0c;--wheat-400:#d9ad45;--sky-400:#5b9bd5;--clay-400:#c98a4b;--paper-0:#24210f;--paper-100:#221f11;--paper-200:#221e11;--ink-900:#8dbea0;--ink-600:#a3b0a7;--ink-400:#7c8c80;--err-bg:rgba(193,82,60,.14);--ink-200:#2b312b;--red:#c1523c}

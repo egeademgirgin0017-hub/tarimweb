@@ -95,6 +95,27 @@
         }
         .toast.show { display: block; }
         .empty { color: #999; font-style: italic; padding: 1rem 0; }
+        /* ── KOYU TEMA (9.86) ─────────────────────────────────
+           Bu bot kurallari (.card h3, th, .stat .label) style.css'teki
+           [data-theme=dark] kurallariyla EŞİT specificity tasiyor
+           (0,1,1) ve style.css'ten SONRA geldigi icin onlari yeniyordu
+           -- olcum: h3 fg #888 kalmis, kontrast 4.48. Dark blok AYNI
+           <style> icinde oldugu icin sonradan gelen dark kurallari
+           kazaniyor; specificity (0,2,1) ile kaynak sirasina da
+       bagimli degil. Degerler koyu zemin (#16213e) uzerinde AA gecer. */
+        [data-theme=dark] .card h3,
+        [data-theme=dark] .stat .label,
+        [data-theme=dark] th { color: #d5e0ef; }
+        [data-theme=dark] th { background: #26334f; }
+        [data-theme=dark] .stat .num,
+        [data-theme=dark] .header .user-info strong { color: #eaeaea; }
+        [data-theme=dark] .header { background: #16213e; }
+        [data-theme=dark] .empty { color: #9fb0c4; }
+        [data-theme=dark] .toast { background: #26334f; }
+        /* body: light bg + #333 metin dark-ta aynen kalmis
+           (olcum: admin_users'ta body_koyu=false etiketi + govde
+           rengi koyu zeminde karanlik kalirdi). */
+        [data-theme=dark] body { background: #16213e; color: #d5e0ef; }
     </style>
 </head>
 <body>

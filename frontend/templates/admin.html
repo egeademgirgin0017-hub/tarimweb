@@ -57,6 +57,28 @@
         form input, form select, form textarea { width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px; font-size: 0.85rem; }
         form label { display: block; font-size: 0.8rem; color: #555; margin-bottom: 0.25rem; margin-top: 0.5rem; }
         .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.5rem; }
+        /* ── KOYU TEMA (9.86) ─────────────────────────────────
+           .section h2 / .stat-card .value / .user-head h3 renkleri
+           koyu lacivert (#2c3e50) -- koyu zeminde kontrast 1.28.
+           Dark blok sonradan geldigi icin esit specificity'de
+           kazaniyor; (0,2,1) ile emniyetli. */
+        [data-theme=dark] .section h2,
+        [data-theme=dark] .stat-card .value,
+        [data-theme=dark] .user-head h3 { color: #eaeaea; }
+        [data-theme=dark] .header { background: #16213e; }
+        [data-theme=dark] .user-head:hover { background: #26334f; }
+        [data-theme=dark] .loading { color: #9fb0c4; }
+        [data-theme=dark] .user-head .email { color: #9fb0c4; }
+        [data-theme=dark] form label { color: #a9bad0; }
+        [data-theme=dark] .error { background: rgba(193,82,60,.16); color: #f3a08e; }
+        [data-theme=dark] #espStatus { background: #26334f; color: #a9bad0; }
+        /* rozetler beyaz zeminde kalmisti: parlak kart gibi duruyordu */
+        [data-theme=dark] .badge-authorized { background: rgba(76,175,80,.18); color: #8fd694; }
+        [data-theme=dark] .badge-unauthorized { background: rgba(232,164,0,.18); color: #f0c04a; }
+        [data-theme=dark] .badge-admin { background: rgba(91,155,213,.18); color: #9ecbf0; }
+        [data-theme=dark] .badge-user { background: rgba(255,255,255,.1); color: #c9d4e4; }
+        [data-theme=dark] .dot.on { background: #4ade80; }
+        [data-theme=dark] .dot.off { background: #f3a08e; }
         @media (max-width: 768px) {
             .form-row { grid-template-columns: 1fr; }
             .nav { flex-direction: column; }
