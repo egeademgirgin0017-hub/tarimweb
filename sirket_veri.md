@@ -64,21 +64,21 @@
 
 > **HEDEF: Yatırım Hazırlık Skoru ≥ 90/100** (Bölüm 6 formülü) — yani bir yatırımcının
 > teknik due diligence'ına **hazırlıksız** girildiğinde bile çıkabilecek **en az 7/9 kalemin
-> bar'ın üstünde**, kalan kırmızıların **kayıtlı ve planlı** olması. Bugünkü durum: **82/100**
+> bar'ın üstünde**, kalan kırmızıların **kayıtlı ve planlı** olması. Bugünkü durum: **84/100**
 > (Bölüm 6). "Yatırım seviyesi" = 75 (geçme sınırı), "üstünde görme" = ≥90.
 
 ---
 
 ## 2️⃣ BÖLÜM 2 — ANA PANO (son ölçüm; her tazelemede saat damgası güncellenir)
 
-**Pano tazelenme:** 2026-10-05 22:50 · Kayıt: sirket_veri.md kurulumu · Kaynak: Bölüm 5 kanıtları
+**Pano tazelenme:** 2026-10-05 23:35 · Kayıt: 9.96 suite koşusu (e2e+security dahil) · Kaynak: Bölüm 5 kanıtları
 
 | KPI | Son değer | Ölçüm saat/tarihi | Kanıt |
 |---|---|---|---|
-| Test (toplanan/başarısız/hata/skip) | **2094 / 0 / 0 / 10** | 2026-10-05 ~21:05 | #1 |
-| Kapsam — satır (statement) | **%87,7** (8993/10256) | 2026-10-05 ~21:05 | #2 |
-| Kapsam — branch | **%76,3** (1893/2480) | 2026-10-05 ~21:05 | #2 |
-| Kapsam — kombine (ağırlıklı) | **%85,5** | 2026-10-05 ~21:05 | #2 |
+| Test (toplanan/başarısız/hata/skip) | **2101 / 0 / 0 / 17** | 2026-10-05 23:30 | #1 |
+| Kapsam — satır (statement) | **%87,7** (8996/10256) | 2026-10-05 23:30 | #2 |
+| Kapsam — branch | **%76,4** (1895/2480) | 2026-10-05 23:30 | #2 |
+| Kapsam — kombine (ağırlıklı) | **%85,5** (10891/12736) | 2026-10-05 23:30 | #2 |
 | mypy (`app`) | **0 hata / 129 dosya** | 2026-10-05 22:46 | #6 |
 | bandit (`app`) | **0 bulgu** | 2026-10-05 22:48 | #7 |
 | black / isort / flake8 (E9,F63,F7,F82) | **0 hata** (259 dosya) | 2026-10-05 ~21:10 | #8 |
@@ -91,8 +91,8 @@
 | Doküman varlığı | LICENSE ✅ (MIT) · CONTRIBUTING ✅ · **API.md ❌ · ARCHITECTURE.md ❌** | 2026-10-05 22:49 | #15 |
 | **Günlük puan** (quality_score) | **9,4/10** — Güv 10 · Test 10 · CI/CD 10 · Mimari 9 · Day 8 · Dok 10 · Tedarik 10 · Hij 6 | 2026-10-05 (GUNLUK satırı) | #16 |
 | **Resmî bağımsız denetim** (Bölüm 9 GUNLUK) | **8,6/10** (hedef 8,0 ✅) | 2026-10-03 | #17 |
-| **Yatırım Hazırlık Skoru** (Bölüm 6) | **82/100** (bar 75 ✓, hedef ≥90 → kalan 8) | 2026-10-05 22:56 | hesap §6.1 |
-| HEAD commit | `2614ed7` | 2026-10-05 22:04 | #18 |
+| **Yatırım Hazırlık Skoru** (Bölüm 6) | **84/100** (bar 75 ✓, hedef ≥90 → kalan 6) | 2026-10-05 23:46 | hesap §6.1 |
+| HEAD commit | `a130d0d` | 2026-10-05 23:33 | #18 |
 
 ---
 
@@ -103,12 +103,12 @@
 
 | Tarih | Saat | Commit (HEAD) | Test (top/ başarısız) | Satır % | Branch % | Kapılar (hepsi 0 hata ise ✅) | Günlük puan | YH Skoru | Kısa not |
 |---|---|---|---|---:|---:|---|---:|---:|---|
-| 2026-10-05 | 22:50 | `2614ed7` | 2094/0 | 87,7 | 76,3 | ✅ mypy·bandit·black·isort·flake8·OSV·assert_quality | 9,4 | 82 | Dosya kuruldu; 9.93–9.95 kapatıldı; resmî 8,6 (03.10) |
+| 2026-10-05 | 23:46 | `a130d0d` | 2101/0 | 87,7 | 76,4 | ✅ mypy·bandit·black·isort·flake8·OSV·assert_quality | 9,4 | 84 | 9.93–9.96 kapatıldı; canlı e2e 7/7 + security 20/20 → B 90; 23:41'deki 83 düzeltildi; resmî 8,6 (03.10) |
 
 <!-- DAILY_SIRKET_VERI_START -->
 | Tarih | Saat | Commit (HEAD) | Test (top/ başarısız) | Satır % | Branch % | Kapılar (hepsi 0 hata ise ✅) | Günlük puan | YH Skoru | Kısa not |
 |---|---|---|---|---:|---:|---|---:|---:|---|
-| 2026-10-05 | 22:50 | `2614ed7` | 2094/0 | 87,7 | 76,3 | ✅ | 9,4 | 82 | kurulum |
+| 2026-10-05 | 23:46 | `a130d0d` | 2101/0 | 87,7 | 76,4 | ✅ | 9,4 | 84 | 9.96 suite; canlı e2e 7/7 (8090) + security 20/20 → B 90, YH 84 |
 <!-- DAILY_SIRKET_VERI_END -->
 
 *(Yukarıdaki iki tablo bilinçli: ilk = okunur özet, marker içi = otomatik/güncellenen seri.
@@ -137,6 +137,17 @@ Her yeni gün marker'ın içine **en yeni satır yukarıda** gelecek şekilde ek
 | 22:04 | `2614ed7` | **9.95** acımasız şirket denetimi + README yalan metriği düzeltmesi | denetim | — | #17 |
 | 22:45–22:50 | (kurulum) | **bu dosya** kuruldu: hedef araştırması + pano + seriler | kanıt paketi tazelendi | YH = 82 | #1–#19 |
 | 22:56 | (devam) | Bölüm 6–8 eklendi: YH formülü (82,25→82) + hedef/30-gün planı + defter günlüğü | pano/Bölüm 0 referansları Bölüm 6'ya çevrildi | ✓ | #1–#19 |
+| 23:30 | (koşu) | tam suite — **9.96** sonrası ilk koşu (e2e+security toplanıyor) | 2101 test / 0 başarısız / 17 skip, %87,7 / %76,4 | yeşil | #1 #2 |
+| 23:33 | `a130d0d` | **9.96** commit: pytest.ini ignore'ları + register uç düzeltmesi + CHANGELOG | black/isort/flake8 (`test_e2e.py`) 0 | geçti | #19 |
+| 23:35 | (kayıt) | bu defter tazelendi: B 70→85, YH 82→84, pano/seri/kanıt güncellendi | Bölüm 6.1 yeniden hesap | 83,75→84 | #1–#19 |
+| 23:41 | (kayıt hatası) | pano/seri YH **83**'e çekildi (yanlış hesap: −20 koşu dışı maddesi 80 sanıldı, oysa 90 eder) | §6.1 B | hatalı → 23:46'da düzeltildi | #19 |
+| 23:45 | (koşu) | canlı e2e koşturuldu (`E2E_BASE_URL=127.0.0.1:8090`) + security JUnit kontrolü | `pytest tests/test_e2e.py -m e2e` | **e2e 7/7 + security 20/20 yeşil** | #1 #20 |
+| 23:46 | (hizalama) | B 90'a kanıtlandı, YH **84** (84,25→84); Bölüm 6.1/7, pano, iki seri, kanıt #20 tek sayıya hizalandı | §6.1 yeniden hesap | 84 ✓ (kalan 6 puan) | #1–#20 |
+
+### 2026-10-06 (Salı)
+| HH:MM | <commit> | <ne yapıldı> | <ne ölçüldü> | <sonuç> | #<no> |
+|---|---|---|---|---|---|
+| 00:28 | (10-05 kapanışı) | §6.1 T gerekçesi branch 76,4'e düzeltildi; kanıt **#20** enventere işlendi; #1/#2/#18 tazelendi | §5–§6 tutarlılık taraması | tek sayı 84 ✓ | #1 #2 #18 #20 |
 
 ### ŞABLON (yarın ve sonraki günler için — kopyala-doldur)
 
@@ -151,8 +162,8 @@ Her yeni gün marker'ın içine **en yeni satır yukarıda** gelecek şekilde ek
 
 | # | Kanıt | Ne ispatlar | Tarih/son koşu | Yer |
 |---|---|---|---|---|
-| 1 | `daily-junit.xml` | 2094/0/0/10 test sonucu | 2026-10-05 | proje kökü (gitignore'lu) |
-| 2 | `daily-coverage.json` | %87,7 satır / %76,3 branch / %85,5 kombine | 2026-10-05 | proje kökü (gitignore'lu) |
+| 1 | `daily-junit.xml` | 2101/0/0/17 test sonucu (9.96 ile e2e+security toplanıyor) | 2026-10-05 23:30 | proje kökü (gitignore'lu) |
+| 2 | `daily-coverage.json` | %87,7 satır / %76,4 branch / %85,5 kombine | 2026-10-05 23:30 | proje kökü (gitignore'lu) |
 | 3 | `daily.log` / `daily.done` | koşunun çıplak çıktısı + bitiş kanıtı | 2026-10-05 | proje kökü (gitignore'lu) |
 | 6 | mypy çıktısı | "no issues found in 129 source files" | 2026-10-05 22:46 | oturum kaydı |
 | 7 | bandit çıktısı | "No issues identified" | 2026-10-05 22:48 | oturum kaydı |
@@ -166,8 +177,9 @@ Her yeni gün marker'ın içine **en yeni satır yukarıda** gelecek şekilde ek
 | 15 | `Test-Path LICENSE/CONTRIBUTING/API/ARCHITECTURE` | IP ✅, API.md ❌, ARCH ❌ | 2026-10-05 22:49 | fs |
 | 16 | GUNLUK Bölüm 8 skor satırı `2026-10-05` | günlük 9,4 + tüm kategori kırılımı | 2026-10-05 | GUNLUK_KONTROL.md |
 | 17 | GUNLUK Bölüm 9 (9.95) + Bölüm 7 tablosu | resmî 8,6 (03.10) | 2026-10-03 | GUNLUK_KONTROL.md |
-| 18 | `git log` HEAD `2614ed7` | günün son kod durumu | 2026-10-05 22:04 | git |
+| 18 | `git log` HEAD `a130d0d` | günün son kod durumu | 2026-10-05 23:33 | git |
 | 19 | `git show --stat` / CHANGELOG | commit kapsamı | 2026-10-05 | git, CHANGELOG.md |
+| 20 | `pytest tests/test_e2e.py -m e2e` canlı (8090) + `daily-junit.xml` security testcase'leri | e2e **7/7**, security **20/20** → B kalem kapısı yeşil | 2026-10-05 23:45 | oturum kaydı + JUnit |
 
 > **Not:** #4–#5 eski (silinen geçici çıktılar). Geçici kanıtlar (`_*.py`, ekran görüntüleri)
 > commit'lenmez; kalıcı olan sayısal özetlerdir. Yeni kanıt = yeni satır + taze tarih.
@@ -181,22 +193,22 @@ Her yeni gün marker'ın içine **en yeni satır yukarıda** gelecek şekilde ek
 > GUNLUK'taki resmî 8,6 ve günlük quality_score 9,4 **bu skorun yerine geçmez** — üç
 > puan bağımsız ölçülür, çelişirse biri düzeltilmez, ikisi de kayıtta kalır.
 
-### 6.1 Ağırlıklar ve bugünkü puanlar (2026-10-05 22:56)
+### 6.1 Ağırlıklar ve bugünkü puanlar (2026-10-05 23:46)
 
 | # | Kalem | Ağırlık | Kaynak | Puan | Gerekçe (kanıt) |
 |---|---|---:|---|---:|---|
-| T | Test & kapsam | 0,25 | K-cov | 92 | satır %87,7 (hedef 90), branch %76,3 (hedef 80); <%50 kapsam dosyası 9 adet (−8) |
+| T | Test & kapsam | 0,25 | K-cov | 92 | satır %87,7 (hedef 90), branch %76,4 (hedef 80); <%50 kapsam dosyası 9 adet (−8) |
 | S | Statik kapılar & tip | 0,15 | K-lint/K-type/K-assert | 100 | mypy 0/129, black/isort/flake8 0, assert_quality 0 |
 | G | Güvenlik duruşu | 0,15 | K-sec/K-audit | 90 | bandit 0, OSV 0 CVE (185 paket), secret 0; yedek geri alma provası yok (−10) |
 | M | Mimari & ölçeklenebilirlik | 0,15 | K-git/fs | 55 | ARCHITECTURE.md yok, `create_app` 410 satır, en routes 14,9 KB, tek-process (scheduler+socket) |
 | D | Dokümantasyon & sürümleme | 0,10 | fs/README | 60 | README ✅ CONTRIBUTING ✅ LICENSE ✅; **API.md ❌ ARCHITECTURE.md ❌** |
 | Z | Bağımlılık & tedarik | 0,10 | lock/OSV | 95 | hash'li lock, pin'li action, 0 CVE; lock-linux ↔ yerel-venv çelişkisi (−5) |
-| B | Teknik borç & süreç | 0,10 | git/pytest.ini | 70 | TODO 1, pragma 0, except Exception 0; e2e+security suite koşu dışı (−20), uzak CI kanıtsız |
+| B | Teknik borç & süreç | 0,10 | git/pytest.ini | 90 | TODO 1, pragma 0, except Exception 0; e2e+security **kapıda ve yeşil** (security 20/20, canlı e2e 7/7 — kanıt #20); uzak CI kanıtsız (−10) |
 
-**YH = 0,25·92 + 0,15·100 + 0,15·90 + 0,15·55 + 0,10·60 + 0,10·95 + 0,10·70 = 82,25 → 82/100**
+**YH = 0,25·92 + 0,15·100 + 0,15·90 + 0,15·55 + 0,10·60 + 0,10·95 + 0,10·90 = 84,25 → 84/100**
 
 - **Bar (şartlı due-diligence, 75): BUGÜN AŞILDI ✓**
-- **Hedef (yatırım seviyesi üstü, ≥ 90): KALAN 8 puan**
+- **Hedef (yatırım seviyesi üstü, ≥ 90): KALAN 6 puan**
 
 ### 6.2 Puan güncelleme kuralı
 Ölçülebilir her değişimde (`daily-coverage.json` tazelendi, kapı koşusu, yeni doküman,
@@ -205,7 +217,7 @@ Bölüm 2 panosu aynı sayıya güncellenir. Eski satır asla silinmez (Bölüm 
 
 ---
 
-## 7️⃣ BÖLÜM 7 — HEDEFE KALAN MESAFE (YH 82 → ≥90) VE 30 GÜNLÜK PLAN
+## 7️⃣ BÖLÜM 7 — HEDEFE KALAN MESAFE (YH 84 → ≥90) VE 30 GÜNLÜK PLAN
 
 ### 7.1 Kapanabilir kalemler (potansiyel puan)
 
@@ -213,12 +225,12 @@ Bölüm 2 panosu aynı sayıya güncellenir. Eski satır asla silinmez (Bölüm 
 |---|---|---:|---|
 | ARCHITECTURE.md + `create_app` parçalama + `iot/routes` bölme | M 55→85 | +4,5 | Bölüm 6.1-M gerekçesinin tamamı |
 | `API.md` (dış entegratör için sözleşme) | D 60→90 | +3,0 | doküman omurgasının yarısı |
-| `tests/security` + `test_e2e.py` kapıda + uzak CI kanıtı | B 70→90 | +2,0 | K2 "anlaşmayı öldüren" listesi kapanır |
+| ✅ `tests/security` + `test_e2e.py` kapıda + canlı yeşil — **KAPANDI (2026-10-05)**: security 20/20, e2e 7/7 @8090; yalnız uzak CI kanıtı kaldı | B 70→90 | +2,0 | K2 "anlaşmayı öldüren" listesi kapandı (kanıt #20) |
 | Yedek geri alma prova testi | G 90→100 | +1,5 | tek eksiği kapatır |
 | <%50 kapsam dosyaları 9→0 (kritik adalar: OTA, push…) | T 92→98 | +1,5 | en düşük kapsamlı ada |
-| **Toplam potansiyel** | | **+12,5** | **YH 94,7 (tavan 100)** |
+| **Toplam potansiyel** | | **+10,5** | **YH 94,7 (baz 84 + kalan; tavan 100)** |
 
-**Asgari yol (3 madde = +9,5 → YH 91,7 ≥ 90 ✓):** M + D + B — sırasıyla hafta 2, hafta 2-3, hafta 1.
+**Asgari yol (2 madde = +7,5 → YH 91,7 ≥ 90 ✓):** M + D — sırasıyla hafta 2, hafta 2-3. (B 2026-10-05'te kapandı.)
 
 ### 7.2 30 günlük gün gün plan (her satır kanıtla kapanır)
 
@@ -232,6 +244,10 @@ Bölüm 2 panosu aynı sayıya güncellenir. Eski satır asla silinmez (Bölüm 
 > **Sapma kuralı:** her oturum kapanışında (Bölüm 0.4) bu tablo gözden geçirilir.
 > Bir madde gecikirse altına `~ gecikme (tarih): sebep` satırı eklenir; tarihler
 > **silinmez/değiştirilmez**. Plan, Bölüm 1.2'deki seviye 5 kriterleriyle kilitlididir.
+>
+> ~ **(2026-10-05):** "Gün 1–7" maddesinin **B↑ yarısı erkenden kapandı**
+> (e2e+security kapıda + canlı yeşil, kanıt #20); G↑ (yedek geri alma provası) duruyor.
+> Uzak CI kanıtı da B'de ayrı −10 olarak kaldı.
 
 ---
 
@@ -241,3 +257,6 @@ Bölüm 2 panosu aynı sayıya güncellenir. Eski satır asla silinmez (Bölüm 
 |---|---|---|
 | 2026-10-05 22:50 | Dosya kuruldu (Bölüm 0–5 + pano + seri + kanıt enventeri) | kurulum |
 | 2026-10-05 22:56 | Bölüm 6–8 tamamlandı: YH formülü 82 doğrulandı, hedef/30-gün planı, bu günlük; pano/Bölüm 0 referansları Bölüm 6'ya çevrildi | devam |
+| 2026-10-05 23:35 | 9.96 sonrası tazeleme: pano/seri YH 82→84 (ilk hesap, B 70→85) | sonradan düzeltildi (23:41) |
+| 2026-10-05 23:46 | Hizalama: B 90 kanıtlandı (e2e 7/7 + security 20/20), YH 84 tek sayı oldu; §6.1, Bölüm 7, pano, iki seri | kanıt #20 |
+| 2026-10-06 00:28 | 10-05 oturumu kapanışı: §6.1 T gerekçesi branch 76,4'e düzeltildi, kanıt #20 enventere işlendi, #1/#2/#18 tazelendi | saat buradan itibaren 10-06 |

@@ -232,7 +232,7 @@ Test-Path .isort.cfg                                                        # Fa
 <!-- DAILY_QUALITY_SCORE_START -->
 | Tarih | Güv. | Test | CI/CD | Mimari | Day. | Dok. | TZ | Hij. | Genel | Geçen/Toplam | Satır % | Branch % | Broad |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 2026-10-05 | 10,0 | 10,0 | 10,0 | 9,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,4 | 2094/2084 | 87,7 | 76,3 | 0 |
+| 2026-10-05 | 10,0 | 10,0 | 10,0 | 9,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,4 | 2101/2084 | 87,7 | 76,4 | 0 |
 | 2026-10-04 | 10,0 | 10,0 | 10,0 | 10,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,5 | 2081/2065 | 88,0 | 76,6 | 0 |
 | 2026-10-03 | 10,0 | 10,0 | 10,0 | 10,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,5 | 1827/1817 | 84,0 | 70,9 | 0 |
 | 2026-10-02 | 10,0 | 10,0 | 10,0 | 10,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,5 | 1827/1817 | 84,0 | 70,9 | 0 |
@@ -980,15 +980,21 @@ regex girdisi 200 döner, ReDoS deseni kilitlemez, 5 bozuk `limit`
 
 ### 2026-10-05
 - CI: yerel ölçüm (uzak koşu teyidi hâlâ yapılamıyor — özel repo, `gh` yok); tam suite
-  **2.094 toplanan / 0 başarısız / 0 hata / 10 skip** (JUnit XML); black 259 dosya,
-  isort, flake8 `E9,F63,F7,F82` 0 hata.
-- **Gün sonu puanı: 9.4/10** (`quality_score.py`; satır **%87,7** · branch **%76,3** ·
+  **2.101 toplanan / 0 başarısız / 0 hata / 17 skip** (JUnit XML; 9.96 ile
+  `tests/security` + `test_e2e.py` artık toplanıyor — skip 10→17 artışı sunucu/
+  Playwright gerektiren e2e'lerin raporlanmasından); black 259 dosya, isort,
+  flake8 `E9,F63,F7,F82` 0 hata.
+- **Gün sonu puanı: 9.4/10** (`quality_score.py`; satır **%87,7** · branch **%76,4** ·
   kategoriler: Güvenlik 10 · Test 10 · CI/CD 10 · Mimari 9 · Dayanıklılık 8 ·
   Doküman 10 · Tedarik 10 · Hijyen 6 — hijyen 6 Ekim boyunca yapısal aynı).
 - Yapıldı: **9.93** (SW statik önbelleği: CSS/JS artık network-first — düzeltilmiş
-  CSS ilk yüklemede kullanıcıya ulaşıyor; `test_sw_css_js_network_first`) ve
-  **9.94** (`.brand-mark` rozet ölçüsü, 2 kapı) kapandı; CHANGELOG `Unreleased`
-  altına 2 madde yazıldı; karanlık tema auditi yeniden doğrulandı (24 sayfa
+  CSS ilk yüklemede kullanıcıya ulaşıyor; `test_sw_css_js_network_first`),
+  **9.94** (`.brand-mark` rozet ölçüsü, 2 kapı) ve **9.96** (`pytest.ini`:
+  `tests/security` 9.39'dan, `test_e2e.py` bu günden beri **ignore listesinde
+  yatıyordu** — ikisi de artık her koşuda toplanıyor; kapıya aslında çok önce
+  bağlanmış ama hiçbir suit'e takılmamışlardı; ayrıca e2e register ucu
+  `/api/authentication` → `/api/users/register`, 8090'da 7/7) kapandı;
+  CHANGELOG `Unreleased` altına 3 madde yazıldı; karanlık tema auditi yeniden doğrulandı (24 sayfa
   **0 açık yüzey / 0 düşük kontrast**); geçici kanıt betikleri/ekran görüntüleri
   temizlendi (`git status` yalnız 8 track dosyası).
 - Bulgu/ihlal: **pip-audit lock ile Windows'ta koşulamıyor** — lock
@@ -1006,7 +1012,10 @@ regex girdisi 200 döner, ReDoS deseni kilitlemez, 5 bozuk `limit`
   çalışmayacak — CI'a bırak, OSV alternatifini not et; (2) SW `fetchDidRespond`
   canlı teyidi + admin panellerinde dark+kontras denetimi (9.85'in kalanı).
 - Commit'ler: `73ba11a` (fix(sw) — network-first), `ce8c019` (fix(css) — rozet
-  ölçüsü + 2 kapı).
+  ölçüsü + 2 kapı), `0dc1e89` (docs — CHANGELOG 9.93-9.94 + .gitignore),
+  `4fbd732` (docs — gün sonu puanı + hatırlatıcılar), `2614ed7` (docs — 9.95
+  acımasız denetim + README), `a73db46` (docs — sirket_veri.md kurulumu),
+  `a130d0d` (fix(test) — 9.96 e2e+security koşuya alındı).
 
 ---
 
