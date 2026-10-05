@@ -997,6 +997,11 @@ regex girdisi 200 döner, ReDoS deseni kilitlemez, 5 bozuk `limit`
   **185 paket / 0 CVE**. bandit **0 bulgu**, secret hijyeni temiz
   (yalnız `.env.example` + `.env.prod.example`), `except Exception` baz 0
   (yalnız 2 yorum satırı) — app/ değişmedi.
+- **`sirket_veri.md` kuruldu** (paralel veri defteri, saat saat kayıt): Bölüm 0
+  zorunlu hatırlatıcılar, Bölüm 1 "yatırım seviyesi üstü" hedefi (TDD araştırması),
+  Bölüm 2 pano, Bölüm 3 günlük seri, Bölüm 4 saat saat olay günlüğü, Bölüm 5 kanıt
+  enventeri, Bölüm 6 **YH = 82/100** (bar 75 ✓, hedef ≥90), Bölüm 7 30 günlük plan
+  (kalan 8 puan), Bölüm 8 defter günlüğü. GUNLUK = anlatı, sirket_veri = sayısal seri.
 - Yarın: (1) `.venv`'e `pip-audit` kuruldu; lock linux olduğu için yerelde yine
   çalışmayacak — CI'a bırak, OSV alternatifini not et; (2) SW `fetchDidRespond`
   canlı teyidi + admin panellerinde dark+kontras denetimi (9.85'in kalanı).
