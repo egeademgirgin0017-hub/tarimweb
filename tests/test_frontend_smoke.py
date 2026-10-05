@@ -277,6 +277,43 @@ def test_service_workers_guard_against_ngrok_interstitial():
         assert "cache.addAll" not in sw, "SW dogrulanmamis cache.addAll kullaniyor"
 
 
+def test_sw_css_js_network_first():
+    """9.93: CSS/JS network-first olmali (cache-first bayat CSS'i gizliyordu).
+
+    Bulgu: duzeltme sunucuya hemen ulastigi halde tarayici `/static/`
+    altinda eski `style.min.css`i onbellekten sunmaya devam ediyordu.
+    `cache-control: no-cache` basligi SW tarafindan hic okunmuyordu;
+    kullanici "hala yesil" diye geri bildiriyordu. Kanit: `_sw_proof.py`
+    (isaret TEK yuklemede gelmeli).
+
+    Bu test iki yonu de kilitler:
+      1) CSS/JS dali ONCE fetch etmeli (network-first)
+      2) `caches.match` yalnizca `.catch` fallback'i olmali - eski
+         `caches.match(req).then((hit) => hit || fetch...)` deseni
+         geri gelirse (cache-first) kirmizi duser.
+    """
+    sw = (ROOT / "frontend" / "static" / "sw.js").read_text(encoding="utf-8")
+
+    # CSS/JS dali: `const CSS_JS` ile `return;` arasini al
+    bas = sw.find("const CSS_JS")
+    assert bas != -1, "CSS/JS dali sw.js'de bulunamadi (9.93 dalini silmissin?)"
+    bit = sw.find("return;", bas)
+    assert bit != -1, "CSS/JS dali kapanmamis"
+    dali = sw[bas:bit]
+
+    fetch_idx = dali.find("fetch(withSkipHeader(req))")
+    cache_idx = dali.find("caches.match(req)")
+    assert fetch_idx != -1, "CSS/JS dali fetch ile baslamiyor (network-first kirildi)"
+    assert cache_idx != -1, "CSS/JS dali cevrimdisi fallback'i yok (offline kirilir)"
+    assert fetch_idx < cache_idx, (
+        "CSS/JS dali ONCE cache'e bakiyor (cache-first geri geldi); "
+        "9.93 hatasi: bayat CSS kullanicidan gizlenir"
+    )
+    # cache-first deseninin imkansi geri donusu degil: dallanmada cache
+    # eslesmesi fetch'ten once gelmemeli
+    assert "hit ||" not in dali, "CSS/JS dali cache-hit oneceliginde (eski desen)"
+
+
 def test_session_js_sends_ngrok_skip_header():
     """session.js API cagrilarinda ngrok atlatma basligini gondermeli."""
     content = SESSION_JS.read_text(encoding="utf-8")

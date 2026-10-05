@@ -1,5 +1,5 @@
 /* TOPRAK — Service Worker (offline cache v1) */
-const CACHE_NAME = 'toprak-cache-v1791212024185';
+const CACHE_NAME = 'toprak-cache-v1791216472913';
 const OFFLINE_URL = '/login';
 
 // Ngrok free-tier, tarayici benzeri isteklere JS/CSS/JSON yerine kendi uyari
@@ -94,7 +94,8 @@ self.addEventListener('activate', (event) => {
 });
 
 /* İstek stratejisi:
-   - Statik varlıklar: cache-first
+   - CSS/JS: network-first (online her zaman taze; 9.93)
+   - Diger statik varliklar (ikon/font/gorsel): cache-first
    - API çağrıları: network-only (önbelleklenmez — taze veri)
    - Sayfa gezinmeleri: network-first, hata olursa önbellek/offline */
 self.addEventListener('fetch', (event) => {
@@ -107,7 +108,30 @@ self.addEventListener('fetch', (event) => {
   // API: hiç önbelleklenmez
   if (url.pathname.startsWith('/api/')) return;
 
-  // Statik varlıklar: cache-first (yalnizca dogrulanmis gercek uygulama yanitlari)
+  /* CSS/JS: NETWORK-FIRST. 9.93 bu strateji cache-first idi ve canli
+     bir hatayi kullanicidan gizledi: duzeltme sunucuya hemen ulastigi
+     halde tarayici `/static/` altinda eski `style.min.css`i onbellekten
+     sunmaya devam etti. Statik dosyalar `cache-control: no-cache`
+     tasidigi icin tarayici onbellegi kendisi dusururdu - ama service
+     worker onu hic sorgulamadigi icik bu baslik hic okunmuyordu.
+     Sonuc: duzeltme ancak IKINCI yuklemede gorunuyordu ve kullanici
+     "hala yesil" diye geri bildiriyordu.
+     Network-first ile online'yken dosya her zaman taze gelir; cevrimdisi
+     davranis onbellek sayesinde aynen korunur. */
+  const CSS_JS = /\.(css|js|mjs)$/i;
+  if (url.pathname.startsWith('/static/') && CSS_JS.test(url.pathname)) {
+    event.respondWith(
+      fetch(withSkipHeader(req))
+        .then((res) => {
+          cacheStaticResponse(req, res);
+          return res;
+        })
+        .catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // Diger statik varliklar (ikon/font/gorsel): cache-first
   if (url.pathname.startsWith('/static/')) {
     event.respondWith(
       caches.match(req).then(
