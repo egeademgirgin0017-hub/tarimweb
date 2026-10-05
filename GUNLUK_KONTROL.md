@@ -6036,6 +6036,33 @@ mongodb ping; liste CI ile birebir ayni).
 | Komed | Sonuc |
 |---|---|
 | `pytest tests/test_css_regressions.py -q` | **23/23** |
+| `python scripts/minify_css.py` + `pytest tests/test_minify_css.py -q` | **[OK] + 19/19** |
+
+---
+
+## 9.88 — Repo CSS varligi bayat: minify hatti postcss degil rcssmin
+
+**Belirti (CI run `ec649f4`):** `Run tests with coverage` FAILED ->
+`TOPLAM 2087 | gecen 2076 | FAILED 1 | ERROR 0 | SKIP 10` (9.86'daki 6
+ERROR gitti -> playwright install adimi dogrulandi; Format check, Frontend
+gate, Trivy, mypy, bandit hepsi SUCCESS). Tek kalinan test:
+
+```
+BASARISIZ tests.test_minify_css.TestCommittedAssets :: test_repo_min_css_matches_source
+```
+
+**Kok neden:**9.87'de `style.min.css`'i `npm run build` (PostCSS) ciktiyla
+commit ettim. Oysa repo konvansiyonu `scripts/minify_css.py` (rcssmin):
+test `mcss.render(source)` ile birebir karsilastiriyor. PostCSS ciktisi
+rcssmin'den farkli oldugu icin "bayat" sayildi; ayni sekilde `.gz` de
+eski kalmisti (npm build .gz yazmiyor).
+
+**Cozum:** `python scripts/minify_css.py` calistirildi (style.min.css +
+style.min.css.gz birlikte tazelendi; 672.108 -> 617.543 bayt, %8.1).
+PostCSS ciktisi degil rcssmin ciktisi repo varligidir; `npm run build`
+yalnizca Frontend gate/deploy zincirinin isidir.
+
+**Yerel dogrulama:** `tests/test_minify_css.py` **19/19**.
 
 **Ek bulgu (ayni run):** `Format check (black + isort)` adimi de kirmiziydi:
 `tests/test_css_regressions.py` black uyumsuz (b3a29e5/10fdaf1'de girmis);
@@ -6078,6 +6105,33 @@ Kaynak + artifact (`style.min.css`, `sw.js`) birlikte guncellendi.
 |---|---|
 | `cd frontend; npm run build` (CI'yla ayni adim: sw-cache + postcss + esbuild) | **exit 0** |
 | `pytest tests/test_css_regressions.py -q` | **23/23** |
+| `python scripts/minify_css.py` + `pytest tests/test_minify_css.py -q` | **[OK] + 19/19** |
+
+---
+
+## 9.88 — Repo CSS varligi bayat: minify hatti postcss degil rcssmin
+
+**Belirti (CI run `ec649f4`):** `Run tests with coverage` FAILED ->
+`TOPLAM 2087 | gecen 2076 | FAILED 1 | ERROR 0 | SKIP 10` (9.86'daki 6
+ERROR gitti -> playwright install adimi dogrulandi; Format check, Frontend
+gate, Trivy, mypy, bandit hepsi SUCCESS). Tek kalinan test:
+
+```
+BASARISIZ tests.test_minify_css.TestCommittedAssets :: test_repo_min_css_matches_source
+```
+
+**Kok neden:**9.87'de `style.min.css`'i `npm run build` (PostCSS) ciktiyla
+commit ettim. Oysa repo konvansiyonu `scripts/minify_css.py` (rcssmin):
+test `mcss.render(source)` ile birebir karsilastiriyor. PostCSS ciktisi
+rcssmin'den farkli oldugu icin "bayat" sayildi; ayni sekilde `.gz` de
+eski kalmisti (npm build .gz yazmiyor).
+
+**Cozum:** `python scripts/minify_css.py` calistirildi (style.min.css +
+style.min.css.gz birlikte tazelendi; 672.108 -> 617.543 bayt, %8.1).
+PostCSS ciktisi degil rcssmin ciktisi repo varligidir; `npm run build`
+yalnizca Frontend gate/deploy zincirinin isidir.
+
+**Yerel dogrulama:** `tests/test_minify_css.py` **19/19**.
 
 **Ek bulgu (ayni run):** `Format check (black + isort)` adimi de kirmiziydi:
 `tests/test_css_regressions.py` black uyumsuz (b3a29e5/10fdaf1'de girmis);
