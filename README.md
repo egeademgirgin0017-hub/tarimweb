@@ -169,11 +169,11 @@ pytest tests/ --cov=app --cov-report=html
 locust -f tests/load_test.py --host=http://localhost:8000
 ```
 
-> **Not:** Test suite'i **1.151 test** toplar (yerel tam koşu: 1.141 geçer + 10 skip; E2E Playwright
+> **Not:** Test suite'i **2.094 test** toplar (yerel tam koşu: 2.084 geçer + 10 skip; E2E Playwright
 > testleri canlı sunucu gerektirdiğinden varsayılan olarak skip edilir).
 > Coverage eşiği `ci.yml` içinde `--cov-fail-under=70` ile yönetilir (yalnızca yükseltilir,
-> asla düşürülmez). Son yerel ölçüm (24.09.2026, `--cov-branch`): satır **%73,7**,
-> branch **%55,6**, kombine **%70,2** (`app/` + `ai/`, 0 başarısız test). Günlük takip: [GUNLUK_KONTROL.md](GUNLUK_KONTROL.md).
+> asla düşürülmez). Son yerel ölçüm (05.10.2026, `--cov-branch`): satır **%87,7**,
+> branch **%76,3**, kombine **%85,5** (`app/` + `ai/`, 0 başarısız test). Günlük takip: [GUNLUK_KONTROL.md](GUNLUK_KONTROL.md).
 
 
 ## 🔧 Bakım

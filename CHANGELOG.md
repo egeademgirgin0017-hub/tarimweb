@@ -16,6 +16,11 @@ Sürümün kaynağı: `pyproject.toml [project].version`.
   (`app`+`ai` toplam `pragma: no cover` = 0 durumu bu dosyayla kilitli).
 
 ### Fixed
+- **README test/kapsam rakamları yalan metrikti, düzeltildi** (`README.md`): "suite
+  **1.151 test**" ve "son ölçüm **24.09.2026**: satır %73,7 / branch %55,6" diyordu —
+  gerçekte **2.094 test** (943 eksik, %45 düşük) ve **%87,7 / %76,3** (11 gün gecikmiş,
+  12-21 puan sapma). Bölüm 1'deki "yanlış doç rakamı = P1-2 yalan metrik ihlali" kuralı
+  bu maddede çalıştı; günlük acımasız denetim (9.95) buldu, aynı gün düzeltti.
 - **Düzeltme artık ilk yüklemede görünüyor** (`frontend/static/sw.js`): statik
   `/static/` altındaki CSS/JS önbellekte **cache-first** servis ediliyordu;
   `cache-control: no-cache` başlığı SW tarafından hiç okunmadığı için yeşil

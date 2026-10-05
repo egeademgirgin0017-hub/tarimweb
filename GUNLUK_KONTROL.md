@@ -70,6 +70,10 @@ Test-Path .isort.cfg                                                        # Fa
       → tabloya satır otomatik düşer; **çıktı (ör. 9.4/10) girişe "Gün sonu puanı" satırı olarak elle yazılır.**
 - [ ] **Tüm değerlendirme raporu HER GÜN toplanır** (1.1–1.5 + bu adım): tek eksik varsa
       "Bulgu/ihlal" satırına dürüstçe yazılır — unutulan gün, unutulmayan borçtur.
+  - Format: Bölüm 9'daki **9.51/9.95 "ACIMASIZ ŞİRKET DENETİMİ"** — 8 kalem puan
+    tablosu (her satır o gün koşulan kanıtla), bulgular P0/P1/P2, karar.
+    **Bu acımasız denetim de HER GÜN tekrarlanır**: kanıtlar `daily-junit.xml` +
+    `daily-coverage.json` + o gün çalıştırılan kapılardan okunur (bkz. 9.95 → Günlük tekrar).
 
 ---
 
@@ -6351,4 +6355,72 @@ satır).
 - `test_brand_mark_rozet_olcusu` — tarayıcı: gerçek `/login` geometrisi
   (`page_auth` fixture'ı rozet ölçümüne genişletildi: bm/dot/lbl kutuları,
   overflow, radius).
+
+---
+
+## 9.95 — ACIMASIZ ŞİRKET DENETİMİ (2026-10-05)
+
+> Yönetici özeti: 9.51'in (03.10) iki gün sonraki zorunlu tekrarı — **günlük kanıt
+> dosyalarıyla** (JUnit XML + coverage JSON), elle yazılmış tek rakam yok. Duygu yok;
+> bugünün sayıları konuşur. Puan `quality_score.py` ile aynı kanıttan bağımsız
+> doğrulandı: **9,4/10**.
+
+### Kalemler — her satır bugün çalıştırıldı
+
+| Kategori | Puan | Kanıt (2026-10-05, canlı) |
+|---|---:|---|
+| Güvenlik | 10 | `bandit -r app` **0 bulgu** · OSV **185 paket / 0 CVE** · secret hijyeni temiz · `pragma: no cover` **0** |
+| Test | 10 | **2.094 toplanan / 0 başarısız / 0 hata / 10 skip**; `assert_quality` **exit 0** — doğrulama içermeyen test **0**/1.813, yalnız-HTTP 4 baseline içinde |
+| CI/CD | 10 | black **259 dosya 0 hata** · isort 0 · flake8 `E9,F63,F7,F82` 0 · action-pin %100 |
+| Mimari | 9 | en büyük routes **`app/iot/routes.py` 14,9 KB** — 15 KB eşiğinin 0,1 KB altında, kıl payı |
+| Dayanıklılık | 8 | SW CSS/JS network-first kapısı geçti (9.93); **canlı `fetchDidRespond` teyidi hâlâ YOK** — dijital ikiz yine soluk |
+| Doküman | 10 | README **bugün düzeltildi** (P1-2, aşağıda); CHANGELOG `Unreleased` + GUNLUK güncel; **`API.md` yok** |
+| Tedarik | 10 | 0 CVE; **pip-audit Windows'ta lock (`--python-platform linux`) engeliyle koşulamıyor** → aynı veritabanı OSV ile ölçüldü, kapı CI'a devredildi |
+| Hijyen | 6 | rubriğin yapısal tavanı 6 (madde bazlı); `except Exception` **0**, TODO/FIXME **1** |
+| **Genel** | **9,4** | günlük kanıt skoru — **03.10 resmî bağımsız 8,6 ile karıştırılmaz** (günlük sinyal ≠ aylık resmî puan, Bölüm 7) |
+
+### Bağımsız kanıt dökümü
+
+- **Kapsam** (`daily-coverage.json`, `app`+`ai`): satır **%87,7** (10.256 ifade),
+  branch **%76,3** (2.480 dal), kombine **%85,5**; **<%50 kapsam: 9/137 dosya, %0: 0**.
+- **Tipler:** `mypy app` → **129 dosya / 0 hata** (bugün tekrar koştu).
+- **Karanlık tema:** 24 sayfa **0 açık yüzey / 0 düşük kontrast** (dün değil, bugün).
+- **Beklemedeki iş:** SW `fetchDidRespond` canlı teyidi + admin panelleri dark+kontras
+  (9.85) — ikisi de **yapılmadı**; yapılmayan puanlanmaz, Dayanıklılık 8'de kaldı.
+
+### Bulgular
+
+- **P1-2 — README yalan metriği (BULUNDU VE DÜZELTİLDİ, bugün):** README "suite
+  **1.151 test**" ve "son ölçüm **24.09.2026**: satır %73,7, branch %55,6" diyordu —
+  gerçekte **2.094 test** (943 eksik, README %45 düşük) ve **%87,7 / %76,3**
+  (**11 gün gecikmiş**, 12-21 puan sapma). Bölüm 1'deki "README/doç rakamları yanlışsa
+  **P1-2 yalan metrik ihlali**" maddesi ihlal edilmiş durumdaydı; denetim buldu,
+  aynı gün `README.md` düzeltildi (05.10.2026 rakamlarıyla).
+- **P1 — pip-audit yerelde KOŞULAMIYOR:** lock `--python-platform linux` ile
+  derlendiği için Windows'ta kurulamıyor. Kapandırma yolu: kapı CI'da; yerel
+  alternatif OSV querybatch **185 paket / 0 CVE**. "Koşulamadı" yazıldı —
+  sayı uydurulmadı.
+- **P1 — SW canlı teyidi yok:** `test_sw_css_js_network_first` kapıları yeşil, ama
+  tarayıcıda `fetchDidRespond` kanıtı hâlâ yok (9.93'ün devamı).
+- **P2 —** admin panellerinde dark+kontras denetimi (9.85'in kalanı); `API.md` yok;
+  9 dosya <%50 kapsam; `iot/routes.py` 14,9 KB ile eşikte.
+- **P0 YOK.** 9.93/9.94 bulguları kapandı (bugünkü suite 0 başarısız).
+
+### Karar
+
+**Kabullen:** ölçülen her kapıda sayı bugün üretildi; tek açık kimlik (README) bugün
+kapatıldı. Kalan P1'ler **1.7 haftalık pencerede**: SW `fetchDidRespond` canlı teyidi,
+admin dark+kontras, CI'da gerçek pip-audit koşusu. Aksi ispatlanana dek tek iddia budur.
+
+### Günlük tekrar (zorunlu)
+
+Bu denetim **her gün** Bölüm 1.6'nın son adımı olarak yapılır: kanıtlar `daily-*.xml/json`
+dosyalarından okunur, kalem tablosu tazelenir, bulgular P0/P1/P2 ile listelenir.
+Unutulan gün, unutulmayan borçtur.
+
+### Teşekkür (zorunlu)
+
+Kullanıcı **haklıydı**: "acımasız şirket gibi" istek, iki haftadır README'de gezinen
+**yanlış test ve kapsam rakamlarını** (943 test, 11 gün, 21 puan) bugün yakalattı ve
+düzelttirdi. Nice catch.
 
