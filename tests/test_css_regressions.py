@@ -351,7 +351,9 @@ def test_tum_kaynaklarda_degiskenler_tanimli(css_text):
     for v, dosyalar in _DEGISKEN_KULLANIMI.items():
         if v not in tanimli:
             eksikler[v] = dosyalar
-    assert not eksikler, "kullanilan ama style.css'te TANIMSIZ degiskenler: " + "; ".join(
+    assert (
+        not eksikler
+    ), "kullanilan ama style.css'te TANIMSIZ degiskenler: " + "; ".join(
         f"{k} ({len(v)} yer: {', '.join(sorted(set(v))[:3])})"
         for k, v in sorted(eksikler.items())
     )
@@ -388,9 +390,9 @@ def test_degisken_haritasi_js_kapsamini_gercekten_okuyor(monkeypatch):
     # Kanit dosyasi silindikten sonra harita yeniden kurulmali ve
     # gecici degisken ORTANMALI: yoksa test kendi pisligini birakirdi.
     temiz = _kullanim_haritasi()
-    assert not any("kanit" in v for v in temiz), (
-        "kanit dosyasi kalinti birakmadi; test iz birakmiyor"
-    )
+    assert not any(
+        "kanit" in v for v in temiz
+    ), "kanit dosyasi kalinti birakmadi; test iz birakmiyor"
 
 
 def test_degisken_haritasi_inline_script_yolunu_da_okuyor():
@@ -413,15 +415,15 @@ def test_degisken_haritasi_inline_script_yolunu_da_okuyor():
             "template icinde yakalanmiyor"
         )
         toplam, dosyalar = harita["--kanit-inline-9"]
-        assert any("<script>" in d for d in dosyalar), (
-            f"inline kaynak etiketi isaretsiz geldi: {dosyalar}"
-        )
+        assert any(
+            "<script>" in d for d in dosyalar
+        ), f"inline kaynak etiketi isaretsiz geldi: {dosyalar}"
     finally:
         gecici.unlink(missing_ok=True)
 
-    assert "--kanit-inline-9" not in _kullanim_haritasi(), (
-        "kanit template'i kalinti birakmadi; test iz birakmiyor"
-    )
+    assert (
+        "--kanit-inline-9" not in _kullanim_haritasi()
+    ), "kanit template'i kalinti birakmadi; test iz birakmiyor"
 
 
 # ══════════════════════════════════════════════════════════════
@@ -489,9 +491,9 @@ def test_sinif_sayaci_bozulmamis(css_text):
     hemen yakalanir.
     """
     toplam = len(_css_siniflari(css_text))
-    assert 100 < toplam < 2000, (
-        f"CSS sinif sayisi makul degil ({toplam}); eslesme regex'i bozulmus olabilir"
-    )
+    assert (
+        100 < toplam < 2000
+    ), f"CSS sinif sayisi makul degil ({toplam}); eslesme regex'i bozulmus olabilir"
 
 
 def test_olu_sinif_listesi_olculebiliyor(css_text):

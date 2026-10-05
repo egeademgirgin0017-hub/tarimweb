@@ -6036,6 +6036,13 @@ mongodb ping; liste CI ile birebir ayni).
 | Komed | Sonuc |
 |---|---|
 | `pytest tests/test_css_regressions.py -q` | **23/23** |
+
+**Ek bulgu (ayni run):** `Format check (black + isort)` adimi de kirmiziydi:
+`tests/test_css_regressions.py` black uyumsuz (b3a29e5/10fdaf1'de girmis);
+`Test result summary` + `Upload junit` adimlari ise zincirleme (pytest
+adimi onceki adimdan once durdu, junit uretilmedi). `black` ile
+formatlandi; black/isort/flake8 kontrolleri yerelde tam yesil, testler
+23/23. Frontend gate ise bu run'da **SUCCESS** -> CSS build kapisı acik.
 | `pytest tests -q --timeout=120 --junitxml=pytest-junit.xml` + CI ozet script'i | `TOPLAM 2087 | gecen 2077 | FAILED 0 | ERROR 0 | SKIP 10`, exit 0 |
 
 **Cozum:** `.github/workflows/ci.yml` -> hash-pinned install'ın hemen
@@ -6071,4 +6078,11 @@ Kaynak + artifact (`style.min.css`, `sw.js`) birlikte guncellendi.
 |---|---|
 | `cd frontend; npm run build` (CI'yla ayni adim: sw-cache + postcss + esbuild) | **exit 0** |
 | `pytest tests/test_css_regressions.py -q` | **23/23** |
+
+**Ek bulgu (ayni run):** `Format check (black + isort)` adimi de kirmiziydi:
+`tests/test_css_regressions.py` black uyumsuz (b3a29e5/10fdaf1'de girmis);
+`Test result summary` + `Upload junit` adimlari ise zincirleme (pytest
+adimi onceki adimdan once durdu, junit uretilmedi). `black` ile
+formatlandi; black/isort/flake8 kontrolleri yerelde tam yesil, testler
+23/23. Frontend gate ise bu run'da **SUCCESS** -> CSS build kapisı acik.
 
