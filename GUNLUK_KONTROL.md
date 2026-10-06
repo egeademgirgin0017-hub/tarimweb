@@ -232,6 +232,7 @@ Test-Path .isort.cfg                                                        # Fa
 <!-- DAILY_QUALITY_SCORE_START -->
 | Tarih | Güv. | Test | CI/CD | Mimari | Day. | Dok. | TZ | Hij. | Genel | Geçen/Toplam | Satır % | Branch % | Broad |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2026-10-06 | 10,0 | 10,0 | 10,0 | 9,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,4 | 2103/2086 | 88,5 | 77,8 | 0 |
 | 2026-10-05 | 10,0 | 10,0 | 10,0 | 9,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,4 | 2101/2084 | 87,7 | 76,4 | 0 |
 | 2026-10-04 | 10,0 | 10,0 | 10,0 | 10,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,5 | 2081/2065 | 88,0 | 76,6 | 0 |
 | 2026-10-03 | 10,0 | 10,0 | 10,0 | 10,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,5 | 1827/1817 | 84,0 | 70,9 | 0 |
@@ -1016,6 +1017,42 @@ regex girdisi 200 döner, ReDoS deseni kilitlemez, 5 bozuk `limit`
   `4fbd732` (docs — gün sonu puanı + hatırlatıcılar), `2614ed7` (docs — 9.95
   acımasız denetim + README), `a73db46` (docs — sirket_veri.md kurulumu),
   `a130d0d` (fix(test) — 9.96 e2e+security koşuya alındı).
+
+### 2026-10-06
+- CI: yerel ölçüm (uzak koşu teyidi hâlâ yok — `gh` yok); tam suite
+  **2.103 toplanan / 0 başarısız / 0 hata / 17 skip** (JUnit XML), branch'li
+  coverage ile: satır **%88,5**, branch **%77,8** (1789/2300); black 259 dosya,
+  isort, flake8 `E9,F63,F7,F82`, mypy 129 dosya **0 hata**; bandit **0**;
+  assert_quality **0/1815 doğrulamasız**.
+- **Gün sonu puanı: 9.4/10** (`quality_score.py`; kategoriler: Güvenlik 10 ·
+  Test 10 · CI/CD 10 · Mimari 9 · Dayanıklılık 8 · Doküman 10 · Tedarik 10 ·
+  Hijyen 6 — Tedarik 10'a dikkat: aşağıdaki P1 bulgusunu quality_score
+  **görmüyor**, kapı manuel OSV ile ölçüldü).
+- Yapıldı (**yedek hattı**): **9.97** (restore 500→503), **9.98**
+  (dump/restore tüm sunucu yerine tek DB'ye kısıtlandı — `--drop` artık
+  uygulamanın DB'sini düşürüyor), **9.99** (gerçek geri alma provası:
+  mongodump → sil → endpoint restore → veri birebir geri geldi, 4,52 sn).
+  Ayrıntı Bölüm 9'da; commit `ca15870` + `982d44f`.
+- **Bulgu P1 — OSV "0 CVE" kaydı yanlıştı, düzeltildi:** OSV `querybatch`
+  **sürüm filtresi yapmıyor**. Dünkü sorgu ekosistemsiz koşuldu (yanlış yeşil);
+  ekosistemsiz-paket-geneli sorgu **51'i şişirir** (flask 3.1.3'e "fixed 3.1.1"
+  advisory'sini bile döndürüyor). Sürüm aralığına göre filtreleyen geçici
+  `_osv_check.py` yazıldı: **185 pakette 12 gerçek advisory** — pymongo ×4
+  (2 HIGH), pyjwt ×3, scikit-learn CRITICAL, werkzeug, mistune, flask-cors,
+  markdown. **Aynı gün fix:** pymongo **4.18.2** (requirements.txt + hash'li
+  lock `uv pip compile` ile yeniden derlendi, yerel de güncellendi), werkzeug
+  **3.1.9**. Kalan advisory'ler (fix'siz/sürüm-kısmı) için paket yükseltme
+  plana işlendi (sirket_veri Bölüm 7).
+- YH: **84 → 86** (G 90→100 drill kanıtı #21, T 92→95 branch %77,8); OSV P1
+  nedeniyle **Z kalemi düşüşü** ve YH güncellemede — sirket_veri §6.1'de son
+  sayı, hesap satırında.
+- Yarın: (1) kalan OSV advisory'lerini (pyjwt/sklearn/mistune…) paket
+  yükseltmesiyle kapat veya "fix yok" kaydını yaz; (2) `_osv_check.py`'yi
+  `scripts/osv_audit.py` olarak kalıcılaştır (OSV kapısı her gün bu
+  methodolojiyle); (3) SW `fetchDidRespond` canlı teyidi + admin dark+kontras
+  (9.85'in kalanı); (4) uzak CI teyidi (B kalemi).
+- Commit'ler: `ca15870` (fix(backup) 9.97), `982d44f` (fix(backup) 9.98+9.99),
+  bu kayıtla birlikte docs commit'i.
 
 ---
 
@@ -6437,4 +6474,53 @@ Unutulan gün, unutulmayan borçtur.
 Kullanıcı **haklıydı**: "acımasız şirket gibi" istek, iki haftadır README'de gezinen
 **yanlış test ve kapsam rakamlarını** (943 test, 11 gün, 21 puan) bugün yakalattı ve
 düzelttirdi. Nice catch.
+
+## 9.99 — YEDEK/GERİ ALMA HATTI: 9.97 · 9.98 · 9.99 (2026-10-06)
+
+> Yönetici özeti: önceki günün denetiminde **G kalemi** (güvenlik: "yedek geri alma
+> provası yok") −10 ile cezalandırılmıştı. Bugün üç adımda kapatıldı: hata sınıfları
+> düzeltildi (9.97), yedek kapsamı tek DB'ye kısıtlandı (9.98), ve **gerçek bir
+> uçtan uca geri alma provası** yazıldı-çalıştırıldı (9.99). Hiçbiri mock değil:
+> mongodump ve mongorestore gerçek binary'leriyle koştu.
+
+### 9.97 — restore ucu 500 → 503 (kullanıcı hatası değil, yapılandırma eksiği)
+
+`mongorestore` kurulu değilse `FileNotFoundError` yakalanıp **500 "sunucu çöktü"**
+dönülüyordu — oysa bu durum kullanıcının değil, sunucunun yapılandırma eksigidir.
+`create_backup` ile aynı sınıf: **503 + kurulum yönlendirmesi**. Kapı:
+`TestErrorPaths` restore-FNF testi. Commit `ca15870`.
+
+### 9.98 — dump/restore TÜM sunucu yerine tek DB'ye kısıtlandı (P1, veri güvenliği)
+
+Eski davranış: `mongodump --uri` (DB'siz) **tüm sunucuyu** (prod + test + admin/config
+db'leri) tek arsivde topluyordu; `mongorestore --drop` ise **tüm sunucuyu düşürüp**
+geri yüklüyordu — yedek kapsamı tanımsız, geri alma operasyonu tek tıkla her şeyi
+silebilirdi. Düzeltme: iki uçta da `f"--db={MONGO_DB_NAME}"` ile kapsam uygulamanın
+kendi DB'sine kilitlendi; arşiv 9.98 öncesi türünden olsa bile restore tek DB'ye
+yapılıyor. Kapı: `TestDbScopedBackup::test_create_targets_configured_db`
+(argüman `--db=<ad>` tek eleman, conftest'in test DB adıyla birebir).
+
+### 9.99 — GERÇEK geri alma provası (drill), mock değil
+
+`tests/test_api_backup.py::TestBackupDrill999` — akış: sentinel koleksiyonları
+(1+5 belge) **gerçek `mongodump`** ile arşivle → belgeleri **sil** (veri kaybı
+simülasyonu) → `/api/backup/restore` **endpoint'ini çağır** (endpoint gerçek
+`mongorestore --drop`'u PATH üzerinden çalıştırır) → collection adları, belge
+sayıları ve alan değerleri **birebir geri gelir**. Araç yoksa `skipIf` (CI'da
+documentation gerekçesiyle atlanır, yerelde koşar). İlk koşu: **4,52 sn, geçti**.
+
+### Kanıtlar (2026-10-06)
+
+- `tests/test_api_backup.py`: **39/39 geçti** (drill dahil), black/isort/flake8 **0**.
+- Tam suite (JUnit): **2103 / 0 başarısız / 0 hata / 17 skip** (`suite.xml`).
+- mypy: **129 dosya / 0 hata**.
+- Tree: `982d44f` (`fix(backup): 9.98 dump/restore tek DB'ye kisitlandi + 9.99 gercek geri alma drili`).
+
+### Karar
+
+**G kalemi kapatıldı:** "yedek geri alma provası yok (−10)" maddesi artık
+**kanıtlı** (kanıt #21, `sirket_veri.md`). Günlük denetimde bu madde tekrar
+`daily-junit.xml` üzerinden sorulur: drill skip ise skip nedeni okunur, provalı
+sayılmaz. P0 yok, P1 kalmadı; açık kalemler **M** (mimari) ve **D** (API.md/ARCH).
+
 

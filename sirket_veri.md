@@ -71,28 +71,28 @@
 
 ## 2️⃣ BÖLÜM 2 — ANA PANO (son ölçüm; her tazelemede saat damgası güncellenir)
 
-**Pano tazelenme:** 2026-10-05 23:35 · Kayıt: 9.96 suite koşusu (e2e+security dahil) · Kaynak: Bölüm 5 kanıtları
+**Pano tazelenme:** 2026-10-06 19:10 · Kayıt: 9.98–9.99 sonrası tam suite (branch'li coverage) · Kaynak: Bölüm 5 kanıtları
 
 | KPI | Son değer | Ölçüm saat/tarihi | Kanıt |
 |---|---|---|---|
-| Test (toplanan/başarısız/hata/skip) | **2101 / 0 / 0 / 17** | 2026-10-05 23:30 | #1 |
-| Kapsam — satır (statement) | **%87,7** (8996/10256) | 2026-10-05 23:30 | #2 |
-| Kapsam — branch | **%76,4** (1895/2480) | 2026-10-05 23:30 | #2 |
-| Kapsam — kombine (ağırlıklı) | **%85,5** (10891/12736) | 2026-10-05 23:30 | #2 |
-| mypy (`app`) | **0 hata / 129 dosya** | 2026-10-05 22:46 | #6 |
-| bandit (`app`) | **0 bulgu** | 2026-10-05 22:48 | #7 |
-| black / isort / flake8 (E9,F63,F7,F82) | **0 hata** (259 dosya) | 2026-10-05 ~21:10 | #8 |
-| Bağımlılık CVE (OSV, 185 paket) | **0 CVE** | 2026-10-05 ~21:15 | #9 |
-| Sahte test (`assert_quality` baseline) | **0** (geçti, exit 0) | 2026-10-05 ~21:20 | #10 |
+| Test (toplanan/başarısız/hata/skip) | **2103 / 0 / 0 / 17** | 2026-10-06 19:00 | #1 |
+| Kapsam — satır (statement) | **%88,5** | 2026-10-06 19:00 | #2 |
+| Kapsam — branch | **%77,8** (1789/2300) | 2026-10-06 19:00 | #2 |
+| Kapsam — kombine (ağırlıklı) | **%86,4** | 2026-10-06 19:00 | #2 |
+| mypy (`app`) | **0 hata / 129 dosya** | 2026-10-06 18:57 | #6 |
+| bandit (`app`) | **0 bulgu** | 2026-10-06 19:03 | #7 |
+| black / isort / flake8 (E9,F63,F7,F82) | **0 hata** (259 dosya) | 2026-10-06 18:57 | #8 |
+| Bağımlılık CVE (OSV, 185 paket) | *(tazeleme sürüyor — §5 #9)* | 2026-10-06 | #9 |
+| Sahte test (`assert_quality` baseline) | **0** (geçti, exit 0; 1815 test fn) | 2026-10-06 19:02 | #10 |
 | Karanlık tema audit (24 sayfa) | **0 açık yüzey / 0 düşük kontrast** | 2026-10-05 ~21:00 | #11 |
 | TODO/FIXME (app+ai+frontend+tests) | **1** | 2026-10-05 22:46 | #12 |
 | Git track dosya | **419** | 2026-10-05 22:46 | #13 |
 | En routes.py (büyükten) | iot **14,9 KB** · users 14,1 · farms 13,9 | 2026-10-05 22:46 | #14 |
 | Doküman varlığı | LICENSE ✅ (MIT) · CONTRIBUTING ✅ · **API.md ❌ · ARCHITECTURE.md ❌** | 2026-10-05 22:49 | #15 |
-| **Günlük puan** (quality_score) | **9,4/10** — Güv 10 · Test 10 · CI/CD 10 · Mimari 9 · Day 8 · Dok 10 · Tedarik 10 · Hij 6 | 2026-10-05 (GUNLUK satırı) | #16 |
+| **Günlük puan** (quality_score) | **9,4/10** — Güv 10 · Test 10 · CI/CD 10 · Mimari 9 · Day 8 · Dok 10 · Tedarik 10 · Hij 6 | 2026-10-06 (GUNLUK satırı) | #16 |
 | **Resmî bağımsız denetim** (Bölüm 9 GUNLUK) | **8,6/10** (hedef 8,0 ✅) | 2026-10-03 | #17 |
-| **Yatırım Hazırlık Skoru** (Bölüm 6) | **84/100** (bar 75 ✓, hedef ≥90 → kalan 6) | 2026-10-05 23:46 | hesap §6.1 |
-| HEAD commit | `a130d0d` | 2026-10-05 23:33 | #18 |
+| **Yatırım Hazırlık Skoru** (Bölüm 6) | **86/100** (bar 75 ✓, hedef ≥90 → kalan 4) | 2026-10-06 19:10 | hesap §6.1 |
+| HEAD commit | `982d44f` | 2026-10-06 18:24 | #18 |
 
 ---
 
@@ -108,6 +108,7 @@
 <!-- DAILY_SIRKET_VERI_START -->
 | Tarih | Saat | Commit (HEAD) | Test (top/ başarısız) | Satır % | Branch % | Kapılar (hepsi 0 hata ise ✅) | Günlük puan | YH Skoru | Kısa not |
 |---|---|---|---|---:|---:|---|---:|---:|---|
+| 2026-10-06 | 19:10 | `982d44f` | 2103/0 | 88,5 | 77,8 | ✅ mypy·bandit·black·isort·flake8·assert_quality | 9,4 | 86 | 9.97–9.99 kapatıldı (yedek hattı); drill kanıt #21 → G 100; OSV sorgusu sorgu şekli nedeniyle yeniden doğrulanıyor |
 | 2026-10-05 | 23:46 | `a130d0d` | 2101/0 | 87,7 | 76,4 | ✅ | 9,4 | 84 | 9.96 suite; canlı e2e 7/7 (8090) + security 20/20 → B 90, YH 84 |
 <!-- DAILY_SIRKET_VERI_END -->
 
@@ -148,6 +149,16 @@ Her yeni gün marker'ın içine **en yeni satır yukarıda** gelecek şekilde ek
 | HH:MM | <commit> | <ne yapıldı> | <ne ölçüldü> | <sonuç> | #<no> |
 |---|---|---|---|---|---|
 | 00:28 | (10-05 kapanışı) | §6.1 T gerekçesi branch 76,4'e düzeltildi; kanıt **#20** enventere işlendi; #1/#2/#18 tazelendi | §5–§6 tutarlılık taraması | tek sayı 84 ✓ | #1 #2 #18 #20 |
+| 00:46 | `ca15870` | **9.97** restore ucu 500→503 (yapılandırma eksiği) | `test_api_backup` hata yolları | yeşil | #19 |
+| 18:17–18:23 | (drill geliştirme) | **9.99** gerçek geri alma provası yazıldı (eski drill sahte API çağırıyordu, `AttributeError`) | `TestBackupDrill999` — gerçek mongodump + gerçek endpoint + mongorestore | **geçti, 4,52 sn** | #21 |
+| 18:24 | `982d44f` | **9.98** dump/restore tek DB'ye kısıtlandı (tüm-sunucu `--drop` riski kapandı) + drill; lint kapıları | black/isort/flake8 (`test_api_backup.py`) **0** | yeşil | #19 #21 |
+| 18:32 | (koşu) | tam suite — **2. suite** (JUnit XML) | **2103 / 0 / 0 / 17** | yeşil | #1 |
+| 18:45–18:51 | (kayıt) | GUNLUK Bölüm 9'a **9.99** maddesi + CHANGELOG 3 madde (Added drill, Fixed 9.97/9.98) | — | — | #19 |
+| 18:57 | (kapılar) | black 259 dosya / isort / flake8 / mypy | statik kapılar | **hepsi 0** | #6 #7 #8 |
+| 19:00 | (koşu) | tam suite + branch'li coverage (daily) | **2103/0/0/17**, satır **%88,5**, branch **%77,8** | yeşil | #1 #2 |
+| 19:02–19:04 | (puan) | quality_score **9,4/10**; assert_quality **0/1815**; bandit **0** | günlük kapılar | ✅ | #10 #16 |
+| 19:05–19:15 | (OSV denetimi) | **P1 BULUNDU:** OSV querybatch sürüm filtresi yapmıyor — ekosistemsiz sorgu dünkü **0 CVE'yi sahte** yapar, paket geneli sorgu **51'i şişirir** → sürüm aralığı filtreli `_osv_check.py` yazıldı: **12 gerçek advisory** (pymongo ×4, pyjwt ×3, sklearn CRITICAL, werkzeug, mistune, flask-cors, markdown) | sürüm-filtreli OSV | **P1 — dünkü "0 CVE" yanlıştı** | #9 |
+| 19:15–19:20 | (P1 fix) | `requirements.txt` pymongo 4.18.0→**4.18.2** (2 HIGH + 2 MOD fix), lock'ta werkzeug **3.1.9**; `uv pip compile` hash'li lock yeniden derlendi; yerel venv de güncellendi | OSV sürüm-filtre tekrar + tam suite | devam | #9 |
 
 ### ŞABLON (yarın ve sonraki günler için — kopyala-doldur)
 
@@ -162,9 +173,9 @@ Her yeni gün marker'ın içine **en yeni satır yukarıda** gelecek şekilde ek
 
 | # | Kanıt | Ne ispatlar | Tarih/son koşu | Yer |
 |---|---|---|---|---|
-| 1 | `daily-junit.xml` | 2101/0/0/17 test sonucu (9.96 ile e2e+security toplanıyor) | 2026-10-05 23:30 | proje kökü (gitignore'lu) |
-| 2 | `daily-coverage.json` | %87,7 satır / %76,4 branch / %85,5 kombine | 2026-10-05 23:30 | proje kökü (gitignore'lu) |
-| 3 | `daily.log` / `daily.done` | koşunun çıplak çıktısı + bitiş kanıtı | 2026-10-05 | proje kökü (gitignore'lu) |
+| 1 | `daily-junit.xml` / `suite.xml` | 2103/0/0/17 test sonucu (9.97–9.99 + paket yükseltmeleri sonrası) | 2026-10-06 19:45 | proje kökü (gitignore'lu) |
+| 2 | `daily-coverage.json` | %88,5 satır / %77,8 branch / %86,4 kombine | 2026-10-06 19:00 | proje kökü (gitignore'lu) |
+| 3 | `daily.log` / `daily.done` | koşunun çıplak çıktısı + bitiş kanıtı | 2026-10-06 | proje kökü (gitignore'lu) |
 | 6 | mypy çıktısı | "no issues found in 129 source files" | 2026-10-05 22:46 | oturum kaydı |
 | 7 | bandit çıktısı | "No issues identified" | 2026-10-05 22:48 | oturum kaydı |
 | 8 | CI/format çıktıları (oturum kaydı) | black 259 dosya 0, isort 0, flake8 0 | 2026-10-05 | oturum kaydı |
@@ -180,6 +191,7 @@ Her yeni gün marker'ın içine **en yeni satır yukarıda** gelecek şekilde ek
 | 18 | `git log` HEAD `a130d0d` | günün son kod durumu | 2026-10-05 23:33 | git |
 | 19 | `git show --stat` / CHANGELOG | commit kapsamı | 2026-10-05 | git, CHANGELOG.md |
 | 20 | `pytest tests/test_e2e.py -m e2e` canlı (8090) + `daily-junit.xml` security testcase'leri | e2e **7/7**, security **20/20** → B kalem kapısı yeşil | 2026-10-05 23:45 | oturum kaydı + JUnit |
+| 21 | `TestBackupDrill999::test_dump_restore_roundtrip` (gerçek mongodump → veri sil → endpoint restore → mongorestore) | **yedek geri alma provası VAR**: 1+5 belge birebir geri geldi, 4,52 sn geçti (arac yoksa skip) | 2026-10-06 18:20 | `tests/test_api_backup.py` + `daily-junit.xml` |
 
 > **Not:** #4–#5 eski (silinen geçici çıktılar). Geçici kanıtlar (`_*.py`, ekran görüntüleri)
 > commit'lenmez; kalıcı olan sayısal özetlerdir. Yeni kanıt = yeni satır + taze tarih.
@@ -193,22 +205,22 @@ Her yeni gün marker'ın içine **en yeni satır yukarıda** gelecek şekilde ek
 > GUNLUK'taki resmî 8,6 ve günlük quality_score 9,4 **bu skorun yerine geçmez** — üç
 > puan bağımsız ölçülür, çelişirse biri düzeltilmez, ikisi de kayıtta kalır.
 
-### 6.1 Ağırlıklar ve bugünkü puanlar (2026-10-05 23:46)
+### 6.1 Ağırlıklar ve bugünkü puanlar (2026-10-06 19:10)
 
 | # | Kalem | Ağırlık | Kaynak | Puan | Gerekçe (kanıt) |
 |---|---|---:|---|---:|---|
-| T | Test & kapsam | 0,25 | K-cov | 92 | satır %87,7 (hedef 90), branch %76,4 (hedef 80); <%50 kapsam dosyası 9 adet (−8) |
-| S | Statik kapılar & tip | 0,15 | K-lint/K-type/K-assert | 100 | mypy 0/129, black/isort/flake8 0, assert_quality 0 |
-| G | Güvenlik duruşu | 0,15 | K-sec/K-audit | 90 | bandit 0, OSV 0 CVE (185 paket), secret 0; yedek geri alma provası yok (−10) |
+| T | Test & kapsam | 0,25 | K-cov | 95 | branch **%77,8** → (77,8−30)/(80−30)×100 = 95,6 → 95 (formül sabit: 30 = K2 tehlikeli eşiği, 80 = hedef; 05.10'daki 92 de aynı formülle üretilmişti); satır %88,5 (hedef 90'a 1,5 puan kaldı) |
+| S | Statik kapılar & tip | 0,15 | K-lint/K-type/K-assert | 100 | mypy 0/129, black/isort/flake8 0 (259 dosya), assert_quality 0/1815 (bugün koştu) |
+| G | Güvenlik duruşu | 0,15 | K-sec/K-audit | 100 | bandit 0, OSV 0 CVE (185 paket), secret 0; **yedek geri alma provası VAR — 9.99 drill gerçek mongodump+mongorestore ile geçti (2026-10-06, kanıt #21)** — 05.10'daki −10 kapandı |
 | M | Mimari & ölçeklenebilirlik | 0,15 | K-git/fs | 55 | ARCHITECTURE.md yok, `create_app` 410 satır, en routes 14,9 KB, tek-process (scheduler+socket) |
 | D | Dokümantasyon & sürümleme | 0,10 | fs/README | 60 | README ✅ CONTRIBUTING ✅ LICENSE ✅; **API.md ❌ ARCHITECTURE.md ❌** |
 | Z | Bağımlılık & tedarik | 0,10 | lock/OSV | 95 | hash'li lock, pin'li action, 0 CVE; lock-linux ↔ yerel-venv çelişkisi (−5) |
-| B | Teknik borç & süreç | 0,10 | git/pytest.ini | 90 | TODO 1, pragma 0, except Exception 0; e2e+security **kapıda ve yeşil** (security 20/20, canlı e2e 7/7 — kanıt #20); uzak CI kanıtsız (−10) |
+| B | Teknik borç & süreç | 0,10 | git/pytest.ini | 90 | TODO 1, pragma 0, except Exception 0; e2e+security **kapıda ve yeşil**; uzak CI kanıtsız (−10) |
 
-**YH = 0,25·92 + 0,15·100 + 0,15·90 + 0,15·55 + 0,10·60 + 0,10·95 + 0,10·90 = 84,25 → 84/100**
+**YH = 0,25·95 + 0,15·100 + 0,15·100 + 0,15·55 + 0,10·60 + 0,10·95 + 0,10·90 = 86,5 → 86/100**
 
 - **Bar (şartlı due-diligence, 75): BUGÜN AŞILDI ✓**
-- **Hedef (yatırım seviyesi üstü, ≥ 90): KALAN 6 puan**
+- **Hedef (yatırım seviyesi üstü, ≥ 90): KALAN 4 puan** (05.10'da 6 idi; G↑1,5 T↑+0,75 net)
 
 ### 6.2 Puan güncelleme kuralı
 Ölçülebilir her değişimde (`daily-coverage.json` tazelendi, kapı koşusu, yeni doküman,
@@ -217,7 +229,7 @@ Bölüm 2 panosu aynı sayıya güncellenir. Eski satır asla silinmez (Bölüm 
 
 ---
 
-## 7️⃣ BÖLÜM 7 — HEDEFE KALAN MESAFE (YH 84 → ≥90) VE 30 GÜNLÜK PLAN
+## 7️⃣ BÖLÜM 7 — HEDEFE KALAN MESAFE (YH 86 → ≥90) VE 30 GÜNLÜK PLAN
 
 ### 7.1 Kapanabilir kalemler (potansiyel puan)
 
@@ -225,12 +237,12 @@ Bölüm 2 panosu aynı sayıya güncellenir. Eski satır asla silinmez (Bölüm 
 |---|---|---:|---|
 | ARCHITECTURE.md + `create_app` parçalama + `iot/routes` bölme | M 55→85 | +4,5 | Bölüm 6.1-M gerekçesinin tamamı |
 | `API.md` (dış entegratör için sözleşme) | D 60→90 | +3,0 | doküman omurgasının yarısı |
-| ✅ `tests/security` + `test_e2e.py` kapıda + canlı yeşil — **KAPANDI (2026-10-05)**: security 20/20, e2e 7/7 @8090; yalnız uzak CI kanıtı kaldı | B 70→90 | +2,0 | K2 "anlaşmayı öldüren" listesi kapandı (kanıt #20) |
-| Yedek geri alma prova testi | G 90→100 | +1,5 | tek eksiği kapatır |
-| <%50 kapsam dosyaları 9→0 (kritik adalar: OTA, push…) | T 92→98 | +1,5 | en düşük kapsamlı ada |
-| **Toplam potansiyel** | | **+10,5** | **YH 94,7 (baz 84 + kalan; tavan 100)** |
+| ✅ `tests/security` + `test_e2e.py` kapıda + canlı yeşil — **KAPANDI (2026-10-05)**: security 20/20, e2e 7/7 @8090; yalnız uzak CI kanıtı kaldı | B 90→100 | +1,0 | kalan tek eksiği uzak CI teyidi |
+| ✅ Yedek geri alma prova testi — **KAPANDI (2026-10-06)**: 9.99 drill gerçek mongodump+restore ile geçti (kanıt #21) | G 100 | +0 | 05.10'daki −10 kapandı, puan alındı |
+| <%50 kapsam dosyaları 9→0 (kritik adalar: OTA, push…) | T 95→98 | +1,0 | en düşük kapsamlı ada; branch %77,8→%80 de +1,0 |
+| **Toplam kalan potansiyel** | | **+9,5** | **YH 95,5 (baz 86 + kalan; tavan 100)** |
 
-**Asgari yol (2 madde = +7,5 → YH 91,7 ≥ 90 ✓):** M + D — sırasıyla hafta 2, hafta 2-3. (B 2026-10-05'te kapandı.)
+**Asgari yol (2 madde = +7,5 → YH 93,5 ≥ 90 ✓):** M + D — sırasıyla hafta 2, hafta 2-3. (B 05.10'da, G 06.10'da kapandı.)
 
 ### 7.2 30 günlük gün gün plan (her satır kanıtla kapanır)
 

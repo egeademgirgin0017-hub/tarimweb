@@ -13,6 +13,11 @@ Sürümün kaynağı: `pyproject.toml [project].version`.
   testin kayıç ucu da düzeltildi: `POST /api/authentication/register`
   **404** veriyordu (öyle bir uç yok) — gerçek uç `POST /api/users/register`.
   Daha önce hiç canlı koşamayan bir suit, kapıya alınmadan önce yakalanmış oldu.
+- **Gerçek yedek geri alma provası (drill)** `tests/test_api_backup.py` (9.99):
+  sentinel koleksiyonlar gerçek `mongodump` ile arşivlenir, belgeler silinir
+  (veri kaybı simülasyonu), `/api/backup/restore` çağrılır — endpoint gerçek
+  `mongorestore --drop`'u çalıştırır ve veri birebir geri gelir. Araç kurulu
+  değilse gerekçeli `skipIf`. **Mock subprocess yok; ilk koşu 4,52 sn'de geçti.**
 
 ### Added
 - `tests/test_devices_service_branches.py` — `DeviceService` için 114 test (15 sınıf):
@@ -43,6 +48,23 @@ Sürümün kaynağı: `pyproject.toml [project].version`.
   (`width:auto`, `height:32px`, `border-radius:999px`, `.dot { flex:none }`)
   ile [56,56]/[80,55]/taşma/**[0,8]** → [205,32]/[163,18]/taşma yok/**[8,8]**.
   Kapılar: `test_brand_mark_rozet_kurali`, `test_brand_mark_rozet_olcusu`.
+- **Yedekleme tüm sunucuyu değil, tek DB'yi hedefliyor** (`app/api/backup.py`,
+  9.98): `mongodump --uri` (DB'siz) **prod + test + tüm db'leri** tek arsivde
+  topluyor, `mongorestore --drop` ise **tüm sunucuyu düşürüp** geri yüklüyordu —
+  yedek kapsamı tanımsızdı. Her iki uçta da `--db={MONGO_DB_NAME}` ile kapsam
+  uygulamanın kendi DB'sine kilitlendi. Kapı:
+  `test_create_targets_configured_db`.
+- **Restore uçü 500 → 503** (`app/api/backup.py`, 9.97): `mongorestore`
+  kurulu değilse `FileNotFoundError` → 500 "sunucu çöktü" dönüyordu; bu
+  kullanıcının değil sunucunun yapılandırma eksigidir — `create_backup` ile
+  tutarlı **503 + kurulum yönlendirmesi**.
+- **Bağımlılık güvenlik yükseltmeleri (06.10 OSV denetimi):** `pymongo`
+  4.18.0 → **4.18.2** (GHSA HIGH×2: heap OOB write, host injection + 2
+  MODERATE), `werkzeug` 3.1.8 → **3.1.9** (safe_join Windows cihaz adları),
+  `markdown` 3.10.3 → **3.11**. Hash'li lock `uv pip compile` ile yeniden
+  derlendi; suite **2103/0** ile doğrulandı. Sürüm-filtreli OSV taraması
+  12 → **7 gerçek advisory'ye** düştü; kalanlar son sürümde olan ve fix'i
+  yayınlanmamış kayıtlar (pyjwt×3, scikit-learn, mistune, flask-cors).
 - **Karanlık tema denetimi sıfırlandı** (`scripts/dark_mode_audit.py`): 24 sayfada
   **açık yüzey 0 | düşük kontrast 0** (önce: 22 düşük kontrast + açık yüzeyler).
   Kök nedenler ve düzeltmeler: (1) `:root`'taki 171 değişkenin yalnız 26'sının
