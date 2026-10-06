@@ -58,9 +58,21 @@ def create_backup():
 
     try:
         mongo_uri = current_app.config.get("MONGO_URI", "mongodb://localhost:27017/")
+        # 9.98: yalnizca uygulamanin kullandigi DB dump edilir. Eski davranis
+        # URI'de db adi olmadigi icin TUM sunucuyu (prod + test + admin/config
+        # db'leri) tek arsivde topluyordu: yedek kapsami tanimsiz, restore ise
+        # --drop ile tum sunucuyu silip geri yukleyebiliyordu.
+        db_name = current_app.config.get("MONGO_DB_NAME", "tarim_web")
         # gerekce: B603/B607 - sabit argumanlar + regex ile dogrulanmis dosya yolu
         result = subprocess.run(  # nosec B603 B607
-            ["mongodump", "--uri", mongo_uri, f"--archive={filepath}", "--gzip"],
+            [
+                "mongodump",
+                "--uri",
+                mongo_uri,
+                f"--db={db_name}",
+                f"--archive={filepath}",
+                "--gzip",
+            ],
             capture_output=True,
             text=True,
             timeout=120,
@@ -148,12 +160,17 @@ def restore_backup():
 
     try:
         mongo_uri = current_app.config.get("MONGO_URI", "mongodb://localhost:27017/")
+        # 9.98: --db ile hedef db kisitlanir; boylece --drop artik yalnizca
+        # uygulamanin DB'sini dusurur (tum sunucu degil). Arshiv 9.98 oncesi
+        # tum-sunucu dump'i olsa bile restore tek db'ye yapilir.
+        db_name = current_app.config.get("MONGO_DB_NAME", "tarim_web")
         # gerekce: B603/B607 - sabit argumanlar + regex ile dogrulanmis dosya yolu
         result = subprocess.run(  # nosec B603 B607
             [
                 "mongorestore",
                 "--uri",
                 mongo_uri,
+                f"--db={db_name}",
                 f"--archive={filepath}",
                 "--gzip",
                 "--drop",

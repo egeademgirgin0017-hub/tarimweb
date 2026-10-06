@@ -7,9 +7,13 @@ Bu dosya dort seyi kilitler:
    durumlarinda 504/503/500 doner, istisna route'tan tasmaz. Arac eksikligi (FileNotFoundError)
    kullanici hatasi degil sunucu yapilandirma eksigidir: create/restore ikisinde de 503 (9.97).
 4) Yedek rotasyonu: olusturma sonrasi en fazla 7 yedek kalir.
+5) 9.99 gercek dril: mongodump ile db dump → sentinel belgeleri sil (veri
+   kaybi simulasyonu) → /api/backup/restore ucu gercek mongorestore'yu cagirir
+   → belgeler birebir geri gelir (skipIf arac yoksa).
 """
 
 import os
+import shutil
 import subprocess
 import types
 
@@ -386,3 +390,122 @@ class TestRestoreBackup:
         headers = _admin_headers(client, mongodb)
         resp = client.post(RESTORE_URL, json={"filename": self.NAME}, headers=headers)
         assert resp.status_code == 500
+
+
+class TestBackupDbHedefleme:
+    """9.98: mongodump yalnizca MONGO_DB_NAME'i hedefler.
+
+    Eski davranis: URI'de db adi olmadigi icin mongodump TUM sunucuyu
+    dump ediyordu (prod + test + admin/config DB'leri tek arsivde).
+    Yedek kapsamini tanimsiz birakir; restore --drop ile tum sunucuyu
+    silip geri yuklerdi.
+    """
+
+    def test_create_targets_configured_db(
+        self, client, mongodb, backup_dir, monkeypatch
+    ):
+        seen: dict = {}
+
+        def _recording_run(args, **kwargs):
+            seen["args"] = args
+            return _fake_ok(args, **kwargs)
+
+        _patch_subprocess(monkeypatch, _recording_run)
+        headers = _admin_headers(client, mongodb)
+        resp = client.post(CREATE_URL, json={}, headers=headers)
+        assert resp.status_code == 200
+        args = seen["args"]
+        assert args[0] == "mongodump"
+        # 9.98: arguman tek eleman --db=<ad> olarak verilir (ayri eleman degil)
+        db_args = [a for a in args if a.startswith("--db=")]
+        assert len(db_args) == 1, args
+        # conftest test ortaminda MONGO_DB_NAME=tarim_web_test set eder
+        assert db_args[0] == f"--db={os.environ['MONGO_DB_NAME']}"
+
+
+class TestBackupDrill999:
+    """9.99 — uçtan uca yedek geri alma provası (arac yoksa skip).
+
+    Gercek akis: kaynak DB'yi mongodump ile ARSIVLE → belgeleri SIL
+    (veri kaybi simulasyonu) → /api/backup/restore ucunu CHAGIR (endpoint
+    mongorestore'i PATH uzerinden gercek calistirir) → silinen belgeler
+    birebir geri gelir. Sahte subprocess yok; arac yoksa skip.
+    """
+
+    BIN = os.path.join(
+        os.path.expanduser("~"),
+        "mongodb-tools",
+        "mongodb-database-tools-windows-x86_64-100.10.0",
+        "bin",
+    )
+
+    @pytest.mark.skipif(
+        not (
+            shutil.which("mongodump", path=BIN)
+            and shutil.which("mongorestore", path=BIN)
+        ),
+        reason="mongodump/mongorestore yok - kurulu deger (dokumante)",
+    )
+    def test_dump_restore_roundtrip(
+        self, app, client, mongodb, backup_dir, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Drill: gercek mongodump → sentinel sil → gercek endpoint restore
+        → belgeler birebir geri gelir (9.99)."""
+        # endpoint subprocess'i PATH uzerinden arar (9.99 drill)
+        monkeypatch.setenv("PATH", self.BIN + os.pathsep + os.environ.get("PATH", ""))
+
+        # uygulamanin kullandigi gercek DB adi (create_app yapilandirmasi)
+        db_name = app.config.get("MONGO_DB_NAME") or os.environ["MONGO_DB_NAME"]
+
+        # 1) kaynak veri: sentinel koleksiyonlar
+        mongodb["drill_crops"].delete_many({})
+        mongodb["drill_irrigation"].delete_many({})
+        mongodb["drill_crops"].insert_one({"ad": "bugday", "donem": 2026})
+        mongodb["drill_irrigation"].insert_many(
+            [{"bolge": i, "sure_dk": 10 + i} for i in range(5)]
+        )
+
+        # 2) gercek mongodump → backup_dir icine regex'e uygun dosya adiyla
+        filename = "backup_20261006_120000.archive"
+        archive = os.path.join(str(backup_dir), filename)
+        dump = subprocess.run(
+            [
+                os.path.join(self.BIN, "mongodump.exe"),
+                os.getenv("MONGO_URI", "mongodb://localhost:27017/"),
+                f"--db={db_name}",
+                f"--archive={archive}",
+                "--gzip",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert dump.returncode == 0, dump.stderr
+        assert os.path.isfile(archive)
+
+        # 3) veri kaybi simulasyonu: sentinel belgeleri sil
+        mongodb["drill_crops"].delete_many({})
+        mongodb["drill_irrigation"].delete_many({})
+        assert mongodb["drill_crops"].count_documents({}) == 0
+        assert mongodb["drill_irrigation"].count_documents({}) == 0
+
+        # 4) gercek endpoint: gercek mongorestore --drop → DB'yi geri yukle
+        headers = _admin_headers(client, mongodb)
+        resp = client.post(RESTORE_URL, json={"filename": filename}, headers=headers)
+        assert resp.status_code == 200, resp.get_data(as_text=True)
+
+        # 5) geri alma dogrulamasi: collection adlari + belge sayilari birebir
+        assert set(mongodb.list_collection_names()) >= {
+            "drill_crops",
+            "drill_irrigation",
+        }
+        assert mongodb["drill_crops"].count_documents({}) == 1
+        assert mongodb["drill_irrigation"].count_documents({}) == 5
+        assert (
+            mongodb["drill_irrigation"].count_documents({"sure_dk": {"$gte": 10}}) == 5
+        )
+        assert mongodb["drill_crops"].find_one({"ad": "bugday", "donem": 2026})
+
+        # temizlik (backup_dir fixture'i tmp_path'i zaten temizler)
+        mongodb["drill_crops"].delete_many({})
+        mongodb["drill_irrigation"].delete_many({})
