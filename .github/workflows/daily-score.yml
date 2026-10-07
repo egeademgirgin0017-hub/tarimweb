@@ -52,6 +52,15 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install --require-hashes -r requirements-dev.lock
+          pip install --require-hashes -r requirements-dev.lock
+
+      - name: Install Playwright Chromium (tarayici kapisi)
+        # pip paketi browser binary'yi INDIRMEZ; launch() "Executable doesn't exist"
+        # ile patliyordu -> test_css_regressions'in page fixture'li testleri ERROR.
+        # Surum lock'taki playwright==1.49.1'den gelir; --with-deps runner kutulerini de kurar.
+        run: python -m playwright install --with-deps chromium
+
+      - name: Run daily measurement
 
       - name: Run daily measurement
         id: tests
