@@ -104,6 +104,7 @@ daily.log
 daily.done
 daily-coverage.json
 daily-junit.xml
+osv_report.json
 *.pid
 
 # Tek harfli geçici koşu dosyaları (d1.txt, e2.log, p3.done vb.).

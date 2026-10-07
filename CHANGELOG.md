@@ -62,9 +62,13 @@ Sürümün kaynağı: `pyproject.toml [project].version`.
   4.18.0 → **4.18.2** (GHSA HIGH×2: heap OOB write, host injection + 2
   MODERATE), `werkzeug` 3.1.8 → **3.1.9** (safe_join Windows cihaz adları),
   `markdown` 3.10.3 → **3.11**. Hash'li lock `uv pip compile` ile yeniden
-  derlendi; suite **2103/0** ile doğrulandı. Sürüm-filtreli OSV taraması
-  12 → **7 gerçek advisory'ye** düştü; kalanlar son sürümde olan ve fix'i
-  yayınlanmamış kayıtlar (pyjwt×3, scikit-learn, mistune, flask-cors).
+  derlendi; suite **2103/0** ile doğrulandı. İlk sorgu **12 advisory**
+  bulmuştu; 07.10'da kalıcılaştırılan `scripts/osv_audit.py` ile lock
+  **sürümleri** sorgulandığında (querybatch `version` alanı) **0 etkilenen**
+  çıktı — dünkü "7 advisory" kaydı sürümsüz/paket-seviyesi sorguydu, gerçek
+  lock sürümleri (pyjwt 2.15.1, mistune 3.3.4, scikit-learn, flask-cors,
+  markdown) hepsi fix aralığının dışında. Günlük OSV kapısı artık bu
+  metodolojiyle: `python scripts/osv_audit.py`.
 - **Karanlık tema denetimi sıfırlandı** (`scripts/dark_mode_audit.py`): 24 sayfada
   **açık yüzey 0 | düşük kontrast 0** (önce: 22 düşük kontrast + açık yüzeyler).
   Kök nedenler ve düzeltmeler: (1) `:root`'taki 171 değişkenin yalnız 26'sının

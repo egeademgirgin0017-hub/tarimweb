@@ -1047,10 +1047,11 @@ regex girdisi 200 döner, ReDoS deseni kilitlemez, 5 bozuk `limit`
 - YH: **84 → 86** (G 90→100 drill kanıtı #21, T 92→95 branch %77,8); OSV P1
   nedeniyle **Z kalemi düşüşü** ve YH güncellemede — sirket_veri §6.1'de son
   sayı, hesap satırında.
-- Yarın: (1) kalan OSV advisory'lerini (pyjwt/sklearn/mistune…) paket
-  yükseltmesiyle kapat veya "fix yok" kaydını yaz; (2) `_osv_check.py`'yi
-  `scripts/osv_audit.py` olarak kalıcılaştır (OSV kapısı her gün bu
-  methodolojiyle); (3) SW `fetchDidRespond` canlı teyidi + admin dark+kontras
+- Yarın (07.10'da kapatıldı): ✅ (1) OSV advisory'leri kapatıldı —
+  `scripts/osv_audit.py` kalıcılaştırıldı, lock sürümleriyle **185 paket /
+  0 etkilenen advisory** (dünkü 7'nin paket-seviyesi sorgusu olduğu, fix
+  aralıklarının dışında olduğumuz tek tek doğrulandı); (2) geçici
+  `_osv_check.py` silindi. Kalan: (3) SW `fetchDidRespond` + admin dark+kontras
   (9.85'in kalanı); (4) uzak CI teyidi (B kalemi).
 - Commit'ler: `ca15870` (fix(backup) 9.97), `982d44f` (fix(backup) 9.98+9.99),
   bu kayıtla birlikte docs commit'i.
@@ -1081,11 +1082,18 @@ regex girdisi 200 döner, ReDoS deseni kilitlemez, 5 bozuk `limit`
   4. **Şifre sıfırlama globalde doğrulandı:** public URL'den
      `/api/authentication/forgot` → `email_tokens`'a kayıt düştü, container
      içinden SMTP gönderimi başarılı (SMTP env container'a miras).
+   5. **OSV denetimi kalıcı kapıyla kapatıldı** (`scripts/osv_audit.py`,
+      06.10 "Yarın" maddesi): lock'taki **185 paketin sürümü** tek tek OSV
+      querybatch `version` alanıyla sorgulandı → **0 etkilenen advisory**
+      (1,7 sn). Dünkü "7 advisory" kaydının paket-seviyesi sorgusu olduğu,
+      örn. pyjwt advisory'lerinin `fixed=2.14.0` / lock `2.15.1`, mistune
+      `fixed=3.3.0` / lock `3.3.4` bulunduğu tek tek doğrulandı; sahte
+      "61 etkilenen" üreten geçici çapraz kontrol scripti silindi.
 - YH: **86** (kalem değişimi yok — bugünün işi operasyon/kanıt tazeliği;
   sayı Bölüm 6.1'de sabit).
-- Yarın: (1) kalan OSV advisory'lerini (pyjwt/sklearn/mistune…) kapat veya
-  "fix yok" kaydını yaz; (2) `_osv_check.py`'yi `scripts/osv_audit.py`
-  kalıcılaştır; (3) SW `fetchDidRespond` + admin dark+kontras (9.85'in kalanı);
+- Yarın: (1) ~~kalan OSV advisory'lerini kapat~~ ✅ bu gün kapatıldı
+  (`scripts/osv_audit.py`, 185/0) — (2) ~~`_osv_check.py`'yi kalıcılaştır~~ ✅;
+  (3) SW `fetchDidRespond` + admin dark+kontras (9.85'in kalanı);
   (4) uzak CI teyidi (B kalemi); (5) `daily.done` koşularında e2e/playwright
   skip'lerinin (17) nedenini kapat — sunucu ayaklı koşuda Playwright kapıya
   alınmalı.
