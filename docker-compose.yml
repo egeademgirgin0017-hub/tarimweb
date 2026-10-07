@@ -27,6 +27,15 @@ services:
       # Production'da .env dosyasindan cekin (env_file: .env)
       SECRET_KEY: ${SECRET_KEY:-change-me-in-production}
       TRUST_PROXY: "true"
+      # --- E-posta (SMTP): host .env'den container'a aktarilir.
+      # Aktarilmazsa sifre-sifirlama/dogrulama mailleri container icinde
+      # "SMTP bilgileri ayarlanmamis" diye yutulur (global kesinti sebebi).
+      SMTP_SERVER: ${SMTP_SERVER:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      ALERT_EMAIL: ${ALERT_EMAIL:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8090}
     depends_on:
       mongo:
         condition: service_healthy
@@ -61,6 +70,9 @@ services:
     container_name: toprak-redis-cache
     restart: unless-stopped
     command: redis-server --appendonly yes
+    ports:
+      # host'tan baglanan surecler (testler, gunluk kosusu, wsgi) localhost:6379 kullanir
+      - "6379:6379"
     volumes:
       - redis-data:/data
     healthcheck:
