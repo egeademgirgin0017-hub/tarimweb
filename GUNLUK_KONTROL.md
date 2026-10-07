@@ -232,6 +232,7 @@ Test-Path .isort.cfg                                                        # Fa
 <!-- DAILY_QUALITY_SCORE_START -->
 | Tarih | Güv. | Test | CI/CD | Mimari | Day. | Dok. | TZ | Hij. | Genel | Geçen/Toplam | Satır % | Branch % | Broad |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2026-10-07 | 10,0 | 10,0 | 10,0 | 9,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,4 | 2103/2086 | 88,5 | 77,8 | 0 |
 | 2026-10-06 | 10,0 | 10,0 | 10,0 | 9,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,4 | 2103/2086 | 88,5 | 77,8 | 0 |
 | 2026-10-05 | 10,0 | 10,0 | 10,0 | 9,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,4 | 2101/2084 | 87,7 | 76,4 | 0 |
 | 2026-10-04 | 10,0 | 10,0 | 10,0 | 10,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,5 | 2081/2065 | 88,0 | 76,6 | 0 |
@@ -1053,6 +1054,43 @@ regex girdisi 200 döner, ReDoS deseni kilitlemez, 5 bozuk `limit`
   (9.85'in kalanı); (4) uzak CI teyidi (B kalemi).
 - Commit'ler: `ca15870` (fix(backup) 9.97), `982d44f` (fix(backup) 9.98+9.99),
   bu kayıtla birlikte docs commit'i.
+
+### 2026-10-07
+- CI: yerel ölçüm (uzak koşu teyidi hâlâ yok — `gh` yok); tam suite
+  **2.103 toplanan / 0 başarısız / 0 hata / 17 skip** (JUnit XML), branch'li
+  coverage ile: satır **%88,5**, branch **%77,8**; black 259 dosya, isort,
+  flake8 `E9,F63,F7,F82`, mypy 129 dosya **0 hata**; bandit **0**;
+  assert_quality **0/1815 doğrulamasız** (exit 0).
+- **Gün sonu puanı: 9.4/10** (`quality_score.py`, tarih 2026-10-07;
+  kategoriler: Güvenlik 10 · Test 10 · CI/CD 10 · Mimari 9 · Dayanıklılık 8 ·
+  Doküman 10 · Tedarik 10 · Hijyen 6).
+- Yapıldı (**sistem operasyonu — temizlik + global ayağa kaldırma**):
+  1. **Gereksiz yük temizliği:** eski döngü logları (`app.log.2026-09-19…10-06`,
+     boot/startup logları, `app_size.log`, `.css_fingerprint.json` 90MB),
+     dangling image/volume/network'ler, ölü container'lar (`tarim-redis`,
+     `tarim-db-admin`, test imajları), builder cache → imajlar **9,9GB → 4,2GB**.
+     Aktif sistem (api/mongo/redis/mongo-express) ve mongo `tarim_web`
+     verisi **dokunulmadan**.
+  2. **Bulgu P1 → 10.00 fix:** temizlikte kaldırılan `tarim-redis` asıl
+     **host portu 6379**'u yayınlayandı — testler Redis'i reddediyordu.
+     `toprak-redis-cache` host portunu yayınlaması docker-compose'a eklendi
+     (`8ed01d2`); suite hemen ardından yeşil.
+  3. **ngrok tüneli ölmüştü** (önceki gün 20:56'dan beri `ERR_NGROK_3200`) →
+     authtoken + domain ile yeniden başlatıldı; **local 200 + public 200**
+     (`/health` her iki uçtan da teyitli).
+  4. **Şifre sıfırlama globalde doğrulandı:** public URL'den
+     `/api/authentication/forgot` → `email_tokens`'a kayıt düştü, container
+     içinden SMTP gönderimi başarılı (SMTP env container'a miras).
+- YH: **86** (kalem değişimi yok — bugünün işi operasyon/kanıt tazeliği;
+  sayı Bölüm 6.1'de sabit).
+- Yarın: (1) kalan OSV advisory'lerini (pyjwt/sklearn/mistune…) kapat veya
+  "fix yok" kaydını yaz; (2) `_osv_check.py`'yi `scripts/osv_audit.py`
+  kalıcılaştır; (3) SW `fetchDidRespond` + admin dark+kontras (9.85'in kalanı);
+  (4) uzak CI teyidi (B kalemi); (5) `daily.done` koşularında e2e/playwright
+  skip'lerinin (17) nedenini kapat — sunucu ayaklı koşuda Playwright kapıya
+  alınmalı.
+- Commit'ler: `8ed01d2` (fix(docker) 10.00 redis host port), bu kayıtla
+  birlikte docs commit'i.
 
 ---
 

@@ -71,28 +71,29 @@
 
 ## 2️⃣ BÖLÜM 2 — ANA PANO (son ölçüm; her tazelemede saat damgası güncellenir)
 
-**Pano tazelenme:** 2026-10-06 19:10 · Kayıt: 9.98–9.99 sonrası tam suite (branch'li coverage) · Kaynak: Bölüm 5 kanıtları
+**Pano tazelenme:** 2026-10-07 19:15 · Kayıt: sistem operasyonu (temizlik + 10.00 + global teyit) sonrası tam suite (branch'li coverage) · Kaynak: Bölüm 5 kanıtları
 
 | KPI | Son değer | Ölçüm saat/tarihi | Kanıt |
 |---|---|---|---|
-| Test (toplanan/başarısız/hata/skip) | **2103 / 0 / 0 / 17** | 2026-10-06 19:00 | #1 |
-| Kapsam — satır (statement) | **%88,5** | 2026-10-06 19:00 | #2 |
-| Kapsam — branch | **%77,8** (1789/2300) | 2026-10-06 19:00 | #2 |
-| Kapsam — kombine (ağırlıklı) | **%86,4** | 2026-10-06 19:00 | #2 |
-| mypy (`app`) | **0 hata / 129 dosya** | 2026-10-06 18:57 | #6 |
-| bandit (`app`) | **0 bulgu** | 2026-10-06 19:03 | #7 |
-| black / isort / flake8 (E9,F63,F7,F82) | **0 hata** (259 dosya) | 2026-10-06 18:57 | #8 |
-| Bağımlılık CVE (OSV, 185 paket) | *(tazeleme sürüyor — §5 #9)* | 2026-10-06 | #9 |
-| Sahte test (`assert_quality` baseline) | **0** (geçti, exit 0; 1815 test fn) | 2026-10-06 19:02 | #10 |
+| Test (toplanan/başarısız/hata/skip) | **2103 / 0 / 0 / 17** | 2026-10-07 19:08 | #1 |
+| Kapsam — satır (statement) | **%88,5** | 2026-10-07 19:08 | #2 |
+| Kapsam — branch | **%77,8** | 2026-10-07 19:08 | #2 |
+| mypy (`app`) | **0 hata / 129 dosya** | 2026-10-07 19:10 | #6 |
+| bandit (`app`) | **0 bulgu** | 2026-10-07 19:10 | #7 |
+| black / isort / flake8 (E9,F63,F7,F82) | **0 hata** (259 dosya) | 2026-10-07 19:10 | #8 |
+| Bağımlılık CVE (OSV, sürüm-filtreli) | **7 advisory** (pymongo/werkzeug fix'li; pyjwt/sklearn/mistune… planda) | 2026-10-06 20:06 | #9 |
+| Sahte test (`assert_quality` baseline) | **0** (geçti, exit 0; 1815 test fn) | 2026-10-07 19:10 | #10 |
+| Global erişim (local + public) | **200 + 200** (ngrok) · şifre sıfırlama hattı canlı | 2026-10-07 19:00 | #23 |
+| Docker hijyeni | imaj **4,2GB** (9,9'dan), 0 dangling, 4 servis healthy | 2026-10-07 18:51 | #22 |
 | Karanlık tema audit (24 sayfa) | **0 açık yüzey / 0 düşük kontrast** | 2026-10-05 ~21:00 | #11 |
 | TODO/FIXME (app+ai+frontend+tests) | **1** | 2026-10-05 22:46 | #12 |
 | Git track dosya | **419** | 2026-10-05 22:46 | #13 |
 | En routes.py (büyükten) | iot **14,9 KB** · users 14,1 · farms 13,9 | 2026-10-05 22:46 | #14 |
 | Doküman varlığı | LICENSE ✅ (MIT) · CONTRIBUTING ✅ · **API.md ❌ · ARCHITECTURE.md ❌** | 2026-10-05 22:49 | #15 |
-| **Günlük puan** (quality_score) | **9,4/10** — Güv 10 · Test 10 · CI/CD 10 · Mimari 9 · Day 8 · Dok 10 · Tedarik 10 · Hij 6 | 2026-10-06 (GUNLUK satırı) | #16 |
+| **Günlük puan** (quality_score) | **9,4/10** — Güv 10 · Test 10 · CI/CD 10 · Mimari 9 · Day 8 · Dok 10 · Tedarik 10 · Hij 6 | 2026-10-07 19:13 (GUNLUK satırı) | #16 |
 | **Resmî bağımsız denetim** (Bölüm 9 GUNLUK) | **8,6/10** (hedef 8,0 ✅) | 2026-10-03 | #17 |
-| **Yatırım Hazırlık Skoru** (Bölüm 6) | **86/100** (bar 75 ✓, hedef ≥90 → kalan 4) | 2026-10-06 19:10 | hesap §6.1 |
-| HEAD commit | `982d44f` | 2026-10-06 18:24 | #18 |
+| **Yatırım Hazırlık Skoru** (Bölüm 6) | **86/100** (bar 75 ✓, hedef ≥90 → kalan 4) | 2026-10-07 19:15 | hesap §6.1 |
+| HEAD commit | `8ed01d2` | 2026-10-07 18:51 | #18 |
 
 ---
 
@@ -108,6 +109,7 @@
 <!-- DAILY_SIRKET_VERI_START -->
 | Tarih | Saat | Commit (HEAD) | Test (top/ başarısız) | Satır % | Branch % | Kapılar (hepsi 0 hata ise ✅) | Günlük puan | YH Skoru | Kısa not |
 |---|---|---|---|---:|---:|---|---:|---:|---|
+| 2026-10-07 | 19:13 | `8ed01d2` | 2103/0 | 88,5 | 77,8 | ✅ mypy·bandit·black·isort·flake8·assert_quality | 9,4 | 86 | Sistem operasyonu: temizlik (9,9→4,2GB imaj) + 10.00 redis host port fix + ngrok/şifre sıfırlama global teyit; local 200 + public 200 |
 | 2026-10-06 | 19:10 | `982d44f` | 2103/0 | 88,5 | 77,8 | ✅ mypy·bandit·black·isort·flake8·assert_quality | 9,4 | 86 | 9.97–9.99 kapatıldı (yedek hattı); drill kanıt #21 → G 100; OSV sorgusu sorgu şekli nedeniyle yeniden doğrulanıyor |
 | 2026-10-05 | 23:46 | `a130d0d` | 2101/0 | 87,7 | 76,4 | ✅ | 9,4 | 84 | 9.96 suite; canlı e2e 7/7 (8090) + security 20/20 → B 90, YH 84 |
 <!-- DAILY_SIRKET_VERI_END -->
@@ -160,6 +162,18 @@ Her yeni gün marker'ın içine **en yeni satır yukarıda** gelecek şekilde ek
 | 19:05–19:15 | (OSV denetimi) | **P1 BULUNDU:** OSV querybatch sürüm filtresi yapmıyor — ekosistemsiz sorgu dünkü **0 CVE'yi sahte** yapar, paket geneli sorgu **51'i şişirir** → sürüm aralığı filtreli `_osv_check.py` yazıldı: **12 gerçek advisory** (pymongo ×4, pyjwt ×3, sklearn CRITICAL, werkzeug, mistune, flask-cors, markdown) | sürüm-filtreli OSV | **P1 — dünkü "0 CVE" yanlıştı** | #9 |
 | 19:15–19:20 | (P1 fix) | `requirements.txt` pymongo 4.18.0→**4.18.2** (2 HIGH + 2 MOD fix), lock'ta werkzeug **3.1.9**; `uv pip compile` hash'li lock yeniden derlendi; yerel venv de güncellendi | OSV sürüm-filtre tekrar + tam suite | devam | #9 |
 
+### 2026-10-07 (Salı)
+| HH:MM | <commit> | <ne yapıldı> | <ne ölçüldü> | <sonuç> | #<no> |
+|---|---|---|---|---|---|
+| (önceki oturum) | — | Gereksiz yük temizliği: eski rotasyon/boot logları, `.css_fingerprint.json` 90MB, dangling image/volume/network, ölü container'lar (`tarim-redis`, `tarim-db-admin`, test imajları), builder cache | `docker system df` | imaj **9,9GB → 4,2GB**; aktif 4 servis + mongo verisi dokunulmadı | #22 |
+| 18:51 | `8ed01d2` | **10.00 fix:** temizlikte kaldırılan `tarim-redis` host portu 6379'u yayınlıyormuş → `toprak-redis-cache` host portu yayınladı (docker-compose) | suite tekrarı | Redis bağlantısı döndü | #22 |
+| ~19:00 | (ngrok) | Tünel ölmüştü (`ERR_NGROK_3200`, dün 20:56'dan beri) → authtoken + domain ile yeniden başlatıldı | local + public `/health` | **local 200 + public 200** | #23 |
+| ~19:00 | (forgot) | Public URL'den `/api/authentication/forgot` | `email_tokens` kaydı + container içi SMTP | token düştü, gönderim başarılı | #23 |
+| 19:00–19:08 | (koşu) | tam suite + branch'li coverage (daily) | **2103/0/0/17**, satır **%88,5**, branch **%77,8** | yeşil | #1 #2 |
+| 19:04–19:12 | (kapılar) | black 259 dosya · isort · flake8 `E9..` · mypy 129 dosya · bandit · assert_quality 0/1815 | hepsi | ✅ 0 hata | #10 #16 |
+| 19:13 | (puan) | `quality_score.py` → **9,4/10** (tarih 2026-10-07) | günlük puan | ✅ | #10 |
+| 19:14 | (kayıt) | GUNLUK `### 2026-10-07` + sirket_veri seri/olay satırları yazıldı | dosyalar | ✅ | — |
+
 ### ŞABLON (yarın ve sonraki günler için — kopyala-doldur)
 
 ```
@@ -173,9 +187,9 @@ Her yeni gün marker'ın içine **en yeni satır yukarıda** gelecek şekilde ek
 
 | # | Kanıt | Ne ispatlar | Tarih/son koşu | Yer |
 |---|---|---|---|---|
-| 1 | `daily-junit.xml` / `suite.xml` | 2103/0/0/17 test sonucu (9.97–9.99 + paket yükseltmeleri sonrası) | 2026-10-06 19:45 | proje kökü (gitignore'lu) |
-| 2 | `daily-coverage.json` | %88,5 satır / %77,8 branch / %86,4 kombine | 2026-10-06 19:00 | proje kökü (gitignore'lu) |
-| 3 | `daily.log` / `daily.done` | koşunun çıplak çıktısı + bitiş kanıtı | 2026-10-06 | proje kökü (gitignore'lu) |
+| 1 | `daily-junit.xml` / `suite.xml` | 2103/0/0/17 test sonucu | 2026-10-07 19:08 | proje kökü (gitignore'lu) |
+| 2 | `daily-coverage.json` | %88,5 satır / %77,8 branch | 2026-10-07 19:08 | proje kökü (gitignore'lu) |
+| 3 | `daily.log` / `daily.done` | koşunun çıplak çıktısı + bitiş kanıtı | 2026-10-07 | proje kökü (gitignore'lu) |
 | 6 | mypy çıktısı | "no issues found in 129 source files" | 2026-10-05 22:46 | oturum kaydı |
 | 7 | bandit çıktısı | "No issues identified" | 2026-10-05 22:48 | oturum kaydı |
 | 8 | CI/format çıktıları (oturum kaydı) | black 259 dosya 0, isort 0, flake8 0 | 2026-10-05 | oturum kaydı |
@@ -192,6 +206,8 @@ Her yeni gün marker'ın içine **en yeni satır yukarıda** gelecek şekilde ek
 | 19 | `git show --stat` / CHANGELOG | commit kapsamı | 2026-10-05 | git, CHANGELOG.md |
 | 20 | `pytest tests/test_e2e.py -m e2e` canlı (8090) + `daily-junit.xml` security testcase'leri | e2e **7/7**, security **20/20** → B kalem kapısı yeşil | 2026-10-05 23:45 | oturum kaydı + JUnit |
 | 21 | `TestBackupDrill999::test_dump_restore_roundtrip` (gerçek mongodump → veri sil → endpoint restore → mongorestore) | **yedek geri alma provası VAR**: 1+5 belge birebir geri geldi, 4,52 sn geçti (arac yoksa skip) | 2026-10-06 18:20 | `tests/test_api_backup.py` + `daily-junit.xml` |
+| 22 | `docker system df` (öncesi/sonrası) + `docker ps` + `docker volume ls` | temizlik: imaj **9,9GB → 4,2GB**, 0 dangling/volume, aktif 4 servis healthy, `tarim_web` verisi sağlam | 2026-10-07 18:51 | oturum kaydı + `8ed01d2` |
+| 23 | `curl local /health` + `curl public /health` + `email_tokens` kaydı + container içi SMTP testi | **global erişim ve şifre sıfırlama hattı canlı**: local 200, public 200 (ngrok), forgot → token + e-posta gönderimi başarılı | 2026-10-07 19:00 | oturum kaydı + mongo |
 
 > **Not:** #4–#5 eski (silinen geçici çıktılar). Geçici kanıtlar (`_*.py`, ekran görüntüleri)
 > commit'lenmez; kalıcı olan sayısal özetlerdir. Yeni kanıt = yeni satır + taze tarih.
