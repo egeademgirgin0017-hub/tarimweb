@@ -61,8 +61,6 @@ jobs:
         run: python -m playwright install --with-deps chromium
 
       - name: Run daily measurement
-
-      - name: Run daily measurement
         id: tests
         env:
           MONGO_URI: mongodb://localhost:27017/
