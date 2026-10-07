@@ -190,19 +190,19 @@ Her yeni gün marker'ın içine **en yeni satır yukarıda** gelecek şekilde ek
 | 1 | `daily-junit.xml` / `suite.xml` | 2103/0/0/17 test sonucu | 2026-10-07 19:08 | proje kökü (gitignore'lu) |
 | 2 | `daily-coverage.json` | %88,5 satır / %77,8 branch | 2026-10-07 19:08 | proje kökü (gitignore'lu) |
 | 3 | `daily.log` / `daily.done` | koşunun çıplak çıktısı + bitiş kanıtı | 2026-10-07 | proje kökü (gitignore'lu) |
-| 6 | mypy çıktısı | "no issues found in 129 source files" | 2026-10-05 22:46 | oturum kaydı |
-| 7 | bandit çıktısı | "No issues identified" | 2026-10-05 22:48 | oturum kaydı |
-| 8 | CI/format çıktıları (oturum kaydı) | black 259 dosya 0, isort 0, flake8 0 | 2026-10-05 | oturum kaydı |
-| 9 | OSV querybatch çıktısı | 185 paket / 0 CVE (pip-audit karşılığı) | 2026-10-05 | oturum kaydı |
-| 10 | `assert_quality` çıkış kodu 0 | 0 doğrulamasız test | 2026-10-05 | `.test-quality-baseline.json` |
+| 6 | mypy çıktısı | "no issues found in 129 source files" | 2026-10-07 19:10 | oturum kaydı |
+| 7 | bandit çıktısı | "No issues identified" | 2026-10-07 19:10 | oturum kaydı |
+| 8 | CI/format çıktıları (oturum kaydı) | black 259 dosya 0, isort 0, flake8 0 | 2026-10-07 19:10 | oturum kaydı |
+| 9 | sürüm-filtreli OSV sorgusu (`_osv_check.py` → api.osv.dev) | 185 paket sürümüne göre **7 gerçek advisory** (dünkü "0 CVE" sahteydi, P1 olarak düzeltildi) | 2026-10-06 20:06 | oturum kaydı + GUNLUK |
+| 10 | `assert_quality` çıkış kodu 0 | 0 doğrulamasız test (1815 test fn) | 2026-10-07 19:10 | `.test-quality-baseline.json` |
 | 11 | `scripts/dark_mode_audit.py` çıktısı | 24 sayfa 0/0 | 2026-10-05 | script |
 | 12 | `git grep TODO\|FIXME` = 1 | teknik borç sinyali düşük | 2026-10-05 22:46 | git |
 | 13 | `git ls-files \| Measure` = 419 | repo büyüklüğü | 2026-10-05 22:46 | git |
 | 14 | `Get-ChildItem routes.py` | en büyük routes.py 14,9 KB | 2026-10-05 22:46 | fs |
 | 15 | `Test-Path LICENSE/CONTRIBUTING/API/ARCHITECTURE` | IP ✅, API.md ❌, ARCH ❌ | 2026-10-05 22:49 | fs |
-| 16 | GUNLUK Bölüm 8 skor satırı `2026-10-05` | günlük 9,4 + tüm kategori kırılımı | 2026-10-05 | GUNLUK_KONTROL.md |
+| 16 | GUNLUK Bölüm 8 skor satırı `2026-10-07` | günlük 9,4 + tüm kategori kırılımı | 2026-10-07 19:13 | GUNLUK_KONTROL.md |
 | 17 | GUNLUK Bölüm 9 (9.95) + Bölüm 7 tablosu | resmî 8,6 (03.10) | 2026-10-03 | GUNLUK_KONTROL.md |
-| 18 | `git log` HEAD `a130d0d` | günün son kod durumu | 2026-10-05 23:33 | git |
+| 18 | `git log` HEAD `be0992f` | günün son kod durumu | 2026-10-07 19:20 | git |
 | 19 | `git show --stat` / CHANGELOG | commit kapsamı | 2026-10-05 | git, CHANGELOG.md |
 | 20 | `pytest tests/test_e2e.py -m e2e` canlı (8090) + `daily-junit.xml` security testcase'leri | e2e **7/7**, security **20/20** → B kalem kapısı yeşil | 2026-10-05 23:45 | oturum kaydı + JUnit |
 | 21 | `TestBackupDrill999::test_dump_restore_roundtrip` (gerçek mongodump → veri sil → endpoint restore → mongorestore) | **yedek geri alma provası VAR**: 1+5 belge birebir geri geldi, 4,52 sn geçti (arac yoksa skip) | 2026-10-06 18:20 | `tests/test_api_backup.py` + `daily-junit.xml` |
@@ -221,13 +221,13 @@ Her yeni gün marker'ın içine **en yeni satır yukarıda** gelecek şekilde ek
 > GUNLUK'taki resmî 8,6 ve günlük quality_score 9,4 **bu skorun yerine geçmez** — üç
 > puan bağımsız ölçülür, çelişirse biri düzeltilmez, ikisi de kayıtta kalır.
 
-### 6.1 Ağırlıklar ve bugünkü puanlar (2026-10-06 19:10)
+### 6.1 Ağırlıklar ve bugünkü puanlar (2026-10-07 19:13)
 
 | # | Kalem | Ağırlık | Kaynak | Puan | Gerekçe (kanıt) |
 |---|---|---:|---|---:|---|
 | T | Test & kapsam | 0,25 | K-cov | 95 | branch **%77,8** → (77,8−30)/(80−30)×100 = 95,6 → 95 (formül sabit: 30 = K2 tehlikeli eşiği, 80 = hedef; 05.10'daki 92 de aynı formülle üretilmişti); satır %88,5 (hedef 90'a 1,5 puan kaldı) |
 | S | Statik kapılar & tip | 0,15 | K-lint/K-type/K-assert | 100 | mypy 0/129, black/isort/flake8 0 (259 dosya), assert_quality 0/1815 (bugün koştu) |
-| G | Güvenlik duruşu | 0,15 | K-sec/K-audit | 100 | bandit 0, OSV 0 CVE (185 paket), secret 0; **yedek geri alma provası VAR — 9.99 drill gerçek mongodump+mongorestore ile geçti (2026-10-06, kanıt #21)** — 05.10'daki −10 kapandı |
+| G | Güvenlik duruşu | 0,15 | K-sec/K-audit | 100 | bandit 0, secret 0; OSV sürüm-filtreli **7 advisory** (hepsi beklenen/fix'siz sürümler — pymongo+werkzeug fix'li sürüme alındı, kalanlar Bölüm 7 planında); **yedek geri alma provası VAR — 9.99 drill gerçek mongodump+mongorestore ile geçti (2026-10-06, kanıt #21)** — 05.10'daki −10 kapandı |
 | M | Mimari & ölçeklenebilirlik | 0,15 | K-git/fs | 55 | ARCHITECTURE.md yok, `create_app` 410 satır, en routes 14,9 KB, tek-process (scheduler+socket) |
 | D | Dokümantasyon & sürümleme | 0,10 | fs/README | 60 | README ✅ CONTRIBUTING ✅ LICENSE ✅; **API.md ❌ ARCHITECTURE.md ❌** |
 | Z | Bağımlılık & tedarik | 0,10 | lock/OSV | 95 | hash'li lock, pin'li action, 0 CVE; lock-linux ↔ yerel-venv çelişkisi (−5) |
