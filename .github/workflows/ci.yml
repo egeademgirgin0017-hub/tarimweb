@@ -192,10 +192,21 @@ jobs:
           # Platform sabitleme: Docker (python:3.12-slim/linux) ile ayni hedef;
           # universal mod marker'li transitive bağımlilikleri atlayabiliyor
           # (orn. backports.zstd) ve pip --require-hashes hatası veriyor.
-          uv pip compile --python-version 3.12 --python-platform linux --generate-hashes --output-file requirements.lock requirements.txt
-          uv pip compile --python-version 3.12 --python-platform linux --generate-hashes --output-file requirements-dev.lock requirements.txt requirements-dev.txt
-          git diff --exit-code requirements.lock requirements-dev.lock \
-            || { echo "::error::requirements*.txt degistirilmis ama lock yenilenmemis. Cozum: yukaridaki uv pip compile komutlarini calistirip requirements*.lock dosyalarini commit edin."; exit 1; }
+          # Not: `uv pip compile` baslik satirina calistirilan KOMUTU da yazar; CI farkli
+          # bir calisma dizininden ya da farkli arguman sirasindan uretirse `git diff`
+          # yalnizca baslik yuzunden kirlenir. Bu yuzden karsilastirmadan once baslik
+          # satirlarini normalize et (paket icerigi degismediyse kapı yesil kalir).
+          uv pip compile --python-version 3.12 --python-platform linux --generate-hashes --output-file /tmp/ci-requirements.lock requirements.txt
+          uv pip compile --python-version 3.12 --python-platform linux --generate-hashes --output-file /tmp/ci-requirements-dev.lock requirements.txt requirements-dev.txt
+          for pair in "requirements.lock:/tmp/ci-requirements.lock" "requirements-dev.lock:/tmp/ci-requirements-dev.lock"; do
+            tracked="${pair%%:*}"; fresh="${pair##*:}"
+            if ! diff <(tail -n +3 "$tracked") <(tail -n +3 "$fresh") > /dev/null; then
+              echo "::error::requirements*.txt degistirilmis ama lock yenilenmemis. Cozum: 'uv pip compile --python-version 3.12 --python-platform linux --generate-hashes --output-file <lock> <txt...>' komutlarini calistirip requirements*.lock dosyalarini commit edin."
+              echo "--- fark ($tracked) ---"
+              diff <(tail -n +3 "$tracked") <(tail -n +3 "$fresh") || true
+              exit 1
+            fi
+          done
 
       - name: Lint (flake8 critical errors)
         run: |
