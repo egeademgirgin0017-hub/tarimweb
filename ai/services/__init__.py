@@ -5,11 +5,14 @@ Sensör verilerine göre sulama önerisi yapar.
 Basit regresyon modeli ile çalışır.
 """
 
+import logging
 import os
 import pickle
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
+
+logger = logging.getLogger(__name__)
 
 MODEL_PATH = os.path.join(
     os.path.dirname(__file__), "..", "models", "irrigation_model.pkl"
@@ -132,8 +135,8 @@ class IrrigationPredictor:
             raise ValueError("En az 2 eğitim örneği gerekli")
 
         from sklearn.ensemble import RandomForestClassifier
-        from sklearn.model_selection import train_test_split
         from sklearn.metrics import accuracy_score
+        from sklearn.model_selection import train_test_split
 
         X_train, X_val, y_train, y_val = train_test_split(
             features,
@@ -162,10 +165,9 @@ class IrrigationPredictor:
             pickle.dump(self.model, f)
 
         if len(training_data) < 10:
-            app.logger.warning(
+            logger.warning(
                 "Eğitim verisi az: %d örnek (sklearn modeli %s, validation acc %s)",
                 len(training_data),
                 type(self.model).__name__,
                 self.validation_accuracy,
             )
-

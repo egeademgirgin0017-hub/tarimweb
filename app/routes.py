@@ -30,7 +30,9 @@ def register_blueprints(app: Flask) -> None:
     from app.farms.routes import farms_bp
     from app.fields import fields_bp
     from app.images import images_bp
-    from app.iot.routes import device_bp, sensor_bp, ota_bp
+    from app.iot.routes import device_bp
+    from app.iot.routes import ota_bp
+    from app.iot.routes import sensor_bp
     from app.irrigation.routes import irrigation_bp
     from app.irrigation.routes import irrigation_farm_bp
     from app.map import map_bp

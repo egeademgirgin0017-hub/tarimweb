@@ -149,10 +149,18 @@ class TestP10AutomationIsWired:
     def test_iot_yolu_sensor_data_received_emit_ediyor(self):
         """Kabul kriteri: `EventBus.emit("sensor_data_received", …)` var mı?"""
         import inspect
+        import pathlib
 
         from app.iot import routes as iot_routes
 
-        source = inspect.getsource(iot_routes)
+        # app.iot/routes.py -> app/iot/routes/ paketine bolundu; `inspect.getsource`
+        # artik yalnizca __init__.py'yi (uc sonda bos re-export) gorur ve emit'i
+        # kacirir. Kapsam paketin TUM modulleri olarak okunur, boylece bolme
+        # sonrasi bolunen dosyaya kacan emit yine yakalanir.
+        pkg_dir = pathlib.Path(inspect.getsourcefile(iot_routes)).parent
+        source = "\n".join(
+            path.read_text(encoding="utf-8") for path in sorted(pkg_dir.glob("*.py"))
+        )
         assert (
             "sensor_data_received" in source
         ), "IoT yolu sensor_data_received emit etmiyor — motor bağlantısız"

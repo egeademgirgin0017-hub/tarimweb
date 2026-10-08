@@ -40,7 +40,12 @@ _KAYITLI_OLMASI_GEREKEN = (
     "fields",
     "gdpr",
     "images",
-    "iot",
+    # `app/iot/routes.py` tek parça bir "iot" blueprint'iydi; paketleşince
+    # sorumluluk başına bir blueprint'e bölündü (`routes/{device,sensor,ota}.py`).
+    # Üçü de aynı `/api/iot` ön ekini paylaşır; her biri ayrı kaydedilir.
+    "iot_device",
+    "iot_sensor",
+    "iot_ota",
     # 9.33: bu ikisi **tanımlıydı ama kayıtsızdı** → uçları 404 döndürüyordu.
     # Kurtarıldılar; listeye yazılmalarının sebebi biri kaydı silerse bunun
     # sessizce değil testle yakalanmasıdır.

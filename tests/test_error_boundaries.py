@@ -35,7 +35,12 @@ TARGETS = (
     ROOT / "app" / "database" / "__init__.py",
     ROOT / "app" / "iot" / "anomaly_detector.py",
     ROOT / "app" / "iot" / "ota.py",
-    ROOT / "app" / "iot" / "routes.py",
+    # `app/iot/routes.py` paketlendi; audit kapsamı bölünen modüllere taşındı
+    # (aksi halde TARGETS silinmiş bir dosyayı gösterir ve test FileNotFound
+    # hatasıyla çöker — yani denetimi hiç yapmadan kırılır).
+    ROOT / "app" / "iot" / "routes" / "device.py",
+    ROOT / "app" / "iot" / "routes" / "sensor.py",
+    ROOT / "app" / "iot" / "routes" / "ota.py",
     ROOT / "app" / "models" / "__init__.py",
     ROOT / "app" / "push" / "routes.py",
     ROOT / "app" / "push" / "utils.py",
