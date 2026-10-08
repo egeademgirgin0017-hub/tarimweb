@@ -99,10 +99,73 @@ class IrrigationPredictor:
 
     def train(self, training_data: list):
         """
-        Modeli eğit (gelecekte ML için).
+        Modeli eğit (scikit-learn ile gerçek model eğitimi).
 
         Args:
-            training_data: Eğitim verisi listesi
+            training_data: Eğitim verisi listesi.
+                         Her öğe şu anahtarları bekler:
+                             - soil_moisture (float): Toprak nemi (%)
+                             - temperature (float): Sıcaklık (°C)
+                             - humidity (float): Hava nemi (%)
+                             - light (float): Işık şiddeti (lux)
+                             - wind_speed (float): Rüzgar hızı (m/s)
+                             - needs_irrigation (int/bool): Hedef (0/1)
+                             - duration_minutes (int, isteğe bağlı): Süre
         """
-        # TODO: scikit-learn ile gerçek model eğitimi
-        pass
+        if not training_data:
+            raise ValueError("Eğitim verisi boş olamaz")
+
+        features, labels = [], []
+        for sample in training_data:
+            features.append(
+                [
+                    sample.get("soil_moisture", 50),
+                    sample.get("temperature", 25),
+                    sample.get("humidity", 50),
+                    sample.get("light", 0),
+                    sample.get("wind_speed", 0),
+                ]
+            )
+            labels.append(int(sample.get("needs_irrigation", 0)))
+
+        if len(features) < 2:
+            raise ValueError("En az 2 eğitim örneği gerekli")
+
+        from sklearn.ensemble import RandomForestClassifier
+        from sklearn.model_selection import train_test_split
+        from sklearn.metrics import accuracy_score
+
+        X_train, X_val, y_train, y_val = train_test_split(
+            features,
+            labels,
+            test_size=0.2,
+            random_state=42,
+            stratify=labels if len(set(labels)) > 1 else None,
+        )
+
+        self.model = RandomForestClassifier(
+            n_estimators=100,
+            max_depth=6,
+            min_samples_split=4,
+            random_state=42,
+        )
+        self.model.fit(X_train, y_train)
+
+        if len(X_val) > 0:
+            y_pred = self.model.predict(X_val)
+            self.validation_accuracy = round(accuracy_score(y_val, y_pred), 4)
+        else:
+            self.validation_accuracy = None
+
+        os.makedirs(os.path.dirname(MODEL_PATH), exist_ok=True)
+        with open(MODEL_PATH, "wb") as f:
+            pickle.dump(self.model, f)
+
+        if len(training_data) < 10:
+            app.logger.warning(
+                "Eğitim verisi az: %d örnek (sklearn modeli %s, validation acc %s)",
+                len(training_data),
+                type(self.model).__name__,
+                self.validation_accuracy,
+            )
+
