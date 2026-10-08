@@ -1101,6 +1101,23 @@ regex girdisi 200 döner, ReDoS deseni kilitlemez, 5 bozuk `limit`
 - Commit'ler: `8ed01d2` (fix(docker) 10.00 redis host port), bu kayıtla
   birlikte docs commit'i.
 
+### 2026-10-08
+- CI: yerel ölçüm (uzak teyit yok — `gh` yok); tam suite **2.103 toplanan /
+  0 başarısız / 0 hata / 17 skip** (JUnit XML, koşu 2026-10-08 23:55);
+  satır **%88,0**, branch **%76,6** (quality_score günlük ölçümü — GUNLUK
+  skor tablosu `2026-10-08` satırı).
+- **Gün sonu puanı: 9,5/10** (`quality_score.py`, tarih 2026-10-08;
+  kategoriler: Güvenlik 10 · Test 10 · CI/CD 10 · Mimari 10 · Dayanıklılık 8 ·
+  Doküman 10 · Tedarik 10 · Hijyen 6).
+- Yapıldı: **CI test adımını kilitleyen bayat lock dosyaları tazelendi** —
+  `requirements.lock` + `requirements-dev.lock` yeniden derlendi
+  (`0057fea`). Kod/test davranışı değişmedi; yalnız bağımlılık kilidi.
+- Bulgu/ihlal: yok.
+- Yarın: (1) uzak CI gerçek yeşil teyidi (B kalemi, kanıt); (2) `sirket_veri.md`
+  seri tutarlılığı; (3) Bölüm 7 planı — M (ARCHITECTURE.md + `create_app` ≤300
+  satır) ve D (API.md) adımları.
+- Commit: `0057fea` (fix(ci): refresh stale lock files that blocked the test step).
+
 ---
 
 ## 9️⃣ ACIMASIZ PROJE DEĞERLENDİRMESİ (2026-09-25, bağımsız denetim)

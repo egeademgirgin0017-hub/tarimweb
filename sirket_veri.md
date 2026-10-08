@@ -109,6 +109,7 @@
 <!-- DAILY_SIRKET_VERI_START -->
 | Tarih | Saat | Commit (HEAD) | Test (top/ başarısız) | Satır % | Branch % | Kapılar (hepsi 0 hata ise ✅) | Günlük puan | YH Skoru | Kısa not |
 |---|---|---|---|---:|---:|---|---:|---:|---|
+| 2026-10-08 | 23:55 | `0057fea` | 2103/0 | 88,0 | 76,6 | ✅ (kod değişmedi; lock refresh) | 9,5 | 86 | CI'ı kilitleyen bayat lock'lar tazelendi (requirements.lock/dev.lock); kod/test davranışı değişmedi |
 | 2026-10-07 | 19:13 | `8ed01d2` | 2103/0 | 88,5 | 77,8 | ✅ mypy·bandit·black·isort·flake8·assert_quality | 9,4 | 86 | Sistem operasyonu: temizlik (9,9→4,2GB imaj) + 10.00 redis host port fix + ngrok/şifre sıfırlama global teyit; local 200 + public 200 |
 | 2026-10-06 | 19:10 | `982d44f` | 2103/0 | 88,5 | 77,8 | ✅ mypy·bandit·black·isort·flake8·assert_quality | 9,4 | 86 | 9.97–9.99 kapatıldı (yedek hattı); drill kanıt #21 → G 100; OSV sorgusu sorgu şekli nedeniyle yeniden doğrulanıyor |
 | 2026-10-05 | 23:46 | `a130d0d` | 2101/0 | 87,7 | 76,4 | ✅ | 9,4 | 84 | 9.96 suite; canlı e2e 7/7 (8090) + security 20/20 → B 90, YH 84 |
@@ -173,6 +174,14 @@ Her yeni gün marker'ın içine **en yeni satır yukarıda** gelecek şekilde ek
 | 19:04–19:12 | (kapılar) | black 259 dosya · isort · flake8 `E9..` · mypy 129 dosya · bandit · assert_quality 0/1815 | hepsi | ✅ 0 hata | #10 #16 |
 | 19:13 | (puan) | `quality_score.py` → **9,4/10** (tarih 2026-10-07) | günlük puan | ✅ | #10 |
 | 19:14 | (kayıt) | GUNLUK `### 2026-10-07` + sirket_veri seri/olay satırları yazıldı | dosyalar | ✅ | — |
+
+### 2026-10-08 (Perşembe)
+| HH:MM | <commit> | <ne yapıldı> | <ne ölçüldü> | <sonuç> | #<no> |
+|---|---|---|---|---|---|
+| 21:48 | `0057fea` | CI test adımını kilitleyen **bayat lock dosyaları** tazelendi (requirements.lock + requirements-dev.lock, `uv pip compile`) | lock diff (1419+/1217−) | kod/test davranışı değişmedi; yalnız bağımlılık kilidi | #18 |
+| 23:55 | (koşu) | tam suite + branch'li coverage (daily) | **2103/0/0/17** (JUnit), satır **%88,0**, branch **%76,6** | yeşil | #1 #2 |
+| 00:03 | (puan) | `quality_score.py` → **9,5/10** (tarih 2026-10-08) | günlük puan (skor tablosu satırı) | ✅ | #10 #16 |
+| 00:05 | (kayıt) | GUNLUK `### 2026-10-08` + sirket_veri seri/olay satırları yazıldı (eski satırlar korunarak) | dosyalar | ✅ | — |
 
 ### ŞABLON (yarın ve sonraki günler için — kopyala-doldur)
 
