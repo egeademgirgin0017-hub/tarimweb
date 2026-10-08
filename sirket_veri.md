@@ -50,8 +50,8 @@
 
 | TDD kalemı (K1) | Yatırım seviyesi BAR'ı (repo ölçülebilir) | **Hedef: bar'ın ÜSTÜ** | 05.10.2026 durumu |
 |---|---|---|---|
-| 1. Mimari & ölçeklenebilirlik | Mimari doküman + darboğaz/tek-nokta kaydı | `ARCHITECTURE.md` (1 sayfa, güncel) + 10x planı | 🔴 **ALT** — ARCHITECTURE.md yok (dağınık not GUNLUK'ta) |
-| 2. Kod kalitesi & test kapsamı | Branch ≥%60 (K2), statik kapılar temiz | Branch **≥%80**, sahte test 0 | 🟢 **ÜSTÜ** — branch %76,3 ✅ ama hedef %80'e açık |
+| 1. Mimari & ölçeklenebilirlik | Mimari doküman + darboğaz/tek-nokta kaydı | `ARCHITECTURE.md` (1 sayfa, güncel) + 10x planı | 🟢 **ÜSTÜ** — ARCHITECTURE.md ✅ (46 satır) + iot/routes package'e bölündü; açık: create_app 462 satır (hedef ≤300) + tek-process |
+| 2. Kod kalitesi & test kapsamı | Branch ≥%60 (K2), statik kapılar temiz | Branch **≥%80**, sahte test 0 | 🟢 **ÜSTÜ** — branch %76,0 ✅ ama hedef %80'e açık (package-split sonrası %77,8'den düştü) |
 | 3. Güvenlik duruşu | CVE 0, secret 0, yetki/oturum testleri | + yedek geri alma **prova testi** kanıtı | 🟢 **ÜSTÜ (koşullu)** — bandit 0, OSV 0 CVE; geri-alım provası kanıtsız |
 | 4. OSS bağımlılık & lisans | Lock + tarama + **lisans envanteri** | Lisans taraması kapalı kapı olsun | 🟡 **KOŞULLU** — hash'li lock + 0 CVE var; lisans taraması YOK |
 | 5. IP sahipliği | LICENSE + katkıcı atamaları | MIT + tek-kişilik atama belgesi | 🟢 **ÜSTÜ** — `LICENSE` (MIT, 2026) + `CONTRIBUTING.md` var |
@@ -64,21 +64,21 @@
 
 > **HEDEF: Yatırım Hazırlık Skoru ≥ 90/100** (Bölüm 6 formülü) — yani bir yatırımcının
 > teknik due diligence'ına **hazırlıksız** girildiğinde bile çıkabilecek **en az 7/9 kalemin
-> bar'ın üstünde**, kalan kırmızıların **kayıtlı ve planlı** olması. Bugünkü durum: **84/100**
-> (Bölüm 6). "Yatırım seviyesi" = 75 (geçme sınırı), "üstünde görme" = ≥90.
+> bar'ın üstünde**, kalan kırmızıların **kayıtlı ve planlı** olması. Bugünkü durum: **90/100**
+> (Bölüm 6.1b — hedef ≥90 BUGÜN AŞILDI; eski 86 korundu). "Yatırım seviyesi" = 75 (geçme sınırı), "üstünde görme" = ≥90.
 
 ---
 
 ## 2️⃣ BÖLÜM 2 — ANA PANO (son ölçüm; her tazelemede saat damgası güncellenir)
 
-**Pano tazelenme:** 2026-10-07 19:15 · Kayıt: sistem operasyonu (temizlik + 10.00 + global teyit) sonrası tam suite (branch'li coverage) · Kaynak: Bölüm 5 kanıtları
+**Pano tazelenme:** 2026-10-09 ~00:35 · Kayıt: package-split sonrası tam suite (branch'li coverage) + statik kapılar; kod-defter tutarsızlığı giderildi · Kaynak: Bölüm 5 kanıtları
 
 | KPI | Son değer | Ölçüm saat/tarihi | Kanıt |
 |---|---|---|---|
-| Test (toplanan/başarısız/hata/skip) | **2103 / 0 / 0 / 17** | 2026-10-07 19:08 | #1 |
-| Kapsam — satır (statement) | **%88,5** | 2026-10-07 19:08 | #2 |
-| Kapsam — branch | **%77,8** | 2026-10-07 19:08 | #2 |
-| mypy (`app`) | **0 hata / 129 dosya** | 2026-10-07 19:10 | #6 |
+| Test (toplanan/başarısız/hata/skip) | **2103 / 0 / 0 / 17** | 2026-10-09 ~00:30 | #1 |
+| Kapsam — satır (statement) | **%87,5** | 2026-10-09 ~00:30 | #2 |
+| Kapsam — branch | **%76,0** | 2026-10-09 ~00:30 | #2 |
+| mypy (`app`) | **0 hata / 132 dosya** | 2026-10-09 ~00:30 | #6 |
 | bandit (`app`) | **0 bulgu** | 2026-10-07 19:10 | #7 |
 | black / isort / flake8 (E9,F63,F7,F82) | **0 hata** (259 dosya) | 2026-10-07 19:10 | #8 |
 | Bağımlılık CVE (OSV, sürüm-filtreli) | **7 advisory** (pymongo/werkzeug fix'li; pyjwt/sklearn/mistune… planda) | 2026-10-06 20:06 | #9 |
@@ -88,12 +88,12 @@
 | Karanlık tema audit (24 sayfa) | **0 açık yüzey / 0 düşük kontrast** | 2026-10-05 ~21:00 | #11 |
 | TODO/FIXME (app+ai+frontend+tests) | **1** | 2026-10-05 22:46 | #12 |
 | Git track dosya | **419** | 2026-10-05 22:46 | #13 |
-| En routes.py (büyükten) | iot **14,9 KB** · users 14,1 · farms 13,9 | 2026-10-05 22:46 | #14 |
-| Doküman varlığı | LICENSE ✅ (MIT) · CONTRIBUTING ✅ · **API.md ❌ · ARCHITECTURE.md ❌** | 2026-10-05 22:49 | #15 |
+| En routes.py (büyükten) | users **361** · farms 338 · api 328 (iot/routes artık package: device 110/ota 110/sensor 228) | 2026-10-09 ~00:30 | #14 |
+| Doküman varlığı | LICENSE ✅ (MIT) · CONTRIBUTING ✅ · **docs/API.md ✅** · **ARCHITECTURE.md ✅** (README'dan bağlandı) | 2026-10-09 ~00:35 | #15 |
 | **Günlük puan** (quality_score) | **9,4/10** — Güv 10 · Test 10 · CI/CD 10 · Mimari 9 · Day 8 · Dok 10 · Tedarik 10 · Hij 6 | 2026-10-07 19:13 (GUNLUK satırı) | #16 |
 | **Resmî bağımsız denetim** (Bölüm 9 GUNLUK) | **8,6/10** (hedef 8,0 ✅) | 2026-10-03 | #17 |
-| **Yatırım Hazırlık Skoru** (Bölüm 6) | **86/100** (bar 75 ✓, hedef ≥90 → kalan 4) | 2026-10-07 19:15 | hesap §6.1 |
-| HEAD commit | `8ed01d2` | 2026-10-07 18:51 | #18 |
+| **Yatırım Hazırlık Skoru** (Bölüm 6) | **90/100** (bar 75 ✓, **hedef ≥90 BUGÜN AŞILDI**; kalan: create_app 462 satır, uzak CI) | 2026-10-09 ~00:35 | hesap §6.1b |
+| HEAD commit | `b389331` | 2026-10-09 ~00:10 | #18 |
 
 ---
 
@@ -109,6 +109,8 @@
 <!-- DAILY_SIRKET_VERI_START -->
 | Tarih | Saat | Commit (HEAD) | Test (top/ başarısız) | Satır % | Branch % | Kapılar (hepsi 0 hata ise ✅) | Günlük puan | YH Skoru | Kısa not |
 |---|---|---|---|---:|---:|---|---:|---:|---|
+| 2026-10-09 | ~00:30 | `b389331` | 2103/0 | 87,5 | 76,0 | ✅ mypy 132·bandit·black·isort·flake8·assert_quality | 9,4 | 90 | Defter-kod tutarsızlığı giderildi: ARCHITECTURE.md + docs/API.md kanıtlandı (M 55→70, D 60→80), README kırık API.md linki düzeltildi; branch split sonrası düştü (T 95→92) → YH 90, hedef ≥90 AŞILDI |
+
 | 2026-10-08 | 23:55 | `0057fea` | 2103/0 | 88,0 | 76,6 | ✅ (kod değişmedi; lock refresh) | 9,5 | 86 | CI'ı kilitleyen bayat lock'lar tazelendi (requirements.lock/dev.lock); kod/test davranışı değişmedi |
 | 2026-10-07 | 19:13 | `8ed01d2` | 2103/0 | 88,5 | 77,8 | ✅ mypy·bandit·black·isort·flake8·assert_quality | 9,4 | 86 | Sistem operasyonu: temizlik (9,9→4,2GB imaj) + 10.00 redis host port fix + ngrok/şifre sıfırlama global teyit; local 200 + public 200 |
 | 2026-10-06 | 19:10 | `982d44f` | 2103/0 | 88,5 | 77,8 | ✅ mypy·bandit·black·isort·flake8·assert_quality | 9,4 | 86 | 9.97–9.99 kapatıldı (yedek hattı); drill kanıt #21 → G 100; OSV sorgusu sorgu şekli nedeniyle yeniden doğrulanıyor |
@@ -183,6 +185,18 @@ Her yeni gün marker'ın içine **en yeni satır yukarıda** gelecek şekilde ek
 | 00:03 | (puan) | `quality_score.py` → **9,5/10** (tarih 2026-10-08) | günlük puan (skor tablosu satırı) | ✅ | #10 #16 |
 | 00:05 | (kayıt) | GUNLUK `### 2026-10-08` + sirket_veri seri/olay satırları yazıldı (eski satırlar korunarak) | dosyalar | ✅ | — |
 
+### 2026-10-09 (Cuma) — defter-kod tutarsızlığı kapatma turu
+| HH:MM | <commit> | <ne yapıldı> | <ne ölçüldü> | <sonuç> | #<no> |
+|---|---|---|---|---|---|
+| ~00:25 | (doğrulama) | **BULGU:** defter "ARCHITECTURE.md yok / API.md ❌" yazıyordu ama kodda ikisi de VAR (`19f5f4c`) + `iot/routes` package'e bölünmüştü (`e24f038`+`e51d1e2`) — defter kodun gerisinde kalmıştı | `Test-Path`, `git log`, satır sayımları | tutarsızlık doğrulandı | #14 #15 |
+| ~00:30 | (koşu) | tam suite + branch'li coverage (daily) | **2103/0/0/17** (JUnit, 471 sn), satır (line-only) **%87,5**, branch **%76,0** | yeşil | #1 #2 |
+| ~00:30 | (kapılar) | mypy **132 dosya/0** (129→132, iot split +3) · bandit 0 · black/isort/flake8 0 | statik kapılar | hepsi ✅ | #6 #7 #8 |
+| ~00:32 | (bulgu) | branch kapsam split sonrası düştü (branch 77,8→**76,0**; satır line-only 88,5→**87,5**); `create_app` 410→**462** satıra çıktı | coverage JSON | T 95→92 (dürüst kayıt) | #2 |
+| ~00:34 | (fix) | README kırık `[API.md](API.md)` linki `docs/API.md`'ye düzeltildi + ARCHITECTURE.md bağlantısı eklendi | README.md | link onarımı | #15 |
+| ~00:35 | (puan) | §6.1 yeniden hesaplandı: M 55→70, D 60→80, T 95→92 → **YH 86→90** (hedef ≥90 AŞILDI); eski 86 hesabı korundu | Bölüm 6.1b | ✅ | hesap |
+| ~00:36 | (kayıt) | sirket_veri pano/§6.1b/§1.2/seri/saat satırları + GUNLUK `### 2026-10-09` yazıldı (eski satırlar korunarak) | dosyalar | ✅ | — |
+
+
 ### ŞABLON (yarın ve sonraki günler için — kopyala-doldur)
 
 ```
@@ -221,6 +235,8 @@ Her yeni gün marker'ın içine **en yeni satır yukarıda** gelecek şekilde ek
 > **Not:** #4–#5 eski (silinen geçici çıktılar). Geçici kanıtlar (`_*.py`, ekran görüntüleri)
 > commit'lenmez; kalıcı olan sayısal özetlerdir. Yeni kanıt = yeni satır + taze tarih.
 
+> **NOT (2026-10-09 ~00:35):** Bu bölüm 6.2 kuralına göre yeniden hesaplandı — ARCHITECTURE.md + docs/API.md artık VAR (önceki "yok/❌" gerekçesi yanlıştı, düzeltildi), iot/routes package'e bölündü; ama branch kapsam package-split sonrası düştü (branch 77,8→76,0, satır line-only 88,5→87,5) ve create_app 462 satıra çıktı. Eski hesap satırı (86/100) korunmuştur; yeni hesap altındadır.
+
 ---
 
 ## 6️⃣ BÖLÜM 6 — YATIRIM HAZIRLIK SKORU (YH) — FORMÜL VE BUGÜNKÜ HESAP
@@ -243,6 +259,23 @@ Her yeni gün marker'ın içine **en yeni satır yukarıda** gelecek şekilde ek
 | B | Teknik borç & süreç | 0,10 | git/pytest.ini | 90 | TODO 1, pragma 0, except Exception 0; e2e+security **kapıda ve yeşil**; uzak CI kanıtsız (−10) |
 
 **YH = 0,25·95 + 0,15·100 + 0,15·100 + 0,15·55 + 0,10·60 + 0,10·95 + 0,10·90 = 86,5 → 86/100**
+### 6.1b Güncel puanlar (2026-10-09 ~00:35 — package-split sonrası taze kanıt)
+
+| # | Kalem | Ağırlık | Kaynak | Puan | Gerekçe (kanıt) |
+|---|---|---|---:|---:|---|
+| T | Test & kapsam | 0,25 | K-cov | 92 | branch **%76,0** → (76,0−30)/(80−30)×100 = 92; satır (line-only) **%87,5** — koşu 2026-10-09 (2103/0/0/17, 471 sn). Package-split yeni dosyalar ekledi → branch %77,8'den düştü (T 95→92) |
+| S | Statik kapılar & tip | 0,15 | K-lint/K-type/K-assert | 100 | mypy 0/**132** dosya (129→132, iot split +3), black/isort/flake8 0 (263 dosya), bandit 0 |
+| G | Güvenlik duruşu | 0,15 | K-sec/K-audit | 100 | bandit 0, secret 0; yedek geri alma provası VAR (9.99 drill, kanıt #21) |
+| M | Mimari & ölçeklenebilirlik | 0,15 | K-git/fs | 70 | **ARCHITECTURE.md ✅** (46 satır) + **iot/routes package ✅** (device 110/ota 110/sensor 228; blueprint wiring doğrulandı, `e24f038`+`e51d1e2`). **Açık:** `create_app` **462 satır** (hedef ≤300; split sonrası 410→462) + tek-process |
+| D | Dokümantasyon & sürümleme | 0,10 | fs/README | 80 | README+CONTRIBUTING+LICENSE ✅; **docs/API.md ✅** (128 satır, 15+ endpoint) + **ARCHITECTURE.md ✅**; README'dan ikisi de bağlandı (bugün kırık `[API.md](API.md)` linki `docs/API.md`'ye düzeltildi). Açık: API.md kökte değil `docs/` altında |
+| Z | Bağımlılık & tedarik | 0,10 | lock/OSV | 95 | hash'li lock, pin'li action, 0 CVE; lock-linux ↔ yerel-venv çelişkisi (−5) |
+| B | Teknik borç & süreç | 0,10 | git/pytest.ini | 90 | TODO 1, pragma 0, except Exception 0; e2e+security **kapıda ve yeşil**; uzak CI kanıtsız (−10) |
+
+**YH = 0,25·92 + 0,15·100 + 0,15·100 + 0,15·70 + 0,10·80 + 0,10·95 + 0,10·90 = 90,0 → 90/100**
+
+> **Karşılaştırma:** 86/100 → **90/100** (+4). Artan: M 55→70 (ARCHITECTURE.md + iot split kanıtlandı), D 60→80 (API.md + ARCHITECTURE.md + README bağlantısı). Azalan: T 95→92 (package-split kapsam düşüşü). **Bar (75) aşıldı, hedef (≥90) BUGÜN AŞILDI.** Kalan açık: `create_app` 462 satır (M→85 için parçalanmalı), uzak CI teyidi (B).
+
+
 
 - **Bar (şartlı due-diligence, 75): BUGÜN AŞILDI ✓**
 - **Hedef (yatırım seviyesi üstü, ≥ 90): KALAN 4 puan** (05.10'da 6 idi; G↑1,5 T↑+0,75 net)
@@ -268,14 +301,14 @@ Bölüm 2 panosu aynı sayıya güncellenir. Eski satır asla silinmez (Bölüm 
 | **Toplam kalan potansiyel** | | **+9,5** | **YH 95,5 (baz 86 + kalan; tavan 100)** |
 
 **Asgari yol (2 madde = +7,5 → YH 93,5 ≥ 90 ✓):** M + D — sırasıyla hafta 2, hafta 2-3. (B 05.10'da, G 06.10'da kapandı.)
-
+   
 ### 7.2 30 günlük gün gün plan (her satır kanıtla kapanır)
 
 | Gün aralığı | İş | Kapanan kriter | Beklenen YH |
 |---|---|---|---:|
 | 1–7 | `tests/security` + `tests/test_e2e.py` varsayılan koşuya al; uzak CI'ın gerçek yeşil kanıtı; yedek geri alma prova testi | B↑ G↑ | ~87,5 |
-| 8–14 | `API.md` + `ARCHITECTURE.md` yaz, README'den bağla | D↑ M↑ | ~91,0 |
-| 15–21 | `create_app` ≤ 300 satıra parçala; `iot/routes.py` böl | M↑ | ~94,7 |
+| 8–14 | ✅ `API.md` (docs/API.md) + `ARCHITECTURE.md` yazıldı, README'den bağlandı — **KAPANDI (2026-10-09)**; iot/routes bölme de kapandı | D↑ M↑ | ~91,0 |
+| 15–21 | 🔓 `create_app` ≤ 300 satıra parçala (şu an **462**; split sonrası importlarla büyüdü) — M 70→85'in kalan tek adımı | M↑ | ~94,7 |
 | 22–30 | <%50 kritik adaları kapat; son tam ölçüm + Bölüm 3.1 **seviye 5 kriterleri ✓** kontrolü | T↑ | 94,7 |
 
 > **Sapma kuralı:** her oturum kapanışında (Bölüm 0.4) bu tablo gözden geçirilir.

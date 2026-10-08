@@ -249,9 +249,11 @@ docker-compose -f docker-compose.prod.yml --profile monitoring up -d
 gunicorn -c docker/gunicorn.conf.py wsgi:app
 ```
 
-## 📝 API Dokümantasyonu
+## 📝 Dokümantasyon
 
-API endpoint'leri ve kullanım örnekleri için [API.md](API.md) dosyasına bakın.
+- **API Dokümantasyonu:** endpoint'ler ve kullanım örnekleri için [`docs/API.md`](docs/API.md).
+- **Mimari:** paket yapısı, process model ve güvenlik duruşu için [`ARCHITECTURE.md`](ARCHITECTURE.md).
+- Swagger arayüzü: uygulama ayağa kalkınca `/api/docs` adresinde etkileşimli API şeması.
 
 ## 🤝 Katkıda Bulunma
 

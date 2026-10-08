@@ -232,6 +232,7 @@ Test-Path .isort.cfg                                                        # Fa
 <!-- DAILY_QUALITY_SCORE_START -->
 | Tarih | Güv. | Test | CI/CD | Mimari | Day. | Dok. | TZ | Hij. | Genel | Geçen/Toplam | Satır % | Branch % | Broad |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2026-10-09 | 10,0 | 10,0 | 10,0 | 9,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,4 | 2103/2086 | 87,5 | 76,0 | 0 |
 | 2026-10-08 | 10,0 | 10,0 | 10,0 | 10,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,5 | 2103/2085 | 88,0 | 76,6 | 0 |
 | 2026-10-07 | 10,0 | 10,0 | 10,0 | 9,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,4 | 2103/2086 | 88,5 | 77,8 | 0 |
 | 2026-10-06 | 10,0 | 10,0 | 10,0 | 9,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,4 | 2103/2086 | 88,5 | 77,8 | 0 |
@@ -1117,6 +1118,34 @@ regex girdisi 200 döner, ReDoS deseni kilitlemez, 5 bozuk `limit`
   seri tutarlılığı; (3) Bölüm 7 planı — M (ARCHITECTURE.md + `create_app` ≤300
   satır) ve D (API.md) adımları.
 - Commit: `0057fea` (fix(ci): refresh stale lock files that blocked the test step).
+
+### 2026-10-09
+- CI: yerel ölçüm (uzak teyit yok — `gh` yok); tam suite **2.103 toplanan /
+  0 başarısız / 0 hata / 17 skip** (JUnit XML, koşu 2026-10-09 ~00:30, 471 sn);
+  satır (line-only) **%87,5**, branch **%76,0**.
+- **Yapıldı (defter-kod tutarsızlığı kapatma turu — üretim kodu değişmedi):**
+  1. **BULGU:** `sirket_veri.md` §6.1 "ARCHITECTURE.md yok / API.md ❌" yazıyordu,
+     oysa kodda `ARCHITECTURE.md` (46 satır) + `docs/API.md` (128 satır) **VAR**
+     (`19f5f4c`) ve `iot/routes` **package'e bölünmüştü** (`e24f038`+`e51d1e2`).
+     Defter kodun gerisinde kalmıştı → kanıtla düzeltildi.
+  2. **Doğrulama:** tam suite yeşil (2103/0/0/17 — package-split sonrası testler
+     geçiyor); mypy **132 dosya/0 hata** (129→132, iot split +3); bandit 0;
+     black/isort/flake8 0. Blueprint wiring doğrulandı (device/sensor/ota_bp
+     `register_blueprints`'e bağlı, comms_api ayrı).
+  3. **Kod bulgusu (dürüst):** branch kapsam split sonrası düştü (branch 77,8→**76,0**; satır line-only 88,5→**87,5** — yeni IoT route dosyaları düşük kapsamlı); `create_app`
+     410→**462** satıra çıktı. T kalemi 95→92'ye düşürüldü.
+  4. **README fix:** kırık `[API.md](API.md)` linki `docs/API.md`'ye düzeltildi +
+     ARCHITECTURE.md bağlantısı eklendi.
+- **YH (sirket_veri §6.1b):** M 55→70, D 60→80, T 95→92 → **86→90/100**.
+  **Bar (75) aşıldı, hedef (≥90) BUGÜN AŞILDI.** Eski 86 hesabı korundu.
+- Yarın: `create_app`'ı ≤300 satıra parçala (M 70→85, kalan tek büyük adım);
+  uzak CI gerçek yeşil teyidi (B kalemi); split sonrası düşen IoT route kapsamını
+  testlerle geri al (T).
+- **Gün sonu puanı: 9,4/10** (`quality_score.py --date 2026-10-09`, daily koşu
+  kanıtı; kategoriler: Güvenlik 10 · Test 10 · CI/CD 10 · Mimari 9 · Dayanıklılık 8 ·
+  Doküman 10 · Tedarik 10 · Hijyen 6; 2103/2086, satır %87,5, branch %76,0).
+- Commit'ler: `b389331` (2026-10-08 gün sonu kaydı), bu kayıtla birlikte docs commit'i.
+
 
 ---
 
