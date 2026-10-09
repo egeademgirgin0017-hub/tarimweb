@@ -263,7 +263,25 @@ jobs:
           # -> kombine %80,7. cov-fail-under=78 sayi olarak ayni kalsa da artik
           # kombine orana uygulandigi icin kapi gercekten sikilasmis oldu.
           # 9.37'de 70 -> 78'e cekilen satir esiigi de bu sayede anlam kazandi.
-          pytest tests -q --cov=app --cov=ai --cov-branch --cov-report=xml --cov-fail-under=78 --timeout=120 --junitxml=pytest-junit.xml
+          #
+          # e2e sunucusu: test_e2e.py, BASE_URL'de canli sunucu yoksa sessizce
+          # skip ediyordu (CI'da 16 e2e atlaniyordu -- sahte yesil). Artik CI
+          # da sunucuyu kendisi baslatir; saglik kontrolu tutmazsa CI KIRMIZI
+          # olur (skip ile gecilmez). Yerelde FLASK_DEBUG=false + TESTING=1 ile
+          # ayni kurulum dogrulandi: wsgi.py calisiyor, /health 200 donuyor.
+          FLASK_PORT=5000 FLASK_DEBUG=false python wsgi.py > /tmp/e2e-server.log 2>&1 &
+          E2E_UP=0
+          for i in $(seq 1 90); do
+            if curl -fsS http://localhost:5000/health >/dev/null 2>&1; then E2E_UP=1; break; fi
+            sleep 1
+          done
+          if [ "$E2E_UP" != "1" ]; then
+            echo "::error::e2e sunucusu 90 sn icinde ayaga kalkmadi; /tmp/e2e-server.log:"
+            cat /tmp/e2e-server.log || true
+            exit 1
+          fi
+          echo "e2e sunucusu hazir (http://localhost:5000) - e2e testleri ARTIK ATLAMAYACAK"
+          E2E_BASE_URL=http://localhost:5000 pytest tests -q --cov=app --cov=ai --cov-branch --cov-report=xml --cov-fail-under=78 --timeout=120 --junitxml=pytest-junit.xml
 
       - name: Test result summary (gecen/skip/basarisiz)
         # pytest 'N passed' satiri loguru stdout-yakalamasi yuzunden CI loguna
