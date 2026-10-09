@@ -1157,7 +1157,7 @@ regex girdisi 200 döner, ReDoS deseni kilitlemez, 5 bozuk `limit`
   M 70→85 → **92/100** (bar 75 ✓, hedef ≥90 ✓).
 - Yarın: (1) uzak CI gerçek yeşil teyidi (B kalemi); (2) <%50 kapsam adaları (T);
   (3) tek-process (M→100).
-- Commit: `ec283f1` (bu kayıt + refactor; push edilmediyse amend ile tazelenir).
+- Commit: `8f42a9f` (bu kayıt + refactor; ilk `ec283f1` amend ile tazelendi ve push edildi).
 
 
 ---
