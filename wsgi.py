@@ -30,5 +30,5 @@ if __name__ == "__main__":
         # gerekce: B104 - yerel gelistirmede tum arayuzlere bilincli bind (LAN testi)
         port=port,
         debug=debug,
-        allow_unsafe_werkzeug=debug,
+        allow_unsafe_werkzeug=True,  # yerel dev sunucusu (localhost) calisabilsin
     )
