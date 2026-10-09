@@ -1158,6 +1158,26 @@ regex girdisi 200 döner, ReDoS deseni kilitlemez, 5 bozuk `limit`
 - Yarın: (1) uzak CI gerçek yeşil teyidi (B kalemi); (2) <%50 kapsam adaları (T);
   (3) tek-process (M→100).
 - Commit: `8f42a9f` (bu kayıt + refactor; ilk `ec283f1` amend ile tazelendi ve push edildi).
+- **~13:30 CI olayı (uzak kapı red — kök neden + düzeltme):** Kullanıcıdan gelen
+  Actions red kaydı: `Run tests with coverage` **junit üretmeden hiç çalışmamış/
+  yarında kalmış** → summary guard + `if: always()` upload-artifact kırmızıyı
+  devirmiş (yerel teşhis ile). `ea165f8d65…` **repomuzun commit'i değil** —
+  `ci.yml:326`'daki `actions/upload-artifact@v4.6.2` pin SHA'sı (o blok yalnızca
+  action'ın kendi git_commit gürültüsü). **Asıl kök neden: Lock sync check.**
+  `dnspython 2.9.0` **2026-10-09 00:07 UTC**'de PyPI'a çıktı; 10-08'de tazelenen
+  lock `2.8.0`'da kalmış → CI'ın taze `uv pip compile`'ı fark üretiyor → lock
+  gate kırmızı → testten sonraki adımlar skip → "adım hiç çalışmadı".
+  **Yerel birebir kapı doğrulaması:** `py -3.12` mevcut, uv 0.12.17 kuruldu, CI
+  komutlarıyla yeniden üretim — kritik nüans: **uv mevcut `--output-file`
+  pinlerini korur** (dosya silinmeden yenileme farkı gizler!). Dosya **silinip**
+  yeniden üretildi: `requirements*.lock` → **dnspython 2.9.0**, kapı
+  tracked-vs-taze = **MATCH/MATCH (GATE GREEN)**. Ayrıca CI gate'leri yerelde
+  birebir: flake8 E9/F63/F7/F82 = 0, black = 0, isort = 0, mypy app =
+  0 hata (135 dosya), bandit = 0; CI modu kapsama toplamı **%85 (≥78 ✓)**.
+  CI test komutu (`--cov-branch --cov-fail-under=78 --timeout=120
+  --junitxml`) CI env'iyle (mongo tarim_test + redis) arka planda koşturuluyor;
+  sonuç sonraki maddede. **Not:** yerel yorumlayıcı 3.14, CI 3.12 — 3.12
+  paritesi `py -3.12` ayrı venv'de doğrulanacak.
 
 
 ---
