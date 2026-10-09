@@ -16,8 +16,39 @@ from pymongo.errors import PyMongoError
 
 from app.database import db
 from app.iot.models import CommunicationMethod
+from app.iot.models import Priority
+from app.iot.models import QueueState
 
 logger = logging.getLogger(__name__)
+
+
+# Üstel geri çekilme (backoff) ayarları (§11). Gerçek değerler yapılandırılabilir
+# olmalı; burada makul bir başlangıç sınırı koyuyoruz (§19).
+RETRY_BASE_SECONDS = 1  # ilk bekleme
+RETRY_MAX_SECONDS = 300  # azami bekleme (5 dk)
+RETRY_MAX_ATTEMPTS = 8  # bundan sonrası DEAD_LETTER adayı
+
+
+def compute_backoff_seconds(attempt: int, jitter_ratio: float = 0.2) -> float:
+    """Üstel geri çekilme + rastgele gecikme (§11).
+
+    `attempt` 0 tabanlı deneme sayısıdır (0=ilk başarısızlık). Saniye cinsinden
+    bekleme: base * 2^attempt, `RETRY_MAX_SECONDS` ile sınırlı. Aynı anda birçok
+    cihaz aynı anda doluşturmasın diye üste rastgele jitter eklenir (thundering
+    herd'i önler — Senaryo L).
+
+    Args:
+        attempt: 0 tabanlı başarısız deneme sayısı.
+        jitter_ratio: beklemenin en fazla bu oranı kadar rastgele ek gecikme.
+
+    Returns:
+        Beklenecek saniye (>0).
+    """
+    import random
+
+    base = min(RETRY_BASE_SECONDS * (2**attempt), RETRY_MAX_SECONDS)
+    jitter = base * jitter_ratio * random.random()
+    return base + jitter
 
 
 class CommunicationManager:
@@ -81,21 +112,53 @@ class CommunicationManager:
         data_type: str,
         data: Dict[str, Any],
         priority: int = 0,
+        priority_level: Optional[Priority] = None,
+        message_id: Optional[str] = None,
     ) -> str:
         """
-        İnternet olmadığında veriyi yerel tampona al.
+        İnternet olmadığında veriyi kalıcı kuyruğa al (§8).
+
+        Kalıcı kuyruk `db.local_buffer` (MongoDB) üzerindedir; cihaz/gateway
+        yeniden başlasa bile korunur. Mesaj YALNIZCA sunucu kabul ettiğinde
+        fiziksel olarak silinir (§10.3) — gönderim denendi diye silinmez.
 
         Args:
             device_id: Cihaz kimliği
             farm_id: Farm kimliği
             data_type: "measurement" veya "event"
             data: Gönderilecek veri
-            priority: 0=normal, 1=kritik (acil event)
+            priority: 0=normal, 1=kritik (geriye dönük uyumluluk)
+            priority_level: P0-P3 yeni öncelik modeli (§5); verilmezse
+                data_type'e göre türetilir (event→P0, measurement→P2)
+            message_id: Yeniden gönderimde korunacak mesaj kimliği (§9);
+                verilmezse data içinden veya yeni üretilir.
 
         Returns:
             Tampon girdisi ID'si
         """
         try:
+            # Mesaj kimliği (§9): yeniden denemelerde DEĞİŞMEZ. data içinde
+            # varsa onu koru, yoksa data içindeki packet_id/event_id, o da
+            # yoksa yeni UUID kullan.
+            resolved_message_id = (
+                message_id
+                or data.get("message_id")
+                or data.get("packet_id")
+                or data.get("event_id")
+            )
+            if not resolved_message_id:
+                from app.iot.models import new_message_id
+
+                resolved_message_id = new_message_id()
+
+            # P0-P3 öncelik (§5): event→P0, measurement→P2 varsayılanı.
+            if priority_level is None:
+                priority_level = (
+                    Priority.P0_CRITICAL
+                    if data_type == "event"
+                    else Priority.P2_MEASUREMENT
+                )
+
             buffer_entry = {
                 "device_id": device_id,
                 "farm_id": farm_id,
@@ -105,11 +168,18 @@ class CommunicationManager:
                 "attempted_sync_count": 0,
                 "last_sync_attempt": None,
                 "priority": priority,
+                # Durum makinesi (§8.2): yeni kayıt PENDING ile başlar.
+                "state": QueueState.PENDING.value,
+                "message_id": resolved_message_id,
+                "priority_level": priority_level.value,
+                "next_retry_at": None,
+                "last_error": None,
             }
 
             result = db.local_buffer.insert_one(buffer_entry)
             logger.info(
-                f"Device {device_id}: Data buffered locally ({data_type}, priority={priority})"
+                f"Device {device_id}: Data buffered (type={data_type}, "
+                f"priority={priority_level.value}, message_id={resolved_message_id})"
             )
             return str(result.inserted_id)
 
@@ -122,18 +192,50 @@ class CommunicationManager:
         device_id: str, limit: int = 100
     ) -> List[Dict[str, Any]]:
         """
-        Senkronize edilmemiş tamponda tutulan verileri getir.
-        Kritik olaylar önce gelir.
+        Gönderilmeyi bekleyen kuyruk kayıtlarını getir (§8, §10.2).
+
+        Sıralama: kritik olaylar önce, sonra oluşturulma zamanı. `next_retry_at`
+        zamanı gelmemiş (henüz beklemede) kayıtlar atlanır; `state` alanı
+        eksikse (eski kayıt) PENDING kabul edilir (geriye dönük uyumluluk).
         """
         try:
+            now = datetime.utcnow()
+            # Eski kayıtlarda `state` yoktur -> PENDING sayılır.
             pending = list(
-                db.local_buffer.find({"device_id": device_id})
-                .sort([("priority", -1), ("created_at", 1)])
+                db.local_buffer.find(
+                    {
+                        "device_id": device_id,
+                        "$or": [
+                            {"state": QueueState.PENDING.value},
+                            {"state": QueueState.RETRY_WAIT.value},
+                            {"state": {"$exists": False}},
+                        ],
+                        # next_retry_at yoksa ya da zamanı geçmişse al.
+                        "$and": [
+                            {
+                                "$or": [
+                                    {"next_retry_at": None},
+                                    {"next_retry_at": {"$exists": False}},
+                                    {"next_retry_at": {"$lte": now}},
+                                ]
+                            }
+                        ],
+                    }
+                )
+                .sort(
+                    [
+                        ("priority", -1),
+                        ("priority_level", 1),
+                        ("created_at", 1),
+                    ]
+                )
                 .limit(limit)
             )
 
             for item in pending:
                 item["_id"] = str(item["_id"])
+                # Eski kayıt: state alanını PENDING olarak normalize et.
+                item.setdefault("state", QueueState.PENDING.value)
 
             return pending
 
@@ -143,29 +245,92 @@ class CommunicationManager:
 
     @staticmethod
     def mark_buffer_synced(
-        buffer_entry_id: str, device_id: str, successfully_synced: bool = True
+        buffer_entry_id: str,
+        device_id: str,
+        successfully_synced: bool = True,
+        error: Optional[str] = None,
+        error_kind: Optional[str] = None,
     ) -> bool:
         """
-        Tampon gridsinin senkronizasyon durumunu güncelle.
+        Kuyruk kaydının gönderim sonucunu işle (§8.2, §10.3, §11).
+
+        Başarılı: kayıt ACKNOWLEDGED olarak işaretlenip fiziksel olarak silinir
+        (§10.3 — sunucu kabul ettiğine dair doğrulanabilir sonuç alındı).
+
+        Başarısız: `attempted_sync_count` artar, üstel backoff ile `next_retry_at`
+        hesaplanır ve durum RETRY_WAIT olur. Azami deneme (RETRY_MAX_ATTEMPTS)
+        aşılırsa DEAD_LETTER'e alınır — sessizce silinmez.
+
+        Kimlik doğrulama / kalıcı şema hatası (`error_kind`) ağ kesintisinden
+        ayrılır (§11): anlamsız tekrar yerine hızlı DEAD_LETTER.
+
+        Args:
+            error_kind: "auth" (kimlik doğrulama), "schema" (kalıcı şema),
+                "network" (geçici) — politika ayrımı için (§11, Senaryo J).
         """
         try:
             if successfully_synced:
-                db.local_buffer.delete_one({"_id": buffer_entry_id})
-                logger.info(
-                    f"Device {device_id}: Buffer entry {buffer_entry_id} marked synced"
-                )
-            else:
+                # Önce ACKNOWLEDGED işaretle, sonra fiziksel sil (§10.3).
                 db.local_buffer.update_one(
                     {"_id": buffer_entry_id},
                     {
-                        "$inc": {"attempted_sync_count": 1},
-                        "$set": {"last_sync_attempt": datetime.utcnow()},
+                        "$set": {
+                            "state": QueueState.ACKNOWLEDGED.value,
+                            "acknowledged_at": datetime.utcnow(),
+                        }
                     },
                 )
-                logger.warning(
-                    f"Device {device_id}: Buffer entry {buffer_entry_id} sync failed, retrying..."
+                db.local_buffer.delete_one({"_id": buffer_entry_id})
+                logger.info(
+                    f"Device {device_id}: Buffer entry {buffer_entry_id} "
+                    f"acknowledged and removed"
                 )
+                return True
 
+            # --- Başarısız gönderim: geri çekilme politikası (§11) ---
+            entry = db.local_buffer.find_one({"_id": buffer_entry_id})
+            attempts = 0
+            if entry:
+                attempts = int(entry.get("attempted_sync_count", 0))
+            next_attempt = attempts + 1
+
+            # Kimlik/şema hatası: ağ kesintisi DEĞİL; azami denemeye beklemeden
+            # DEAD_LETTER (Senaryo J — auth hatası normal kesintiden ayrılır).
+            terminal = (
+                error_kind in ("auth", "schema") or next_attempt >= RETRY_MAX_ATTEMPTS
+            )
+            backoff = compute_backoff_seconds(next_attempt)
+
+            update = {
+                "$inc": {"attempted_sync_count": 1},
+                "$set": {
+                    "last_sync_attempt": datetime.utcnow(),
+                    "state": (
+                        QueueState.DEAD_LETTER.value
+                        if terminal
+                        else QueueState.RETRY_WAIT.value
+                    ),
+                    "next_retry_at": (
+                        None
+                        if terminal
+                        else datetime.utcnow() + timedelta(seconds=backoff)
+                    ),
+                    "last_error": error,
+                },
+            }
+            db.local_buffer.update_one({"_id": buffer_entry_id}, update)
+
+            if terminal:
+                logger.error(
+                    f"Device {device_id}: Buffer entry {buffer_entry_id} -> "
+                    f"DEAD_LETTER (kind={error_kind}, attempts={next_attempt}, "
+                    f"error={error})"
+                )
+            else:
+                logger.warning(
+                    f"Device {device_id}: Buffer entry {buffer_entry_id} sync "
+                    f"failed (attempt {next_attempt}), retry in {backoff:.0f}s"
+                )
             return True
 
         except (PyMongoError, TypeError, ValueError, KeyError, AttributeError) as e:

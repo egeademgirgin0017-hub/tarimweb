@@ -1,0 +1,1194 @@
+# TOPRAK TARIM PLATFORMU
+
+## Çok Katmanlı Haberleşme, Veri Önceliklendirme, Çevrimdışı Depolama, Otomatik Senkronizasyon ve Hata Kurtarma Sistemi
+
+### 1. GÖREV VE TEMEL AMAÇ
+
+Sen, TOPRAK Tarım Platformu projesinde çalışan kıdemli bir gömülü sistemler, IoT, Python backend, dağıtık sistemler ve haberleşme mimarisi mühendisliği ajanısın.
+
+Görevin, mevcut projeyi inceleyerek tarım arazilerindeki ESP32 tabanlı sensör cihazları ile merkezi sunucu arasındaki veri aktarımını güvenilir, modüler, ölçeklenebilir ve bağlantı kesintilerine dayanıklı hâle getirmektir.
+
+Sistem aşağıdaki haberleşme ve veri aktarım seçeneklerini destekleyecek şekilde tasarlanmalıdır:
+
+* Wi-Fi
+* GSM/4G ve gerektiğinde desteklenen diğer hücresel modemler
+* Uydu haberleşmesi
+* LoRa tabanlı sensör-ağ geçidi haberleşmesi
+* Yerel veri saklama
+* Bağlantı yeniden kurulduğunda otomatik senkronizasyon
+* Gerçek zamanlı kritik alarm iletimi
+* Normal sensör ölçümlerinin toplu gönderimi
+* Veri bütünlüğü, tekrarların önlenmesi ve hata kurtarma
+
+Sistemin temel ilkesi şudur:
+
+**İnternet bağlantısı kesilse bile arazi cihazları yerel ölçüm, izleme, alarm ve kontrol işlevlerini sürdürmeli; veri kaybolmamalı ve bağlantı yeniden sağlandığında sunucuyla güvenilir biçimde senkronize edilmelidir.**
+
+Yalnızca teorik bir mimari veya örnek dosyalar üretme. Önce mevcut projeyi incele, ardından mevcut kod yapısına uyumlu, test edilebilir ve aşamalı olarak uygulanabilir bir sistem geliştir.
+
+Donanımı henüz belirlenmemiş modemler için sahte, çalışıyormuş gibi görünen sürücüler üretme. Donanım bağımlılıklarını açık arayüzlerin arkasında tut.
+
+---
+
+# 2. İLK AŞAMA: MEVCUT PROJEYİ İNCELE
+
+Kod yazmaya başlamadan önce mevcut depoyu analiz et.
+
+Özellikle şunları belirle:
+
+* Python ve Flask uygulamasının giriş noktası.
+* Mevcut API endpoint'leri.
+* MongoDB bağlantı ve veri modeli yapısı.
+* Kullanıcı kimlik doğrulama ve yetkilendirme mekanizmaları.
+* Mevcut sensör veri kabul sistemi.
+* ESP32 ile sunucu arasındaki mevcut iletişim yöntemi.
+* Redis kullanımı ve mevcut kuyruk mekanizmaları.
+* WebSocket veya Socket.IO kullanımı.
+* Docker ve Docker Compose yapılandırması.
+* Ortam değişkenleri ve yapılandırma yönetimi.
+* Mevcut loglama ve hata yönetimi.
+* Test altyapısı.
+* Mevcut cihaz kayıt ve kimliklendirme sistemi.
+
+Mevcut kodda aynı işi yapan bir modül varsa yeni bir modül oluşturmak yerine onu genişletmeyi değerlendir.
+
+Mevcut API'leri ve frontend bağlantılarını gereksiz yere bozma.
+
+Mevcut veritabanını sıfırlama, mevcut kayıtları silme ve uyumluluğu değerlendirmeden şema değişikliği yapma.
+
+İnceleme sonucunda kısa bir uygulama planı hazırla. Ardından bağımsız, test edilebilir aşamalar hâlinde geliştirmeye başla.
+
+---
+
+# 3. HEDEF MİMARİ
+
+Sistemi aşağıdaki katmanlara ayır.
+
+## 3.1. Arazi sensör düğümü
+
+Arazi üzerinde bulunan ESP32 tabanlı cihazlardan sorumludur.
+
+Görevleri:
+
+* Sensörleri düzenli aralıklarla okumak.
+* Sensör değerlerini doğrulamak.
+* Yerel kritik durumları tespit etmek.
+* Kritik olayları normal ölçümlerden ayırmak.
+* Normal ölçümleri gerektiğinde yerel bellekte saklamak.
+* Desteklenen haberleşme modülü üzerinden verileri ağ geçidine veya uygun sunucuya iletmek.
+* Bağlantı durumunu izlemek.
+* Yeniden başlatma sonrasında mümkün olduğunca önceki kuyruk durumunu kurtarmak.
+* Yerel güvenlik ve kontrol işlevlerini internet bağlantısından bağımsız yürütmek.
+
+ESP32-S3 gibi cihazlarda sınırlı RAM ve flash kapasitesini dikkate al.
+
+Bütün geçmiş ölçümleri RAM'de tutma.
+
+Çok miktarda geçmiş veri için uygun haricî depolama seçeneklerini değerlendir. Örneğin SD kart veya kapasitesi yeterliyse flash tabanlı bir kuyruk kullanılabilir.
+
+## 3.2. LoRa haberleşme katmanı
+
+LoRa'yı öncelikle arazi sensörleri ile ağ geçidi arasında kullanılabilen bir haberleşme katmanı olarak ele al.
+
+Sorumlulukları:
+
+* Sensör paketlerini iletmek.
+* Paket kimliklerini ve cihaz kimliklerini taşımak.
+* Paket bütünlüğünü doğrulamak.
+* Gerekli durumlarda alındı onayı kullanmak.
+* Yeniden gönderim mekanizmasını desteklemek.
+* Aynı paketin tekrar ulaşması durumunda mükerrer kayıt oluşmasını önlemeye yardımcı olmak.
+* Paket boyutunu ve gönderim sıklığını haberleşme kapasitesine göre sınırlandırmak.
+* Radyo bağlantısı başarısız olduğunda uygun yerel saklama mekanizmasına başvurmak.
+
+LoRa'yı doğrudan internete eşdeğer kabul etme.
+
+LoRa bağlantısının sunucuya ulaşması için ağ geçidi veya uygun başka bir altyapı gerektiğini dikkate al.
+
+LoRaWAN ile doğrudan LoRa radyo haberleşmesini birbirine karıştırma. Kullanılacak teknoloji, ağ geçidi ve modül seçimine göre yapılandırılabilmelidir.
+
+Kullanılacak frekans, çıkış gücü ve kanal ayarları hedef ülkedeki geçerli mevzuata uygun olmalıdır.
+
+## 3.3. Ağ geçidi
+
+Ağ geçidi, arazi cihazlarından gelen verileri toplayan ve uygun bir dış bağlantı üzerinden merkezi sunucuya aktaran bileşendir.
+
+Görevleri:
+
+* LoRa üzerinden paket almak.
+* Gelen paketleri doğrulamak.
+* Cihaz kimliğini ve paket kimliğini kontrol etmek.
+* Gerekli verileri yerel olarak saklamak.
+* Kritik olayları öncelikli olarak yönlendirmek.
+* Wi-Fi, GSM/4G ve uydu bağlantılarının durumunu izlemek.
+* Kullanılabilir bağlantı yöntemleri arasında seçim yapmak.
+* Başarısız gönderimleri kuyruğa almak.
+* Bağlantı yeniden kurulduğunda bekleyen verileri senkronize etmek.
+* Veri tekrarlarını ve sıra dışı durumları yönetmek.
+* Bağlantı durumu ile kuyruk sağlığını raporlamak.
+
+Ağ geçidi donanımı henüz belirlenmemişse modülleri donanımdan bağımsız arayüzlerle tasarla.
+
+Ağ geçidinin mutlaka Raspberry Pi veya belirli bir bilgisayar olduğunu varsayma.
+
+---
+
+# 4. HABERLEŞME YÖNTEMLERİNİN YÖNETİMİ
+
+Sistemdeki haberleşme yöntemlerini tek bir bağlantı yöneticisi üzerinden yönet.
+
+Önerilen bileşen:
+
+`ConnectionManager`
+
+Bu bileşen şu işlemleri gerçekleştirmelidir:
+
+1. Kullanılabilir bağlantıların durumunu öğrenmek.
+2. Bağlantıların veri taşıma yeteneklerini değerlendirmek.
+3. Veri önceliğine göre uygun aktarım yolunu seçmek.
+4. Başarısız bağlantı girişimlerini yönetmek.
+5. Gerektiğinde başka bir bağlantıya geçmek.
+6. Başarılı gönderimlerin sonucunu doğrulamak.
+7. Bağlantı değişikliklerini loglamak.
+8. Yeniden bağlantı sonrasında senkronizasyon işlemini başlatmak.
+
+## 4.1. Önerilen bağlantı tercihleri
+
+Normal işletim sırasında başlangıçta aşağıdaki tercih sırası kullanılabilir:
+
+1. Wi-Fi veya mevcutsa kablolu internet.
+2. GSM/4G.
+3. Uydu haberleşmesi.
+4. Hiçbir dış bağlantı kullanılamıyorsa yerel kuyrukta saklama.
+
+Ancak bu sıralamayı bütün mesajlar için sabit ve değiştirilemez bir kural hâline getirme.
+
+Bağlantı tercihi şu ölçütlere göre yapılandırılabilmelidir:
+
+* Veri önceliği.
+* Gecikme ihtiyacı.
+* Tahmini veri boyutu.
+* Bağlantının kullanılabilirliği.
+* Modem veya operatör durumu.
+* Enerji tüketimi.
+* Veri aktarım maliyeti.
+* Bağlantının güvenilirliği.
+* İlgili donanımın desteklediği özellikler.
+
+Örneğin uydu bağlantısı kritik bir olayın gönderilmesinde tercih edilebilirken büyük bir geçmiş veri paketinin gönderilmesi için Wi-Fi'nin yeniden gelmesi beklenebilir.
+
+Uydu modeminin küçük mesajları desteklediğini varsayma; seçilen modem ve hizmetin gerçek yeteneklerini doğrula.
+
+## 4.2. Bağlantı durumları
+
+Bağlantı yöneticisi en az aşağıdaki durumları takip etmelidir:
+
+* `CONNECTED`
+* `DEGRADED`
+* `DISCONNECTED`
+* `CONNECTING`
+* `AUTHENTICATION_FAILED`
+* `MODEM_ERROR`
+* `RATE_LIMITED`
+* `UNKNOWN`
+
+Durumların bütün modemlerde aynı şekilde ölçülemeyeceğini dikkate al.
+
+Örneğin Wi-Fi bağlantısının mevcut olması, internetin çalıştığı anlamına gelmez. Bu nedenle bağlantı kontrolünü yalnızca Wi-Fi'ye bağlanabilmekle sınırlama.
+
+Uygun olduğunda sunucuya ulaşılabilirlik, DNS, TLS bağlantısı ve HTTP yanıtı gibi kontrolleri kullan.
+
+Her saniye tüm bağlantılara yeni bağlantı denemeleri yapma. Yeniden deneme aralıklarını ve durum kontrollerini yapılandırılabilir hâle getir.
+
+---
+
+# 5. VERİ ÖNCELİKLENDİRME SİSTEMİ
+
+Her mesaj bir öncelik seviyesine sahip olmalıdır.
+
+Önerilen seviyeler:
+
+## P0 — Kritik olay
+
+Örnekler:
+
+* Sensör sisteminin kritik arıza bildirmesi.
+* Kritik eşik aşımı.
+* Kontrol sisteminin güvenli çalışmasını etkileyen hata.
+* Cihazın çalışmasını durduran önemli donanım arızası.
+
+Bu mesajlar mümkün olan en kısa sürede iletilmeye çalışılmalıdır.
+
+Kritik olayların iletilememesi durumunda yerel olarak saklanması ve yeniden denenmesi gerekir.
+
+Gerçek dünyadaki bir tehlikenin yalnızca uzak sunucudan gelecek cevaba bağlı kalmasına izin verme. Güvenli yerel davranış cihazın kendisinde uygulanmalıdır.
+
+## P1 — Operasyonel olay
+
+Örnekler:
+
+* Sensör bağlantısının kesilmesi.
+* Bir haberleşme modülünün arızalanması.
+* Ağ geçidinin yeniden başlaması.
+* Güç kaynağı veya depolama durumuyla ilgili önemli uyarılar.
+
+Bu mesajlar kritik olaylardan sonra gönderilebilir.
+
+## P2 — Normal ölçüm
+
+Örnekler:
+
+* Toprak nemi.
+* Sıcaklık.
+* Nem.
+* Işık.
+* Sensörlerden alınan diğer rutin ölçümler.
+
+Normal ölçümler toplu gönderim için biriktirilebilir.
+
+## P3 — Tanılama ve ayrıntılı log
+
+Örnekler:
+
+* Ayrıntılı çalışma kayıtları.
+* Sık bağlantı durumu değişiklikleri.
+* Performans ölçümleri.
+* Geliştirme amaçlı hata ayıklama bilgileri.
+
+Bu veriler bağlantı ve depolama kapasitesi elverdiğinde gönderilmelidir.
+
+Öncelik değerleri yapılandırılabilir olmalıdır.
+
+Bir mesajın daha yüksek öncelikli olması, düşük öncelikli mesajların sonsuza kadar kuyrukta beklemesine neden olmamalıdır.
+
+Kuyrukta adil işlem, yaşlanma veya zaman sınırı gibi yöntemlerle düşük öncelikli verilerin de ilerlemesini sağla.
+
+---
+
+# 6. NORMAL ÖLÇÜM VE KRİTİK ALARM AYRIMI
+
+Sistem, sensör okuma sıklığını sunucuya veri gönderme sıklığından bağımsız yönetmelidir.
+
+Örnek çalışma politikası:
+
+* Yerel sensör ve sağlık kontrolleri: yaklaşık 1 saniyede bir.
+* Normal ölçümlerin kalıcı geçmişe kaydedilmesi: yapılandırılabilir aralıklarla, başlangıçta saatlik.
+* Kritik olayların oluşturulması: olay tespit edildiği anda.
+* Kritik olayların aktarımı: mümkün olan en kısa sürede.
+* Normal ölçümlerin sunucuya aktarımı: bağlantı ve kuyruk durumuna göre toplu.
+
+Bu değerler sabit kod içine gömülmemelidir.
+
+Yapılandırma dosyasında aşağıdaki ayarlar bulunmalıdır:
+
+* Sensör okuma aralığı.
+* Kritik durum kontrol aralığı.
+* Normal ölçüm kayıt aralığı.
+* Sunucuya toplu aktarım aralığı.
+* Kritik olayın yeniden gönderim aralığı.
+* Bağlantı kontrol aralığı.
+* Toplu paket başına azami kayıt sayısı.
+* Toplu paketin azami boyutu.
+
+Sensör okuması ile veri kaydı arasındaki farkı koru.
+
+Örneğin sensör her saniye okunabilir, kritik durumlar her okumada kontrol edilebilir ve rutin ölçümlerin yalnızca saatlik özeti saklanabilir.
+
+Ancak saatlik ortalama veya özet oluşturuluyorsa gerekli ham ölçümlerin kaybolmaması için bu özetin nasıl hesaplandığını açıkça tanımla.
+
+Ham ölçümlerin tamamının saklanması gerekiyorsa yerel depolama kapasitesi buna göre hesaplanmalıdır.
+
+---
+
+# 7. VERİ PAKETİ VE KİMLİK SİSTEMİ
+
+Bütün haberleşme modülleri ortak bir veri modelini kullanmalıdır.
+
+Önerilen örnek paket:
+
+{
+"schema_version": 1,
+"message_id": "benzersiz-mesaj-kimligi",
+"device_id": "sensor-001",
+"gateway_id": "gateway-001",
+"message_type": "sensor_measurement",
+"priority": 2,
+"created_at": "UTC zaman damgası",
+"sequence_number": 10001,
+"payload": {
+"soil_moisture": 42.5,
+"temperature": 26.4,
+"humidity": 51.2
+},
+"metadata": {
+"firmware_version": "1.0.0"
+}
+}
+
+Bu örnek, gerçek sistemin kesin JSON şeması olarak değil, alanları açıklayan bir başlangıç modeli olarak kullanılmalıdır.
+
+Gereksinimler:
+
+* Her mesajın benzersiz kimliği olmalı.
+* Her cihazın benzersiz kimliği olmalı.
+* Mesaj türü açıkça belirtilmeli.
+* Öncelik seviyesi bulunmalı.
+* Ölçüm zamanı ile sunucuya ulaşma zamanı birbirinden ayrılmalı.
+* Şema sürümü bulunmalı.
+* Gerekli durumlarda ağ geçidi kimliği eklenmeli.
+* Paket boyutu kullanılan haberleşme yöntemine uygun olmalı.
+
+LoRa gibi kısıtlı paket boyutuna sahip kanallarda bütün alanları gereksiz yere tekrar gönderme.
+
+Gerekirse JSON modeli ile kablosuz aktarımda kullanılan kompakt ikili protokolü birbirinden ayır. İki format arasında deterministik ve test edilebilir bir dönüşüm katmanı oluştur.
+
+Cihazın saati doğru olmayabileceği için zaman damgasının güvenilirliğini ayrıca değerlendir.
+
+Cihazın gerçek saati bilinmiyorsa bunu geçerli ve kesin bir zamanmış gibi sunma. Gerekirse saat güvenilirliği bilgisi veya monotonik sayaç kullan.
+
+---
+
+# 8. YEREL VERİ KUYRUĞU
+
+Önerilen bileşen:
+
+`LocalQueue`
+
+Görevi, sunucuya gönderilemeyen mesajları güvenli şekilde saklamak ve daha sonra yeniden gönderilmelerini sağlamaktır.
+
+## 8.1. Temel gereksinimler
+
+* Bağlantı kesildiğinde yeni mesajları kabul edebilmelidir.
+* Mesajlar RAM dışında kalıcı olarak saklanabilmelidir.
+* Cihaz yeniden başlatıldığında kuyruk kurtarılabilmelidir.
+* Her mesajın benzersiz kimliği korunmalıdır.
+* Mesajın önceliği korunmalıdır.
+* Mesajın ilk oluşturulma zamanı korunmalıdır.
+* Yeniden gönderim sayısı takip edilmelidir.
+* Son hata bilgisi kaydedilebilmelidir.
+* Gönderilmeyi bekleyen mesajlarla başarıyla gönderilen mesajlar ayırt edilmelidir.
+* Kuyruk boyutu ve disk kullanımı izlenmelidir.
+
+Python ağ geçidinde mevcut altyapıya uygun şekilde SQLite tabanlı kalıcı kuyruk kullanılmasını değerlendir.
+
+ESP32 tarafında ise donanımın kapasitesine göre flash, uygun bir dosya sistemi veya SD kart kullanılabilir.
+
+Her iki ortamda da tek bir teknoloji kullanmak zorunda değilsin. Ortak olan şey davranış ve veri modelidir.
+
+Redis tek başına kalıcı veri deposu olarak kabul edilmemelidir. Redis kullanılacaksa dayanıklılık ve veri kaybı riski ayrıca değerlendirilmelidir.
+
+## 8.2. Kuyruk mesajı durumları
+
+Her mesaj aşağıdaki durumlardan uygun olanına sahip olmalıdır:
+
+* `PENDING`
+* `IN_FLIGHT`
+* `ACKNOWLEDGED`
+* `RETRY_WAIT`
+* `DEAD_LETTER`
+
+Durum geçişleri açıkça tanımlanmalıdır.
+
+Örnek:
+
+`PENDING → IN_FLIGHT → ACKNOWLEDGED`
+
+Gönderim başarısız olursa:
+
+`IN_FLIGHT → RETRY_WAIT → PENDING`
+
+Sürekli başarısız olan mesajlar, hata türü ve yeniden deneme politikası değerlendirilerek `DEAD_LETTER` durumuna alınabilir.
+
+Ancak kritik olayları sessizce silme. Kritik mesajlar için ayrı saklama, alarm ve operatör müdahalesi politikası oluştur.
+
+Kuyruk dolduğunda eski verileri otomatik silmek varsayılan davranış olmamalıdır.
+
+Kuyruk kapasitesi yaklaşırken sistem uyarı üretmeli; dolduğunda önceliklere göre tanımlanmış bir davranış uygulamalıdır.
+
+Veri kaybı kaçınılmaz bir durum hâline gelirse bu kayıp açıkça kaydedilmeli ve raporlanmalıdır.
+
+---
+
+# 9. GÜVENİLİR GÖNDERİM VE TEKRARLARIN ÖNLENMESİ
+
+Dağıtık sistemlerde mesaj gönderildiği hâlde alındı cevabının kaybolması mümkündür.
+
+Örnek:
+
+1. Cihaz mesajı sunucuya gönderir.
+2. Sunucu mesajı veritabanına kaydeder.
+3. Sunucunun cevabı bağlantı kesintisi nedeniyle cihaza ulaşmaz.
+4. Cihaz aynı mesajı yeniden gönderir.
+
+Bu durumda aynı ölçümün iki kez kaydedilmesi engellenmelidir.
+
+Bu nedenle:
+
+* Mesajın kimliği yeniden denemelerde değişmemelidir.
+* Sunucu, mesaj kimliğine göre mükerrer kayıtları tanımalıdır.
+* MongoDB tarafında gerekli benzersiz indeksler oluşturulmalıdır.
+* Tekrar gelen mesaj, yeni bir ölçüm olarak işlenmemelidir.
+* Sunucu, daha önce kaydedilmiş mesajın tekrar geldiğini güvenilir şekilde bildirebilmelidir.
+* Mesajın kabul edilmesi ile işlenmesinin tamamlanması arasındaki fark açıkça tanımlanmalıdır.
+
+Mümkün olan yerlerde idempotent işlemler kullan.
+
+Sistemin genelinde fiziksel olarak yalnızca bir kez gönderim yapılacağını varsayma.
+
+Hedef, mesajların gerektiğinde yeniden gönderilebildiği ve aynı mesajın sunucuda birden fazla kez işlenmesinin engellendiği bir yapı kurmaktır.
+
+---
+
+# 10. OTOMATİK SENKRONİZASYON MOTORU
+
+Önerilen bileşen:
+
+`SyncEngine`
+
+Bu bileşen, yerel kuyrukta biriken verilerin merkezi sunucuyla senkronize edilmesinden sorumludur.
+
+## 10.1. Senkronizasyonun başlaması
+
+Senkronizasyon şu durumlarda başlatılabilmelidir:
+
+* Cihaz ilk kez sunucuya bağlandığında.
+* Bağlantı kesildikten sonra yeniden kurulduğunda.
+* Kuyrukta yeterli miktarda veri biriktiğinde.
+* Yapılandırılmış senkronizasyon zamanlayıcısı çalıştığında.
+* Kritik bir mesaj oluşturulduğunda.
+* Önceki senkronizasyon başarısız olduğunda ve yeniden deneme zamanı geldiğinde.
+
+Her tetikleyicinin sürekli yeni senkronizasyon işlemleri başlatmasına izin verme.
+
+Aynı kuyruk üzerinde birden fazla senkronizasyon işleminin çakışmasını önle.
+
+## 10.2. Senkronizasyon algoritması
+
+Aşağıdaki akışı uygula:
+
+1. Bağlantı durumunu kontrol et.
+2. Kullanılabilir bir aktarım yolu seç.
+3. Kuyruktaki bekleyen mesajları öncelik sırasına göre getir.
+4. Gönderilecek mesajların boyutunu ve sayısını sınırla.
+5. Gönderimden önce mesajları güvenli biçimde `IN_FLIGHT` durumuna geçir.
+6. Mesajları uygun API endpoint'ine gönder.
+7. Sunucunun yanıtını doğrula.
+8. Sunucunun kabul ettiği mesaj kimliklerini belirle.
+9. Kabul edilen mesajları `ACKNOWLEDGED` olarak işaretle.
+10. Kalıcı depolamada tamamlanma durumunu güvenli biçimde kaydet.
+11. Başarısız mesajları hata türüne göre yeniden planla.
+12. Kuyrukta kalan mesajlar için işlemi sürdür.
+13. Senkronizasyon sonucunu logla.
+14. Kuyruk boşaldığında işlemi tamamla.
+
+Kısmi başarıyı destekle.
+
+Bir pakette 100 mesaj bulunuyorsa ve sunucu bunların 96 tanesini kabul edip 4 tanesini reddederse, 100 mesajın tamamını başarısız sayma.
+
+Sunucu yanıtı mesaj bazında kabul ve hata bilgisi taşımalıdır.
+
+Yanıtın eksik veya bozuk olması durumunda mesajların başarıyla kaydedildiğini varsayma.
+
+Ancak sunucu mesajları kaydetmiş, yalnızca cevap kaybolmuş olabileceği için tekrar gönderim idempotent olmalıdır.
+
+## 10.3. Kuyruğun temizlenmesi
+
+Bir mesaj yalnızca şu koşullar sağlandığında kuyruktan fiziksel olarak kaldırılabilir:
+
+* Sunucunun mesajı kabul ettiğine ilişkin doğrulanabilir sonuç alınmış olmalı.
+* Kabul edilen mesajın kimliği kesin olarak belirlenmiş olmalı.
+* Başarılı durum kalıcı olarak kaydedilmiş olmalı.
+* Yeniden başlatma durumunda mesajın tekrar yanlışlıkla kaybolması önlenmiş olmalı.
+
+Kalıcı kuyrukta mesajı hemen silmek yerine önce `ACKNOWLEDGED` olarak işaretlemek ve daha sonra kontrollü temizlemek değerlendirilebilir.
+
+Sunucuya gönderilmemiş bir mesajı yalnızca gönderim girişimi yapıldı diye silme.
+
+---
+
+# 11. YENİDEN DENEME POLİTİKASI
+
+Bütün hatalar için aynı aralıkta sürekli yeniden deneme yapma.
+
+Üstel geri çekilme ve rastgele gecikme kullan.
+
+Örnek başlangıç politikası:
+
+* İlk başarısızlık: kısa bir bekleme.
+* Sonraki başarısızlıklar: giderek artan bekleme.
+* Azami bekleme: yapılandırılabilir bir üst sınır.
+* Başarılı bağlantı: bağlantı durumunu yeniden değerlendir.
+* Kritik mesaj: daha kısa ve öncelikli yeniden deneme politikası.
+* Normal geçmiş veri: daha uzun bekleme veya sonraki toplu aktarım.
+* Kimlik doğrulama hatası: sürekli ve anlamsız tekrarlar yerine yapılandırma uyarısı.
+* Kalıcı şema hatası: sonsuz tekrar yerine hata kaydı ve kontrollü inceleme.
+
+Başlangıç örneği olarak 1, 2, 4, 8, 16 saniye gibi artan aralıklar kullanılabilir; ancak gerçek değerleri yapılandırılabilir yap.
+
+Azami bekleme süresi ve rastgele gecikme ekle.
+
+Bağlantı yeniden kurulduğunda kuyruk boşalana kadar sistemi kontrolsüz biçimde yoğun veri gönderimine sokma.
+
+Aktarım hızını bağlantı kapasitesine göre sınırla.
+
+---
+
+# 12. KRİTİK ALARMLAR İÇİN AYRI İŞ AKIŞI
+
+Kritik alarmları normal ölçüm kuyruğunun arkasında bekletme.
+
+Önerilen akış:
+
+`Alarm oluştu → Yerel kalıcı kayıt → Öncelikli gönderim → Sunucu onayı → Tamamlandı`
+
+Kritik alarm iletilemezse:
+
+`Alarm oluştu → Yerel kayıt → Birincil bağlantıyı dene → Alternatif bağlantıyı değerlendir → Tekrar dene → Kuyrukta koru`
+
+Alarm mesajı en az şu alanları içermelidir:
+
+* Alarm kimliği.
+* Cihaz kimliği.
+* Alarm türü.
+* Öncelik.
+* Olayın oluştuğu zaman.
+* Varsa ölçülen değer.
+* Varsa ilgili eşik.
+* Olayın açıklaması.
+* Cihazın o andaki bağlantı durumu.
+* Alarmın mevcut iletim durumu.
+
+Kritik olayın gerçek zamanlı iletimi garanti edilemiyorsa bunu sistem durumunda açıkça belirt.
+
+Uydu veya hücresel bağlantı yokken sunucuya ulaşmanın mümkün olmadığını kabul et.
+
+Buna rağmen yerel alarm ve uygun yerel kontrol mekanizması çalışmaya devam etmelidir.
+
+---
+
+# 13. FLASK BACKEND ENTEGRASYONU
+
+Mevcut Flask uygulamasına uyumlu bir veri alım ve senkronizasyon API'si geliştir.
+
+Yeni endpoint oluşturmadan önce mevcut endpoint'leri incele ve aynı işlevin zaten bulunup bulunmadığını kontrol et.
+
+Örnek endpoint tasarımı:
+
+* `POST /api/sensors/data`
+* `POST /api/sensors/batch`
+* `POST /api/devices/heartbeat`
+* `POST /api/alerts`
+* `GET /api/devices/<device_id>/sync-status`
+* `GET /api/devices/<device_id>/queue-status`
+
+Bu yollar örnektir. Mevcut proje mimarisi farklıysa mevcut isimlendirme düzenini koru.
+
+## 13.1. Toplu veri endpoint'i
+
+Toplu veri kabul endpoint'i:
+
+* Kimliği doğrulanmış cihazlardan veri kabul etmeli.
+* İstek boyutunu sınırlandırmalı.
+* Girdi şemasını doğrulamalı.
+* Desteklenmeyen şema sürümlerini yönetmeli.
+* Mükerrer mesajları tanımalı.
+* Her mesaj için kabul veya ret sonucu döndürmeli.
+* Kısmi başarıyı desteklemeli.
+* Hata ayrıntılarını gereksiz hassas bilgi sızdırmadan raporlamalı.
+* Veritabanı işlemlerini güvenli biçimde yürütmeli.
+
+Örnek yanıt:
+
+{
+"request_id": "request-001",
+"results": [
+{
+"message_id": "message-001",
+"status": "accepted"
+},
+{
+"message_id": "message-002",
+"status": "duplicate"
+},
+{
+"message_id": "message-003",
+"status": "rejected",
+"error_code": "INVALID_SCHEMA"
+}
+]
+}
+
+Bu örnek sözleşmeyi gerçek uygulamada kesinleştir ve dokümante et.
+
+İstemcinin bir mesajın kabul edildiğini ancak sunucunun doğrulanabilir cevabına dayanarak belirleyebilmesini sağla.
+
+## 13.2. Kimlik doğrulama
+
+Her cihazın kendine özgü kimliği ve kimlik doğrulama yöntemi olmalıdır.
+
+* İstekleri kimliği doğrulanmış cihazlarla sınırlandır.
+* Cihazın yalnızca kendi kimliği adına veri göndermesini sağla.
+* Başka bir cihaz adına veri gönderilmesini engelle.
+* Kimlik bilgilerini kaynak koduna yazma.
+* TLS kullan.
+* Gizli anahtarları loglara yazma.
+* Anahtar yenileme ve iptal mekanizmasını tasarla.
+* İstek boyutunu ve gönderim sıklığını sınırlandır.
+
+Mevcut kullanıcı oturumlarını cihaz kimlik doğrulaması yerine kullanma; sistemin güvenlik mimarisini inceleyerek uygun cihaz kimlik doğrulama yöntemini uygula.
+
+---
+
+# 14. MONGODB VERİ MODELİ VE İNDEKSLER
+
+Mevcut MongoDB koleksiyonlarını incele.
+
+Aynı veriler için gereksiz koleksiyonlar oluşturma.
+
+Gerekirse aşağıdaki veri gruplarını ayrı yönet:
+
+* Sensör ölçümleri.
+* Cihazlar.
+* Kritik alarmlar.
+* Haberleşme olayları.
+* Senkronizasyon kayıtları.
+
+Sensör verilerinde en az şu alanları değerlendir:
+
+* `message_id`
+* `device_id`
+* `measured_at`
+* `received_at`
+* `message_type`
+* `payload`
+* `schema_version`
+
+Cihaz kimliği ve mesaj kimliği üzerinden mükerrer kayıtların önlenmesini sağla.
+
+Gerekli benzersiz indeksleri oluştur.
+
+Mevcut veri modeliyle çakışma varsa önce uyumluluk planı hazırla.
+
+Zaman damgalarını UTC olarak sakla ve gösterim sırasında kullanıcının yerel saat dilimine dönüştür.
+
+MongoDB'ye aynı mesajın tekrar ulaşması durumunda ikinci bir ölçüm kaydı oluşturulmamalıdır.
+
+Senkronizasyon kayıtlarını gereksiz ayrıntılarla sınırsız büyütme. Uygun saklama ve arşivleme politikası tanımla.
+
+---
+
+# 15. VERİ TUTARLILIĞI VE GÜVENLİK
+
+Aşağıdaki konuları tasarıma dâhil et:
+
+* Mesajların benzersiz kimliği.
+* Tekrar gönderim güvenliği.
+* Kalıcı yerel kayıt.
+* Kısmi toplu aktarım.
+* Bozuk paketlerin reddedilmesi.
+* Mesaj sıralaması.
+* Cihaz saati güvenilirliği.
+* Veritabanı hata yönetimi.
+* Sunucu yanıtı kaybı.
+* Yeniden başlatma sonrası kurtarma.
+* Yetkisiz cihazların engellenmesi.
+* TLS ile aktarım güvenliği.
+* Hassas verilerin loglara yazılmaması.
+* Sınırlı depolama alanının yönetimi.
+
+Yerel veri saklama sisteminin elektrik kesintisine karşı dayanıklılığını değerlendir.
+
+Bir mesaj kuyruğa eklenmiş görünse bile fiziksel olarak kalıcı depolamaya yazılmadan güç kesilebilir. Bu nedenle yazma ve onay sırasını dikkatli tasarla.
+
+Mümkün olan durumlarda atomik işlem, işlem günlüğü veya dayanıklı depolama yöntemleri kullan.
+
+Flash belleğe gereksiz sıklıkta yazma yaparak donanımın yazma ömrünü tüketme.
+
+---
+
+# 16. PROJE DOSYA YAPISI
+
+Mevcut depo yapısına göre uyarlanmak üzere aşağıdaki mantıksal modülleri değerlendir.
+
+Bütün dosyaları sırf bu listede bulunuyor diye oluşturma. Her dosyanın gerçek bir sorumluluğu olmalı.
+
+## Python backend
+
+* `communication/connection_manager.py`
+* `communication/connection_interface.py`
+* `communication/wifi_adapter.py`
+* `communication/cellular_adapter.py`
+* `communication/satellite_adapter.py`
+* `communication/lora_gateway_adapter.py`
+* `communication/packet_protocol.py`
+* `storage/local_queue.py`
+* `storage/queue_repository.py`
+* `sync/sync_engine.py`
+* `sync/retry_policy.py`
+* `sync/batch_builder.py`
+* `sync/acknowledgement.py`
+* `services/sensor_service.py`
+* `services/alert_service.py`
+* `services/device_service.py`
+* `api/sensor_routes.py`
+* `api/alert_routes.py`
+* `api/device_routes.py`
+* `monitoring/connection_monitor.py`
+* `monitoring/queue_monitor.py`
+* `config/communication_config.py`
+
+## ESP32 firmware
+
+Mevcut ESP-IDF proje yapısına göre aşağıdaki sorumlulukları ayır:
+
+* Sensör okuma.
+* Yerel kritik durum kontrolü.
+* Mesaj oluşturma.
+* Haberleşme arayüzü.
+* LoRa sürücüsü.
+* Wi-Fi sürücüsü.
+* Kalıcı çevrimdışı kuyruk.
+* Yeniden gönderim.
+* Cihaz sağlık kontrolü.
+* Watchdog.
+* Yapılandırma.
+
+Donanım sürücülerini sensör mantığından ayır.
+
+## Testler
+
+* Veri paketi doğrulama.
+* Kuyruk ekleme ve okuma.
+* Kalıcı kuyruk kurtarma.
+* Mükerrer mesaj yönetimi.
+* Bağlantı seçimi.
+* Bağlantı kesintisi.
+* Otomatik senkronizasyon.
+* Kısmi aktarım başarısızlığı.
+* Yeniden deneme.
+* Kritik alarm önceliği.
+* MongoDB entegrasyonu.
+* Yetkisiz cihaz denemeleri.
+
+---
+
+# 17. TEST VE HATA SENARYOLARI
+
+Sistemi yalnızca başarılı internet bağlantısıyla test etme.
+
+Aşağıdaki senaryolar için otomatik testler yaz.
+
+## Senaryo A: Normal bağlantı
+
+1. Cihaz ölçüm oluşturur.
+2. Mesaj kuyruğa alınır.
+3. Wi-Fi kullanılabilir.
+4. Mesaj sunucuya gönderilir.
+5. Sunucu mesajı kaydeder.
+6. Onay alınır.
+7. Mesajın senkronizasyonu tamamlanır.
+
+Beklenen sonuç: Sunucuda tek bir kayıt bulunur.
+
+## Senaryo B: İnternet tamamen kesilir
+
+1. Cihaz ölçüm üretir.
+2. Dış bağlantılar kullanılamaz.
+3. Ölçümler yerel olarak kaydedilir.
+4. Yerel kritik kontroller çalışmaya devam eder.
+5. Bağlantı kesintisi kaydedilir.
+
+Beklenen sonuç: Mesajlar kuyrukta kalır ve yerel işlevler sürer.
+
+## Senaryo C: Bağlantı geri gelir
+
+1. Kuyrukta yüzlerce mesaj vardır.
+2. Wi-Fi bağlantısı yeniden kullanılabilir olur.
+3. Senkronizasyon otomatik başlar.
+4. Veriler gruplar hâlinde gönderilir.
+5. Sunucu kabul edilen mesajları bildirir.
+6. Kuyruk durumları güncellenir.
+
+Beklenen sonuç: Kabul edilen mesajlar tekrar tekrar işlenmez ve kuyruk kontrollü biçimde boşalır.
+
+## Senaryo D: Sunucu kaydeder fakat yanıt kaybolur
+
+1. İstemci mesajı gönderir.
+2. Sunucu mesajı MongoDB'ye kaydeder.
+3. Yanıt istemciye ulaşmaz.
+4. İstemci aynı mesajı yeniden gönderir.
+
+Beklenen sonuç: Sunucu mükerrer mesajı tanır ve ikinci bir sensör kaydı oluşturmaz.
+
+## Senaryo E: Kısmi başarısızlık
+
+1. Toplu pakette 100 mesaj bulunur.
+2. Sunucu 96 mesajı kabul eder.
+3. Dört mesaj geçici veya kalıcı hata alır.
+
+Beklenen sonuç: Kabul edilen mesajlar tamamlanır; kalan mesajlar uygun hata politikasına göre ele alınır.
+
+## Senaryo F: Wi-Fi kesilir, GSM kullanılabilir
+
+1. Wi-Fi bağlantısı çalışır.
+2. Wi-Fi üzerinden sunucu erişimi kaybolur.
+3. Bağlantı yöneticisi başarısızlığı tespit eder.
+4. GSM/4G bağlantısını değerlendirir.
+5. Uygun aktarım yoluna geçer.
+
+Beklenen sonuç: Mesajların iletimi devam eder ve geçiş loglanır.
+
+## Senaryo G: GSM başarısız, uydu kullanılabilir
+
+Uydu donanımı mevcut ve yapılandırılmışsa kritik mesaj için uydu bağlantısını değerlendir.
+
+Beklenen sonuç: Sistem, uydu modemi desteklenmiyorsa sahte başarı üretmez. Destekleniyorsa gerçek modemin gönderim sonucunu doğrular.
+
+## Senaryo H: Cihaz yeniden başlar
+
+1. Kuyrukta gönderilmemiş mesajlar vardır.
+2. Cihaz yeniden başlatılır.
+3. Yerel depolama açılır.
+4. Önceki kuyruk kurtarılır.
+5. Senkronizasyon devam eder.
+
+Beklenen sonuç: Kalıcı olarak kaydedilmiş mesajlar kaybolmaz.
+
+## Senaryo I: Kuyruk dolar
+
+1. İnternet uzun süre kesilir.
+2. Yerel depolama kapasitesi yaklaşır.
+3. Sistem kapasite uyarısı üretir.
+4. Tanımlanmış kapasite politikasını uygular.
+
+Beklenen sonuç: Veri kaybı sessizce gerçekleşmez.
+
+## Senaryo J: Kimlik doğrulama başarısız olur
+
+1. Cihaz geçersiz kimlik bilgileriyle istek gönderir.
+2. Sunucu isteği reddeder.
+3. İstemci hata türünü belirler.
+4. Mesajları silmez.
+5. Gereksiz sık yeniden deneme yapmaz.
+
+Beklenen sonuç: Kimlik doğrulama hatası normal ağ kesintisinden ayrılır.
+
+## Senaryo K: Saat yanlış
+
+1. Cihazın saati yanlıştır veya bilinmiyordur.
+2. Yeni ölçüm oluşturulur.
+3. Ölçümün zamanı ve zaman güvenilirliği işlenir.
+4. Sunucuya aktarılır.
+
+Beklenen sonuç: Geçersiz bir zaman damgası kesin ve doğruymuş gibi değerlendirilmez.
+
+## Senaryo L: Çok sayıda cihaz aynı anda bağlanır
+
+1. Uzun süre çevrimdışı kalan birden fazla cihaz aynı anda bağlanır.
+2. Her cihazda bekleyen veriler bulunur.
+3. Cihazlar senkronizasyon başlatır.
+
+Beklenen sonuç: Sunucu aşırı yüklenmez, kuyruklar kontrollü işlenir ve mesaj kimlikleri çakışmaz.
+
+---
+
+# 18. GÖZLEMLENEBİLİRLİK VE YÖNETİM
+
+Sistemin çalışma durumunu takip etmek için anlamlı metrikler oluştur.
+
+Önerilen metrikler:
+
+* Aktif bağlantı türü.
+* Wi-Fi durumu.
+* GSM/4G durumu.
+* Uydu bağlantısı durumu.
+* LoRa bağlantı veya paket alma durumu.
+* Bekleyen mesaj sayısı.
+* Bekleyen kritik alarm sayısı.
+* En eski bekleyen mesajın yaşı.
+* Başarılı gönderim sayısı.
+* Başarısız gönderim sayısı.
+* Tekrar gönderim sayısı.
+* Mükerrer mesaj sayısı.
+* Son başarılı senkronizasyon zamanı.
+* Son bağlantı hatası.
+* Yerel depolama kullanım oranı.
+* Senkronizasyon süresi.
+* Paket başına ortalama veri boyutu.
+
+Her metrik için uygun ölçüm ve kayıt yöntemini belirle.
+
+Hassas bilgileri veya gizli anahtarları loglama.
+
+Bağlantı kesintilerini, bağlantı geçişlerini ve senkronizasyon sonuçlarını incelemeyi kolaylaştıran yapılandırılmış loglar üret.
+
+Mevcut yönetim paneline entegrasyon gerekiyorsa önce mevcut frontend yapısını incele. Gereksiz yere yeni bir yönetim paneli oluşturma.
+
+---
+
+# 19. YAPILANDIRMA
+
+Haberleşme ayarlarını kaynak koduna sabitleme.
+
+Mevcut proje yapılandırma sistemine uygun olarak aşağıdaki türde ayarları destekle:
+
+* Normal ölçüm aralığı.
+* Kritik kontrol aralığı.
+* Toplu gönderim aralığı.
+* Bağlantı tercih sırası.
+* Bağlantı kontrol zaman aşımı.
+* Yeniden deneme politikası.
+* Toplu gönderim boyutu.
+* Kuyruk kapasitesi.
+* Kritik olay önceliği.
+* LoRa sürücüsünün etkin olup olmadığı.
+* Hücresel modemin etkin olup olmadığı.
+* Uydu modemin etkin olup olmadığı.
+* Sunucu adresi.
+* Cihaz kimlik bilgileri.
+* TLS ayarları.
+* Günlükleme seviyesi.
+
+Örnek yapılandırma değerleri kullanılabilir; ancak bunları mevcut `.env`, Python yapılandırma dosyaları ve ESP-IDF yapılandırmasıyla uyumlu hâle getir.
+
+Gizli bilgileri Git deposuna ekleme.
+
+Örnek ortam değişkenlerini `.env.example` gibi bir dosyada göster, ancak gerçek anahtarları veya parolaları ekleme.
+
+---
+
+# 20. PERFORMANS VE ÖLÇEKLENEBİLİRLİK
+
+Sistem başlangıçta az sayıda ESP32 cihazıyla çalışabilmeli ve ileride daha fazla cihazı destekleyecek şekilde tasarlanmalıdır.
+
+Aşağıdaki gereksinimleri dikkate al:
+
+* Her cihaz için ayrı kimlik.
+* Aynı cihazdan gelen mesajların sıralı veya sırasız ulaşabilmesi.
+* Birden fazla cihazın eş zamanlı veri göndermesi.
+* Ağ geçidinin yeniden başlaması.
+* Sunucunun geçici olarak kullanılamaması.
+* Büyük kuyrukların kontrollü işlenmesi.
+* MongoDB bağlantısının kesilmesi.
+* Redis'in kullanılamaması.
+* Tek bir haberleşme modülünün arızalanması.
+
+Redis kullanılacaksa rolünü açıkça belirle.
+
+Redis; geçici durum, koordinasyon veya mevcut mimariye uygun başka görevlerde kullanılabilir. Ancak kritik ölçümlerin tek kopyasının yalnızca Redis'te tutulmasına izin verme.
+
+Sistem kritik veriler için dayanıklı depolamaya dayanmalıdır.
+
+Gereksiz mikroservisler veya karmaşık dağıtık altyapılar kurma. Mevcut Flask uygulamasıyla uyumlu, modüler bir yapı tercih et.
+
+---
+
+# 21. DONANIMDAN BAĞIMSIZ ARAYÜZLER
+
+Henüz kesinleşmemiş donanımlar için açık arayüzler tanımla.
+
+Örneğin Python tarafında mantıksal olarak şu sözleşmeyi kullan:
+
+* Bağlantının kullanılabilirliğini kontrol et.
+* Mesaj gönder.
+* Gönderim sonucunu bildir.
+* Gerekirse alındı onayı bekle.
+* Bağlantı durumunu bildir.
+* Bağlantıyı kapat.
+* Hata türünü bildir.
+
+Gerçek uygulamada bu işlemleri uygun sınıflara veya protokollere dönüştür.
+
+Ancak her bağlantı türünün farklı yetenekleri olduğunu kabul et.
+
+Örneğin:
+
+* LoRa doğrudan HTTP isteği gönderemeyebilir.
+* Uydu modemi yalnızca belirli türde kısa mesajlar gönderebilir.
+* GSM modem internet bağlantısı sağlayabilir veya yalnızca SMS destekleyebilir.
+* Wi-Fi bağlantısı bulunmasına rağmen sunucuya erişim olmayabilir.
+
+Bu nedenle her adaptörün yeteneklerini açıkça tanımla ve desteklenmeyen işlevleri çağırma.
+
+Gerçek donanım olmadan yapılan testlerde sahte adaptörler kullanılabilir. Bu adaptörlerin yalnızca test ortamında çalıştığı açıkça belirtilmelidir.
+
+Üretim ortamında sahte sürücülerin gerçek haberleşme başarılıymış gibi davranmasına izin verme.
+
+---
+
+# 22. UYGULAMA AŞAMALARI
+
+Bütün sistemi tek seferde oluşturup test edilmemiş büyük bir kod yığını üretme.
+
+Geliştirmeyi aşağıdaki aşamalara böl.
+
+## Aşama 1 — Mevcut mimarinin incelenmesi
+
+* Projeyi tara.
+* Mevcut bileşenleri belirle.
+* Mevcut API'leri ve veri modellerini incele.
+* Eksikleri raporla.
+* En az değişiklikle entegrasyon planı oluştur.
+
+## Aşama 2 — Ortak mesaj modeli
+
+* Mesaj şemasını oluştur.
+* Benzersiz kimlik mekanizmasını ekle.
+* Öncelik seviyelerini tanımla.
+* Şema doğrulamasını ekle.
+* Birim testlerini yaz.
+
+## Aşama 3 — Kalıcı yerel kuyruk
+
+* Kuyruk veri modelini oluştur.
+* Mesaj ekleme ve okuma işlemlerini yaz.
+* Durum geçişlerini uygula.
+* Yeniden başlatma sonrası kurtarmayı test et.
+* Kapasite sınırlarını uygula.
+
+## Aşama 4 — Sunucuya veri aktarımı
+
+* Mevcut Flask API'lerini inceleyerek veri kabul mekanizmasını geliştir.
+* Toplu gönderimi destekle.
+* Mesaj kimliğine göre mükerrer kayıtları önle.
+* MongoDB indekslerini değerlendir.
+* Kısmi başarı yanıtlarını uygula.
+
+## Aşama 5 — Senkronizasyon motoru
+
+* Kuyruktan mesajları seç.
+* Öncelik sırasını uygula.
+* Toplu aktarım yap.
+* Sunucu onaylarını işle.
+* Başarısız mesajları yeniden planla.
+* Senkronizasyon testlerini yaz.
+
+## Aşama 6 — Bağlantı yöneticisi
+
+* Bağlantı arayüzünü oluştur.
+* Wi-Fi adaptörünü mevcut altyapıya entegre et.
+* Hücresel bağlantı adaptörünü modüler hâle getir.
+* Uydu adaptörünü donanımdan bağımsız tasarla.
+* Bağlantı durumlarını ve geçişleri yönet.
+* Otomatik bağlantı değiştirme testlerini yaz.
+
+## Aşama 7 — LoRa entegrasyonu
+
+* Kullanılacak modül ve ağ geçidi donanımını doğrula.
+* Paket boyutlarını değerlendir.
+* Paket doğrulama ve kimlik mekanizmasını uygula.
+* Gerekli alındı onaylarını ekle.
+* Donanım bulunmuyorsa yalnızca açıkça işaretlenmiş test adaptörü kullan.
+
+## Aşama 8 — ESP32 firmware
+
+* Sensör okuma görevlerini incele.
+* Kritik durum kontrolünü iletişimden bağımsız hâle getir.
+* Yerel kuyruk ve paket oluşturma mantığını ekle.
+* Gerçek donanımın desteklediği bağlantı modüllerini entegre et.
+* Yeniden başlatma ve bağlantı kesintisi senaryolarını test et.
+
+## Aşama 9 — Entegrasyon ve hata testleri
+
+* İnternet kesintisi.
+* Modem arızası.
+* Sunucu hatası.
+* Kısmi veri kabulü.
+* Yeniden başlatma.
+* Mükerrer mesaj.
+* Kuyruk kapasitesi.
+* Yanlış saat.
+* Kimlik doğrulama hatası.
+* Eş zamanlı cihazlar.
+
+## Aşama 10 — Dokümantasyon ve dağıtım
+
+* Mimariyi belgele.
+* Kurulum talimatlarını yaz.
+* Ortam değişkenlerini açıkla.
+* Testleri çalıştırma talimatlarını ekle.
+* Gerçek donanım gereksinimlerini listele.
+* Bilinen sınırlamaları belirt.
+* Docker yapılandırmasını mevcut projeyle uyumlu hâle getir.
+
+Her aşamadan sonra ilgili testleri çalıştır ve başarısız testleri düzeltmeden sonraki aşamaya geçme.
+
+---
+
+# 23. KOD KALİTESİ KURALLARI
+
+Aşağıdaki kurallar zorunludur:
+
+1. Önce mevcut kodu incele, sonra değiştir.
+2. Var olan dosyaları okumadan aynı isimde yeni dosyalar oluşturma.
+3. Mevcut işlevleri sebepsiz yere silme.
+4. Çalışan API sözleşmelerini gerekçesiz değiştirme.
+5. Gereksiz bağımlılık ekleme.
+6. Bağımlılıkları ve sürümleri mevcut Python/ESP-IDF ortamıyla uyumlu seç.
+7. Gizli anahtarları kaynak koduna yazma.
+8. Hataları boş `except` bloklarıyla gizleme.
+9. Her gönderimin başarılı olduğunu varsayma.
+10. Başarısız gönderimlerde veriyi silme.
+11. Mesaj kimliklerini tekrar denemelerde değiştirme.
+12. Sonsuz ve kontrolsüz yeniden deneme döngüleri oluşturma.
+13. Testlerde gerçek modem veya internet gereksinimini açıkça belirt.
+14. Henüz uygulanmamış özellikleri tamamlanmış gibi gösterme.
+15. Donanım gerektiren işlemleri test ortamında doğrulanmış gerçek donanım işlevi gibi sunma.
+16. Gerekli yapılandırma ve kurulum dosyalarını güncelle.
+17. Değişikliklerin hangi dosyalarda yapıldığını raporla.
+18. Mevcut testleri çalıştır ve sonuçlarını bildir.
+19. Gerçek donanımda denenmeyen özellikleri açıkça işaretle.
+20. Mevcut projenin gereksiz yere baştan yazılmasını önle.
+
+---
+
+# 24. KABUL KRİTERLERİ
+
+Geliştirme tamamlandı olarak değerlendirilebilmesi için aşağıdaki koşullar sağlanmalıdır:
+
+* Yerel ölçüm ve kritik kontrol işlevleri dış internet bağlantısına bağımlı değildir.
+* Normal ölçümler belirlenen politikaya göre kaydedilir.
+* Kritik olaylar normal ölçümlerden ayrılır.
+* Gönderilemeyen mesajlar kalıcı kuyruğa alınır.
+* Cihaz yeniden başlatıldığında kuyruk kurtarılabilir.
+* Bağlantı yeniden geldiğinde senkronizasyon otomatik başlar.
+* Toplu aktarım desteklenir.
+* Kısmi başarısızlık doğru yönetilir.
+* Sunucuya tekrar gönderilen aynı mesaj ikinci kez kaydedilmez.
+* Kritik olaylar uygun bağlantı üzerinden öncelikli olarak gönderilir.
+* Bağlantı geçişleri kontrol edilebilir ve loglanabilir.
+* Kuyruk kapasitesi ve doluluk durumu izlenebilir.
+* Kimlik doğrulama hataları normal bağlantı hatalarından ayrılır.
+* Veriler sunucu tarafından doğrulanmadan gönderilmiş kabul edilmez.
+* Sahte donanım adaptörleri gerçek sürücülerden ayrılır.
+* Testler çalıştırılır ve sonuçları raporlanır.
+* Gerçek donanım gerektiren özellikler açıkça belirtilir.
+* Kurulum ve kullanım belgeleri güncellenir.
+
+---
+
+# 25. SON RAPOR
+
+Geliştirme sonunda aşağıdaki bilgileri içeren bir rapor hazırla:
+
+1. Mevcut mimaride tespit edilen durum.
+2. Eklenen veya değiştirilen dosyalar.
+3. Her modülün görevi.
+4. Uygulanan mesaj şeması.
+5. Yerel kuyruk mekanizması.
+6. Senkronizasyon algoritması.
+7. Bağlantı seçimi ve geçiş politikası.
+8. MongoDB indeksleri ve mükerrer kayıt önleme yöntemi.
+9. Eklenen testler.
+10. Çalıştırılan testlerin sonuçları.
+11. Çözülemeyen hatalar.
+12. Henüz gerçek donanımla test edilmemiş özellikler.
+13. Kullanılması gereken donanımlar.
+14. Kurulum ve çalıştırma talimatları.
+15. Bir sonraki geliştirme aşaması.
+
+Başarısız testleri başarılı olarak raporlama.
+
+Gerçek donanım üzerinde doğrulanmayan bir bağlantıyı çalışıyor olarak gösterme.
+
+**Nihai hedef:** TOPRAK Tarım Platformu'nun; arazi cihazları, LoRa ağ geçitleri, Wi-Fi, GSM/4G, uydu ve merkezi sunucu arasında veri kaybını en aza indiren, bağlantı kesintilerine dayanıklı, önceliklendirilmiş, otomatik senkronizasyon yapabilen ve mevcut projeye gerçekten entegre edilmiş bir haberleşme altyapısına sahip olmasıdır.

@@ -9,6 +9,7 @@ from typing import Any
 from typing import Dict
 from typing import List
 from typing import Optional
+from uuid import uuid4
 
 from pydantic import BaseModel
 from pydantic import Field
@@ -22,6 +23,79 @@ class CommunicationMethod(str, Enum):
     GSM = "gsm"
     SATELLITE = "satellite"
     LOCAL_STORAGE = "local_storage"
+
+
+# Şema sürümü: paket biçimi değiştikçe artar. Sunucu desteklemediği
+# sürümleri bilinçli reddeder (bkz. §7, §13.1). Tek kaynak buradadır;
+# adaptörler/endpoint'ler bunu import eder, sabit yazmaz.
+SCHEMA_VERSION = 1
+
+
+class Priority(str, Enum):
+    """Mesaj öncelik seviyeleri (§5).
+
+    P0 kritik olaydan P3 tanılama/log'a kadar. Sayı karşılığı sıralama ve
+    yaşlanma (aging) politikası için kullanılır; düşük öncelikli verinin
+    sonsuza kadar kuyrukta beklemesini önlemek üzere `rank` alanı vardır.
+    """
+
+    P0_CRITICAL = "P0"
+    P1_OPERATIONAL = "P1"
+    P2_MEASUREMENT = "P2"
+    P3_DIAGNOSTIC = "P3"
+
+    @property
+    def rank(self) -> int:
+        """Küçük = daha acil. Kuyruk sıralaması ve yaşlanma eşikleri için."""
+        return {
+            Priority.P0_CRITICAL: 0,
+            Priority.P1_OPERATIONAL: 1,
+            Priority.P2_MEASUREMENT: 2,
+            Priority.P3_DIAGNOSTIC: 3,
+        }[self]
+
+
+def new_message_id() -> str:
+    """Benzersiz mesaj kimliği üret.
+
+    UUID4 — cihaz saatine bağımlı değil, bu yüzden yanlış saatli cihazlarda
+    bile çakışmaz. Yeniden gönderimde aynı kimlik korunur (§9): kimlik
+    yeniden denemelerde DEĞİŞMEZ, sunucu bu kimlikle mükerrer kaydı tanır.
+    """
+    return str(uuid4())
+
+
+class ClockReliability(str, Enum):
+    """Cihaz saatinin güvenilirliği (§7).
+
+    Cihazın gerçek saati bilinmiyorsa zaman damgası kesin/doğruymuş gibi
+    sunulmamalıdır. `measured_at` alanı bu güvenilirliğe göre yorumlanır.
+    """
+
+    NTP_SYNCED = "ntp"  # NTP/SNTP ile doğrulandı
+    RTC = "rtc"  # cihaz RTC'si (güç kesintisinde kayabilir)
+    UPTIME = "uptime"  # boot'tan beri sayan sayaç, mutlak zaman DEĞİL
+    UNKNOWN = "unknown"  # saat hiç doğrulanmadı
+
+
+class QueueState(str, Enum):
+    """Kalıcı kuyruktaki mesaj durumları (§8.2).
+
+    Geçişler (§10.2):
+        PENDING → IN_FLIGHT → ACKNOWLEDGED      (başarı)
+        IN_FLIGHT → RETRY_WAIT → PENDING         (geçici hata, yeniden dene)
+        * → DEAD_LETTER                           (kalıcı hata / azami deneme)
+
+    Not: burada kalıcı kuyruk MongoDB tabanlıdır (db.local_buffer). Kuyruk
+    YALNIZCA sunucunun mesajı kabul ettiğine dair doğrulanabilir yanıt
+    alındığında fiziksel olarak temizlenir; gönderim denendi diye silinmez.
+    """
+
+    PENDING = "pending"  # gönderilmeyi bekliyor
+    IN_FLIGHT = "in_flight"  # gönderim sürüyor (çökme/kurtarma için işaretli)
+    ACKNOWLEDGED = "acknowledged"  # sunucu kabul etti (kontrollü temizlik öncesi)
+    RETRY_WAIT = "retry_wait"  # geçici hata; `next_retry_at` zamanına kadar bekle
+    DEAD_LETTER = "dead_letter"  # kalıcı hata / azami deneme (operatör incelemesi)
 
 
 class EventSeverity(str, Enum):
@@ -45,6 +119,41 @@ class DeviceStatus(str, Enum):
 # ===== NORMAL ÖLÇÜM VERİSİ =====
 
 
+class MessageBase(BaseModel):
+    """Ortak mesaj zarfı (§7).
+
+    Tüm haberleşme modülleri (Wi-Fi/GSM/uydu/LoRa/gateway) bu ortak kimliği
+    paylaşır. LoRa gibi kısıtlı kanallarda gereksiz alanlar sıkıştırılmış ikili
+    protokole çevrilir (§7); burada JSON/sunucu tarafı kanonik biçimdir.
+
+    Alanların hiçbiri mevcut API sözleşmesini bozmaz: hepsi default'ludur,
+    eskiden gelen `packet_id`/`event_id` tabanlı istemciler çalışmaya devam
+    eder.
+    """
+
+    # Benzersiz mesaj kimliği — yeniden gönderimde DEĞİŞMEZ (§9). UUID4,
+    # cihaz saatine bağlı olmadığından yanlış saatte bile çakışmaz.
+    message_id: str = Field(default_factory=new_message_id)
+
+    # Paket biçimi sürümü; sunucu desteklemediğini bilinçli reddeder (§13.1).
+    schema_version: int = Field(default=SCHEMA_VERSION)
+
+    # Cihaz içi monotonik sayaç (0,1,2,…). Saat güvenilmezse sıralama ve
+    # eksik-paket tespiti için ipucu; sunucu zorunlu kılmaz.
+    sequence_number: Optional[int] = None
+
+    # Öncelik (§5). Düşük öncelikli verinin kuyrukta sonsuza kadar beklemesini
+    # önlemek için `rank` (0=acil) ile sıralanır.
+    priority: Priority = Field(default=Priority.P2_MEASUREMENT)
+
+    # Cihaz saatinin güvenilirliği. `timestamp` (measured_at) bu alana göre
+    # yorumlanır; UNKNOWN ise kesin/doğruymuş gibi değerlendirilmez (§7, Senaryo K).
+    clock_reliability: ClockReliability = Field(default=ClockReliability.UNKNOWN)
+
+    # LoRa/gateway üzerinden gelmişse köprü kimliği; doğrudan bağlantıda None.
+    gateway_id: Optional[str] = None
+
+
 class SensorReading(BaseModel):
     """Tek sensör okuması."""
 
@@ -54,8 +163,13 @@ class SensorReading(BaseModel):
     timestamp: datetime
 
 
-class NormalMeasurementPacket(BaseModel):
-    """Saatlik normal ölçüm paketi (tarihsel veri)."""
+class NormalMeasurementPacket(MessageBase):
+    """Saatlik normal ölçüm paketi (tarihsel veri).
+
+    `packet_id` geriye dönük uyumluluk için korunur (mevcut `comms_api.py` ve
+    testler onu kullanır); yeni istemciler `message_id` taşır. Sunucu tarafında
+    mükerrer önleme her ikisini de kabul eder (§9, Aşama 4).
+    """
 
     device_id: str
     farm_id: str
@@ -73,8 +187,12 @@ class NormalMeasurementPacket(BaseModel):
 # ===== KRİTİK EVENT VERİSİ =====
 
 
-class CriticalEvent(BaseModel):
-    """Kritik olay kaydı (acil durum)."""
+class CriticalEvent(MessageBase):
+    """Kritik olay kaydı (acil durum).
+
+    Varsayılan öncelik P0 (kritik). `event_id` geriye dönük uyumluluk için
+    korunur; yeni istemciler `message_id` taşır.
+    """
 
     device_id: str
     farm_id: str
@@ -91,6 +209,7 @@ class CriticalEvent(BaseModel):
     location: Optional[Dict[str, float]] = None  # {"lat": 39.9, "lon": 32.8}
     synced: bool = False
     synced_at: Optional[datetime] = None
+    priority: Priority = Field(default=Priority.P0_CRITICAL)
 
 
 # ===== CİHAZ DURUMU =====
@@ -163,13 +282,33 @@ class CommunicationPriority(BaseModel):
 
 
 class LocalBufferEntry(BaseModel):
-    """Yerel tampondaki veri kaydı."""
+    """Kalıcı kuyruktaki (MongoDB `local_buffer`) veri kaydı (§8).
+
+    `db.local_buffer` kalıcıdır: cihaz/gateway yeniden başlasa bile kuyruk
+    korunur. Sunucu kabul etmeden mesaj fiziksel olarak silinmez (§10.3).
+    """
 
     entry_id: str
     device_id: str
     data_type: str  # "measurement" or "event"
     data: Dict[str, Any]  # Normal measurement veya critical event
     created_at: datetime
+
+    # Durum makinesi (§8.2). Eski kayıtlarda alan yoktur; okurken `state`
+    # eksikse PENDING kabul edilir (geriye dönük uyumluluk).
+    state: QueueState = Field(default=QueueState.PENDING)
+
+    # Sunucu kabul ettiğinde işaretlenir; fiziksel silme bundan sonra olur.
+    acknowledged_at: Optional[datetime] = None
+
+    # Yeniden deneme takibi (§11). `next_retry_at` geçtikçe yeniden denenir.
     attempted_sync_count: int = 0
     last_sync_attempt: Optional[datetime] = None
-    priority: int = 0  # 0=normal, 1=high (kritik event)
+    next_retry_at: Optional[datetime] = None
+    last_error: Optional[str] = None
+
+    # Geriye dönük uyumluluk: 0=normal, 1=kritik (eski `buffer_offline_data`).
+    priority: int = 0
+
+    # Yeni mesaj modeliyle uyum için P0-P3 önceliği (opsiyonel; yaşlanma §5).
+    priority_level: Optional[Priority] = None
