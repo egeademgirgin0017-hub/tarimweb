@@ -1,4 +1,4 @@
-zzzzzzz{% extends "admin_base.html" %}
+z{% extends "admin_base.html" %}
 {#
   Sistem Kontrol Merkezi — koyu (siyah tonlu) tema.
 
@@ -136,6 +136,35 @@ zzzzzzz{% extends "admin_base.html" %}
     font-size: .78rem; margin-bottom: 1.25rem;
   }
   .ctl .note code { color: #cfe0ff; }
+
+  /* ── Alt işlevler (sub-features) ───────────────────────────────────── */
+  .feat-sub-toggle {
+    align-self: flex-start; background: transparent; color: var(--c-muted);
+    border: 1px solid var(--c-line); border-radius: 8px;
+    padding: .3rem .6rem; font-size: .74rem; cursor: pointer; font-family: inherit;
+  }
+  .feat-sub-toggle:hover { color: var(--c-text); border-color: #3a3a45; }
+  .feat-sub-toggle .chev { display: inline-block; transition: transform .18s; }
+  .feat.is-open .feat-sub-toggle .chev { transform: rotate(90deg); }
+  .feat.is-open .feat-sub-toggle { color: var(--c-text); }
+  .feat-subs {
+    display: none; flex-direction: column; gap: .5rem;
+    border-top: 1px dashed var(--c-line); padding-top: .7rem; margin-top: .15rem;
+  }
+  .feat.is-open .feat-subs { display: flex; }
+  .sub-row {
+    display: flex; align-items: center; gap: .6rem;
+    background: var(--c-panel-2); border: 1px solid var(--c-line);
+    border-radius: 8px; padding: .5rem .6rem;
+  }
+  .sub-row .sw { width: 42px; height: 24px; }
+  .sub-row .sw .track::before { height: 16px; width: 16px; left: 3px; top: 3px; }
+  .sub-row .sw input:checked + .track::before { transform: translateX(18px); }
+  .sub-row .info { flex: 1; min-width: 0; }
+  .sub-row .info strong { display: block; font-size: .8rem; }
+  .sub-row .info span { color: var(--c-muted); font-size: .7rem; }
+  .sub-row.is-off { border-color: rgba(239,68,68,.35); }
+  .sub-empty { color: var(--c-muted); font-size: .74rem; font-style: italic; }
 </style>
 
 <div class="ctl">
@@ -241,6 +270,42 @@ zzzzzzz{% extends "admin_base.html" %}
         const hint = f.enforced ? '' :
           '<span class="tag" style="color:#9a9aa6;border-color:#3a3a45">HTTP yaptırımı yok</span>';
         const meta = [f.updated_at, f.updated_by].filter(Boolean).join(' · ');
+
+        // ── Alt işlevler (sub-features) ──────────────────────────────
+        // Genel kartın altına bir genişlet butonu; basınca o genelin
+        // alt işlevleri tek tek listelenir ve kapatılıp açılabilir.
+        // Kapalı (varsayılan) halde her şey sadece genel seviyededir.
+        let subBlock = '';
+        if (f.has_subs && Array.isArray(f.subs) && f.subs.length) {
+          const acikSayi = f.subs.filter(s => s.enabled).length;
+          const rows = f.subs.map(s => {
+            const scls = !s.enabled ? "is-off" : "";
+            const stitle = !s.enabled
+              ? '<span class="tag off">Kapalı</span>'
+              : '<span class="tag ok">Açık</span>';
+            const smeta = [s.updated_at, s.updated_by].filter(Boolean).join(' · ');
+            const sdis = f.critical ? "disabled" : "";
+            return `
+              <div class="sub-row ${scls}" data-subkey="${esc(s.key)}">
+                <label class="sw" title="${s.enabled ? "Kapat" : "Aç"}">
+                  <input type="checkbox" data-role="sub-toggle" ${s.enabled ? "checked" : ""}
+                         ${sdis} aria-label="${esc(s.name)}">
+                  <span class="track"></span>
+                </label>
+                <div class="info">
+                  <strong>${esc(s.name)}</strong>
+                  <span>${esc(smeta) || s.key}</span>
+                </div>
+                ${stitle}
+              </div>`;
+          }).join("");
+          subBlock = `
+            <button class="feat-sub-toggle" type="button" data-role="sub-expand">
+              <span class="chev">▸</span> Alt işlevler (${acikSayi}/${f.subs.length})
+            </button>
+            <div class="feat-subs">${rows}</div>`;
+        }
+
         return `
           <div class="feat ${cls}" data-key="${esc(f.key)}">
             <div class="feat-top">
@@ -261,6 +326,7 @@ zzzzzzz{% extends "admin_base.html" %}
                 ${esc(meta)}
               </span>
             </div>
+            ${subBlock}
             <input class="reason" data-role="reason" placeholder="Gerekçe (opsiyonel)"
                    value="${esc(f.reason)}" ${f.critical ? "disabled" : ""}>
           </div>`;
@@ -357,6 +423,13 @@ zzzzzzz{% extends "admin_base.html" %}
     }
 
     // ── Olaylar ─────────────────────────────────────────────────────
+    $("grid").addEventListener("click", (e) => {
+      const btn = e.target.closest('[data-role="sub-expand"]');
+      if (!btn) return;
+      const card = btn.closest(".feat");
+      if (card) card.classList.toggle("is-open");
+    });
+
     $("grid").addEventListener("change", (e) => {
       const el = e.target;
       if (el.dataset.role !== "toggle") return;
@@ -365,6 +438,18 @@ zzzzzzz{% extends "admin_base.html" %}
       if (!f) return;
       const reasonEl = card.querySelector('[data-role="reason"]');
       bayrakAyarla(f.key, el.checked, reasonEl ? reasonEl.value : "");
+    });
+
+    // Alt işlev anahtarı: aynı features/<key> ucuna sub anahtarı gider.
+    $("grid").addEventListener("change", (e) => {
+      const el = e.target;
+      if (el.dataset.role !== "sub-toggle") return;
+      const row = el.closest(".sub-row");
+      const card = el.closest(".feat");
+      const parent = state.find(x => x.key === card.dataset.key);
+      const sub = parent && parent.subs ? parent.subs.find(s => s.key === row.dataset.subkey) : null;
+      if (!sub) return;
+      bayrakAyarla(sub.key, el.checked, "");
     });
 
     // Gerekçe alanı değiştiyse, anahtara dokunmadan kaydetmek için Enter.

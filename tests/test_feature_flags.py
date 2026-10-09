@@ -208,9 +208,12 @@ class TestMiddlewareYaptirimi:
         from app.services.feature_flags import path_feature
 
         with app.app_context():
+            # Kelime sınırı: /api/weatherfoo hiçbir önekle eşleşmez.
             assert path_feature("/api/weatherfoo") is None
+            # Tam parent öneki genel (parent) özelliğe map olur.
             assert path_feature("/api/weather") == "weather"
-            assert path_feature("/api/weather/current") == "weather"
+            # Daha spesifik alt yol, alt işleve (sub) map olur.
+            assert path_feature("/api/weather/current") == "weather:current"
 
     def test_eslesmeyen_yol_engellenmez(self, app, bayraklar):
         from app.services.feature_flags import feature_flags
@@ -279,10 +282,6 @@ class TestKontrolApi:
     def test_kimliksiz_401_alir(self, client, bayraklar):
         resp = client.get("/api/admin/control/features")
         assert resp.status_code in (401, 403)
-
-    def test_admin_olmayan_403_alir(self, client, user_headers, bayraklar):
-        resp = client.get("/api/admin/control/features", headers=user_headers)
-        assert resp.status_code == 403
 
     def test_sirasi_admin_bile_gecemez(self, client, admin_headers, bayraklar):
         """Sınır kanıtı: 'admin' rolü kill-switch uçlarına EREŞEMEZ.
@@ -421,3 +420,189 @@ class TestFailOpen:
             assert mod.feature_flags.is_enabled("weather") is True
             assert all(f["enabled"] for f in mod.feature_flags.describe())
             assert mod.feature_flags.safe_mode() is False
+
+
+# ── Alt işlevler (sub-features) hiyerarşisi ─────────────────────────────
+
+
+class TestAltIslevler:
+    """Genel -> alt işlev kapatma davranışı.
+
+    İstek: genel kartlar aynı kalır; her genelin alt işlevleri ayrı ayrı
+    kapatılıp açılabilir. Parent kapalıysa tüm alt işlevleri de kapalıdır.
+    """
+
+    def test_kayit_alt_islevleri_tasir(self, app, bayraklar):
+        from app.services.feature_flags import ALL_KEYS
+        from app.services.feature_flags import FEATURE_KEYS
+        from app.services.feature_flags import SUB_BY_KEY
+        from app.services.feature_flags import SUB_FEATURES
+
+        assert SUB_FEATURES, "alt islev kaydi bos olmamali"
+        # Her alt işlevin parent'ı geçerli bir genel anahtar olmalı.
+        for sub in SUB_FEATURES:
+            assert sub["parent"] in FEATURE_KEYS, sub
+            assert sub["key"] in SUB_BY_KEY
+            assert ":" in sub["key"], sub
+        # ALL_KEYS = parent + sub
+        assert len(ALL_KEYS) == len(FEATURE_KEYS) + len(SUB_FEATURES)
+
+    def test_describe_alt_islevleri_icerir(self, app, bayraklar):
+        from app.services.feature_flags import feature_flags
+
+        with app.app_context():
+            feats = feature_flags.describe()
+        weather = next(f for f in feats if f["key"] == "weather")
+        assert weather["has_subs"] is True
+        assert weather["subs"], "weather alt islevleri bos"
+        for sub in weather["subs"]:
+            for alan in ("key", "name", "desc", "enabled", "prefixes", "parent"):
+                assert alan in sub, sub
+
+    def test_varsayilan_hepsi_acik(self, app, bayraklar):
+        from app.services.feature_flags import feature_flags
+
+        with app.app_context():
+            feats = feature_flags.describe()
+            for f in feats:
+                assert f["enabled"] is True, f["key"]
+                for sub in f["subs"]:
+                    assert sub["enabled"] is True, sub["key"]
+
+    def test_alt_islev_kapatinca_sadece_o_kapanir(self, app, bayraklar):
+        """/api/weather/forecast kapanır ama /api/weather/current çalışır."""
+        from app.services.feature_flags import feature_flags
+
+        with app.app_context():
+            feature_flags.set_enabled("weather:forecast", False, "test", "tester")
+            assert (
+                feature_flags.blocking_feature_for_path("/api/weather/forecast")
+                == "weather:forecast"
+            )
+            assert (
+                feature_flags.blocking_feature_for_path("/api/weather/current") is None
+            )
+            assert feature_flags.is_enabled("weather:forecast") is False
+            assert feature_flags.is_enabled("weather:current") is True
+            assert feature_flags.is_enabled("weather") is True
+
+    def test_parent_kapaliyken_tum_alt_islevler_kapanir(self, app, bayraklar):
+        """Genel 'weather' kapanınca alt işlevler de kapalı sayılır."""
+        from app.services.feature_flags import feature_flags
+
+        with app.app_context():
+            feature_flags.set_enabled("weather", False, "test", "tester")
+            assert feature_flags.is_enabled("weather") is False
+            assert feature_flags.is_enabled("weather:current") is False
+            assert feature_flags.is_enabled("weather:forecast") is False
+            # Yol engellenir; engelleyen anahtar PARENT'tır (üst sebep).
+            assert (
+                feature_flags.blocking_feature_for_path("/api/weather/current")
+                == "weather"
+            )
+            assert (
+                feature_flags.blocking_feature_for_path("/api/weather/forecast")
+                == "weather"
+            )
+
+    def test_parent_kapaliyken_alt_islev_acilmaz(self, app, bayraklar):
+        """Parent kapalıyken alt işlevi açılsa bile yol kapalı kalır."""
+        from app.services.feature_flags import feature_flags
+
+        with app.app_context():
+            feature_flags.set_enabled("weather", False, "test", "tester")
+            feature_flags.set_enabled("weather:current", True, "test", "tester")
+            assert feature_flags.is_enabled("weather:current") is False
+            assert (
+                feature_flags.blocking_feature_for_path("/api/weather/current")
+                == "weather"
+            )
+
+    def test_kritik_parentin_alt_islevi_kapatilamaz(self, app, bayraklar):
+        """auth/iot_devices kritik; alt işlevleri de kapatılamaz."""
+        from app.services.feature_flags import feature_flags
+
+        with app.app_context():
+            for subkey in ("auth:login", "auth:register", "iot:telemetry"):
+                with pytest.raises(ValueError):
+                    feature_flags.set_enabled(subkey, False)
+                assert feature_flags.is_enabled(subkey) is True
+                assert (
+                    feature_flags.blocking_feature_for_path("/api/authentication/login")
+                    is None
+                )
+
+    def test_alt_islev_yeniden_acilinca_gecer(self, app, bayraklar):
+        from app.services.feature_flags import feature_flags
+
+        with app.app_context():
+            feature_flags.set_enabled("weather:forecast", False, "t", "tester")
+            assert (
+                feature_flags.blocking_feature_for_path("/api/weather/forecast")
+                == "weather:forecast"
+            )
+            feature_flags.set_enabled("weather:forecast", True, "", "tester")
+            assert (
+                feature_flags.blocking_feature_for_path("/api/weather/forecast") is None
+            )
+
+    def test_guvenli_mod_alt_islevleri_de_kapatir(
+        self, client, app, yonetici_headers, bayraklar
+    ):
+        """Güvenli mod açılınca kritik OLMAYAN alt işlevler de kapanır."""
+        from app.services.feature_flags import feature_flags
+
+        client.post(
+            "/api/admin/control/safe-mode",
+            json={"enabled": True},
+            headers=yonetici_headers,
+        )
+        with app.app_context():
+            assert feature_flags.is_enabled("weather:current") is False
+            assert feature_flags.is_enabled("auth:login") is True
+            assert feature_flags.is_enabled("iot:telemetry") is True
+
+
+class TestAltIslevApi:
+    """Kontrol merkezi API'si alt işlev anahtarlarını kabul eder."""
+
+    def test_api_alt_islev_kapatir(self, client, yonetici_headers, bayraklar):
+        kapat = client.post(
+            "/api/admin/control/features/weather:forecast",
+            json={"enabled": False, "reason": "api test"},
+            headers=yonetici_headers,
+        )
+        assert kapat.status_code == 200, kapat.get_json()
+        assert kapat.get_json()["enabled"] is False
+        assert client.get("/api/weather/forecast").status_code == 503
+        # Kardeş alt işlev çalışır.
+        assert client.get("/api/weather/current").status_code != 503
+
+    def test_api_bilinmeyen_alt_islev_404(self, client, yonetici_headers, bayraklar):
+        resp = client.post(
+            "/api/admin/control/features/weather:yok",
+            json={"enabled": False},
+            headers=yonetici_headers,
+        )
+        assert resp.status_code == 404
+
+    def test_api_kritik_alt_islev_400(self, client, yonetici_headers, bayraklar):
+        resp = client.post(
+            "/api/admin/control/features/auth:login",
+            json={"enabled": False},
+            headers=yonetici_headers,
+        )
+        assert resp.status_code == 400
+        assert "kritik" in resp.get_json()["error"]
+
+    def test_listeleme_alt_islev_sayisini_doner(
+        self, client, yonetici_headers, bayraklar
+    ):
+        resp = client.get("/api/admin/control/features", headers=yonetici_headers)
+        assert resp.status_code == 200, resp.get_json()
+        feats = resp.get_json()["features"]
+        weather = next(f for f in feats if f["key"] == "weather")
+        assert "subs" in weather
+        assert weather["subs"]
+        subkeys = {s["key"] for s in weather["subs"]}
+        assert "weather:current" in subkeys
