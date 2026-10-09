@@ -44,12 +44,31 @@ def bayraklar(app):
 
 @pytest.fixture()
 def admin_headers(client, app):
-    """Gerçek admin kullanıcısı için Authorization header'ı."""
+    """Gerçek admin kullanıcısı için Authorization header'ı.
+
+    Not: Kontrol merkezi API'si artık SADECE "yönetici"yi kabul eder; bu
+    fixture'ın "admin"i bilinçli olarak reddedilir (sınırı kanıtlayan test).
+    """
     token, email = register_and_login_email(client)
     with app.app_context():
         from app.database import db
 
         sonuc = db.users.update_one({"email": email}, {"$set": {"role": "admin"}})
+        assert sonuc.matched_count == 1, "kullanıcı bulunamadı (test hatası)"
+    return auth_headers(token)
+
+
+@pytest.fixture()
+def yonetici_headers(client, app):
+    """Gerçek yönetici (en üst rol) kullanıcısı için Authorization header'ı.
+
+    Kontrol merkezi / kill-switch uçları yalnızca bu rolle korunur.
+    """
+    token, email = register_and_login_email(client)
+    with app.app_context():
+        from app.database import db
+
+        sonuc = db.users.update_one({"email": email}, {"$set": {"role": "yönetici"}})
         assert sonuc.matched_count == 1, "kullanıcı bulunamadı (test hatası)"
     return auth_headers(token)
 
@@ -213,11 +232,13 @@ class TestKritikBilesen:
             with pytest.raises(ValueError):
                 feature_flags.set_enabled("auth", False, "test", "tester")
 
-    def test_api_kritik_bilesende_400_dondurur(self, client, admin_headers, bayraklar):
+    def test_api_kritik_bilesende_400_dondurur(
+        self, client, yonetici_headers, bayraklar
+    ):
         resp = client.post(
             "/api/admin/control/features/auth",
             json={"enabled": False, "reason": "test"},
-            headers=admin_headers,
+            headers=yonetici_headers,
         )
         assert resp.status_code == 400, resp.get_json()
         assert "kritik" in resp.get_json()["error"]
@@ -243,8 +264,8 @@ class TestKritikBilesen:
 
 
 class TestKontrolApi:
-    def test_listeleme(self, client, admin_headers, bayraklar):
-        resp = client.get("/api/admin/control/features", headers=admin_headers)
+    def test_listeleme(self, client, yonetici_headers, bayraklar):
+        resp = client.get("/api/admin/control/features", headers=yonetici_headers)
         assert resp.status_code == 200, resp.get_json()
         govde = resp.get_json()
         assert govde["safe_mode"] is False
@@ -259,11 +280,31 @@ class TestKontrolApi:
         resp = client.get("/api/admin/control/features")
         assert resp.status_code in (401, 403)
 
-    def test_ozellik_kapatma_ve_acma(self, client, admin_headers, bayraklar):
+    def test_admin_olmayan_403_alir(self, client, user_headers, bayraklar):
+        resp = client.get("/api/admin/control/features", headers=user_headers)
+        assert resp.status_code == 403
+
+    def test_sirasi_admin_bile_gecemez(self, client, admin_headers, bayraklar):
+        """Sınır kanıtı: 'admin' rolü kill-switch uçlarına EREŞEMEZ.
+
+        Kontrol merkezi yalnızca 'yönetici'ye (en üst rol) açıktır; admin
+        yetkisi bu API'de yetersizdir. Bu sınır gevşerse rol hiyerarşisi bozulur.
+        """
+        resp = client.get("/api/admin/control/features", headers=admin_headers)
+        assert resp.status_code == 403, resp.get_json()
+
+        kapat = client.post(
+            "/api/admin/control/features/weather",
+            json={"enabled": False, "reason": "admin denemesi"},
+            headers=admin_headers,
+        )
+        assert kapat.status_code == 403, kapat.get_json()
+
+    def test_ozellik_kapatma_ve_acma(self, client, yonetici_headers, bayraklar):
         kapat = client.post(
             "/api/admin/control/features/weather",
             json={"enabled": False, "reason": "API 429 veriyor"},
-            headers=admin_headers,
+            headers=yonetici_headers,
         )
         assert kapat.status_code == 200, kapat.get_json()
         assert kapat.get_json()["enabled"] is False
@@ -272,34 +313,36 @@ class TestKontrolApi:
         ac = client.post(
             "/api/admin/control/features/weather",
             json={"enabled": True},
-            headers=admin_headers,
+            headers=yonetici_headers,
         )
         assert ac.status_code == 200
         assert ac.get_json()["enabled"] is True
 
-    def test_bilinmeyen_ozellik_404(self, client, admin_headers, bayraklar):
+    def test_bilinmeyen_ozellik_404(self, client, yonetici_headers, bayraklar):
         resp = client.post(
             "/api/admin/control/features/yok-boyle-birsey",
             json={"enabled": False},
-            headers=admin_headers,
+            headers=yonetici_headers,
         )
         assert resp.status_code == 404
 
-    def test_enabled_alani_zorunlu(self, client, admin_headers, bayraklar):
+    def test_enabled_alani_zorunlu(self, client, yonetici_headers, bayraklar):
         resp = client.post(
             "/api/admin/control/features/weather",
             json={"reason": "alan eksik"},
-            headers=admin_headers,
+            headers=yonetici_headers,
         )
         assert resp.status_code == 400
 
-    def test_degisiklik_denetim_kaydina_yazilir(self, client, admin_headers, bayraklar):
+    def test_degisiklik_denetim_kaydina_yazilir(
+        self, client, yonetici_headers, bayraklar
+    ):
         client.post(
             "/api/admin/control/features/weather",
             json={"enabled": False, "reason": "kanıt"},
-            headers=admin_headers,
+            headers=yonetici_headers,
         )
-        resp = client.get("/api/admin/control/log", headers=admin_headers)
+        resp = client.get("/api/admin/control/log", headers=yonetici_headers)
         assert resp.status_code == 200, resp.get_json()
         entries = resp.get_json()["entries"]
         bulundu = any(e["key"] == "weather" and e["reason"] == "kanıt" for e in entries)
@@ -311,22 +354,24 @@ class TestKontrolApi:
 
 class TestGuvenliMod:
     def test_guvenli_mod_kritik_olmayanlari_kapatir(
-        self, client, admin_headers, bayraklar
+        self, client, yonetici_headers, bayraklar
     ):
         resp = client.post(
             "/api/admin/control/safe-mode",
             json={"enabled": True},
-            headers=admin_headers,
+            headers=yonetici_headers,
         )
         assert resp.status_code == 200, resp.get_json()
         assert resp.get_json()["safe_mode"] is True
         assert client.get("/api/weather/current").status_code == 503
 
-    def test_guvenli_mod_kritikleri_korur(self, client, app, admin_headers, bayraklar):
+    def test_guvenli_mod_kritikleri_korur(
+        self, client, app, yonetici_headers, bayraklar
+    ):
         client.post(
             "/api/admin/control/safe-mode",
             json={"enabled": True},
-            headers=admin_headers,
+            headers=yonetici_headers,
         )
         from app.services.feature_flags import feature_flags
 
@@ -335,17 +380,17 @@ class TestGuvenliMod:
                 assert feature_flags.is_enabled(kritik) is True, kritik
 
     def test_guvenli_mod_kapatilinca_geri_acilir(
-        self, client, app, admin_headers, bayraklar
+        self, client, app, yonetici_headers, bayraklar
     ):
         client.post(
             "/api/admin/control/safe-mode",
             json={"enabled": True},
-            headers=admin_headers,
+            headers=yonetici_headers,
         )
         client.post(
             "/api/admin/control/safe-mode",
             json={"enabled": False},
-            headers=admin_headers,
+            headers=yonetici_headers,
         )
         from app.services.feature_flags import feature_flags
 

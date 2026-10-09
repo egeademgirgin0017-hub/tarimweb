@@ -1,8 +1,9 @@
 """Admin: Sistem Kontrol Merkezi API'si (/api/admin/control/*).
 
 Özellik bayraklarını (kill-switch) listeler, açar/kapatır ve güvenli
-modu yönetir. Tüm uçlar admin yetkisi ister ve her değişiklik denetim
-kaydına (audit_logs) yazılır.
+modu yönetir. Tüm uçlar SADECE "yönetici" (en üst rol) yetkisi ister —
+sıradan admin bile erişemez — ve her değişiklik denetim kaydına
+(audit_logs) yazılır.
 
 Bu uçlar `feature_flags.ALWAYS_ALLOWED_PREFIXES` sayesinde kill-switch
 tarafından ASLA kapatılmaz — aksi halde yönetici kendini dışarıda
@@ -18,7 +19,7 @@ from flask import request
 from pymongo.errors import PyMongoError
 
 from app.admin import admin_bp
-from app.admin.helpers import _require_admin
+from app.admin.helpers import _require_yonetici
 from app.core.security import user_auth_required
 from app.database import db
 from app.services.audit import AuditLogger
@@ -56,7 +57,7 @@ def _audit(action, user_id, details):
 @user_auth_required
 def control_features():
     """Tüm özellik bayraklarını ve güvenli mod durumunu döndür."""
-    if not _require_admin(request.user_id):
+    if not _require_yonetici(request.user_id):
         return jsonify({"error": "Yetkisiz erişim"}), 403
 
     features = feature_flags.describe()
@@ -78,7 +79,7 @@ def control_features():
 @user_auth_required
 def control_feature_set(key):
     """Tek bir bayrağı aç/kapat. Gövde: {"enabled": bool, "reason": str}."""
-    if not _require_admin(request.user_id):
+    if not _require_yonetici(request.user_id):
         return jsonify({"error": "Yetkisiz erişim"}), 403
 
     body = request.get_json(silent=True) or {}
@@ -119,7 +120,7 @@ def control_feature_set(key):
 @user_auth_required
 def control_safe_mode():
     """Güvenli modu aç/kapat. Gövde: {"enabled": bool}."""
-    if not _require_admin(request.user_id):
+    if not _require_yonetici(request.user_id):
         return jsonify({"error": "Yetkisiz erişim"}), 403
 
     body = request.get_json(silent=True) or {}
@@ -152,7 +153,7 @@ def control_safe_mode():
 @user_auth_required
 def control_log():
     """Son özellik değişikliklerini döndür (denetim kayıtlarından)."""
-    if not _require_admin(request.user_id):
+    if not _require_yonetici(request.user_id):
         return jsonify({"error": "Yetkisiz erişim"}), 403
 
     try:

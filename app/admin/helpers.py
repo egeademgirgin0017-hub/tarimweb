@@ -7,14 +7,43 @@ from bson.errors import InvalidId
 
 from app.database import db
 
+# ── Rol hiyerarşisi ────────────────────────────────────────────────
+# "yönetici" en üst roldür: admin'in yapabileceği HER ŞEYİ yapabilir ve
+# üstüne sadece kendisine ait özel yetkiler (Sistem Kontrol Merkezi /
+# kill-switch) alır. Bu yüzden admin kontrolü yöneticiyi de kabul eder;
+# kontrol merkezi kontrolü ise SADECE yöneticiyi kabul eder.
+ADMIN_ROLES = ("admin", "yönetici")
+YONETICI_ROLE = "yönetici"
 
-def _require_admin(user_id):
-    """Admin yetkisi kontrolü."""
+
+def _get_user_by_id(user_id):
+    """user_id ile kullanıcı dokümanını getir (geçersiz id -> None)."""
     try:
-        user = db.users.find_one({"_id": ObjectId(user_id)})
+        return db.users.find_one({"_id": ObjectId(user_id)})
     except (InvalidId, TypeError):
         return None
-    if not user or user.get("role") != "admin":
+
+
+def _require_admin(user_id):
+    """Admin yetkisi kontrolü (yönetici de kabul edilir).
+
+    "yönetici", "admin" yetkilerinin tamamını miras aldığı için burada
+    geçer; böylece yönetici tüm admin sayfalarına/API'lerine erişir.
+    """
+    user = _get_user_by_id(user_id)
+    if not user or user.get("role") not in ADMIN_ROLES:
+        return None
+    return user
+
+
+def _require_yonetici(user_id):
+    """Sistem yöneticisi (en üst rol) kontrolü — SADECE "yönetici".
+
+    Kill-switch / Sistem Kontrol Merkezi gibi kritik yetkiler yalnızca
+    bu rolle korunur; sıradan admin bile erişemez.
+    """
+    user = _get_user_by_id(user_id)
+    if not user or user.get("role") != YONETICI_ROLE:
         return None
     return user
 

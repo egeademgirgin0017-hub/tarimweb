@@ -1178,6 +1178,45 @@ regex girdisi 200 döner, ReDoS deseni kilitlemez, 5 bozuk `limit`
   --junitxml`) CI env'iyle (mongo tarim_test + redis) arka planda koşturuluyor;
   sonuç sonraki maddede. **Not:** yerel yorumlayıcı 3.14, CI 3.12 — 3.12
   paritesi `py -3.12` ayrı venv'de doğrulanacak.
+- **Sonuç (~13:57 — CI komutları birebir, guard'lar dahil):** `Run tests with
+  coverage` CI modu yerelde **TOPLAM 2103 | geçen 2086 | FAILED 0 | ERROR 0 |
+  SKIP 17** (junit üretildi; "0 test" guard'ı ✓) — **satır %85,0 ≥ 78 ✓**,
+  branch %76,0. Diğer kapılar da yerelde yeşil: quality gate rc=0 (1815
+  fonksiyon, no-assert 0, status-only 4≤4), blueprint gate 4/4, API contract
+  270 kural / 56 çağrı / **0 eşleşmeyen**, diff-cover (diff yalnız lock → py
+  satırı yok) ✓. pip-audit (dev+prod) temiz; Trivy yerelde kurulu değil
+  (CI'da CRITICAL/HIGH eşiği — lock temiz, beklenti yeşil).
+  **3.12 parite:** `.venv312` (CPython 3.12.10) windows-platform lock'la
+  kuruldu (flask 3.1.3, pytest 9.1.1, dnspython 2.9.0) — tam suite
+  `ci-junit312.xml` ile arka planda koşturuldu.
+  **Push bekliyor:** `ahead 1` (`7ec434b`) — cihaz akışı istenirse yeniden
+  başlatılıp `git push` çalışacak; PAT ile de olur.
+- **3.12 sonucu (~14:13 — playwright istisnası, uygulama hatası DEĞİL):**
+  `pytest tests 2103 fail 0 err 9 skip 17` (419 sn). 9 ERROR'un **tamamı**
+  `tests/test_css_regressions` + **setup aşamasında**:
+  `BrowserType.launch: Executable doesn't exist` — `.venv312`'de **chromium
+  binary kurulu değil** (CI `ci.yml:187`'de `playwright install --with-deps
+  chromium` adımıyla kurar; yerel venv'de bu adım eksik). **Uzak beklenti
+  yeşil:** ana yorumlayıcıdaki refactor suite'in kanıtladığı gibi css 29/29
+  geçiyor (3.14: 2103/0/0/17). Chromium `.venv312`'ye arka planda indiriliyor;
+  bitince `tests/test_css_regressions.py` tek dosya olarak yeniden koşup 29/29
+  kilitlenecek. Kapsam (3.12): **satır %85,3** ✓ (kapı ≥78'e güvenli pay).
+- **~14:40 Yeni rol: "yönetici" (en üst yetki, sahibe özel) — kill-switch
+  yalnız yöneticiye:** Rol hiyerarşisi **yönetici > admin** kuruldu.
+  `app/admin/helpers.py`: `ADMIN_ROLES=("admin","yönetici")`, `_require_admin`
+  yöneticiyi de kabul eder (miras), `_require_yonetici` **sadece** yönetici.
+  Sistem Kontrol Merkezi (`/admin/control`) `web_yonetici_required` guard'ına
+  bağlandı — sıradan admin bile giremez; HTML `admin_control.html →
+  yonetici_kontrol.html` (git rename) olarak taşındı. Giriş akışı: yönetici
+  login'de `/admin/control`'e, admin `/admin/dashboard`'a yönlenir (nav linki
+  sadece yöneticiye gösterilir). Kill-switch API'si (`control.py`) tüm uçlarda
+  `_require_yonetici`. **Canlı hesap yükseltildi:** `egeademgirgin0017@gmail.com`
+  → `role="yönetici"` (DB `tarim_web.users`; diğer admin/test hesaplarına
+  dokunulmadı). Testler: `yonetici_headers` fixture + "admin geçemez" sınır
+  testleri (`TestYoneticiKontrol`); `/admin/control` parametreli
+  secondary-pages listesinden çıkarıldı. Doğrulama: **tam suite 2131/0/0/7**
+  (ana 3.14, 7 skip = canlı sunucu isteyen e2e), mypy **137 dosya/0**,
+  black/isort/flake8 0, flake8 E9/F63/F7/F82 0. **Commit: `b98776a`** (bekliyor — push edilmedi).
 
 
 ---

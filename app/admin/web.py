@@ -17,6 +17,8 @@ from pymongo.errors import PyMongoError
 from redis.exceptions import RedisError
 
 from app.admin import _require_admin
+from app.admin import _require_yonetici
+from app.admin.helpers import YONETICI_ROLE
 from app.core.security import decode_token
 from app.database import db
 from app.database import db_instance
@@ -24,8 +26,8 @@ from app.database import db_instance
 admin_web_bp = Blueprint("admin_web", __name__, url_prefix="/admin")
 
 
-def _current_admin_from_request():
-    """JWT cookie (veya Bearer header) ile admin kullanıcısını getir."""
+def _current_user_id_from_request():
+    """JWT cookie (veya Bearer header) ile ham kullanıcı kimliğini getir."""
     auth_header = request.headers.get("Authorization", "")
     if auth_header.startswith("Bearer "):
         token = auth_header.split(" ", 1)[1]
@@ -36,7 +38,23 @@ def _current_admin_from_request():
     payload = decode_token(token)
     if not payload or payload.get("type") == "refresh":
         return None
-    return _require_admin(payload.get("user_id"))
+    return payload.get("user_id")
+
+
+def _current_admin_from_request():
+    """JWT ile admin (veya miras alan yönetici) kullanıcısını getir."""
+    user_id = _current_user_id_from_request()
+    if not user_id:
+        return None
+    return _require_admin(user_id)
+
+
+def _current_yonetici_from_request():
+    """JWT ile yönetici (en üst rol) kullanıcısını getir — SADECE yönetici."""
+    user_id = _current_user_id_from_request()
+    if not user_id:
+        return None
+    return _require_yonetici(user_id)
 
 
 def web_admin_required(f):
@@ -45,6 +63,24 @@ def web_admin_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
         user = _current_admin_from_request()
+        if not user:
+            return redirect("/admin/login")
+        request.user_id = str(user["_id"])
+        return f(user)
+
+    return decorated
+
+
+def web_yonetici_required(f):
+    """Sistem Kontrol Merkezi guard'ı — SADECE "yönetici" geçer.
+
+    Sıradan admin bile erişemez; yetkisizse login'e atılır (sayfa/davranış
+    var olduğunu bile sızdırmaz).
+    """
+
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        user = _current_yonetici_from_request()
         if not user:
             return redirect("/admin/login")
         request.user_id = str(user["_id"])
@@ -70,6 +106,8 @@ def _get_current_user():
 def admin_login_page():
     """Admin giriş sayfası."""
     user = _get_current_user()
+    if user and user.get("role") == YONETICI_ROLE:
+        return redirect("/admin/control")
     if user and user.get("role") == "admin":
         return redirect("/admin/dashboard")
     return render_template("admin_login.html")
@@ -148,14 +186,15 @@ def admin_backup_page():
 
 @admin_web_bp.route("/control")
 @admin_web_bp.route("/control/")
-def admin_control_page():
+@web_yonetici_required
+def admin_control_page(user):
     """Sistem Kontrol Merkezi sayfası (kill-switch arayüzü).
 
-    Faz 1: sayfa yalnızca arayüz; veriler şablon içindeki MOCK_DATA'dan
-    gelir. Kalıcı bayraklar ve gerçek yaptırım (middleware + dekoratör)
-    sonraki fazda bağlanacak.
+    SADECE "yönetici" (en üst rol) erişebilir; sıradan admin bile
+    giremez (guard login'e atar). Yönetici login olduğunda
+    `/admin` buraya yönlendirilir.
     """
-    return _admin_page("admin_control.html")()
+    return render_template("yonetici_kontrol.html", user=user)
 
 
 def _rate_limit_stats():

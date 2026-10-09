@@ -13,7 +13,9 @@ Blueprint burada tanimlanir; endpointler domain bazli alt modullerde tutulur:
 
 from flask import Blueprint
 
+from app.admin.helpers import _get_user_by_id  # noqa: F401
 from app.admin.helpers import _require_admin  # noqa: F401
+from app.admin.helpers import _require_yonetici  # noqa: F401
 from app.admin.helpers import _serialize_device
 from app.admin.helpers import _serialize_user
 
@@ -29,4 +31,11 @@ from app.admin import farms
 from app.admin import ota
 from app.admin import users
 
-__all__ = ["admin_bp", "_require_admin", "_serialize_device", "_serialize_user"]
+__all__ = [
+    "admin_bp",
+    "_require_admin",
+    "_require_yonetici",
+    "_get_user_by_id",
+    "_serialize_device",
+    "_serialize_user",
+]

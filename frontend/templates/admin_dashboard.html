@@ -87,6 +87,9 @@
             <a href="/admin/devices">📱 Cihazlar</a>
             <a href="/admin/analytics">📈 Analitik</a>
             <a href="/admin/backup">💾 Yedekleme</a>
+            {% if user and user.get('role') == 'yönetici' %}
+            <a href="/admin/control">🛡️ Sistem Kontrol Merkezi</a>
+            {% endif %}
         </nav>
     </div>
 

@@ -190,13 +190,40 @@ class TestAdminWebLoginAndSecondaryPages:
             ("/admin/devices", "Cihaz Yönetimi"),
             ("/admin/analytics", "Platform Analitikleri"),
             ("/admin/backup", "Sistem & Yedekleme"),
-            ("/admin/control", "Sistem Kontrol Merkezi"),
+            # NOT: /admin/control buradan çıkarıldı — artık YALNIZCA "yönetici"
+            # rolüne açık; aşağıdaki TestYoneticiKontrol sinifi kapsar.
         ],
     )
     def test_secondary_pages_render(self, client, mongodb, path, heading):
         headers = _login_headers(client, mongodb)
         resp = client.get(path, headers=headers)
         _assert_page(resp, heading)
+
+
+class TestYoneticiKontrol:
+    """/admin/control (Sistem Kontrol Merkezi) yalnızca 'yönetici' rolüne açık.
+
+    Rol hiyerarşisi: yönetici > admin. Kill-switch (sistemi kapatma) yetkisi
+    en üst role verildiği için sayfa ve API sıradan admin'i geçirmez.
+    """
+
+    def test_yonetici_control_render_eder(self, client, mongodb):
+        headers = _login_headers(client, mongodb, role="yönetici")
+        resp = client.get("/admin/control", headers=headers)
+        _assert_page(resp, "Sistem Kontrol Merkezi")
+
+    def test_admin_control_giremez(self, client, mongodb):
+        """Sıradan 'admin' kontrol merkezine giremez (sınır kanıtı)."""
+        headers = _login_headers(client, mongodb)  # role="admin"
+        resp = client.get("/admin/control", headers=headers)
+        assert resp.status_code in (302, 403), resp.status_code
+        assert "Sistem Kontrol Merkezi" not in resp.get_data(as_text=True)
+
+    def test_kullanici_control_giremez(self, client, mongodb):
+        """Sıradan kullanıcı da giremez."""
+        headers = _login_headers(client, mongodb, role="user")
+        resp = client.get("/admin/control", headers=headers)
+        assert resp.status_code in (302, 403), resp.status_code
 
 
 class TestAdminWebHealthFallbacks:
