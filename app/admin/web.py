@@ -146,6 +146,18 @@ def admin_backup_page():
     return _admin_page("admin_backup.html")()
 
 
+@admin_web_bp.route("/control")
+@admin_web_bp.route("/control/")
+def admin_control_page():
+    """Sistem Kontrol Merkezi sayfası (kill-switch arayüzü).
+
+    Faz 1: sayfa yalnızca arayüz; veriler şablon içindeki MOCK_DATA'dan
+    gelir. Kalıcı bayraklar ve gerçek yaptırım (middleware + dekoratör)
+    sonraki fazda bağlanacak.
+    """
+    return _admin_page("admin_control.html")()
+
+
 def _rate_limit_stats():
     """Rate limiter (flask-limiter) durumu: Redis'teki LIMITER anahtarları."""
     try:
