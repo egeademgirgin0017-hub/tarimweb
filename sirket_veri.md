@@ -92,8 +92,8 @@
 | Doküman varlığı | LICENSE ✅ (MIT) · CONTRIBUTING ✅ · **docs/API.md ✅** · **ARCHITECTURE.md ✅** (README'dan bağlandı) | 2026-10-09 ~00:35 | #15 |
 | **Günlük puan** (quality_score) | **9,4/10** — Güv 10 · Test 10 · CI/CD 10 · Mimari 9 · Day 8 · Dok 10 · Tedarik 10 · Hij 6 | 2026-10-07 19:13 (GUNLUK satırı) | #16 |
 | **Resmî bağımsız denetim** (Bölüm 9 GUNLUK) | **8,6/10** (hedef 8,0 ✅) | 2026-10-03 | #17 |
-| **Yatırım Hazırlık Skoru** (Bölüm 6) | **92/100** (bar 75 ✓, hedef ≥90 ✓; kalan: uzak CI, <%50 kapsam adaları, tek-process) | 2026-10-09 ~12:25 | hesap §6.1c |
-| HEAD commit | `1c54742` | 2026-10-09 00:54 | #18 |
+| **Yatırım Hazırlık Skoru** (Bölüm 6) | **93/100** (bar 75 ✓, hedef ≥90 ✓; kalan: uzak CI, <%50 kapsam adaları, tek-process) | 2026-10-09 ~21:06 | hesap §6.1d |
+| HEAD commit | `216fc3a` | 2026-10-09 21:07 | #18 |
 
 ---
 
@@ -194,6 +194,17 @@ Her yeni gün marker'ın içine **en yeni satır yukarıda** gelecek şekilde ek
 | ~00:32 | (bulgu) | branch kapsam split sonrası düştü (branch 77,8→**76,0**; satır line-only 88,5→**87,5**); `create_app` 410→**462** satıra çıktı | coverage JSON | T 95→92 (dürüst kayıt) | #2 |
 | ~00:34 | (fix) | README kırık `[API.md](API.md)` linki `docs/API.md`'ye düzeltildi + ARCHITECTURE.md bağlantısı eklendi | README.md | link onarımı | #15 |
 | ~00:35 | (puan) | §6.1 yeniden hesaplandı: M 55→70, D 60→80, T 95→92 → **YH 86→90** (hedef ≥90 AŞILDI); eski 86 hesabı korundu | Bölüm 6.1b | ✅ | hesap |
+| ~20:55 | (istek) | kill-switch'ler ayrıntılandırılsın: genel kart aynı kalsın, altına "Alt işlevler" butonu; basınca o genelin alt işlevleri tek tek kapatılıp açılabilsin; kapalıyken her şey sadece genel seviyede | kullanıcı isteği | planlandı | — |
+| ~20:56 | (keşif) | 200 gerçek `/api` yolu `app.url_map`'ten çıkarılıp gruplandı (uygulama ayağa kaldırılarak) — alt işlev önekleri gerçek uçlara göre, uydurma prefix yok | url_map analizi | 40 alt işlev tanımlandı | — |
+| ~20:58 | (kod) | `feature_flags.py`: `SUB_FEATURES` (16 genel + 40 alt = 56 anahtar) + prefix-map birleşimi + `is_enabled` parent mirası + `blocking_feature_for_path` üst-sebep + `describe()` subs + `set_enabled`/`set_safe_mode` sub desteği | feature_flags.py +488 satır | işlevsel | #2 |
+| ~21:00 | (arayüz) | `yonetici_kontrol.html`: kart başına **`zzzzzz` ön-ek bug'ı düzeltildi** (temiz render) + "Alt işlevler" genişlet butonu + gizli sub listesi (switch + durum); genel kart birebir aynı | HTML +87 satır | render doğrulandı | #15 |
+| ~21:02 | (test) | 13 yeni test: sub kapatma, parent mirası, parent kapalıyken sub açılmaz, kritik koruma, güvenli mod, API uçları; mevcut `weather`/`ota` sözleşmesi korundu (tek assertion yeni davranışa uyarlandı) | test_feature_flags.py +195 | 38/38 geçti | #1 |
+| ~21:04 | (koşu) | tam suite + branch'li coverage | **2144/0/0/7** (JUnit, 630 sn), satır **%87**, branch **%78** (76,0→**78 yükseldi**) | yeşil | #1 #2 |
+| ~21:05 | (kapılar) | mypy **0** (sub-map `str()` cast) · bandit 0 · black/isort/flake8 0 · `quality_score` **9,4/10** | statik kapılar | hepsi ✅ | #6 #7 #8 |
+| ~21:06 | (puan) | §6.1d: T 92→93 (branch %78) → **YH 92→93/100** (bar 75 ✓, hedef ≥90 ✓); eski hesaplar korundu | Bölüm 6.1d | ✅ | hesap |
+| ~21:07 | (kayıt) | `216fc3a` kod commit + GUNLUK/sirket_veri kayıtları (eski satırlar korunarak) | dosyalar | ✅ | — |
+
+
 | ~00:36 | (kayıt) | sirket_veri pano/§6.1b/§1.2/seri/saat satırları + GUNLUK `### 2026-10-09` yazıldı (eski satırlar korunarak) | dosyalar | ✅ | — |
 
 
@@ -296,6 +307,23 @@ Her yeni gün marker'ın içine **en yeni satır yukarıda** gelecek şekilde ek
 
 > **Karşılaştırma:** 90/100 → **92/100** (+2). Artan: M 70→85 (`create_app` parçalama kapandı — Bölüm 7.1 M kaleminin üç işi de tamam). **Bar (75) ✓, hedef (≥90) ✓ korundu.** Kalan açık: uzak CI (B), <%50 kapsam adaları (T), tek-process (M→100).
 
+### 6.1d Güncel puanlar (2026-10-09 akşam — kill-switch hiyerarşisi sonrası)
+
+| # | Kalem | Ağırlık | Kaynak | Puan | Gerekçe (kanıt) |
+|---|---|---|---|---:|---|
+| T | Test & kapsam | 0,25 | K-cov | 93 | branch **%78** (76,0→**78'e yükseldi** — 40 alt işlev yeni testlerle kapsandı), satır **%87** — koşu 2026-10-09: **2144/0/0/7** (630 sn); kill-switch hiyerarşisi kapsama etki etmedi, artırdı |
+| S | Statik kapılar & tip | 0,15 | K-lint/K-type/K-assert | 100 | mypy **0** hata (sub-map `str()` cast'leri), black/isort/flake8 0, bandit 0 |
+| G | Güvenlik duruşu | 0,15 | K-sec/K-aud | 100 | bandit 0; kill-switch kritik koruma (auth/database/iot_devices alt işlevleri kapatılamaz) + yönetici-yetkili API sürüyor |
+| M | Mimari & ölçeklenebilirlik | 0,15 | K-git/fs | 85 | (6.1c ile aynı) `create_app` 207 satır ✓; yeni: kill-switch **16 genel + 40 alt işlev** hiyerarşisi (gerçek `/api` uçlarına göre, "en uzun önek kazanır"). Kalan açık: tek-process |
+| D | Dokümantasyon & sürümleme | 0,10 | fs/README | 80 | (6.1b ile aynı) README+API.md+ARCHITECTURE ✅ |
+| Z | Bağımlılık & tedarik | 0,10 | lock/OSV | 95 | (6.1b ile aynı) hash'li lock, pin'li action |
+| B | Teknik borç & süreç | 0,10 | git/pytest.ini | 90 | (6.1b ile aynı) kapılar yeşil; uzak CI kanıtsız (−10) |
+
+**YH = 0,25·93 + 0,15·100 + 0,15·100 + 0,15·85 + 0,10·80 + 0,10·95 + 0,10·90 = 92,5 → 93/100**
+
+> **Karşılaştırma:** 92/100 → **93/100** (+1). Artan: T 92→93 (branch kapsamı 76→**%78** — hiyerarşi yeni testlerle kapsandı). **Bar (75) ✓, hedef (≥90) ✓ korundu.** Kalan açık: uzak CI (B), <%50 kapsam adaları (T), tek-process (M→100).
+
+
 ### 6.2 Puan güncelleme kuralı
 Ölçülebilir her değişimde (`daily-coverage.json` tazelendi, kapı koşusu, yeni doküman,
 yeni test) ilgili kalem yeniden hesaplanır; Bölüm 3 seri tablosundaki YH sütunu ve
@@ -347,3 +375,6 @@ Bölüm 2 panosu aynı sayıya güncellenir. Eski satır asla silinmez (Bölüm 
 | 2026-10-05 23:46 | Hizalama: B 90 kanıtlandı (e2e 7/7 + security 20/20), YH 84 tek sayı oldu; §6.1, Bölüm 7, pano, iki seri | kanıt #20 |
 | 2026-10-06 00:28 | 10-05 oturumu kapanışı: §6.1 T gerekçesi branch 76,4'e düzeltildi, kanıt #20 enventere işlendi, #1/#2/#18 tazelendi | saat buradan itibaren 10-06 |
 | 2026-10-09 12:25 | M kalemi kapatıldı: `create_app` 462→**207** (`app/core/hooks.py` + `health_routes.py` + `page_routes.py`'e bölündü, route yolları korundu, 2103/0 temiz); §6.1c eklendi (YH 90→**92**), pano/seri güncellendi, Bölüm 7.1+7.2 ✅ işaretlendi | CI modu ölçüm (`--cov-branch`) |
+| 2026-10-09 21:07 | Kill-switch hiyerarşisi: `SUB_FEATURES` (16 genel + 40 alt işlev) eklendi, her genelin alt işlevleri ayrı kapatılıp açılabildi; `yonetici_kontrol.html`'de "Alt işlevler" butonu + `zzzzzz` ön-ek bug'ı düzeltildi; 13 yeni test; §6.1d eklendi (T 92→93 branch %78, YH 92→**93**), seri/pano güncellendi | koşu `--cov-branch` 2144/0/0/7 |
+
+

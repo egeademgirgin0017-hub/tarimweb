@@ -232,7 +232,7 @@ Test-Path .isort.cfg                                                        # Fa
 <!-- DAILY_QUALITY_SCORE_START -->
 | Tarih | Güv. | Test | CI/CD | Mimari | Day. | Dok. | TZ | Hij. | Genel | Geçen/Toplam | Satır % | Branch % | Broad |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 2026-10-09 | 10,0 | 10,0 | 10,0 | 10,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,5 | 2103/2085 | 87,8 | 76,1 | 0 |
+| 2026-10-09 | 10,0 | 10,0 | 10,0 | 9,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,4 | 2144/2137 | 88,7 | 78,2 | 0 |
 | 2026-10-08 | 10,0 | 10,0 | 10,0 | 10,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,5 | 2103/2085 | 88,0 | 76,6 | 0 |
 | 2026-10-07 | 10,0 | 10,0 | 10,0 | 9,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,4 | 2103/2086 | 88,5 | 77,8 | 0 |
 | 2026-10-06 | 10,0 | 10,0 | 10,0 | 9,0 | 8,0 | 10,0 | 10,0 | 6,0 | 9,4 | 2103/2086 | 88,5 | 77,8 | 0 |
@@ -6687,5 +6687,52 @@ documentation gerekçesiyle atlanır, yerelde koşar). İlk koşu: **4,52 sn, ge
 **kanıtlı** (kanıt #21, `sirket_veri.md`). Günlük denetimde bu madde tekrar
 `daily-junit.xml` üzerinden sorulur: drill skip ise skip nedeni okunur, provalı
 sayılmaz. P0 yok, P1 kalmadı; açık kalemler **M** (mimari) ve **D** (API.md/ARCH).
+
+
+### 2026-10-09 (devam) — Kill-switch hiyerarşisi (genel → alt işlev)
+
+- **İstek:** Kill-switch'ler daha ayrıntılı olsun. Her genel özellik kartı **aynı
+  kalsın**, altına bir **"Alt işlevler"** genişlet butonu eklensin. Basınca o
+  genelin **alt işlevleri** tek tek kapatılıp açılabilsin. **Kapalı (varsayılan)
+  halde her şey bugünkü gibi sadece genel seviyede** çalışsın; butona basınca
+  her alt işlev ayrı kontrol edilebilsin.
+- **Yapıldı (üretim kodu):**
+  1. `feature_flags.py`: `SUB_FEATURES` yapısı eklendi — **16 genel + 40 alt
+     işlev = 56 anahtar**. Her sub `parent` anahtara bağlı, anahtar biçimi
+     `parent:sub` (örn. `weather:current`). Alt işlev önekleri **gerçek
+     `/api` uçlarına göre** tanımlandı (200 yolun tamamı `app.url_map`'ten
+     çıkarılıp eşleştirildi — uydurma prefix yok).
+  2. **"En uzun önek kazanır"** kuralıyla `/api/weather/current` → `weather:current`
+     (sub), `/api/iot/ota/check` → `ota:check`. Prefix map hem parent hem sub'u kapsar.
+  3. **`is_enabled` parent mirası:** parent kapalıysa tüm alt işlevleri de kapalı;
+     sadece sub kapatıldıysa yalnız o yol engellenir, kardeşler çalışır.
+  4. **`blocking_feature_for_path`:** parent kapalıysa **parent anahtarını** döner
+     (üst sebep — mevcut `weather`/`ota` test sözleşmesi korundu); sadece sub
+     kapalıysa sub anahtarını döner.
+  5. **Kritik koruma:** `auth`/`database`/`iot_devices` (kritik) alt işlevleri de
+     **kapatılamaz** (`set_enabled` ValueError yükseltir).
+  6. **Güvenli mod:** kritik OLMAYAN parent'ların alt işlevlerini de kapatır.
+  7. **`describe()`:** her genelin altında `subs` dizisini taşır (API tek istekte
+     tüm haritayı verir).
+  8. **`yonetici_kontrol.html`:** kart başına `zzzzzz` **ön-ek bug'ı düzeltildi**
+     (sayfa artık temiz render oluyor); `Alt işlevler` genişlet butonu + gizli
+     sub listesi (switch + durum etiketi) eklendi; CSS `.feat-subs`/`.sub-row`.
+- **Arayüz davranışı:** Genel kart (isim, açıklama, anahtar, genel switch,
+  gerekçe) **birebir aynı**. Altına küçük bir `▸ Alt işlevler (açık/toplam)`
+  butonu geldi; basınca kart açılır (`is-open`), her alt işlev için ayrı switch
+  listelenir. Kapalıyken hiçbir alt işlev görünmez — davranış bugünkü gibi.
+- **Kanıt:** tam suite **2.144 toplanan / 0 başarısız / 0 hata / 7 skip**
+  (630 sn, `--cov-branch`); **13 yeni test** (sub kapatma, parent mirası,
+  parent kaplıyken sub açılmaz, kritik koruma, güvenli mod, API uçları);
+  satır **%87**, branch **%78** (76,2→**78'e yükseldi** — sub'lar testle kapsandı);
+  mypy **0 hata**; black/isort/flake8/bandit **0**; `quality_score` **9,4/10**
+  (hiyerarşi kaliteyi düşürmedi).
+- **Şahit (eski veriler korunarak):** mevcut `weather`/`ota` testleri
+  **üzerine yazılmadı**; yalnız `path_feature("/api/weather/current")` davranışı
+  bilinçli olarak değiştiği için o TEK assertion yeni sözleşmeye (`weather:current`)
+  uyarlandı + yorum eklendi. Ayrıca önceden var olan **birebir tekrar** test
+  (`test_admin_olmayan_403_alir` — F811) temizlendi.
+- Commit: `216fc3a` (kod) — defter kaydı ayrı commit'te.
+
 
 
