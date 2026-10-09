@@ -9,11 +9,13 @@ tarafından ASLA kapatılmaz — aksi halde yönetici kendini dışarıda
 bırakıp sistemi bir daha açamazdı.
 """
 
+import logging
 from datetime import datetime
 from datetime import timedelta
 
 from flask import jsonify
 from flask import request
+from pymongo.errors import PyMongoError
 
 from app.admin import admin_bp
 from app.admin.helpers import _require_admin
@@ -22,6 +24,8 @@ from app.database import db
 from app.services.audit import AuditLogger
 from app.services.feature_flags import feature_flags
 from app.utilities import to_json_safe
+
+logger = logging.getLogger(__name__)
 
 LOG_ACTIONS = ("feature_flag.toggle", "feature_flag.safe_mode")
 
@@ -41,8 +45,11 @@ def _audit(action, user_id, details):
             resource_id=details.get("key"),
             details=details,
         )
-    except Exception:  # noqa: BLE001 - audit yan etkisi asla isteği düşürmemeli
-        pass
+    except (PyMongoError, AttributeError, TypeError, RuntimeError, ValueError) as exc:
+        # Audit yan etkisi asla isteği düşürmemeli; geniş
+        # `except Exception` bu projede yasak (bkz.
+        # tests/test_error_boundaries.py).
+        logger.warning("feature_flag denetim kaydi yazilamadi: %s", exc)
 
 
 @admin_bp.route("/control/features", methods=["GET"])

@@ -127,9 +127,17 @@ class TestMiddlewareYaptirimi:
         with app.app_context():
             feature_flags.set_enabled("weather", False, "test", "tester")
 
-        assert client.get("/api/weather/current").status_code == 503
-        assert client.get("/health").status_code == 200
-        assert client.get("/login").status_code == 200
+        kapali = client.get("/api/weather/current")
+        assert kapali.status_code == 503
+        assert kapali.get_json()["code"] == "feature_disabled"
+
+        saglik = client.get("/health")
+        assert saglik.status_code == 200
+        assert isinstance(saglik.get_json(), dict)
+
+        giris = client.get("/login")
+        assert giris.status_code == 200
+        assert "<html" in giris.get_data(as_text=True).lower()
 
     def test_kapatilan_ozellik_yeniden_acilinca_gecer(self, client, app, bayraklar):
         from app.services.feature_flags import feature_flags
