@@ -154,10 +154,11 @@
   </p>
 
   <div class="note">
-    <strong>Durum:</strong> Bu sayfa şu an <code>Faz 1 (arayüz)</code> —
-    veriler <code>MOCK_DATA</code> sabitinden geliyor, hiçbir şeyi
-    gerçekten kapatmıyor. Kalıcı bayraklar ve gerçek yaptırım
-    (middleware + dekoratör) sonraki fazda bağlanacak.
+    <strong>Canlı kontrol:</strong> Aşağıdaki anahtarlar
+    <code>/api/admin/control/features</code> ucunu kullanır ve
+    <strong>anında</strong> uygulanır. Kapatılan bir bileşene gelen
+    istekler <code>503 feature_disabled</code> alır; sistemin geri
+    kalanı çalışmaya devam eder. Çekirdek bileşenler kapatılamaz.
   </div>
 
   <div class="ctl-summary">
@@ -183,9 +184,9 @@
   <div class="ctl-bar">
     <button class="ctl-btn" id="btn-all-on" type="button">Tümünü Aç</button>
     <button class="ctl-btn danger" id="btn-noncrit-off" type="button">Kritik Olmayanları Kapat</button>
-    <button class="ctl-btn" id="btn-reset" type="button">Değişiklikleri Geri Al</button>
+    <button class="ctl-btn" id="btn-reset" type="button">Yenile</button>
     <span style="flex:1"></span>
-    <span class="tag" id="dirty-tag" style="display:none;color:#cfe0ff;background:rgba(59,130,246,.12);border-color:rgba(59,130,246,.35)">KAYDEDİLMEMİŞ</span>
+    <span class="tag" id="canli-tag" style="color:var(--c-ok);background:rgba(34,197,94,.12);border-color:rgba(34,197,94,.35)">CANLI</span>
   </div>
 
   <div class="ctl-grid" id="grid"></div>
@@ -207,170 +208,192 @@
 
 {% block scripts %}
 <script>
-  /* ── Faz 1: MOCK veri ───────────────────────────────────────────────
-     Gerçek bayraklar Faz 2'de `/api/admin/control/features` ucundan
-     gelecek. Alan adları bilerek o sözleşmeye uygun seçildi ki arayüz
-     kodu değişmeden API'ye bağlanabilsin:
-       { key, name, desc, critical, enabled, broken, reason,
-         updated_at, updated_by }
+  /* ── Sistem Kontrol Merkezi — canlı (Faz 2) ─────────────────────────
+     Veri kaynağı: /api/admin/control/features
+     Yaptırım: app/core/middleware.py içindeki kill-switch
+     Tüm değişiklikler denetim kaydına yazılır (/api/admin/control/log).
   */
-  const MOCK_DATA = [
-    { key: "auth",          name: "Kimlik Doğrulama",       desc: "Giriş, kayıt, JWT ve oturum yönetimi.",                        critical: true,  enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" },
-    { key: "database",      name: "Veritabanı (MongoDB)",   desc: "Çekirdek veri katmanı; kapatılamaz.",                          critical: true,  enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" },
-    { key: "cache",         name: "Önbellek (Redis)",       desc: "Oturum/veri önbelleği; kapanırsa sistem yavaşlar ama çalışır.", critical: false, enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" },
-    { key: "iot_devices",   name: "IoT Cihaz Telemetrisi",  desc: "Sensör verisi alma ve cihaz durumu.",                          critical: true,  enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" },
-    { key: "weather",       name: "Hava Durumu",            desc: "Harici hava durumu API entegrasyonu.",                          critical: false, enabled: true,  broken: true,  reason: "OpenWeather 3 kez üst üste 429 döndü", updated_at: "2026-10-09 13:52", updated_by: "circuit-breaker" },
-    { key: "ai_ml",         name: "AI/ML Tahmin Motoru",    desc: "Verim/risk tahminleri ve anomali tespiti.",                    critical: false, enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" },
-    { key: "automation",    name: "Otomasyon Motoru",       desc: "Kural tabanlı sulama/gübreleme tetikleyicileri.",              critical: false, enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" },
-    { key: "irrigation",    name: "Sulama Kontrolü",        desc: "Vana/pompa komutları ve sulama planları.",                     critical: false, enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" },
-    { key: "ota",           name: "OTA Firmware Güncelleme", desc: "ESP32 cihazlara uzaktan yazılım güncelleme.",                 critical: false, enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" },
-    { key: "esp_simulator", name: "ESP32 Simülatör",        desc: "Demo/test verisi üreten simülasyon ucu.",                      critical: false, enabled: false, broken: false, reason: "Üretimde demo verisi istenmiyor", updated_at: "2026-10-08 22:10", updated_by: "admin" },
-    { key: "push",          name: "Web Push Bildirimleri",  desc: "Tarayıcı bildirimleri (VAPID).",                               critical: false, enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" },
-    { key: "email",         name: "E-posta Gönderimi",      desc: "SMTP üzerinden bilgilendirme/uyarı e-postaları.",              critical: false, enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" },
-    { key: "reports",       name: "Raporlama",              desc: "Günlük/haftalık rapor üretimi ve dışa aktarım.",               critical: false, enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" },
-    { key: "analytics",     name: "Analitik",               desc: "Kullanım istatistikleri ve panolar.",                          critical: false, enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" },
-    { key: "backup",        name: "Yedekleme Zamanlayıcısı", desc: "Gece otomatik MongoDB yedeği.",                               critical: false, enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" },
-    { key: "websocket",     name: "Canlı Akış (WebSocket)", desc: "Gerçek zamanlı sensör/durum yayını.",                          critical: false, enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" }
-  ];
+  (function () {
+    "use strict";
 
-  const MOCK_LOG = [
-    { t: "2026-10-09 13:52", key: "weather",       action: "Otomatik devre dışı", reason: "OpenWeather 3 kez 429", by: "circuit-breaker" },
-    { t: "2026-10-08 22:10", key: "esp_simulator", action: "Devre dışı",          reason: "Üretimde demo verisi istenmiyor", by: "admin" },
-    { t: "2026-10-08 21:55", key: "cache",         action: "Etkinleştirildi",     reason: "Redis yeniden bağlandı", by: "admin" }
-  ];
+    let state = [];
+    let safeMode = false;
+    let busy = false;
 
-  // Çalışma kopyası: "Değişiklikleri Geri Al" bunu sıfırlar.
-  let state = MOCK_DATA.map(f => Object.assign({}, f));
-  const baseline = JSON.stringify(state);
-  let safeMode = false;
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
 
-  const $ = (id) => document.getElementById(id);
-  const esc = (s) => String(s == null ? "" : s)
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    function renderSummary(stats) {
+      const s = stats || {
+        total: state.length,
+        enabled: state.filter(f => f.enabled).length,
+        disabled: state.filter(f => !f.enabled).length,
+        broken: state.filter(f => f.broken).length
+      };
+      $("s-total").textContent = s.total;
+      $("s-on").textContent = s.enabled;
+      $("s-off").textContent = s.disabled;
+      $("s-broken").textContent = s.broken;
+    }
 
-  function isDirty() { return JSON.stringify(state) !== baseline || safeMode; }
-
-  function updateDirty() {
-    $("dirty-tag").style.display = isDirty() ? "inline-block" : "none";
-  }
-
-  function renderSummary() {
-    $("s-total").textContent  = state.length;
-    $("s-on").textContent     = state.filter(f => f.enabled).length;
-    $("s-off").textContent    = state.filter(f => !f.enabled).length;
-    $("s-broken").textContent = state.filter(f => f.broken).length;
-  }
-
-  function renderGrid() {
-    $("grid").innerHTML = state.map(f => {
-      const cls = !f.enabled ? "is-off" : (f.broken ? "is-broken" : "");
-      const tag = !f.enabled
-        ? '<span class="tag off">Devre Dışı</span>'
-        : (f.broken ? '<span class="tag warn">Arızalı</span>' : '<span class="tag ok">Aktif</span>');
-      const crit = f.critical ? '<span class="tag crit">Çekirdek</span>' : '';
-      return `
-        <div class="feat ${cls}" data-key="${esc(f.key)}">
-          <div class="feat-top">
-            <label class="sw" title="${f.enabled ? "Kapat" : "Aç"}">
-              <input type="checkbox" data-role="toggle" ${f.enabled ? "checked" : ""}
-                     ${f.critical ? "disabled" : ""} aria-label="${esc(f.name)}">
-              <span class="track"></span>
-            </label>
-            <div class="info">
-              <strong>${esc(f.name)}</strong>
-              <code>${esc(f.key)}</code>
+    function renderGrid() {
+      $("grid").innerHTML = state.map(f => {
+        const cls = !f.enabled ? "is-off" : (f.broken ? "is-broken" : "");
+        const tag = !f.enabled
+          ? '<span class="tag off">Devre Dışı</span>'
+          : (f.broken ? '<span class="tag warn">Arızalı</span>'
+                      : '<span class="tag ok">Aktif</span>');
+        const crit = f.critical ? '<span class="tag crit">Çekirdek</span>' : '';
+        const hint = f.enforced ? '' :
+          '<span class="tag" style="color:#9a9aa6;border-color:#3a3a45">HTTP yaptırımı yok</span>';
+        const meta = [f.updated_at, f.updated_by].filter(Boolean).join(' · ');
+        return `
+          <div class="feat ${cls}" data-key="${esc(f.key)}">
+            <div class="feat-top">
+              <label class="sw" title="${f.enabled ? "Kapat" : "Aç"}">
+                <input type="checkbox" data-role="toggle" ${f.enabled ? "checked" : ""}
+                       ${f.critical ? "disabled" : ""} aria-label="${esc(f.name)}">
+                <span class="track"></span>
+              </label>
+              <div class="info">
+                <strong>${esc(f.name)}</strong>
+                <code>${esc(f.key)}</code>
+              </div>
             </div>
-          </div>
-          <p class="desc">${esc(f.desc)}</p>
-          <div class="feat-meta">
-            ${tag}${crit}
-            <span style="color:var(--c-muted);font-size:.72rem;margin-left:auto;">
-              ${esc(f.updated_at)} · ${esc(f.updated_by)}
-            </span>
-          </div>
-          <input class="reason" data-role="reason" placeholder="Gerekçe (opsiyonel)"
-                 value="${esc(f.reason)}" ${f.critical ? "disabled" : ""}>
-        </div>`;
-    }).join("");
-  }
-
-  function renderLog() {
-    const body = $("log-body");
-    if (!MOCK_LOG.length) {
-      body.innerHTML = '<tr><td colspan="5" class="empty">Kayıt yok.</td></tr>';
-      return;
+            <p class="desc">${esc(f.desc)}</p>
+            <div class="feat-meta">
+              ${tag}${crit}${hint}
+              <span style="color:var(--c-muted);font-size:.72rem;margin-left:auto;">
+                ${esc(meta)}
+              </span>
+            </div>
+            <input class="reason" data-role="reason" placeholder="Gerekçe (opsiyonel)"
+                   value="${esc(f.reason)}" ${f.critical ? "disabled" : ""}>
+          </div>`;
+      }).join("");
     }
-    body.innerHTML = MOCK_LOG.map(r => `
-      <tr>
-        <td>${esc(r.t)}</td>
-        <td><code>${esc(r.key)}</code></td>
-        <td>${esc(r.action)}</td>
-        <td>${esc(r.reason) || "—"}</td>
-        <td>${esc(r.by)}</td>
-      </tr>`).join("");
-  }
 
-  function renderSafeMode() {
-    $("safe-mode").checked = safeMode;
-    $("master").classList.toggle("is-on", safeMode);
-    const t = $("safe-mode-tag");
-    t.textContent = safeMode ? "AÇIK" : "KAPALI";
-    t.className = "tag " + (safeMode ? "off" : "ok");
-  }
-
-  function render() {
-    renderSummary(); renderGrid(); renderLog(); renderSafeMode(); updateDirty();
-  }
-
-
-  // ── Olaylar ──────────────────────────────────────────────────────────
-  $("grid").addEventListener("change", (e) => {
-    const el = e.target;
-    const card = el.closest(".feat");
-    if (!card) return;
-    const f = state.find(x => x.key === card.dataset.key);
-    if (!f) return;
-    if (el.dataset.role === "toggle") {
-      f.enabled = el.checked;
-      if (f.enabled) f.broken = false;   // elle açıldıysa arıza işaretini düşür
+    function renderLog(entries) {
+      const body = $("log-body");
+      if (!entries || !entries.length) {
+        body.innerHTML = '<tr><td colspan="5" class="empty">Kayıt yok.</td></tr>';
+        return;
+      }
+      body.innerHTML = entries.map(r => {
+        const islem = r.action === "feature_flag.safe_mode"
+          ? (r.enabled ? "Güvenli mod AÇIK" : "Güvenli mod kapalı")
+          : (r.enabled ? "Etkinleştirildi" : "Devre dışı");
+        return `
+          <tr>
+            <td>${esc(r.t)}</td>
+            <td><code>${esc(r.key)}</code></td>
+            <td>${esc(islem)}</td>
+            <td>${esc(r.reason) || "—"}</td>
+            <td>${esc(r.by) || "—"}</td>
+          </tr>`;
+      }).join("");
     }
-    render();
-  });
 
-  $("grid").addEventListener("input", (e) => {
-    if (e.target.dataset.role !== "reason") return;
-    const card = e.target.closest(".feat");
-    const f = state.find(x => x.key === card.dataset.key);
-    if (f) { f.reason = e.target.value; updateDirty(); }
-  });
-
-  $("safe-mode").addEventListener("change", (e) => {
-    safeMode = e.target.checked;
-    if (safeMode) {
-      state.forEach(f => { if (!f.critical) f.enabled = false; });
+    function renderSafeMode() {
+      $("safe-mode").checked = safeMode;
+      $("master").classList.toggle("is-on", safeMode);
+      const t = $("safe-mode-tag");
+      t.textContent = safeMode ? "AÇIK" : "KAPALI";
+      t.className = "tag " + (safeMode ? "off" : "ok");
     }
-    render();
-  });
 
-  $("btn-all-on").addEventListener("click", () => {
-    state.forEach(f => { f.enabled = true; f.broken = false; });
-    safeMode = false;
-    render();
-  });
+    function render() {
+      renderSummary();
+      renderGrid();
+      renderSafeMode();
+    }
 
-  $("btn-noncrit-off").addEventListener("click", () => {
-    state.forEach(f => { if (!f.critical) f.enabled = false; });
-    render();
-  });
+    // ── Sunucu iletişimi ────────────────────────────────────────────
+    async function yukle() {
+      const data = await api("/api/admin/control/features");
+      if (!data) return;
+      state = data.features || [];
+      safeMode = !!data.safe_mode;
+      renderSummary(data.stats);
+      render();
+      const log = await api("/api/admin/control/log?limit=20");
+      renderLog(log && log.entries);
+    }
 
-  $("btn-reset").addEventListener("click", () => {
-    state = JSON.parse(baseline);
-    safeMode = false;
-    render();
-  });
+    async function bayrakAyarla(key, enabled, reason) {
+      const res = await api(
+        "/api/admin/control/features/" + encodeURIComponent(key),
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ enabled: enabled, reason: reason || "" })
+        }
+      );
+      if (res) showToast(res.message || "Kaydedildi");
+      await yukle();
+    }
 
-  render();
+    async function guvenliModAyarla(enabled) {
+      const res = await api("/api/admin/control/safe-mode", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: enabled })
+      });
+      if (res) showToast(res.message || "Kaydedildi");
+      await yukle();
+    }
+
+    async function topluAyarla(hedefAktif) {
+      if (busy) return;
+      busy = true;
+      try {
+        const hedefler = state.filter(f => !f.critical && f.enabled !== hedefAktif);
+        for (const f of hedefler) {
+          await api("/api/admin/control/features/" + encodeURIComponent(f.key), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ enabled: hedefAktif, reason: f.reason || "" })
+          });
+        }
+        showToast(hedefler.length + " bileşen güncellendi");
+        await yukle();
+      } finally {
+        busy = false;
+      }
+    }
+
+    // ── Olaylar ─────────────────────────────────────────────────────
+    $("grid").addEventListener("change", (e) => {
+      const el = e.target;
+      if (el.dataset.role !== "toggle") return;
+      const card = el.closest(".feat");
+      const f = state.find(x => x.key === card.dataset.key);
+      if (!f) return;
+      const reasonEl = card.querySelector('[data-role="reason"]');
+      bayrakAyarla(f.key, el.checked, reasonEl ? reasonEl.value : "");
+    });
+
+    // Gerekçe alanı değiştiyse, anahtara dokunmadan kaydetmek için Enter.
+    $("grid").addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" || e.target.dataset.role !== "reason") return;
+      e.preventDefault();
+      const card = e.target.closest(".feat");
+      const f = state.find(x => x.key === card.dataset.key);
+      if (f) bayrakAyarla(f.key, f.enabled, e.target.value);
+    });
+
+    $("safe-mode").addEventListener("change", (e) => {
+      guvenliModAyarla(e.target.checked);
+    });
+
+    $("btn-all-on").addEventListener("click", () => topluAyarla(true));
+    $("btn-noncrit-off").addEventListener("click", () => topluAyarla(false));
+    $("btn-reset").addEventListener("click", () => yukle());
+
+    yukle();
+  })();
 
 </script>
 {% endblock %}

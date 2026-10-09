@@ -21,6 +21,7 @@ admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
 
 # Alt moduller route'lari admin_bp'ye kaydeder (import edilme sart).
 from app.admin import audit  # noqa: E402,F401
+from app.admin import control  # noqa: E402,F401
 from app.admin import dashboard
 from app.admin import devices
 from app.admin import esp
