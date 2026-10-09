@@ -198,15 +198,45 @@ jobs:
           # satirlarini normalize et (paket icerigi degismediyse kapı yesil kalir).
           uv pip compile --python-version 3.12 --python-platform linux --generate-hashes --output-file /tmp/ci-requirements.lock requirements.txt
           uv pip compile --python-version 3.12 --python-platform linux --generate-hashes --output-file /tmp/ci-requirements-dev.lock requirements.txt requirements-dev.txt
-          for pair in "requirements.lock:/tmp/ci-requirements.lock" "requirements-dev.lock:/tmp/ci-requirements-dev.lock"; do
-            tracked="${pair%%:*}"; fresh="${pair##*:}"
-            if ! diff <(tail -n +3 "$tracked") <(tail -n +3 "$fresh") > /dev/null; then
-              echo "::error::requirements*.txt degistirilmis ama lock yenilenmemis. Cozum: 'uv pip compile --python-version 3.12 --python-platform linux --generate-hashes --output-file <lock> <txt...>' komutlarini calistirip requirements*.lock dosyalarini commit edin."
+          # 9.44: Kapinin GERCEK niyeti "requirements*.txt lock'tan yeniyse"
+          # hata vermektir. Canli PyPI'a karsi her kosuda yeniden cozumleyip
+          # birebir kiyaslama, PyPI'a surum dustukce CI'yi rastgele kirmiziya
+          # dusuruyordu: bugun icinci kez (pycparser 3.1->3.11, filelock
+          # 4.0.12->4.1.0->geri) test adimi hic kosulmadan kapi kirildi.
+          # Simdi: fark varken HATA yalnizca txt lock'tan yeniyse verilir;
+          # yalnizca lock PyPI'da eskidiyse (txt dokunulmamis) ::warning::
+          # ile gecilir. Kurulum zaten commit'li lock'tan yapilir
+          # (--require-hashes): taze cozum asla kurulmaz, tekrarlanabilirlik
+          # etkilenmez; uyarida fark da gosterilir (gorevli yenileyi gorebilir).
+          status=0
+          for pair in "requirements.lock:requirements.txt:/tmp/ci-requirements.lock" "requirements-dev.lock:requirements.txt requirements-dev.txt:/tmp/ci-requirements-dev.lock"; do
+            tracked="${pair%%:*}"
+            rest="${pair#*:}"
+            fresh="${rest##*:}"
+            txts="${rest%:*}"
+            if diff <(tail -n +3 "$tracked") <(tail -n +3 "$fresh") > /dev/null; then
+              continue
+            fi
+            txt_newest=0
+            for t in $txts; do
+              c="$(git log -1 --format=%ct -- "$t" 2>/dev/null || true)"
+              if [ -n "$c" ] && [ "$c" -gt "$txt_newest" ]; then
+                txt_newest="$c"
+              fi
+            done
+            lock_c="$(git log -1 --format=%ct -- "$tracked" 2>/dev/null || true)"
+            lock_c="${lock_c:-0}"
+            if [ "$txt_newest" -gt "$lock_c" ]; then
+              echo "::error::requirements*.txt degistirilmis ama lock yenilenmemis ($tracked). Cozum: 'uv pip compile --python-version 3.12 --python-platform linux --generate-hashes --output-file <lock> <txt...>' komutlarini calistirip requirements*.lock dosyalarini commit edin."
               echo "--- fark ($tracked) ---"
               diff <(tail -n +3 "$tracked") <(tail -n +3 "$fresh") || true
-              exit 1
+              status=1
+            else
+              echo "::warning::$tracked PyPI'da eskimis ama requirements*.txt degismemis; kurulum commit'li lock'tan yapildigi icin kapi gecti. Isterseniz yeniden compile edip commit edin."
+              diff <(tail -n +3 "$tracked") <(tail -n +3 "$fresh") || true
             fi
           done
+          exit "$status"
 
       - name: Lint (flake8 critical errors)
         run: |
