@@ -1216,7 +1216,7 @@ regex girdisi 200 döner, ReDoS deseni kilitlemez, 5 bozuk `limit`
   testleri (`TestYoneticiKontrol`); `/admin/control` parametreli
   secondary-pages listesinden çıkarıldı. Doğrulama: **tam suite 2131/0/0/7**
   (ana 3.14, 7 skip = canlı sunucu isteyen e2e), mypy **137 dosya/0**,
-  black/isort/flake8 0, flake8 E9/F63/F7/F82 0. **Commit: `b98776a`** (bekliyor — push edilmedi).
+  black/isort/flake8 0, flake8 E9/F63/F7/F82 0. **Commit: `b7b0b57`** (push edilmedi).
 
 
 ---
