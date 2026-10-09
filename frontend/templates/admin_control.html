@@ -1,0 +1,377 @@
+{% extends "admin_base.html" %}
+{#
+  Sistem Kontrol Merkezi — koyu (siyah tonlu) tema.
+
+  Tema notu: Bu sayfa kasten TEMADAN BAGIMSIZ olarak koyu render edilir.
+  Kullanici "dark mode kesin ve net olsun" dedi; bu yuzden renkler
+  `[data-theme=dark]` kosuluna baglanmaz, dogrudan `.ctl` kapsamina
+  yazilir. Boylece acik tema secili olsa bile sayfa siyah kalir.
+#}
+
+{% block title %}Sistem Kontrol{% endblock %}
+
+{% block content %}
+<style>
+  /* ── Kontrol Merkezi paleti (siyah tonlar) ───────────────────────── */
+  .ctl {
+    --c-bg:      #0a0a0c;
+    --c-panel:   #121216;
+    --c-panel-2: #17171d;
+    --c-line:    #26262e;
+    --c-text:    #ececf0;
+    --c-muted:   #9a9aa6;
+    --c-ok:      #22c55e;
+    --c-off:     #ef4444;
+    --c-warn:    #f59e0b;
+    --c-info:    #3b82f6;
+    background: var(--c-bg);
+    color: var(--c-text);
+    margin: -1.5rem;
+    padding: 1.5rem;
+    min-height: 100vh;
+  }
+  .ctl * { box-sizing: border-box; }
+  .ctl h2 { font-size: 1.05rem; margin: 0 0 .25rem; color: var(--c-text); }
+  .ctl .sub { color: var(--c-muted); font-size: .82rem; margin: 0 0 1.25rem; }
+
+  .ctl-summary {
+    display: grid; gap: .85rem; margin-bottom: 1.25rem;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+  .ctl-stat {
+    background: var(--c-panel); border: 1px solid var(--c-line);
+    border-radius: 12px; padding: 1rem;
+  }
+  .ctl-stat .n { font-size: 1.7rem; font-weight: 700; line-height: 1.1; }
+  .ctl-stat .l {
+    font-size: .72rem; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--c-muted); margin-top: .35rem;
+  }
+  .ctl-stat.is-ok   .n { color: var(--c-ok); }
+  .ctl-stat.is-off  .n { color: var(--c-off); }
+  .ctl-stat.is-warn .n { color: var(--c-warn); }
+
+  /* ── Güvenli mod (master switch) ─────────────────────────────────── */
+  .ctl-master {
+    display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+    background: linear-gradient(180deg, #17171d, #121216);
+    border: 1px solid var(--c-line); border-radius: 12px;
+    padding: 1rem 1.15rem; margin-bottom: 1.25rem;
+  }
+  .ctl-master.is-on { border-color: rgba(239,68,68,.55); }
+  .ctl-master .txt { flex: 1 1 260px; }
+  .ctl-master .txt strong { display: block; font-size: .95rem; }
+  .ctl-master .txt span { color: var(--c-muted); font-size: .8rem; }
+
+  /* ── Anahtar (switch) ────────────────────────────────────────────── */
+  .sw { position: relative; display: inline-block; width: 52px; height: 28px; flex: none; }
+  .sw input { opacity: 0; width: 0; height: 0; }
+  .sw .track {
+    position: absolute; inset: 0; cursor: pointer; border-radius: 999px;
+    background: #2c2c34; border: 1px solid var(--c-line); transition: .18s;
+  }
+  .sw .track::before {
+    content: ""; position: absolute; height: 20px; width: 20px; left: 3px; top: 3px;
+    background: #8a8a95; border-radius: 50%; transition: .18s;
+  }
+  .sw input:checked + .track { background: rgba(34,197,94,.22); border-color: rgba(34,197,94,.6); }
+  .sw input:checked + .track::before { transform: translateX(24px); background: var(--c-ok); }
+  .sw input:focus-visible + .track { outline: 2px solid var(--c-info); outline-offset: 2px; }
+  .sw input:disabled + .track { opacity: .45; cursor: not-allowed; }
+
+  /* ── Özellik kartları ───────────────────────────────────────────── */
+  .ctl-grid {
+    display: grid; gap: .85rem;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    margin-bottom: 1.5rem;
+  }
+  .feat {
+    background: var(--c-panel); border: 1px solid var(--c-line);
+    border-radius: 12px; padding: 1rem 1.05rem;
+    display: flex; flex-direction: column; gap: .7rem;
+  }
+  .feat.is-off { border-color: rgba(239,68,68,.4); background: #161013; }
+  .feat.is-broken { border-color: rgba(245,158,11,.45); background: #161410; }
+  .feat-top { display: flex; align-items: flex-start; gap: .75rem; }
+  .feat-top .info { flex: 1; min-width: 0; }
+  .feat-top .info strong { display: block; font-size: .92rem; }
+  .feat-top .info code {
+    font-size: .72rem; color: var(--c-muted);
+    background: var(--c-panel-2); padding: .1rem .35rem; border-radius: 4px;
+  }
+  .feat .desc { color: var(--c-muted); font-size: .8rem; margin: 0; }
+  .feat-meta { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+  .tag {
+    font-size: .68rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .05em; padding: .18rem .5rem; border-radius: 999px;
+    border: 1px solid transparent;
+  }
+  .tag.ok   { color: var(--c-ok);   background: rgba(34,197,94,.12);  border-color: rgba(34,197,94,.35); }
+  .tag.off  { color: var(--c-off);  background: rgba(239,68,68,.12);  border-color: rgba(239,68,68,.35); }
+  .tag.warn { color: var(--c-warn); background: rgba(245,158,11,.12); border-color: rgba(245,158,11,.35); }
+  .tag.crit { color: var(--c-info); background: rgba(59,130,246,.12); border-color: rgba(59,130,246,.35); }
+  .feat .reason {
+    width: 100%; background: var(--c-panel-2); color: var(--c-text);
+    border: 1px solid var(--c-line); border-radius: 8px;
+    padding: .45rem .6rem; font-size: .8rem; font-family: inherit;
+  }
+  .feat .reason:focus { outline: 2px solid var(--c-info); outline-offset: 1px; }
+  .feat .reason::placeholder { color: #6b6b76; }
+
+  /* ── Tablo / araç çubuğu ────────────────────────────────────────── */
+  .ctl-bar { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  .ctl-btn {
+    background: var(--c-panel-2); color: var(--c-text);
+    border: 1px solid var(--c-line); border-radius: 8px;
+    padding: .45rem .85rem; font-size: .8rem; cursor: pointer; font-family: inherit;
+  }
+  .ctl-btn:hover { border-color: #3a3a45; background: #1d1d24; }
+  .ctl-btn.primary { background: rgba(59,130,246,.15); border-color: rgba(59,130,246,.5); color: #cfe0ff; }
+  .ctl-btn.danger  { background: rgba(239,68,68,.14);  border-color: rgba(239,68,68,.5);  color: #ffd6d6; }
+  .ctl table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+  .ctl th, .ctl td {
+    padding: .5rem .7rem; text-align: left;
+    border-bottom: 1px solid var(--c-line); color: var(--c-text);
+  }
+  .ctl th {
+    background: var(--c-panel-2); color: var(--c-muted);
+    font-size: .7rem; text-transform: uppercase; letter-spacing: .05em;
+  }
+  .ctl .empty { color: var(--c-muted); font-style: italic; padding: 1rem 0; }
+  .ctl .note {
+    background: var(--c-panel); border: 1px dashed var(--c-line);
+    border-radius: 10px; padding: .7rem .9rem; color: var(--c-muted);
+    font-size: .78rem; margin-bottom: 1.25rem;
+  }
+  .ctl .note code { color: #cfe0ff; }
+</style>
+
+<div class="ctl">
+  <h2>🛑 Sistem Kontrol Merkezi</h2>
+  <p class="sub">
+    Bir alt sistem hata verdiğinde tüm platformu durdurmak yerine yalnızca
+    o bileşeni devre dışı bırakın; sistem çalışmaya devam eder.
+  </p>
+
+  <div class="note">
+    <strong>Durum:</strong> Bu sayfa şu an <code>Faz 1 (arayüz)</code> —
+    veriler <code>MOCK_DATA</code> sabitinden geliyor, hiçbir şeyi
+    gerçekten kapatmıyor. Kalıcı bayraklar ve gerçek yaptırım
+    (middleware + dekoratör) sonraki fazda bağlanacak.
+  </div>
+
+  <div class="ctl-summary">
+    <div class="ctl-stat"><div class="n" id="s-total">0</div><div class="l">Toplam Bileşen</div></div>
+    <div class="ctl-stat is-ok"><div class="n" id="s-on">0</div><div class="l">Aktif</div></div>
+    <div class="ctl-stat is-off"><div class="n" id="s-off">0</div><div class="l">Devre Dışı</div></div>
+    <div class="ctl-stat is-warn"><div class="n" id="s-broken">0</div><div class="l">Arızalı</div></div>
+  </div>
+
+  <div class="ctl-master" id="master">
+    <label class="sw" title="Güvenli Mod">
+      <input type="checkbox" id="safe-mode" aria-label="Güvenli Mod">
+      <span class="track"></span>
+    </label>
+    <div class="txt">
+      <strong>Güvenli Mod</strong>
+      <span>Açıldığında kritik olmayan tüm bileşenler kapatılır; çekirdek
+      (kimlik doğrulama, veritabanı, cihaz telemetrisi) çalışmaya devam eder.</span>
+    </div>
+    <span class="tag ok" id="safe-mode-tag">KAPALI</span>
+  </div>
+
+  <div class="ctl-bar">
+    <button class="ctl-btn" id="btn-all-on" type="button">Tümünü Aç</button>
+    <button class="ctl-btn danger" id="btn-noncrit-off" type="button">Kritik Olmayanları Kapat</button>
+    <button class="ctl-btn" id="btn-reset" type="button">Değişiklikleri Geri Al</button>
+    <span style="flex:1"></span>
+    <span class="tag" id="dirty-tag" style="display:none;color:#cfe0ff;background:rgba(59,130,246,.12);border-color:rgba(59,130,246,.35)">KAYDEDİLMEMİŞ</span>
+  </div>
+
+  <div class="ctl-grid" id="grid"></div>
+
+  <div class="card" style="background:var(--c-panel);border:1px solid var(--c-line);border-radius:12px;padding:1rem 1.1rem;">
+    <h3 style="color:var(--c-muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;margin:0 0 .6rem;">
+      Son Değişiklikler
+    </h3>
+    <table>
+      <thead>
+        <tr><th>Zaman</th><th>Bileşen</th><th>İşlem</th><th>Gerekçe</th><th>Yönetici</th></tr>
+      </thead>
+      <tbody id="log-body"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+
+{% block scripts %}
+<script>
+  /* ── Faz 1: MOCK veri ───────────────────────────────────────────────
+     Gerçek bayraklar Faz 2'de `/api/admin/control/features` ucundan
+     gelecek. Alan adları bilerek o sözleşmeye uygun seçildi ki arayüz
+     kodu değişmeden API'ye bağlanabilsin:
+       { key, name, desc, critical, enabled, broken, reason,
+         updated_at, updated_by }
+  */
+  const MOCK_DATA = [
+    { key: "auth",          name: "Kimlik Doğrulama",       desc: "Giriş, kayıt, JWT ve oturum yönetimi.",                        critical: true,  enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" },
+    { key: "database",      name: "Veritabanı (MongoDB)",   desc: "Çekirdek veri katmanı; kapatılamaz.",                          critical: true,  enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" },
+    { key: "cache",         name: "Önbellek (Redis)",       desc: "Oturum/veri önbelleği; kapanırsa sistem yavaşlar ama çalışır.", critical: false, enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" },
+    { key: "iot_devices",   name: "IoT Cihaz Telemetrisi",  desc: "Sensör verisi alma ve cihaz durumu.",                          critical: true,  enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" },
+    { key: "weather",       name: "Hava Durumu",            desc: "Harici hava durumu API entegrasyonu.",                          critical: false, enabled: true,  broken: true,  reason: "OpenWeather 3 kez üst üste 429 döndü", updated_at: "2026-10-09 13:52", updated_by: "circuit-breaker" },
+    { key: "ai_ml",         name: "AI/ML Tahmin Motoru",    desc: "Verim/risk tahminleri ve anomali tespiti.",                    critical: false, enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" },
+    { key: "automation",    name: "Otomasyon Motoru",       desc: "Kural tabanlı sulama/gübreleme tetikleyicileri.",              critical: false, enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" },
+    { key: "irrigation",    name: "Sulama Kontrolü",        desc: "Vana/pompa komutları ve sulama planları.",                     critical: false, enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" },
+    { key: "ota",           name: "OTA Firmware Güncelleme", desc: "ESP32 cihazlara uzaktan yazılım güncelleme.",                 critical: false, enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" },
+    { key: "esp_simulator", name: "ESP32 Simülatör",        desc: "Demo/test verisi üreten simülasyon ucu.",                      critical: false, enabled: false, broken: false, reason: "Üretimde demo verisi istenmiyor", updated_at: "2026-10-08 22:10", updated_by: "admin" },
+    { key: "push",          name: "Web Push Bildirimleri",  desc: "Tarayıcı bildirimleri (VAPID).",                               critical: false, enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" },
+    { key: "email",         name: "E-posta Gönderimi",      desc: "SMTP üzerinden bilgilendirme/uyarı e-postaları.",              critical: false, enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" },
+    { key: "reports",       name: "Raporlama",              desc: "Günlük/haftalık rapor üretimi ve dışa aktarım.",               critical: false, enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" },
+    { key: "analytics",     name: "Analitik",               desc: "Kullanım istatistikleri ve panolar.",                          critical: false, enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" },
+    { key: "backup",        name: "Yedekleme Zamanlayıcısı", desc: "Gece otomatik MongoDB yedeği.",                               critical: false, enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" },
+    { key: "websocket",     name: "Canlı Akış (WebSocket)", desc: "Gerçek zamanlı sensör/durum yayını.",                          critical: false, enabled: true,  broken: false, reason: "", updated_at: "2026-10-09 13:40", updated_by: "sistem" }
+  ];
+
+  const MOCK_LOG = [
+    { t: "2026-10-09 13:52", key: "weather",       action: "Otomatik devre dışı", reason: "OpenWeather 3 kez 429", by: "circuit-breaker" },
+    { t: "2026-10-08 22:10", key: "esp_simulator", action: "Devre dışı",          reason: "Üretimde demo verisi istenmiyor", by: "admin" },
+    { t: "2026-10-08 21:55", key: "cache",         action: "Etkinleştirildi",     reason: "Redis yeniden bağlandı", by: "admin" }
+  ];
+
+  // Çalışma kopyası: "Değişiklikleri Geri Al" bunu sıfırlar.
+  let state = MOCK_DATA.map(f => Object.assign({}, f));
+  const baseline = JSON.stringify(state);
+  let safeMode = false;
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+  function isDirty() { return JSON.stringify(state) !== baseline || safeMode; }
+
+  function updateDirty() {
+    $("dirty-tag").style.display = isDirty() ? "inline-block" : "none";
+  }
+
+  function renderSummary() {
+    $("s-total").textContent  = state.length;
+    $("s-on").textContent     = state.filter(f => f.enabled).length;
+    $("s-off").textContent    = state.filter(f => !f.enabled).length;
+    $("s-broken").textContent = state.filter(f => f.broken).length;
+  }
+
+  function renderGrid() {
+    $("grid").innerHTML = state.map(f => {
+      const cls = !f.enabled ? "is-off" : (f.broken ? "is-broken" : "");
+      const tag = !f.enabled
+        ? '<span class="tag off">Devre Dışı</span>'
+        : (f.broken ? '<span class="tag warn">Arızalı</span>' : '<span class="tag ok">Aktif</span>');
+      const crit = f.critical ? '<span class="tag crit">Çekirdek</span>' : '';
+      return `
+        <div class="feat ${cls}" data-key="${esc(f.key)}">
+          <div class="feat-top">
+            <label class="sw" title="${f.enabled ? "Kapat" : "Aç"}">
+              <input type="checkbox" data-role="toggle" ${f.enabled ? "checked" : ""}
+                     ${f.critical ? "disabled" : ""} aria-label="${esc(f.name)}">
+              <span class="track"></span>
+            </label>
+            <div class="info">
+              <strong>${esc(f.name)}</strong>
+              <code>${esc(f.key)}</code>
+            </div>
+          </div>
+          <p class="desc">${esc(f.desc)}</p>
+          <div class="feat-meta">
+            ${tag}${crit}
+            <span style="color:var(--c-muted);font-size:.72rem;margin-left:auto;">
+              ${esc(f.updated_at)} · ${esc(f.updated_by)}
+            </span>
+          </div>
+          <input class="reason" data-role="reason" placeholder="Gerekçe (opsiyonel)"
+                 value="${esc(f.reason)}" ${f.critical ? "disabled" : ""}>
+        </div>`;
+    }).join("");
+  }
+
+  function renderLog() {
+    const body = $("log-body");
+    if (!MOCK_LOG.length) {
+      body.innerHTML = '<tr><td colspan="5" class="empty">Kayıt yok.</td></tr>';
+      return;
+    }
+    body.innerHTML = MOCK_LOG.map(r => `
+      <tr>
+        <td>${esc(r.t)}</td>
+        <td><code>${esc(r.key)}</code></td>
+        <td>${esc(r.action)}</td>
+        <td>${esc(r.reason) || "—"}</td>
+        <td>${esc(r.by)}</td>
+      </tr>`).join("");
+  }
+
+  function renderSafeMode() {
+    $("safe-mode").checked = safeMode;
+    $("master").classList.toggle("is-on", safeMode);
+    const t = $("safe-mode-tag");
+    t.textContent = safeMode ? "AÇIK" : "KAPALI";
+    t.className = "tag " + (safeMode ? "off" : "ok");
+  }
+
+  function render() {
+    renderSummary(); renderGrid(); renderLog(); renderSafeMode(); updateDirty();
+  }
+
+
+  // ── Olaylar ──────────────────────────────────────────────────────────
+  $("grid").addEventListener("change", (e) => {
+    const el = e.target;
+    const card = el.closest(".feat");
+    if (!card) return;
+    const f = state.find(x => x.key === card.dataset.key);
+    if (!f) return;
+    if (el.dataset.role === "toggle") {
+      f.enabled = el.checked;
+      if (f.enabled) f.broken = false;   // elle açıldıysa arıza işaretini düşür
+    }
+    render();
+  });
+
+  $("grid").addEventListener("input", (e) => {
+    if (e.target.dataset.role !== "reason") return;
+    const card = e.target.closest(".feat");
+    const f = state.find(x => x.key === card.dataset.key);
+    if (f) { f.reason = e.target.value; updateDirty(); }
+  });
+
+  $("safe-mode").addEventListener("change", (e) => {
+    safeMode = e.target.checked;
+    if (safeMode) {
+      state.forEach(f => { if (!f.critical) f.enabled = false; });
+    }
+    render();
+  });
+
+  $("btn-all-on").addEventListener("click", () => {
+    state.forEach(f => { f.enabled = true; f.broken = false; });
+    safeMode = false;
+    render();
+  });
+
+  $("btn-noncrit-off").addEventListener("click", () => {
+    state.forEach(f => { if (!f.critical) f.enabled = false; });
+    render();
+  });
+
+  $("btn-reset").addEventListener("click", () => {
+    state = JSON.parse(baseline);
+    safeMode = false;
+    render();
+  });
+
+  render();
+
+</script>
+{% endblock %}
+

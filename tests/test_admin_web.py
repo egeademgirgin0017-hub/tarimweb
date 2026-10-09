@@ -190,6 +190,7 @@ class TestAdminWebLoginAndSecondaryPages:
             ("/admin/devices", "Cihaz Yönetimi"),
             ("/admin/analytics", "Platform Analitikleri"),
             ("/admin/backup", "Sistem & Yedekleme"),
+            ("/admin/control", "Sistem Kontrol Merkezi"),
         ],
     )
     def test_secondary_pages_render(self, client, mongodb, path, heading):
