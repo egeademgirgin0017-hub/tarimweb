@@ -423,6 +423,39 @@ class TestBackupDbHedefleme:
         assert db_args[0] == f"--db={os.environ['MONGO_DB_NAME']}"
 
 
+_TOOLS_ROOT = os.path.join(os.path.expanduser("~"), "mongodb-tools")
+_DUMP_NAME = "mongodump.exe" if os.name == "nt" else "mongodump"
+_RESTORE_NAME = "mongorestore.exe" if os.name == "nt" else "mongorestore"
+
+
+def _tools_bin():
+    """mongodump/mongorestore iceren bin dizini (yoksa None).
+
+    9.97: yol eskiden Windows'a ozel SABITLENMISTI
+    (``mongodb-database-tools-windows-x86_64-100.10.0``); bu yuzden
+    Linux'ta ve CI'da (ubuntu) test HER ZAMAN atlaniyordu — yani
+    "arac yoksa skip" gerekcesi kalici bir sifir kapsama donusmustu.
+    Artik platforma gore aranir: once PATH, sonra
+    ``~/mongodb-tools/*/bin``.
+    """
+    for ad in (_DUMP_NAME, _RESTORE_NAME):
+        if not shutil.which(ad):
+            break
+    else:
+        return os.path.dirname(shutil.which(_DUMP_NAME))
+
+    adaylar = [_TOOLS_ROOT]
+    if os.path.isdir(_TOOLS_ROOT):
+        for ad in sorted(os.listdir(_TOOLS_ROOT)):
+            adaylar.append(os.path.join(_TOOLS_ROOT, ad, "bin"))
+    for aday in adaylar:
+        ikili = os.path.join(aday, _DUMP_NAME)
+        geri = os.path.join(aday, _RESTORE_NAME)
+        if os.path.isfile(ikili) and os.path.isfile(geri):
+            return aday
+    return None
+
+
 class TestBackupDrill999:
     """9.99 — uçtan uca yedek geri alma provası (arac yoksa skip).
 
@@ -432,18 +465,10 @@ class TestBackupDrill999:
     birebir geri gelir. Sahte subprocess yok; arac yoksa skip.
     """
 
-    BIN = os.path.join(
-        os.path.expanduser("~"),
-        "mongodb-tools",
-        "mongodb-database-tools-windows-x86_64-100.10.0",
-        "bin",
-    )
+    BIN = _tools_bin()
 
     @pytest.mark.skipif(
-        not (
-            shutil.which("mongodump", path=BIN)
-            and shutil.which("mongorestore", path=BIN)
-        ),
+        BIN is None,
         reason="mongodump/mongorestore yok - kurulu deger (dokumante)",
     )
     def test_dump_restore_roundtrip(
@@ -470,7 +495,7 @@ class TestBackupDrill999:
         archive = os.path.join(str(backup_dir), filename)
         dump = subprocess.run(
             [
-                os.path.join(self.BIN, "mongodump.exe"),
+                os.path.join(self.BIN, _DUMP_NAME),
                 os.getenv("MONGO_URI", "mongodb://localhost:27017/"),
                 f"--db={db_name}",
                 f"--archive={archive}",

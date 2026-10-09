@@ -55,13 +55,19 @@ class TestDatabaseLayer:
 
     def test_mongodb_ping(self):
         """MongoDB ping çalışıyor mu?"""
-        from app.database import db
+        # 9.97: burada `db.command(...)` çağrılıyordu ama `db` bir
+        # `Collections` nesnesidir (property tabanlı koleksiyon
+        # erişimi) ve `command` metodu YOKTUR. AttributeError
+        # `except Exception` tarafından yutuluyor ve test her koşuda
+        # sessizce SKIP oluyordu — yani MongoDB erişilemez olsa da
+        # olmasa da yeşil kalıyordu. Doğru erişim `db_instance`.
+        from app.database import db_instance
 
         try:
-            result = db.command("ping")
-            assert result["ok"] == 1.0
-        except Exception:
-            pytest.skip("MongoDB bağlantısı yok")
+            result = db_instance.command("ping")
+        except Exception as exc:  # noqa: BLE001 - baglanti yoksa atla
+            pytest.skip(f"MongoDB bağlantısı yok: {exc}")
+        assert result["ok"] == 1.0, result
 
     def test_redis_connection(self):
         """Redis bağlantısı çalışıyor mu?"""
