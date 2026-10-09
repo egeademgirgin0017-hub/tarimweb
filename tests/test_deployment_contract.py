@@ -183,12 +183,19 @@ class TestNginxRouting:
         assert "location /manifest.json" not in nginx
 
     def test_app_defines_those_routes_itself(self):
-        """Alias'lar kaldırıldığına göre route'lar Flask'ta tanımlı olmalı."""
-        app_init = _read(PROJECT_ROOT / "app" / "__init__.py")
+        """Alias'lar kaldırıldığına göre route'lar Flask'ta tanımlı olmalı.
 
-        assert '@app.route("/sw.js")' in app_init
-        assert '@app.route("/manifest.json")' in app_init
-        assert '@app.route("/mobile/sw.js")' in app_init
+        Route'lar create_app refactoru ile `app/core/page_routes.py` gibi
+        alt modullere tasinabilir; arama bu yuzden tek dosya degil tum
+        `app/` paketi uzerinden yapilir.
+        """
+        app_sources = "\n".join(
+            _read(path) for path in sorted((PROJECT_ROOT / "app").rglob("*.py"))
+        )
+
+        assert '@app.route("/sw.js")' in app_sources
+        assert '@app.route("/manifest.json")' in app_sources
+        assert '@app.route("/mobile/sw.js")' in app_sources
 
     def test_socketio_and_health_are_proxied(self):
         nginx = _read(NGINX_CONF)

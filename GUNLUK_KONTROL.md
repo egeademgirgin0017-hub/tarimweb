@@ -1144,7 +1144,20 @@ regex girdisi 200 döner, ReDoS deseni kilitlemez, 5 bozuk `limit`
 - **Gün sonu puanı: 9,4/10** (`quality_score.py --date 2026-10-09`, daily koşu
   kanıtı; kategoriler: Güvenlik 10 · Test 10 · CI/CD 10 · Mimari 9 · Dayanıklılık 8 ·
   Doküman 10 · Tedarik 10 · Hijyen 6; 2103/2086, satır %87,5, branch %76,0).
-- Commit'ler: `b389331` (2026-10-08 gün sonu kaydı), bu kayıtla birlikte docs commit'i.
+- Commit'ler: `b389331` (2026-10-08 gün sonu kaydı), `1c54742` (docs commit — defter-kod tutarlılığı).
+- **Devam (2026-10-09 ~12:25 — M kalemi: `create_app` parçalama ✓):** `create_app()`
+  462→**207 satır** (fonksiyon gövdesi 161 — hedef ≤300 tuttu): after/before_request
+  hook'ları `app/core/hooks.py`, health route'ları `app/core/health_routes.py`, HTML
+  sayfa route'ları `app/core/page_routes.py`'e taşındı. Route yolları + endpoint
+  adları **birebir korundu** (blueprint'e çevrilmedi — `url_for` güvenlikli kalsın);
+  sözleşme/middleware/pwa testleriyle doğrulandı. Kanıt: tam suite **2103/0/0/17**
+  (524 sn, CI modu `--cov-branch`), satır **%87,5** / branch **%76,0** (parçalama
+  kapsama etki etmedi); mypy **135 dosya/0** (132→135); black/isort/flake8 0;
+  bandit 0; `quality_score` **9,4/10** (değişmedi). YH (sirket_veri §6.1c):
+  M 70→85 → **92/100** (bar 75 ✓, hedef ≥90 ✓).
+- Yarın: (1) uzak CI gerçek yeşil teyidi (B kalemi); (2) <%50 kapsam adaları (T);
+  (3) tek-process (M→100).
+- Commit: `ec283f1` (bu kayıt + refactor; push edilmediyse amend ile tazelenir).
 
 
 ---

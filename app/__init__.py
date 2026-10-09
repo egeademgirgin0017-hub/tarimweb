@@ -1,12 +1,6 @@
-import gzip
 import os
 
 from flask import Flask
-from flask import jsonify
-from flask import redirect
-from flask import render_template
-from flask import request
-from flask import send_from_directory
 from flask_cors import CORS
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -106,37 +100,9 @@ def create_app():
     init_middleware(app)
 
     # ── Security headers (zorunlu — tüm response'lar için) ──
-    @app.after_request
-    def enforce_security_headers(response):
-        response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        response.headers.setdefault("X-Frame-Options", "DENY")
-        response.headers.setdefault("Referrer-Policy", "no-referrer")
-        response.headers.setdefault(
-            "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
-        )
-        # Content-Security-Policy sadece HTML response'lara
-        if (
-            "text/html" in response.content_type
-            or "application/xhtml" in response.content_type
-        ):
-            csp = (
-                "default-src 'self'; "
-                "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net; "
-                "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
-                "img-src 'self' data: blob: https:; "
-                "connect-src 'self' wss: https:; "
-                "font-src 'self' data:; "
-                "frame-ancestors 'none'; "
-                "base-uri 'self'; "
-                "form-action 'self'"
-            )
-            response.headers.setdefault("Content-Security-Policy", csp)
-        # HSTS sadece HTTPS environment'da
-        if app.config.get("FORCE_HTTPS") or app.config.get("FLASK_ENV") == "production":
-            response.headers.setdefault(
-                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
-            )
-        return response
+    from app.core.hooks import register_enforce_headers
+
+    register_enforce_headers(app)
 
     # ── Veritabanı index'lerini otomatik oluştur (eksik olursa) ──
     from app.database import db_instance
@@ -183,86 +149,17 @@ def create_app():
 
     app_start_time = _time.time()
 
-    @app.before_request
-    def force_https():
-        if (
-            app.config.get("FORCE_HTTPS")
-            and request.headers.get("X-Forwarded-Proto", request.scheme) == "http"
-        ):
-            url = request.url.replace("http://", "https://", 1)
-            return redirect(url, code=301)
-        return None
+    from app.core.hooks import register_force_https
 
-    @app.after_request
-    def apply_security_headers(response):
-        response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        response.headers.setdefault("X-Frame-Options", "DENY")
-        response.headers.setdefault("Referrer-Policy", "no-referrer")
-        if app.config.get("FORCE_HTTPS"):
-            response.headers.setdefault(
-                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
-            )
-        response.headers.setdefault(
-            "Content-Security-Policy",
-            "default-src 'self' data: blob:; "
-            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://cdn.jsdelivr.net; "
-            "font-src 'self' data: https://fonts.googleapis.com https://fonts.gstatic.com; "
-            "script-src 'self' 'unsafe-inline' https://cdn.socket.io https://cdn.jsdelivr.net https://unpkg.com; "
-            "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; "
-            "connect-src 'self' ws: wss: data: blob: https://fonts.googleapis.com https://fonts.gstatic.com https://cdn.jsdelivr.net https://cdn.socket.io https://unpkg.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org; "
-            "base-uri 'self'; form-action 'self'",
-        )
-        return response
+    register_force_https(app)
 
-    @app.after_request
-    def compress_text_responses(response):
-        """Metin tabanlı yanıtları gzip ile sıkıştırır (ek bağımlılık olmadan).
+    from app.core.hooks import register_apply_headers
 
-        /static altındaki CSS/JS dosyaları 750 KB+ olabiliyor; gzip ile
-        yaklaşık %85 küçülür. Yalnızca 1 KB üzeri metin yanıtları sıkıştırılır;
-        dosya parçası (Range) ve canlı akış (event-stream) yanıtlarına
-        dokunulmaz. Vary: Accept-Encoding eklenerek önbelleklerin sıkıştırılmış
-        ve sıkıştırılmamış yanıtları karıştırması engellenir.
-        """
-        if "gzip" not in request.headers.get("Accept-Encoding", ""):
-            return response
-        if not (200 <= response.status_code < 300):
-            return response
-        if response.headers.get("Content-Encoding"):
-            return response
-        if request.headers.get("Range"):
-            return response
-        content_type = (response.headers.get("Content-Type") or "").lower()
-        if "text/event-stream" in content_type:
-            return response
-        if not any(
-            marker in content_type
-            for marker in (
-                "text/",
-                "application/json",
-                "application/javascript",
-                "application/xml",
-                "application/manifest+json",
-                "image/svg+xml",
-            )
-        ):
-            return response
-        # Statik dosya yanitlari (send_file) direct_passthrough modundadir;
-        # get_data() bu modda RuntimeError firlatir. Once passthrough'i kapatip
-        # govdeyi bellege aliyoruz (gzip icin ham tama ihtiyacimiz var).
-        response.direct_passthrough = False
-        raw = response.get_data()
-        if len(raw) < 1024:
-            return response
-        compressed = gzip.compress(raw, compresslevel=6)
-        if len(compressed) >= len(raw):
-            return response
-        response.set_data(compressed)
-        response.headers["Content-Encoding"] = "gzip"
-        response.headers["Content-Length"] = str(len(compressed))
-        if "accept-encoding" not in (response.headers.get("Vary") or "").lower():
-            response.headers.add("Vary", "Accept-Encoding")
-        return response
+    register_apply_headers(app)
+
+    from app.core.hooks import register_compression
+
+    register_compression(app)
 
     # Register all blueprints
     from app.routes import register_blueprints
@@ -299,164 +196,12 @@ def create_app():
         except (ImportError, OSError, RuntimeError, TypeError, ValueError) as exc:
             app.logger.warning("Zamanlayici baslatilamadi: %s", exc)
 
-    @app.route("/health/detailed")
-    @limiter.exempt
-    def health_detailed():
-        """Detaylı sağlık durumu."""
-        import time
+    from app.core.health_routes import register_health_routes
 
-        from app.services.cache import cache
-        from app.services.monitoring import HealthChecker
+    register_health_routes(app, app_start_time)
 
-        detailed = HealthChecker.full_check()
+    from app.core.page_routes import register_page_routes
 
-        # Cache durumu
-        cache_status = "healthy" if cache._enabled else "disabled"
-        detailed["cache"] = {"status": cache_status}
-
-        # Uptime
-        detailed["uptime_seconds"] = round(time.time() - app_start_time, 2)
-
-        return jsonify(detailed)
-
-    @app.route("/health")
-    @limiter.exempt
-    def health():
-        """Basit sağlık durumu."""
-        from app.database import db_instance
-        from app.services.monitoring import HealthChecker
-        from app.services.websocket import socketio as _socketio
-
-        try:
-            db_instance.command("ping")
-            mongo_status = {"status": "healthy"}
-        except PyMongoError as e:
-            mongo_status = {"status": "unhealthy", "error": str(e)}
-
-        redis_status = HealthChecker.check_redis()
-
-        overall = "healthy"
-        if mongo_status["status"] != "healthy":
-            overall = "critical"
-        elif redis_status["status"] != "healthy":
-            overall = "degraded"
-
-        ws_ready = _socketio.server is not None
-
-        return jsonify(
-            {
-                "status": overall,
-                "mongo": mongo_status,
-                "redis": redis_status,
-                "websocket": ws_ready,
-            }
-        )
-
-    @app.route("/")
-    def index():
-        return render_template("login.html")
-
-    @app.route("/login")
-    def login_page():
-        return render_template("login.html")
-
-    @app.route("/register")
-    def register_page():
-        return render_template("register.html")
-
-    @app.route("/dashboard")
-    def dashboard_page():
-        return render_template("dashboard.html")
-
-    @app.route("/cihazlar")
-    def cihazlar_page():
-        return render_template("cihazlar.html")
-
-    @app.route("/ekim-plani")
-    def ekim_plani_page():
-        return render_template("ekim-plani.html")
-
-    @app.route("/sulama")
-    def sulama_page():
-        return render_template("sulama.html")
-
-    @app.route("/ayarlar")
-    def ayarlar_page():
-        return render_template("ayarlar.html")
-
-    # /admin ve /admin/login app/admin/web.py içindeki admin_web_bp
-    # blueprint'i (url_prefix="/admin") tarafından serve ediliyor
-
-    @app.route("/admin")
-    def admin_redirect():
-        """Eski /admin linklerini yeni dashboard'a yönlendir."""
-        return redirect("/admin/dashboard")
-
-    @app.route("/admin-takip")
-    def admin_takip_page():
-        return render_template("admin-takip.html")
-
-    @app.route("/sifremi-unuttum")
-    def forgot_page():
-        return render_template("sifremi-unuttum.html")
-
-    @app.route("/harita")
-    def harita_page():
-        return render_template("harita.html")
-
-    @app.route("/karsilastirma")
-    def karsilastirma_page():
-        return render_template("karsilastirma.html")
-
-    @app.route("/mobile")
-    def mobile_page():
-        return send_from_directory(MOBILE_DIR, "index.html")
-
-    @app.route("/manifest.json")
-    def pwa_manifest():
-        # Ana web PWA manifest'i once frontend/static'te aranir (mobil klasor
-        # fallback olarak kalir). Boylece tek endpoint, iki hedef.
-        web_manifest = os.path.join(BASE_DIR, "frontend", "static", "manifest.json")
-        if os.path.isfile(web_manifest):
-            return send_from_directory(
-                os.path.join(BASE_DIR, "frontend", "static"),
-                "manifest.json",
-                mimetype="application/manifest+json",
-            )
-        return send_from_directory(
-            MOBILE_DIR, "manifest.json", mimetype="application/manifest+json"
-        )
-
-    @app.route("/sw.js")
-    def service_worker():
-        web_sw = os.path.join(BASE_DIR, "frontend", "static", "sw.js")
-        directory = (
-            os.path.join(BASE_DIR, "frontend", "static")
-            if os.path.isfile(web_sw)
-            else MOBILE_DIR
-        )
-        resp = send_from_directory(
-            directory, "sw.js", mimetype="application/javascript"
-        )
-        # SW kok scope'ta calisabilsin
-        resp.headers["Service-Worker-Allowed"] = "/"
-        resp.headers["Cache-Control"] = "no-cache"
-        return resp
-
-    # ── Mobil PWA (mobile/) ayri alt yollarla servis edilir ──
-    @app.route("/mobile/manifest.json")
-    def mobile_manifest():
-        return send_from_directory(
-            MOBILE_DIR, "manifest.json", mimetype="application/manifest+json"
-        )
-
-    @app.route("/mobile/sw.js")
-    def mobile_service_worker():
-        resp = send_from_directory(
-            MOBILE_DIR, "sw.js", mimetype="application/javascript"
-        )
-        resp.headers["Service-Worker-Allowed"] = "/mobile"
-        resp.headers["Cache-Control"] = "no-cache"
-        return resp
+    register_page_routes(app)
 
     return app

@@ -92,8 +92,8 @@
 | Doküman varlığı | LICENSE ✅ (MIT) · CONTRIBUTING ✅ · **docs/API.md ✅** · **ARCHITECTURE.md ✅** (README'dan bağlandı) | 2026-10-09 ~00:35 | #15 |
 | **Günlük puan** (quality_score) | **9,4/10** — Güv 10 · Test 10 · CI/CD 10 · Mimari 9 · Day 8 · Dok 10 · Tedarik 10 · Hij 6 | 2026-10-07 19:13 (GUNLUK satırı) | #16 |
 | **Resmî bağımsız denetim** (Bölüm 9 GUNLUK) | **8,6/10** (hedef 8,0 ✅) | 2026-10-03 | #17 |
-| **Yatırım Hazırlık Skoru** (Bölüm 6) | **90/100** (bar 75 ✓, **hedef ≥90 BUGÜN AŞILDI**; kalan: create_app 462 satır, uzak CI) | 2026-10-09 ~00:35 | hesap §6.1b |
-| HEAD commit | `b389331` | 2026-10-09 ~00:10 | #18 |
+| **Yatırım Hazırlık Skoru** (Bölüm 6) | **92/100** (bar 75 ✓, hedef ≥90 ✓; kalan: uzak CI, <%50 kapsam adaları, tek-process) | 2026-10-09 ~12:25 | hesap §6.1c |
+| HEAD commit | `1c54742` | 2026-10-09 00:54 | #18 |
 
 ---
 
@@ -109,7 +109,7 @@
 <!-- DAILY_SIRKET_VERI_START -->
 | Tarih | Saat | Commit (HEAD) | Test (top/ başarısız) | Satır % | Branch % | Kapılar (hepsi 0 hata ise ✅) | Günlük puan | YH Skoru | Kısa not |
 |---|---|---|---|---:|---:|---|---:|---:|---|
-| 2026-10-09 | ~00:30 | `b389331` | 2103/0 | 87,5 | 76,0 | ✅ mypy 132·bandit·black·isort·flake8·assert_quality | 9,4 | 90 | Defter-kod tutarsızlığı giderildi: ARCHITECTURE.md + docs/API.md kanıtlandı (M 55→70, D 60→80), README kırık API.md linki düzeltildi; branch split sonrası düştü (T 95→92) → YH 90, hedef ≥90 AŞILDI |
+| 2026-10-09 | ~12:25 | `1c54742` | 2103/0 | 87,5 | 76,0 | ✅ mypy 135·bandit·black·isort·flake8·assert_quality | 9,4 | 92 | Defter-kod tutarsızlığı giderildi (M 55→70, D 60→80, README link fix); **create_app 462→207 parçalandı** → M 70→85 (§6.1c); branch %76,0 → T 92 |
 
 | 2026-10-08 | 23:55 | `0057fea` | 2103/0 | 88,0 | 76,6 | ✅ (kod değişmedi; lock refresh) | 9,5 | 86 | CI'ı kilitleyen bayat lock'lar tazelendi (requirements.lock/dev.lock); kod/test davranışı değişmedi |
 | 2026-10-07 | 19:13 | `8ed01d2` | 2103/0 | 88,5 | 77,8 | ✅ mypy·bandit·black·isort·flake8·assert_quality | 9,4 | 86 | Sistem operasyonu: temizlik (9,9→4,2GB imaj) + 10.00 redis host port fix + ngrok/şifre sıfırlama global teyit; local 200 + public 200 |
@@ -280,6 +280,22 @@ Her yeni gün marker'ın içine **en yeni satır yukarıda** gelecek şekilde ek
 - **Bar (şartlı due-diligence, 75): BUGÜN AŞILDI ✓**
 - **Hedef (yatırım seviyesi üstü, ≥ 90): KALAN 4 puan** (05.10'da 6 idi; G↑1,5 T↑+0,75 net)
 
+### 6.1c Güncel puanlar (2026-10-09 ~12:25 — `create_app` parçalama sonrası)
+
+| # | Kalem | Ağırlık | Kaynak | Puan | Gerekçe (kanıt) |
+|---|---|---|---|---:|---|
+| T | Test & kapsam | 0,25 | K-cov | 92 | branch **%76,0** (CI modu `--cov-branch`), satır line-only **%87,5** — refactor koşusu 2026-10-09: **2103/0/0/17** (524 sn); parçalama kapsama etki etmedi |
+| S | Statik kapılar & tip | 0,15 | K-lint/K-type/K-assert | 100 | mypy **0/135** dosya (132→135, `app/core` +3), black/isort/flake8 0 (266 dosya), bandit 0 |
+| G | Güvenlik duruşu | 0,15 | K-sec/K-audit | 100 | bandit Low/Medium/High 0, secret 0; yedek geri alma provası VAR (9.99 drill, kanıt #21) |
+| M | Mimari & ölçeklenebilirlik | 0,15 | K-git/fs | 85 | **`create_app` 462→207 satır ✓** (fonksiyon gövdesi 161 — hedef ≤300 tuttu): hook'lar `app/core/hooks.py`, health `health_routes.py`, sayfalar `page_routes.py`'e bölündü; route yolları + endpoint adları birebir korundu (blueprint'e çevrilmedi — `url_for` güvenlikli kalsın), sözleşme testi yeşil. ARCHITECTURE.md ✅ + iot/routes ✅. **Kalan açık:** tek-process (scheduler+socket) |
+| D | Dokümantasyon & sürümleme | 0,10 | fs/README | 80 | (6.1b ile aynı) README+CONTRIBUTING+LICENSE ✅, docs/API.md ✅, ARCHITECTURE.md ✅; açık: API.md kökte değil `docs/` altında |
+| Z | Bağımlılık & tedarik | 0,10 | lock/OSV | 95 | (6.1b ile aynı) hash'li lock, pin'li action; lock-linux ↔ yerel-venv (−5) |
+| B | Teknik borç & süreç | 0,10 | git/pytest.ini | 90 | (6.1b ile aynı) kapılar yeşil; uzak CI kanıtsız (−10) |
+
+**YH = 0,25·92 + 0,15·100 + 0,15·100 + 0,15·85 + 0,10·80 + 0,10·95 + 0,10·90 = 92,25 → 92/100**
+
+> **Karşılaştırma:** 90/100 → **92/100** (+2). Artan: M 70→85 (`create_app` parçalama kapandı — Bölüm 7.1 M kaleminin üç işi de tamam). **Bar (75) ✓, hedef (≥90) ✓ korundu.** Kalan açık: uzak CI (B), <%50 kapsam adaları (T), tek-process (M→100).
+
 ### 6.2 Puan güncelleme kuralı
 Ölçülebilir her değişimde (`daily-coverage.json` tazelendi, kapı koşusu, yeni doküman,
 yeni test) ilgili kalem yeniden hesaplanır; Bölüm 3 seri tablosundaki YH sütunu ve
@@ -293,12 +309,12 @@ Bölüm 2 panosu aynı sayıya güncellenir. Eski satır asla silinmez (Bölüm 
 
 | Kapatılacak eksik | Kalem | Etki | Açıklama |
 |---|---|---:|---|
-| ARCHITECTURE.md + `create_app` parçalama + `iot/routes` bölme | M 55→85 | +4,5 | Bölüm 6.1-M gerekçesinin tamamı |
+| ✅ ARCHITECTURE.md + `create_app` parçalama + `iot/routes` bölme — **KAPANDI (2026-10-09)** | M 55→85 | +4,5 | Bölüm 6.1-M gerekçesinin tamamı (`create_app` 462→207; 6.1c'de M 85 ✓) |
 | `API.md` (dış entegratör için sözleşme) | D 60→90 | +3,0 | doküman omurgasının yarısı |
 | ✅ `tests/security` + `test_e2e.py` kapıda + canlı yeşil — **KAPANDI (2026-10-05)**: security 20/20, e2e 7/7 @8090; yalnız uzak CI kanıtı kaldı | B 90→100 | +1,0 | kalan tek eksiği uzak CI teyidi |
 | ✅ Yedek geri alma prova testi — **KAPANDI (2026-10-06)**: 9.99 drill gerçek mongodump+restore ile geçti (kanıt #21) | G 100 | +0 | 05.10'daki −10 kapandı, puan alındı |
 | <%50 kapsam dosyaları 9→0 (kritik adalar: OTA, push…) | T 95→98 | +1,0 | en düşük kapsamlı ada; branch %77,8→%80 de +1,0 |
-| **Toplam kalan potansiyel** | | **+9,5** | **YH 95,5 (baz 86 + kalan; tavan 100)** |
+| **Toplam kalan potansiyel** | | **+9,5** (2026-10-09: M +4,5 kapandı → kalan **+5,0**, baz 92 → tavan 97) | **YH 95,5 (baz 86 + kalan; tavan 100)** |
 
 **Asgari yol (2 madde = +7,5 → YH 93,5 ≥ 90 ✓):** M + D — sırasıyla hafta 2, hafta 2-3. (B 05.10'da, G 06.10'da kapandı.)
    
@@ -308,7 +324,7 @@ Bölüm 2 panosu aynı sayıya güncellenir. Eski satır asla silinmez (Bölüm 
 |---|---|---|---:|
 | 1–7 | `tests/security` + `tests/test_e2e.py` varsayılan koşuya al; uzak CI'ın gerçek yeşil kanıtı; yedek geri alma prova testi | B↑ G↑ | ~87,5 |
 | 8–14 | ✅ `API.md` (docs/API.md) + `ARCHITECTURE.md` yazıldı, README'den bağlandı — **KAPANDI (2026-10-09)**; iot/routes bölme de kapandı | D↑ M↑ | ~91,0 |
-| 15–21 | 🔓 `create_app` ≤ 300 satıra parçala (şu an **462**; split sonrası importlarla büyüdü) — M 70→85'in kalan tek adımı | M↑ | ~94,7 |
+| 15–21 | ✅ `create_app` ≤ 300 satıra parçala — **KAPANDI (2026-10-09: 462→207; fonksiyon gövdesi 161)** — M 70→85 tamamlandı | M↑ | ~94,7 |
 | 22–30 | <%50 kritik adaları kapat; son tam ölçüm + Bölüm 3.1 **seviye 5 kriterleri ✓** kontrolü | T↑ | 94,7 |
 
 > **Sapma kuralı:** her oturum kapanışında (Bölüm 0.4) bu tablo gözden geçirilir.
@@ -330,3 +346,4 @@ Bölüm 2 panosu aynı sayıya güncellenir. Eski satır asla silinmez (Bölüm 
 | 2026-10-05 23:35 | 9.96 sonrası tazeleme: pano/seri YH 82→84 (ilk hesap, B 70→85) | sonradan düzeltildi (23:41) |
 | 2026-10-05 23:46 | Hizalama: B 90 kanıtlandı (e2e 7/7 + security 20/20), YH 84 tek sayı oldu; §6.1, Bölüm 7, pano, iki seri | kanıt #20 |
 | 2026-10-06 00:28 | 10-05 oturumu kapanışı: §6.1 T gerekçesi branch 76,4'e düzeltildi, kanıt #20 enventere işlendi, #1/#2/#18 tazelendi | saat buradan itibaren 10-06 |
+| 2026-10-09 12:25 | M kalemi kapatıldı: `create_app` 462→**207** (`app/core/hooks.py` + `health_routes.py` + `page_routes.py`'e bölündü, route yolları korundu, 2103/0 temiz); §6.1c eklendi (YH 90→**92**), pano/seri güncellendi, Bölüm 7.1+7.2 ✅ işaretlendi | CI modu ölçüm (`--cov-branch`) |
