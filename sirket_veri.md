@@ -376,5 +376,6 @@ Bölüm 2 panosu aynı sayıya güncellenir. Eski satır asla silinmez (Bölüm 
 | 2026-10-06 00:28 | 10-05 oturumu kapanışı: §6.1 T gerekçesi branch 76,4'e düzeltildi, kanıt #20 enventere işlendi, #1/#2/#18 tazelendi | saat buradan itibaren 10-06 |
 | 2026-10-09 12:25 | M kalemi kapatıldı: `create_app` 462→**207** (`app/core/hooks.py` + `health_routes.py` + `page_routes.py`'e bölündü, route yolları korundu, 2103/0 temiz); §6.1c eklendi (YH 90→**92**), pano/seri güncellendi, Bölüm 7.1+7.2 ✅ işaretlendi | CI modu ölçüm (`--cov-branch`) |
 | 2026-10-09 21:07 | Kill-switch hiyerarşisi: `SUB_FEATURES` (16 genel + 40 alt işlev) eklendi, her genelin alt işlevleri ayrı kapatılıp açılabildi; `yonetici_kontrol.html`'de "Alt işlevler" butonu + `zzzzzz` ön-ek bug'ı düzeltildi; 13 yeni test; §6.1d eklendi (T 92→93 branch %78, YH 92→**93**), seri/pano güncellendi | koşu `--cov-branch` 2144/0/0/7 |
+| 2026-10-09 21:57 | Yönetici paneli optimizasyonu: `describe()` TTL önbellek (**4,1×** hız; 0,48→0,12 ms/istek) + optimistik `patchCard`/`patchSub` + sessiz yenileme (açık alt-işlev kartları kapanmıyor) | suite 2144/0/0/7 (573 sn), satır %87 / branch %78,2 (kapsam korundu), quality 9,4 |
 
 

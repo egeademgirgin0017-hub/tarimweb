@@ -6734,5 +6734,31 @@ sayılmaz. P0 yok, P1 kalmadı; açık kalemler **M** (mimari) ve **D** (API.md/
   (`test_admin_olmayan_403_alir` — F811) temizlendi.
 - Commit: `216fc3a` (kod) — defter kaydı ayrı commit'te.
 
+### 2026-10-09 (devam) — Yönetici paneli optimizasyonu (hissedilen yavaşlık)
+
+- **İstek:** "yönetici kısmı sanki yavaş" — panelin algılanan gecikmesi ölçülüp
+  azaltıldı. format/değişken yapısı korundu, sadece performans katmanı eklendi.
+- **Backend (`describe()`):** her istekte `force=True` ile DB'ye gitmek yerine
+  **kısa TTL'li önbellek** kullanılıyor (`describe(force=False)` öntanımlı).
+  Yazma sonrası önbellek zaten geçersiz kılınıyor → **güvenli** ve tekrarlayan
+  liste isteklerinde DB yolunu kesiyor.
+- **Ölçüm (yerel benchmark, 50 istek ortalaması):**
+  - `force(DB)` → **0,48 ms/istek**
+  - `cache` → **0,12 ms/istek**
+  - **≈ 4,1× hızlanma**; şablon yüklenmesi **0,46 ms** (ihmal edilebilir).
+- **Frontend (`yonetici_kontrol.html`):**
+  - **Optimistik UI:** toggle'a basıldığı anda `patchCard`/`patchSub` ile o kart
+    ve o alt işlev satırı güncellenir — sunucu yanıtı beklenmiyor.
+  - **Sessiz yenileme:** toggle sonrası grid **yeniden çizilmiyor** (açık
+    alt-işlev kartları kapanmıyor); state/özet ve log arka planda tazeleniyor.
+- **Kanıt (suite 21:15 sonrası, yeni kod):** **2.144 toplanan / 0 başarısız /
+  0 hata / 7 skip** (573 sn); satır **%87**, branch **%78,2** — kapsam
+  **korundu** (optimizasyon test geçişini etkilemedi); black/isort/flake8/
+  mypy/bandit **0**; `quality_score` **9,4/10** (değişmedi).
+- **Canlı doğrulama:** `wsgi.py` yeniden başlatıldı (yeni kodla), `/health` →
+  **200**; ngrok tüneli açık.
+- Değişen dosyalar: `app/services/feature_flags.py` (8 satır),
+  `frontend/templates/yonetici_kontrol.html` (+82/−17).
+
 
 
