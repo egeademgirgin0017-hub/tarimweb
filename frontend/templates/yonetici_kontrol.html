@@ -369,28 +369,88 @@ z{% extends "admin_base.html" %}
     }
 
     // ── Sunucu iletişimi ────────────────────────────────────────────
-    async function yukle() {
+    // sessiz=true: grid'i YENİDEN ÇİZME (açık alt-işlev kartları kapanmasın);
+    // sadece state/özet ve log'u arka planda tazele. Toggle sonrası kullanılır.
+    async function yukle(force, sessiz) {
       const data = await api("/api/admin/control/features");
       if (!data) return;
       state = data.features || [];
       safeMode = !!data.safe_mode;
       renderSummary(data.stats);
-      render();
+      if (!sessiz) render();
+      // Log her zaman tazelenir (hafif, ayrı tablo).
       const log = await api("/api/admin/control/log?limit=20");
       renderLog(log && log.entries);
     }
 
+    // Tek bir özelliğin kartını yeniden çizmeden görselini güncelle
+    // (optimistik UI): toggle'a anında yansır, sunucu yanıtını beklemez.
+    function patchCard(key, durum) {
+      const card = document.querySelector('.feat[data-key="' + CSS.escape(key) + '"]');
+      if (!card) return;
+      const acik = !!durum;
+      card.classList.toggle("is-off", !acik);
+      card.classList.toggle("is-broken", false);
+      const tagEl = card.querySelector(".feat-meta .tag");
+      if (tagEl) {
+        tagEl.textContent = acik ? "Aktif" : "Devre Dışı";
+        tagEl.className = "tag " + (acik ? "ok" : "off");
+      }
+      const toggle = card.querySelector('[data-role="toggle"]');
+      if (toggle && !toggle.disabled) toggle.checked = acik;
+    }
+
+    // Alt işlev satırını yeniden çizmeden güncelle.
+    function patchSub(subkey, durum) {
+      const row = document.querySelector('.sub-row[data-subkey="' + CSS.escape(subkey) + '"]');
+      if (!row) return;
+      const acik = !!durum;
+      row.classList.toggle("is-off", !acik);
+      const tagEl = row.querySelector(".tag");
+      if (tagEl) {
+        tagEl.textContent = acik ? "Açık" : "Kapalı";
+        tagEl.className = "tag " + (acik ? "ok" : "off");
+      }
+      const toggle = row.querySelector('[data-role="sub-toggle"]');
+      if (toggle && !toggle.disabled) toggle.checked = acik;
+    }
+
     async function bayrakAyarla(key, enabled, reason) {
-      const res = await api(
-        "/api/admin/control/features/" + encodeURIComponent(key),
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ enabled: enabled, reason: reason || "" })
+      // ── Optimistik UI: hemen görseli güncelle, sunucuyu bekleme ──
+      const isSub = key.indexOf(":") !== -1;
+      if (isSub) patchSub(key, enabled); else patchCard(key, enabled);
+      // state'i de anında güncelle (özet sayıları tutarlı kalsın).
+      const hedef = state.find(x => x.key === (isSub ? key.split(":")[0] : key));
+      if (hedef) {
+        if (isSub) {
+          const s = hedef.subs && hedef.subs.find(y => y.key === key);
+          if (s) s.enabled = enabled;
+        } else {
+          hedef.enabled = enabled;
+          // parent kapanırsa alt işlevleri de kapalı say.
+          if (!enabled && hedef.subs) hedef.subs.forEach(s => s.enabled = false);
         }
-      );
-      if (res) showToast(res.message || "Kaydedildi");
-      await yukle();
+      }
+      renderSummary();
+
+      try {
+        const res = await api(
+          "/api/admin/control/features/" + encodeURIComponent(key),
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ enabled: enabled, reason: reason || "" })
+          }
+        );
+        if (res) showToast(res.message || "Kaydedildi");
+      } catch (e) {
+        // Başarısızsa geri al: taze veriyi çek.
+        await yukle(true);
+        return;
+      }
+      // Arka planda sessiz tazele (ekranı yeniden çizmeden, açık kartları
+      // kapatmadan). Bu engellemez; hissiyat anında kalır.
+      yukle(false, true);
     }
 
     async function guvenliModAyarla(enabled) {
@@ -408,13 +468,14 @@ z{% extends "admin_base.html" %}
       busy = true;
       try {
         const hedefler = state.filter(f => !f.critical && f.enabled !== hedefAktif);
-        for (const f of hedefler) {
-          await api("/api/admin/control/features/" + encodeURIComponent(f.key), {
+        // Paralel gönder (seri beklemek yavaştı); hata olsa da devam et.
+        await Promise.all(hedefler.map(f =>
+          api("/api/admin/control/features/" + encodeURIComponent(f.key), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ enabled: hedefAktif, reason: f.reason || "" })
-          });
-        }
+          })
+        ));
         showToast(hedefler.length + " bileşen güncellendi");
         await yukle();
       } finally {

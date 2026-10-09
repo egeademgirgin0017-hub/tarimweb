@@ -653,14 +653,18 @@ class FeatureFlagService:
             return True
         return bool(self._load().get(key, {}).get("enabled", True))
 
-    def describe(self) -> list[dict[str, Any]]:
+    def describe(self, force: bool = False) -> list[dict[str, Any]]:
         """Arayüz/API için kayıt + kalıcı durumu birleştirir.
 
         Her GENEL özellik altında `subs` dizisiyle ona bağlı alt işlevleri
         de taşır (açık/kapalı, gerekçe, kim/ne zaman). Böylece arayüz tek
         istekte hem genel hem alt işlev haritasını çizer.
+
+        `force=False` (öntanımlı): kısa TTL'li önbelleği kullan — yazma
+        sonrasında önbellek zaten geçersiz kılınır, bu yüzden güvenlidir ve
+        tekrarlayan liste isteklerinde DB'ye gitmeyi önler.
         """
-        state = self._load(force=True)
+        state = self._load(force=force)
         out = []
         for feature in FEATURE_REGISTRY:
             key = feature["key"]
