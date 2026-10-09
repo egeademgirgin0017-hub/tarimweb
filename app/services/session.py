@@ -134,9 +134,17 @@ class SessionManager:
 
     @staticmethod
     def _close_oldest_session(user_id: str):
-        """En eski oturumu kapat"""
+        """En eski oturumu kapat.
+
+        MongoDB datetime'i MILISANIYE cozunurlugunde saklar; art arda
+        olusturulan oturumlar ayni milisaniyeye duser ve tek basina
+        `created_at` siralamasi belirsiz kalir (hangi oturumun "en eski"
+        oldugu tie-break'e bagli olur). `_id` ikinci anahtar olunca ayni
+        milisaniyedekiler de eklenme sirasiyla deterministik secilir.
+        """
         oldest = db.sessions.find_one(
-            {"user_id": ObjectId(user_id), "is_active": True}, sort=[("created_at", 1)]
+            {"user_id": ObjectId(user_id), "is_active": True},
+            sort=[("created_at", 1), ("_id", 1)],
         )
 
         if oldest:
