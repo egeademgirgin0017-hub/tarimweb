@@ -10,7 +10,10 @@ import time
 import uuid
 
 from flask import g
+from flask import jsonify
 from flask import request
+
+from app.services.feature_flags import feature_flags
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +27,35 @@ def init_middleware(app):
         g.start_time = time.time()
         # Mevcut correlation ID'yi header'dan oku, yoksa oluştur
         g.correlation_id = request.headers.get("X-Correlation-ID", str(uuid.uuid4()))
+
+        # ── Özellik kill-switch (Faz 2) ──────────────────────────────
+        # Bir alt sistem yönetici tarafından (veya otomatik) kapatıldıysa
+        # istek BURADA kesilir. Amaç: hatalı bir bileşen yüzünden tüm
+        # platformun durması yerine yalnız o bileşenin devre dışı kalması.
+        # Kontrol/sağlık yolları ve kritik bileşenler engellenmez
+        # (bkz. feature_flags.ALWAYS_ALLOWED_PREFIXES).
+        blocked = feature_flags.blocking_feature_for_path(request.path)
+        if blocked:
+            logger.warning(
+                "Kapali ozellik nedeniyle istek reddedildi: %s %s (feature=%s)",
+                request.method,
+                request.path,
+                blocked,
+            )
+            return (
+                jsonify(
+                    {
+                        "error": (
+                            "Bu özellik geçici olarak devre dışı bırakıldı. "
+                            "Sistemin geri kalanı çalışmaya devam ediyor."
+                        ),
+                        "code": "feature_disabled",
+                        "feature": blocked,
+                    }
+                ),
+                503,
+                {"Retry-After": "60"},
+            )
 
     @app.after_request
     def after_request(response):
