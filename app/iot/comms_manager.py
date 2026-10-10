@@ -17,6 +17,7 @@ from pymongo.errors import PyMongoError
 
 from app.database import db
 from app.iot.models import CommunicationMethod
+from app.iot.models import ConnectionState
 from app.iot.models import Priority
 from app.iot.models import QueueState
 from app.iot.models import new_message_id
@@ -106,6 +107,69 @@ class CommunicationManager:
             f"Device {device_id}: No suitable communication method available"
         )
         return CommunicationMethod.LOCAL_STORAGE
+
+    @staticmethod
+    def select_connected_method(
+        device_id: str,
+        method_states: Dict[CommunicationMethod, ConnectionState],
+    ) -> Optional[CommunicationMethod]:
+        """Gerçekten veri taşıyabilen yöntemi seç (§4.1, §4.2).
+
+        Mevcut `select_best_method` yalnızca "yöntem mevcut mu?" listesine bakar.
+        Bu metod ise her yöntemin GERÇEK durumunu (`ConnectionState`) dikkate
+        alır: Wi-Fi "bağlı" görünse bile sunucuya ulaşılamıyorsa (DISCONNECTED/
+        AUTHENTICATION_FAILED/RATE_LIMITED/MODEM_ERROR) o yöntem atlanır.
+
+        Kural: yalnızca `CONNECTED` veya `DEGRADED` veri taşıyabilir sayılır.
+        Hiçbiri uygun değilse `LOCAL_STORAGE` (kuyrukta beklet).
+
+        Args:
+            method_states: her yöntemin güncel durumu. Donanım durumunu ölçen
+                adaptörler (Aşama 6) bunu doldurur; testlerde sahte verilir.
+
+        Returns:
+            Kullanılabilir yöntem veya LOCAL_STORAGE.
+        """
+        priority = CommunicationManager.get_communication_priority(device_id)
+        usable = {ConnectionState.CONNECTED, ConnectionState.DEGRADED}
+
+        # Önce cihazın tercih sırasına göre dene.
+        for method in priority:
+            if method == CommunicationMethod.LOCAL_STORAGE:
+                continue  # son çare, aşağıda
+            if method_states.get(method) in usable:
+                logger.info(
+                    f"Device {device_id}: selected {method.value} "
+                    f"(state={method_states[method].value})"
+                )
+                return method
+
+        # Tercih listesinde olmayan ama durumu iyi olan bir yöntem varsa kullan.
+        for method, state in method_states.items():
+            if method == CommunicationMethod.LOCAL_STORAGE:
+                continue
+            if state in usable:
+                logger.info(
+                    f"Device {device_id}: fallback to {method.value} "
+                    f"(state={state.value}, not in priority order)"
+                )
+                return method
+
+        logger.warning(
+            f"Device {device_id}: no usable connection (states="
+            f"{ {m.value: s.value for m, s in method_states.items()} }) — "
+            f"buffering locally"
+        )
+        return CommunicationMethod.LOCAL_STORAGE
+
+    @staticmethod
+    def is_usable_state(state: ConnectionState) -> bool:
+        """Bir durumun veri taşıyıp taşıyamayacağını söyle (§4.2).
+
+        CONNECTED ve DEGRADED taşır; geri kalanlar (CONNECTING, DISCONNECTED,
+        AUTHENTICATION_FAILED, MODEM_ERROR, RATE_LIMITED, UNKNOWN) taşımaz.
+        """
+        return state in (ConnectionState.CONNECTED, ConnectionState.DEGRADED)
 
     @staticmethod
     def buffer_offline_data(
@@ -404,10 +468,6 @@ class CommunicationManager:
 
 
 class SyncManager:
-    """
-    Senkronizasyon yönetimi.
-    Duplicate kayıtları önleme, batch işleme, state tracking.
-    """
 
     @staticmethod
     def check_duplicate(
