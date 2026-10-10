@@ -3,6 +3,7 @@ ESP32 Haberleşme Yönetimi.
 Offline tamponu, haberleşme yöntemi seçimi, senkronizasyon lojisi.
 """
 
+import json
 import logging
 from datetime import datetime
 from datetime import timedelta
@@ -18,6 +19,7 @@ from app.database import db
 from app.iot.models import CommunicationMethod
 from app.iot.models import Priority
 from app.iot.models import QueueState
+from app.iot.models import new_message_id
 
 logger = logging.getLogger(__name__)
 
@@ -498,3 +500,139 @@ class SyncManager:
                 "last_sync": None,
                 "pending_data_count": 0,
             }
+
+    @staticmethod
+    def run_sync_batch(
+        device_id: str,
+        farm_id: str,
+        transport,
+        max_records: int = 100,
+        max_bytes: int = 256 * 1024,
+    ) -> Dict[str, Any]:
+        """Kuyruktaki bekleyen verileri sunucuya senkronize et (§10.2).
+
+        Algoritma (şartname §10.2): öncelikli bekleyen mesajları seç → toplu
+        gönder → sunucunun MESAJ BAZLI yanıtını (`results[]`, §13.1) işle →
+        kabul edilenleri kuyruktan çıkar, reddedilenleri yeniden planla.
+        Kısmi başarı desteklenir (Senaryo E). Yanıt eksik/bozuksa hiçbir mesaj
+        kabul sayılmaz; mesajlar idempotent (message_id) olduğundan güvenle
+        yeniden gönderilebilir.
+
+        `transport(batch_dict) -> response_dict`: bağlantı katmanından BAĞIMSIZ
+        callback (gerçek bağlantı Aşama 6 ConnectionManager'da). Testlerde sahte
+        transport verilir; gerçek ağ/hardware gerektirmez.
+
+        Returns: {sync_id, sent, acknowledged, duplicates, rejected, requeued,
+            status: success|partial|failed|empty}
+        """
+        sync_id = new_message_id()
+        summary = {
+            "sync_id": sync_id,
+            "device_id": device_id,
+            "sent": 0,
+            "acknowledged": 0,
+            "duplicates": 0,
+            "rejected": 0,
+            "requeued": 0,
+            "status": "success",
+        }
+
+        pending = CommunicationManager.get_pending_buffer_data(
+            device_id, limit=max_records
+        )
+        if not pending:
+            summary["status"] = "empty"
+            return summary
+
+        # Batch'i boyut sınırına göre kır (JSON uzunluğu tahmini, §6).
+        batch = []
+        approx_bytes = 0
+        for entry in pending:
+            entry_bytes = len(json.dumps(entry.get("data", {}), default=str))
+            if batch and approx_bytes + entry_bytes > max_bytes:
+                break
+            batch.append(entry)
+            approx_bytes += entry_bytes
+            if len(batch) >= max_records:
+                break
+
+        summary["sent"] = len(batch)
+
+        # IN_FLIGHT işaretle (çökme/kurtarma ipucu, §8.2).
+        for entry in batch:
+            db.local_buffer.update_one(
+                {"_id": entry["_id"]},
+                {"$set": {"state": QueueState.IN_FLIGHT.value}},
+            )
+
+        # Gönder (bağlantıdan bağımsız transport).
+        try:
+            response = transport(
+                {
+                    "device_id": device_id,
+                    "farm_id": farm_id,
+                    "sync_id": sync_id,
+                    "messages": [entry["data"] for entry in batch],
+                }
+            )
+        except Exception as exc:  # bağlantı/aktarım hatası — tüm batch geçici
+            logger.warning(f"Device {device_id}: sync transport failed: {exc}")
+            for entry in batch:
+                CommunicationManager.mark_buffer_synced(
+                    entry["_id"],
+                    device_id,
+                    successfully_synced=False,
+                    error=str(exc),
+                    error_kind="network",
+                )
+                summary["requeued"] += 1
+            summary["status"] = "failed"
+            return summary
+
+        # Yanıt doğrulanamazsa hiçbir mesajı kabul sayma (§10.2).
+        if not isinstance(response, dict) or "results" not in response:
+            logger.warning(
+                f"Device {device_id}: sync response missing results[] — requeue all"
+            )
+            for entry in batch:
+                CommunicationManager.mark_buffer_synced(
+                    entry["_id"],
+                    device_id,
+                    successfully_synced=False,
+                    error="missing_results",
+                    error_kind="network",
+                )
+                summary["requeued"] += 1
+            summary["status"] = "failed"
+            return summary
+
+        # Mesaj bazlı sonuçları eşle (§13.1, kısmi başarı).
+        result_by_id = {
+            r.get("message_id"): r.get("status")
+            for r in response.get("results", [])
+            if isinstance(r, dict)
+        }
+        for entry in batch:
+            mid = entry.get("message_id")
+            status = result_by_id.get(mid, "rejected")
+            if status in ("accepted", "duplicate"):
+                CommunicationManager.mark_buffer_synced(
+                    entry["_id"], device_id, successfully_synced=True
+                )
+                if status == "duplicate":
+                    summary["duplicates"] += 1
+                else:
+                    summary["acknowledged"] += 1
+            else:
+                CommunicationManager.mark_buffer_synced(
+                    entry["_id"],
+                    device_id,
+                    successfully_synced=False,
+                    error=f"rejected:{status}",
+                    error_kind="schema",
+                )
+                summary["rejected"] += 1
+
+        if summary["rejected"]:
+            summary["status"] = "partial"
+        return summary
