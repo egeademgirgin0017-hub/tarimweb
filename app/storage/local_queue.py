@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""TOPRAK - Kalıcı yerel kuyruk (app/storage/local_queue.py).
+r"""TOPRAK - Kalıcı yerel kuyruk (app/storage/local_queue.py).
 
 Tarım arazisi ESP32 cihazlarından gelen verileri, sunucuya gönderilemeyen
 i, kalıcı olarak saklar. MongoDB db.local_buffer koleksiyonu kullanilir.

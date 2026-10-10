@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 
 class BatchBuilder:
-    """
+    r"""
     Paket tanımlar.
 
     /!\ Önemli:
