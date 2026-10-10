@@ -117,6 +117,33 @@ INDEX_DEFINITIONS = {
             "expireAfterSeconds": 31536000,
             "name": "idx_sensor_data_ttl",
         },
+        # Mükerrer önleme (§9): mesaj kimliği (UUID) tekil. Yeniden gönderimde
+        # sunucu aynı message_id'yi görünce ikinci kayıt yazmaz. `sparse` +
+        # `partialFilterExpression`: message_id'si olmayan ESKİ kayıtlar
+        # indekslenmez (mevcut veri uyumluluğu korunur; Aşama 2 öncesi paketlerde
+        # alan yok). Yeni ölçümler (Aşama 2) message_id taşır.
+        {
+            "keys": [("device_id", 1), ("message_id", 1)],
+            "unique": True,
+            "sparse": True,
+            "name": "idx_sensor_data_device_message_unique",
+        },
+    ],
+    "critical_events": [
+        {"keys": [("device_id", 1)], "name": "idx_critical_events_device_id"},
+        {"keys": [("timestamp", -1)], "name": "idx_critical_events_timestamp"},
+        {
+            "keys": [("device_id", 1), ("severity", 1)],
+            "name": "idx_critical_events_device_severity",
+        },
+        # Mükerrer önleme (§9): kritik olaylar da message_id ile tekil.
+        # Alarma konu tekrar gönderim ikinci bir olay kaydı üretmez.
+        {
+            "keys": [("device_id", 1), ("message_id", 1)],
+            "unique": True,
+            "sparse": True,
+            "name": "idx_critical_events_device_message_unique",
+        },
     ],
     "irrigation": [
         # Yazıcı (irrigation/service.py:162-171) farm_id (str) ve schedule

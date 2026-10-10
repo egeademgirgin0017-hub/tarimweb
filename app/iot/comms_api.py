@@ -8,18 +8,46 @@ from datetime import datetime
 from flask import Blueprint
 from flask import jsonify
 from flask import request
+from pymongo.errors import DuplicateKeyError
 from pymongo.errors import PyMongoError
 from werkzeug.exceptions import BadRequest
 
 from app.core.security import device_auth_required
 from app.database import db
 from app.devices.service import VALID_DEVICE_STATUSES
+from app.iot.models import SCHEMA_VERSION
 
 iot_bp = Blueprint("iot_comms", __name__, url_prefix="/api/iot")
 
 # Kanonik okuma şeması (bkz. iot/routes.py:182-212). `sensor_data` paket
 # arşivi olarak kalır; okuma değerleri ayrıca buraya da yazılır.
 CANONICAL_TYPES = ("temperature", "humidity", "soil_moisture", "light")
+
+
+def _result(message_id, status, error_code=None):
+    """Mesaj bazlı kabul sonucu üret (§13.1).
+
+    Sunucu her mesaj için tek tek kabul/ret bildirir; istemci hangi
+    mesajların kuyrukta kalacağını bilir (kısmi başarı — Senaryo E).
+
+    status: "accepted" | "duplicate" | "rejected"
+    """
+    entry = {"message_id": message_id, "status": status}
+    if error_code:
+        entry["error_code"] = error_code
+    return entry
+
+
+def _extract_message_id(payload):
+    """Mesaj kimliğini eski/yeni alanlardan çıkar (§7 geri uyumluluk).
+
+    Yeni istemciler `message_id` taşır; eskiler `packet_id`/`event_id`.
+    Hiçbiri yoksa None — mükerrer koruması uygulanamaz (§9: kimlik yoksa
+    tekil garanti verilemez).
+    """
+    return (
+        payload.get("message_id") or payload.get("packet_id") or payload.get("event_id")
+    )
 
 
 def _write_canonical_reading(measurement, user_id, device_doc=None):
@@ -266,9 +294,11 @@ def sync_batch_data():
         processed_measurements = 0
         processed_events = 0
         failed_ids = []
+        results = []  # mesaj bazlı kabul sonuçları (§13.1, kısmi başarı)
 
         # Ölçümleri kaydet
         for m in measurements:
+            mid = _extract_message_id(m)
             try:
                 m["device_id"] = device_id
                 m["farm_id"] = farm_id
@@ -276,10 +306,18 @@ def sync_batch_data():
                 m["synced"] = True
                 m["synced_at"] = datetime.utcnow()
                 m["created_at"] = datetime.utcnow()
+                if mid and "message_id" not in m:
+                    m["message_id"] = mid
                 db.sensor_data.insert_one(m)
                 # Kanonik okuma satırı da yaz (bkz. _write_canonical_reading).
                 _write_canonical_reading(m, user_id)
                 processed_measurements += 1
+                results.append(_result(mid, "accepted"))
+            except DuplicateKeyError:
+                # Mükerrer (§9, Senaryo D): message_id zaten kayıtlı. Yeniden
+                # gönderim yeni ölçüm üRETMEZ; sadece istemciye "duplicate".
+                processed_measurements += 1  # istemci için kabul sayılır
+                results.append(_result(mid, "duplicate"))
             except (
                 BadRequest,
                 KeyError,
@@ -288,18 +326,26 @@ def sync_batch_data():
                 AttributeError,
                 PyMongoError,
             ) as e:
-                failed_ids.append(m.get("packet_id", "unknown"))
+                failed_ids.append(m.get("packet_id", mid or "unknown"))
+                results.append(_result(mid, "rejected", "INVALID_SCHEMA"))
 
         # Olayları kaydet
         for event in events:
+            mid = _extract_message_id(event)
             try:
                 event["device_id"] = device_id
                 event["farm_id"] = farm_id
                 event["synced"] = True
                 event["synced_at"] = datetime.utcnow()
                 event["created_at"] = datetime.utcnow()
+                if mid and "message_id" not in event:
+                    event["message_id"] = mid
                 db.critical_events.insert_one(event)
                 processed_events += 1
+                results.append(_result(mid, "accepted"))
+            except DuplicateKeyError:
+                processed_events += 1
+                results.append(_result(mid, "duplicate"))
             except (
                 BadRequest,
                 KeyError,
@@ -308,7 +354,8 @@ def sync_batch_data():
                 AttributeError,
                 PyMongoError,
             ) as e:
-                failed_ids.append(event.get("event_id", "unknown"))
+                failed_ids.append(event.get("event_id", mid or "unknown"))
+                results.append(_result(mid, "rejected", "INVALID_SCHEMA"))
 
         # Senkronizasyon kaydı oluştur
         sync_record = {
@@ -331,6 +378,12 @@ def sync_batch_data():
                     "processed_measurements": processed_measurements,
                     "processed_events": processed_events,
                     "failed_ids": failed_ids,
+                    # Sunucunun desteklediği şema sürümü (§7, §13.1): istemci
+                    # bundan sonraki paketleri bu sürüme göre üretir.
+                    "schema_version": SCHEMA_VERSION,
+                    # Mesaj bazlı kabul yanıtı (§13.1): istemci kuyruktan ne
+                    # çıkaracağını kesin bilir; kısmi başarı desteklenir.
+                    "results": results,
                 }
             ),
             200,
