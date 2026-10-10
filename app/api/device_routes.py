@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime
 
+from bson import ObjectId
 from bson.errors import InvalidId
 from flask import Blueprint
 from flask import jsonify
