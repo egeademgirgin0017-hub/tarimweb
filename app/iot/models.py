@@ -98,6 +98,25 @@ class QueueState(str, Enum):
     DEAD_LETTER = "dead_letter"  # kalıcı hata / azami deneme (operatör incelemesi)
 
 
+class ConnectionState(str, Enum):
+    """Bağlantı durumları (§4.2).
+
+    Her modemde aynı şekilde ölçülemeyebilir (§4.2). Wi-Fi "bağlı" olmak
+    internetin çalıştığı anlamına gelmez — bu yüzden bağlantı kontrolü yalnızca
+    "bağlanabildim" ile sınırlı tutulmaz; uygun olduğunda sunucuya ulaşılabilirlik
+    / DNS / HTTP yanıtı gibi kontroller kullanılır (DEGRADED ayrımı için).
+    """
+
+    CONNECTED = "connected"  # sunucuya ulaşılabilir, veri akıyor
+    DEGRADED = "degraded"  # bağlantı var ama yavaş/kısmi/kesintili
+    DISCONNECTED = "disconnected"  # bağlantı yok
+    CONNECTING = "connecting"  # bağlantı kuruluyor
+    AUTHENTICATION_FAILED = "authentication_failed"  # kimlik/parola reddedildi
+    MODEM_ERROR = "modem_error"  # donanım/sürücü hatası
+    RATE_LIMITED = "rate_limited"  # operatör/sunucu kısıtlıyor
+    UNKNOWN = "unknown"  # durum ölçülemedi
+
+
 class EventSeverity(str, Enum):
     """Olay şiddet seviyeleri."""
 
