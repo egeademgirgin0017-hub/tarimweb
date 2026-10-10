@@ -12,11 +12,14 @@ def register_blueprints(app: Flask) -> None:
     from app.admin import admin_bp
     from app.admin.web import admin_web_bp
     from app.analytics import analytics_bp
+    from app.api.alert_routes import bp as alert_routes_bp
     from app.api.analytics import analytics_api_bp
     from app.api.backup import backup_bp
+    from app.api.device_routes import bp as device_routes_bp
     from app.api.docs import docs_bp
     from app.api.gdpr import gdpr_bp
     from app.api.routes import api_bp
+    from app.api.sensor_routes import bp as sensor_routes_bp
     from app.api.system import system_bp
     from app.api.websocket_stats import ws_stats_bp
     from app.authentication.routes import auth_bp
@@ -89,6 +92,9 @@ def register_blueprints(app: Flask) -> None:
     app.register_blueprint(docs_bp)
     app.register_blueprint(gdpr_bp)
     app.register_blueprint(system_bp)
+    app.register_blueprint(alert_routes_bp)
+    app.register_blueprint(device_routes_bp)
+    app.register_blueprint(sensor_routes_bp)
     app.register_blueprint(ws_stats_bp)
     app.register_blueprint(utilities_bp)
 

@@ -10,21 +10,23 @@ mock kullanılmalıdır (§21).
 Not: Bu klasörde bulunan uydu adaptörü, uydu komutlarını çalıştırmayan
 firmware hücresel modemlerinde sahte (fake) başarı dörmemelidir.
 """
+
 from __future__ import annotations
 
 import logging
 from typing import Any
 from typing import Dict
 
-from app.iot.models import ConnectionState
 from app.communication.connection_interface import ConnectionInterface
 from app.communication.connection_interface import SendResult
+from app.iot.models import ConnectionState
 
 logger = logging.getLogger(__name__)
 
 
 class SatelliteAdapter(ConnectionInterface):
     """Uydu adaptörü."""
+
     MAX_SHORT_MESSAGE = 128  # Uydu modemlerin genellikle kısıtlı kısa mesaj kapasitesi
 
     def __init__(self, satellite_name: str | None = None):

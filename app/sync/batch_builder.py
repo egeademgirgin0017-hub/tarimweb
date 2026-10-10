@@ -3,6 +3,7 @@
 Senkronizasyon için mesajları uygun boyutlara ayırır.
 Kısmi başarıyı destekler; paket başına hata yönetimi yapar.
 """
+
 from __future__ import annotations
 
 import json
@@ -46,7 +47,10 @@ class BatchBuilder:
         for entry in entries:
             entry_bytes = len(json.dumps(entry.get("data", {}), default=str))
 
-            if current and (approx_bytes + entry_bytes > self.max_bytes or len(current) >= self.max_records):
+            if current and (
+                approx_bytes + entry_bytes > self.max_bytes
+                or len(current) >= self.max_records
+            ):
                 batches.append(current)
                 current = []
                 approx_bytes = 0
@@ -62,5 +66,7 @@ class BatchBuilder:
         if current:
             batches.append(current)
 
-        logger.info("BatchBuilder: %d entries -> %d batches", len(entries), len(batches))
+        logger.info(
+            "BatchBuilder: %d entries -> %d batches", len(entries), len(batches)
+        )
         return batches

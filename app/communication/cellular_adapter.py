@@ -5,21 +5,23 @@ GSM/4G modem üzerinden HTTP/SMS veya MQTT ile haberleşme sağlar.
 Not: Belirli bir modem yoksa, üretim düşükken gerçek donanım
 sorgulaması yapılmalı, sahte başarı döndürmemelidir.
 """
+
 from __future__ import annotations
 
 import logging
 from typing import Any
 from typing import Dict
 
-from app.iot.models import ConnectionState
 from app.communication.connection_interface import ConnectionInterface
 from app.communication.connection_interface import SendResult
+from app.iot.models import ConnectionState
 
 logger = logging.getLogger(__name__)
 
 
 class CellularAdapter(ConnectionInterface):
     """GSM/4G adaptörü."""
+
     MANUFACTURER = "unknown"
     MODEL = "unknown"
 
@@ -40,7 +42,9 @@ class CellularAdapter(ConnectionInterface):
         if not self.is_available():
             return SendResult.NO_DESTINATION
         # Gerçek: HTTP POST through cellular gateway veya SMS
-        logger.debug("Cellular: send %d bytes (mock) to %s", len(data), self.apn or "default")
+        logger.debug(
+            "Cellular: send %d bytes (mock) to %s", len(data), self.apn or "default"
+        )
         return SendResult.SUCCESS
 
     def request_ack(self, message_id: str, timeout: float) -> bool:

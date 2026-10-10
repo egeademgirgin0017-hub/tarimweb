@@ -9,6 +9,7 @@ i, kalıcı olarak saklar. MongoDB db.local_buffer koleksiyonu kullanilir.
   edilmemelidir.
 - Her mesajin message_id benzersizdir; tekrar denemelerde degismez.
 """
+
 from __future__ import annotations
 
 import logging
@@ -33,7 +34,7 @@ class LocalQueue:
     def __init__(
         self,
         device_id: str,
-        max_entries: int = None,
+        max_entries: Optional[int] = None,
         db_instance=None,  # arcətə: testlerde db initialize edilmeyebilir.
     ):
         self.device_id = device_id
@@ -41,8 +42,14 @@ class LocalQueue:
         self._db = db_instance if db_instance is not None else db
         self.collection = self._db.local_buffer
 
-    def enqueue(self, message_id: str, data_type: str, data: Dict[str, Any],
-                 priority: int = 0, priority_level: str = None) -> str:
+    def enqueue(
+        self,
+        message_id: str,
+        data_type: str,
+        data: Dict[str, Any],
+        priority: int = 0,
+        priority_level: Optional[str] = None,
+    ) -> str:
         """Yeni bir mesaji kuyruguya ekler."""
         entry = {
             "device_id": self.device_id,
@@ -64,10 +71,18 @@ class LocalQueue:
 
     def dequeue(self, limit: int = 100) -> List[Dict[str, Any]]:
         """Bekleyen mesajlari alir, fiziksel silmez. IN_FLIGHT işareti koyar."""
-        pending = self.collection.find({
-            "device_id": self.device_id,
-            "state": QueueState.PENDING.value,
-        }, sort=[("priority", 1), ("created_at", 1)], limit=limit).sort("priority", 1).sort("created_at", 1)
+        pending = (
+            self.collection.find(
+                {
+                    "device_id": self.device_id,
+                    "state": QueueState.PENDING.value,
+                },
+                sort=[("priority", 1), ("created_at", 1)],
+                limit=limit,
+            )
+            .sort("priority", 1)
+            .sort("created_at", 1)
+        )
         batch = list(pending)
         if batch:
             ids = [str(e["_id"]) for e in batch]
@@ -75,18 +90,27 @@ class LocalQueue:
                 {"_id": {"$in": ids}},
                 {"$set": {"state": QueueState.IN_FLIGHT.value}},
             )
-            logger.info("Device %s: dequeued %d messages (IN_FLIGHT)", self.device_id, len(batch))
+            logger.info(
+                "Device %s: dequeued %d messages (IN_FLIGHT)",
+                self.device_id,
+                len(batch),
+            )
         return batch
 
     def acknowledge(self, entry_id: str) -> bool:
         """Sunucunun kabul ettigi mesaji ACKNOWLEDGED olarak işaretler."""
         result = self.collection.update_one(
             {"_id": entry_id},
-            {"$set": {"state": QueueState.ACKNOWLEDGED.value, "acknowledged_at": datetime.utcnow()}},
+            {
+                "$set": {
+                    "state": QueueState.ACKNOWLEDGED.value,
+                    "acknowledged_at": datetime.utcnow(),
+                }
+            },
         )
-        return result.modified_count > 0
+        return bool(result.modified_count > 0)
 
-    def retry(self, entry_id: str, error: str = None) -> bool:
+    def retry(self, entry_id: str, error: Optional[str] = None) -> bool:
         """Hatali mesaji yeniden planlar (IN_FLIGHT -> PENDING)."""
         result = self.collection.update_one(
             {"_id": entry_id, "state": QueueState.IN_FLIGHT.value},
@@ -98,7 +122,7 @@ class LocalQueue:
                 },
             },
         )
-        return result.modified_count > 0
+        return bool(result.modified_count > 0)
 
     def mark_dead_letter(self, entry_id: str, error: str) -> bool:
         """Kalici hata durumunda DEAD_LETTER işaretle."""
@@ -111,7 +135,7 @@ class LocalQueue:
                 },
             },
         )
-        return result.modified_count > 0
+        return bool(result.modified_count > 0)
 
     def get_queue_stats(self) -> Dict[str, Any]:
         """Kuyruk istatistikleri (Sec. 18)."""
@@ -143,5 +167,5 @@ class LocalQueue:
 
     def get_status(self, entry_id: str) -> Optional[Dict[str, Any]]:
         """Tek bir kaydi durumuyla döndür."""
-        doc = self.collection.find_one({"_id": entry_id})
+        doc: Optional[Dict[str, Any]] = self.collection.find_one({"_id": entry_id})
         return doc

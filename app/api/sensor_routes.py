@@ -13,6 +13,7 @@ Gereksinimler:
     - Kısmi başarıyı destekleyin.
     - Hata ayrıntılarını hatalı bilgi sızdırmaz.
 """
+
 from __future__ import annotations
 
 import logging
@@ -26,6 +27,7 @@ from bson.errors import InvalidId
 from flask import Blueprint
 from flask import jsonify
 from flask import request
+from pymongo.errors import PyMongoError
 
 from app.core.security import device_auth_required  # → modül için (§13.1)
 from app.database import db
@@ -97,22 +99,26 @@ def batch_receive():
 
     for msg in messages:
         if not isinstance(msg, dict):
-            results.append({
-                "message_id": None,
-                "status": "rejected",
-                "error_code": "INVALID_MESSAGE",
-            })
+            results.append(
+                {
+                    "message_id": None,
+                    "status": "rejected",
+                    "error_code": "INVALID_MESSAGE",
+                }
+            )
             rejected_count += 1
             continue
 
         msg_id = msg.get("message_id") or "unknown"
         is_valid, reason = _validate_payload(msg)
         if not is_valid:
-            results.append({
-                "message_id": msg_id,
-                "status": "rejected",
-                "error_code": f"INVALID_PAYLOAD:{reason}",
-            })
+            results.append(
+                {
+                    "message_id": msg_id,
+                    "status": "rejected",
+                    "error_code": f"INVALID_PAYLOAD:{reason}",
+                }
+            )
             rejected_count += 1
             continue
 
@@ -124,10 +130,12 @@ def batch_receive():
             sort=[("timestamp", -1)],
         )
         if existing:
-            results.append({
-                "message_id": msg_id,
-                "status": "duplicate",
-            })
+            results.append(
+                {
+                    "message_id": msg_id,
+                    "status": "duplicate",
+                }
+            )
             duplicate_count += 1
             continue
 
@@ -147,13 +155,21 @@ def batch_receive():
             db.sensor_readings.insert_one(doc)
             results.append({"message_id": msg_id, "status": "accepted"})
             accepted_count += 1
-        except Exception as exc:
+        except (
+            PyMongoError,
+            TypeError,
+            ValueError,
+            KeyError,
+            AttributeError,
+        ) as exc:
             logger.warning("Sensor batch insert failed: %s", exc)
-            results.append({
-                "message_id": msg_id,
-                "status": "rejected",
-                "error_code": "SERVER_ERROR",
-            })
+            results.append(
+                {
+                    "message_id": msg_id,
+                    "status": "rejected",
+                    "error_code": "SERVER_ERROR",
+                }
+            )
             rejected_count += 1
 
     # Return partial success
@@ -163,14 +179,19 @@ def batch_receive():
     if accepted_count == 0:
         status = "empty"
 
-    return jsonify({
-        "request_id": f"req-{datetime.utcnow().timestamp()}",
-        "results": results,
-        "stats": {
-            "accepted": accepted_count,
-            "duplicate": duplicate_count,
-            "rejected": rejected_count,
-            "total": len(results),
-            "status": status,
-        },
-    }), 200
+    return (
+        jsonify(
+            {
+                "request_id": f"req-{datetime.utcnow().timestamp()}",
+                "results": results,
+                "stats": {
+                    "accepted": accepted_count,
+                    "duplicate": duplicate_count,
+                    "rejected": rejected_count,
+                    "total": len(results),
+                    "status": status,
+                },
+            }
+        ),
+        200,
+    )

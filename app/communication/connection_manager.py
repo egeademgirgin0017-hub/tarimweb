@@ -13,6 +13,7 @@ göre uygun aktarım yolu seçer:
 7. Bağlantı değişikliklerini loglar.
 8. Yeniden bağlantı sonrası senkronizasyonu başlatır.
 """
+
 from __future__ import annotations
 
 import logging
@@ -20,9 +21,11 @@ from typing import Dict
 from typing import List
 from typing import Optional
 
+from pymongo.errors import PyMongoError
+
 from app.database import db
-from app.iot.models import ConnectionState
 from app.iot.models import CommunicationMethod
+from app.iot.models import ConnectionState
 
 logger = logging.getLogger(__name__)
 
@@ -46,8 +49,14 @@ class ConnectionManager:
             if config:
                 stored = config.get("priority_order")
                 if stored:
-                    return stored
-        except Exception:
+                    return list(stored)
+        except (
+            PyMongoError,
+            TypeError,
+            ValueError,
+            KeyError,
+            AttributeError,
+        ):
             logger.exception("communication_config okunamadı")
         return list(ConnectionManager.DEFAULT_PRIORITY)
 
@@ -87,6 +96,4 @@ class ConnectionManager:
     @staticmethod
     def log_transition(device_id: str, old: str, new: str) -> None:
         """Bağlantı geçişini loglar."""
-        logger.info(
-            "Device %s: connection %s -> %s", device_id, old, new
-        )
+        logger.info("Device %s: connection %s -> %s", device_id, old, new)

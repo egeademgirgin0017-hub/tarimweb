@@ -4,6 +4,7 @@ POST /api/alerts — Kritik alarmları ayrı bir endpoint'den kabul eder.
 Kritik alarmlar normallerde 1-2 saniyede gönderilir (P0).
 İstenmeyen alanlar yoktur; sadece gerekli alanları kabul edin.
 """
+
 from __future__ import annotations
 
 import logging
@@ -15,6 +16,7 @@ from bson.errors import InvalidId
 from flask import Blueprint
 from flask import jsonify
 from flask import request
+from pymongo.errors import PyMongoError
 
 from app.core.security import device_auth_required  # (§13.1)
 from app.database import db
@@ -74,11 +76,22 @@ def create_alert():
             event_type,
             severity,
         )
-        return jsonify({
-            "message": "alert created",
-            "alert_id": str(result.inserted_id),
-            "event": event_doc,
-        }), 201
-    except Exception as exc:
+        return (
+            jsonify(
+                {
+                    "message": "alert created",
+                    "alert_id": str(result.inserted_id),
+                    "event": event_doc,
+                }
+            ),
+            201,
+        )
+    except (
+        PyMongoError,
+        TypeError,
+        ValueError,
+        KeyError,
+        AttributeError,
+    ) as exc:
         logger.exception("alert insert failed: %s", exc)
         return jsonify({"error": "server error"}), 500
