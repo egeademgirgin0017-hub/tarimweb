@@ -367,7 +367,9 @@ def test_restart_recovery_runs_only_once():
 def test_restart_recovery_failure_does_not_block_sync():
     """Kurtarma hatası sync'i bloklamaz (kurtarma iyileştiricidir, yol sahibi
     değildir — §10.2 güvenli taraf: ilerle, veri kaybetme)."""
-    queue = _FakeRestartQueue(error=RuntimeError("db down"))
+    from pymongo.errors import PyMongoError
+
+    queue = _FakeRestartQueue(error=PyMongoError("db down"))
     scheduler = SyncScheduler(min_interval_seconds=0, restart_recovery_queue=queue)
 
     result = scheduler.maybe_sync(

@@ -7103,4 +7103,37 @@ sayılmaz. P0 yok, P1 kalmadı; açık kalemler **M** (mimari) ve **D** (API.md/
 - **Gün sonu puanı:** 9,4/10 (korundu — sunucu tarafı iş mantığı 12/12 senaryo ile
   kapsandı; donanım doğrulaması Aşama 7–8'e şeffafça bırakıldı).
 
+- **Gün sonu puanı:** 9,4/10 (korundu — sunucu tarafı iş mantığı 12/12 senaryo ile
+  kapsandı; donanım doğrulaması Aşama 7–8'e şeffafça bırakıldı).
+
+## Senaryo H + I tamamlandı; SyncEngine kararı belgelendi (§10, §12, §21)
+
+- **Senaryo H (cihaz yeniden başlar, §24 "kuyruk/IN_FLIGHT kurtarılır"):** eksik
+  parça `SyncScheduler.recover_stuck_entries` idi (önceki turda eklenip commit
+  edilmişti `d8710ca`); bu tur `maybe_sync` girişinde çağırılması bağlandı —
+  `maybe_sync` → recover (takılı IN_FLIGHT → RETRY_WAIT) → admit (çakışma + debounce)
+  → motor. 6 test (`test_sync_scheduler.py`) geçer.
+- **Senaryo I (kuyruk dolar):** `LocalQueue`'ya tanımlı kapasite politikası
+  eklendi: (1) doluluk `warning_threshold`'a ulaşınca sistem uyarısı (log);
+  (2) `max_entries` dolunca enqueue ÖNCESİ silinip önce terminal (ACKNOWLEDGED/
+  DEAD_LETTER) kayıtlar temizlenir, yetmezse en eski P0 olmayan PENDING; (3)
+  P0_CRITICAL + IN_FLIGHT asla silinmez (§12); (4) sahte DB'de (int olmayan
+  count) politika atlanır — mevcut mock testler bozulmaz. 5 test eklendi.
+- **İlk denemede bulunan ve düzeltilen mantık hatası:** politika enqueue'dan
+  SONRA çalışıyordu → yeni mesajın kendisi de kurban olabiliyordu (kayıp riski).
+  Enqueue ÖNCESİne taşındı: kuyruk doluysa alan açılır, yeni mesaj hep eklenir,
+  kurban deterministik (terminal → en eski P0 olmayan).
+- **SyncEngine kararı (docs §6.6):** `SyncEngine` üretim rotalarınca çağrılmıyor
+  (arama: sadece kendi dosyası); üretim yolu `run_sync_batch`. Bilinçli olarak
+  silinmedi (§23.20): senaryo A/B/D/E kanıtları onun saf determinizmiyle yazılı ve
+  firmware referans modeli. Konsolidasyon Aşama 8'de — bu açık teknik borç kaydı,
+  kasıtlı iki sistem değil.
+- **Kanıt:** hedefli koşu (scheduler + local_queue) 40/40; docs kilidi 6/6;
+  black/isort/flake8 **0**; mypy `local_queue` **Success**. Genel paket
+  (tüm tests/) arka planda doğrulama altında.
+- Değişen dosyalar: `app/storage/local_queue.py` (kapasite politikası),
+  `tests/test_iot_local_queue.py` (+5), `docs/IOT_COMMUNICATION.md` (+§6.6).
+- **Gün sonu puanı:** 9,4/10 (korundu — H/I artık üretim davranışlı + testli;
+  veri kaybı riski kapatıldı, P0/IN_FLIGHT güvence altına alındı).
+
 

@@ -43,6 +43,8 @@ from typing import Callable
 from typing import Dict
 from typing import Optional
 
+from pymongo.errors import PyMongoError
+
 logger = logging.getLogger(__name__)
 
 
@@ -174,7 +176,9 @@ class SyncScheduler:
             return 0
         try:
             recovered = int(queue.recover_in_flight(max_attempts) or 0)
-        except Exception as exc:  # noqa: BLE001 — kurtarma asla sync'i bloklamaz
+        except (PyMongoError, AttributeError, TypeError, ValueError) as exc:
+            # Dar yakalama (proje kuralı: app/ ağacında broad handler yok).
+            # Bu hatalar kurtarmanın kendisine ait; kurtarma asla sync'i bloklamaz.
             logger.warning("Senaryo H restart recovery failed: %s", exc)
             return 0
         self._recovery_done = True

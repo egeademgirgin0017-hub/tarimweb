@@ -153,6 +153,14 @@ gerçek cihaz gerekir (§23.15, §23.19):
    uygulanır; yeni sensör verisi asla TTL ile silinmez.
 5. **`clock_reliability` alanı opsiyoneldir** (geriye dönük uyumluluk): gönderilmeyen
    cihazın zamanı UNKNOWN sayılır ve kesin zaman gibi sunulmaz (Senaryo K/§7).
+6. **İki motor, tek üretim yolu (değerlendirme kaydı):** `app/sync/sync_engine.py`
+   (`SyncEngine`, Aşama 3–4) üretim rotalarınca çağrılmaz; üretim ingestion yolu
+   `SyncManager.run_sync_batch`'tir. `SyncEngine` bilinçli olarak **silinmedi**
+   (§23.20 — baştan yazmama): senaryo A/B/D/E kanıtları onun saf deterministik
+   davranışıyla yazılmıştır ve cihaz firmware motorunun referans modelidir. İkisinin
+   davranış sözleşmesi (idempotans + ACK + partial) aynıdır; konsolidasyon firmware
+   (Aşama 8) netleştikten sonra tek motorda birleştirilebilir — bu açık bir teknik
+   borç kalemidir, kasıtlı iki sistem değildir.
 
 ## 7. Kabul kriterleri ↔ kanıt eşleşmesi (§24)
 
