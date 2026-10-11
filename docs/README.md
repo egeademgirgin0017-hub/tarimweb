@@ -32,6 +32,11 @@ pytest tests/ -v
 - `docker/` - Docker konfigürasyonu
 - `scripts/` - Yardımcı scriptler
 
+## IoT Haberleşme
+
+Mimari, kurulum, ortam değişkenleri ve bilinen sınırlamalar:
+[docs/IOT_COMMUNICATION.md](IOT_COMMUNICATION.md)
+
 
 ### Mimari
 - **Backend:** Flask + MongoDB + Redis + WebSocket

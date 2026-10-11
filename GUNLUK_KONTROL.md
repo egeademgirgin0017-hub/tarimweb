@@ -6982,4 +6982,45 @@ sayılmaz. P0 yok, P1 kalmadı; açık kalemler **M** (mimari) ve **D** (API.md/
 - **Gün sonu puanı:** 9,4/10 (korundu — §7/§9.3 gereği zorunlu işlev artık üretimde;
   sahte donanım iddiası yok, §21 uyumlu).
 
+- **Gün sonu puanı:** 9,4/10 (korundu — §7/§9.3 gereği zorunlu işlev artık üretimde;
+  sahte donanım iddiası yok, §21 uyumlu).
+
+## Aşama 10 — IoT haberleşme dokümantasyonu + dağıtım uyumu
+
+- **Eklenen (`docs/IOT_COMMUNICATION.md`):** Şartname Aşama 10'un 7 gereksinimini
+  karşılayan tek belge:
+  1. **Mimari** — katman diyagramı (firmware → sunucu API → altyapı), başarılı
+     akış adımları, §16 modül haritası (16 modül, durumları).
+  2. **Kurulum** — pip/.env/Mongo+Redis/wsgi + Docker komutları.
+  3. **Ortam değişkenleri** — IoT ile ilgililer tablo hâlinde (MONGO_URI,
+     REDIS_URL, RATELIMIT_STORAGE_URI, SCHEDULER_ENABLED); cihaz anahtarlarının
+     koda gömülmediği belirtilir (§23.7).
+  4. **Test talimatları** — IoT paketi (206 test) + CI ile aynı kalite kapıları;
+     gerçek modem/internet gerekmeyeceği açıkça yazıldı (§23.13).
+  5. **Gerçek donanım gereksinimleri** — LoRa/Wi-Fi/Cellular/Uydu/ESP32-S3/OTA/NTP
+     için hangi işlevin hangi donanıma ihtiyaç duyduğu ve **doğrulanmadığı**
+     tablo hâlinde (§23.15, §23.19).
+  6. **Bilinen sınırlamalar** — adaptörler test amaçlı; sunucu cihaz kuyruğunu
+     pull etmez; iki senkronizasyon yolu; TTL yalnızca eski kayıt; opsiyonel
+     `clock_reliability`.
+  7. **Docker uyumu** — `Dockerfile.prod` `app/`'i bütünüyle kopyalar; yeni IoT
+     modülleri otomatik imajdadır, ek yapılandırma gerekmez; compose dosyaları
+     proje kökündedir (doğrulandı).
+  - Ek olarak **§24 kabul kriteri ↔ kanıt eşleşmesi** tablosu (her kriter hangi
+    modül + test ile kanıtlanıyor).
+- **Düzeltme:** dokümandaki ilk Docker komutu yanlış yolu (`docker/docker-compose...`)
+  gösteriyordu; dosyaların proje kökünde olduğu doğrulanıp düzeltildi; docs/README.md
+  bağlantısı eklendi.
+- **Eklenen (`tests/test_iot_documentation.py`, 6 test):** doküman CI'da kilitlenir —
+  belgenin andığı 16 üretim modülü + 14 test dosyası diskte var mı; belge 7 Aşama 10
+  gereksinimini andırıyor mu; §21/§23.19 güvenlik-sınırlama dili korunuyor mu.
+  Bayat belge artık sessizce kalamaz.
+- **Doğrulama:** dokümdaki 206 testlik paket gerçekten çalıştırıldı → **206/206
+  geçti**. black/isort **temiz**; flake8 **0**. Yeni kod eklenmedi (yalnız belge +
+  test), mevcut API'ler değişmedi (§23.4).
+- Değişen dosyalar: `docs/IOT_COMMUNICATION.md` (yeni), `docs/README.md` (+bağlantı),
+  `tests/test_iot_documentation.py` (yeni, 6 test).
+- **Gün sonu puanı:** 9,4/10 (korundu — Aşama 10 tamamlandı; donanım aşamaları
+  7/8 şeffafça "doğrulanmadı" olarak işaretli).
+
 
