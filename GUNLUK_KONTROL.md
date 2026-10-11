@@ -6877,3 +6877,38 @@ sayılmaz. P0 yok, P1 kalmadı; açık kalemler **M** (mimari) ve **D** (API.md/
   `tests/test_sync_acknowledgement.py` (yeni, 19 test).
 - **Gün sonu puanı:** 9,4/10 (korundu — refactor davranışı değiştirmedi, kapılar 0).
 
+#### Aynı gün (devam 2) — Şartname §10.1 otomatik senkronizasyon tetikleyici + Senaryo C
+
+- **Amaç:** §10.1 "otomatik senkronizasyonun başlaması" için **karar + koruma
+  mantığı** ve açık kalan **Senaryo C** (bağlantı geri gelince otomatik sync).
+- **Eklenen (`app/sync/sync_scheduler.py`):**
+  - `SyncTrigger` enum — 6 tetikleyici (§10.1): FIRST_CONNECT / RECONNECT /
+    QUEUE_THRESHOLD / INTERVAL / CRITICAL / RETRY_DUE.
+  - `evaluate_trigger(...)` — **saf** koşul değerlendirmesi (IO yok; testlerde
+    parametrelerle sınır değerleri kilitlendi).
+  - `SyncScheduler` — §10.1'in iki zorunlu koruması: **çakışma kilidi**
+    (`in_flight`; aynı kuyrukta eşzamanlı sync yasak — `threading.Lock` ile
+    iş parçacığı güvenli, Senaryo L) ve **debounce** (`min_interval_seconds`
+    içinde tekrarlanan tetikleme reddedilir). `CRITICAL` debounce'u aşar (§12).
+  - `maybe_sync(...)` — motoru bir **callable** olarak alır; koşullar uygunsa
+    çalıştırır, hata **yeniden yükseltilir** (Kural 8) ama `finally` ile kilit
+    her hâlde kaldırılır. Motor-agnostik: `run_sync_batch`/`SyncEngine` doğrudan
+    sarılabilir — mevcut motorlar **bozulmadı**.
+- **Mimari karar (şeffaflık):** `/api/iot/heartbeat` ve `/api/iot/sync`
+  **sunucu-tarafı** endpoint'lerdir (cihaz push eder). Sunucu, cihazın kuyruğunu
+  `run_sync_batch` ile **pull etmez** — bu **cihaz/gateway-tarafı orkestrasyon**
+  (Aşama 8 ESP32 firmware) sorumluluğudur. Bu yüzden `SyncScheduler`'ı heartbeat
+  route'una **bağlamadım** (yanlış yön olurdu); hazır kütüphane + test olarak
+  durur, gerçek tetikleyici Aşama 8'de cihaz tarafında bağlanır. Aynı nedenle
+  önceki turdaki "üretimde çağrılmıyor" bulgusu bilinçli bir sınır olarak
+  netleştirildi (§21, §23.14 — sahte/hazır donanım "çalışıyor" gösterilmez).
+- **Test:** `tests/test_sync_scheduler.py` (16 test) — 6 tetikleyicinin sınır
+  değerleri, Senaryo C (reconnect→sync), çakışma kilidi, debounce + kritik
+  muafiyeti, hata sonrası kilit kalkması, cihazların birbirinden izolasyonu.
+- **Kanıt:** scheduler odaklı koşu **16/16**; geniş IoT/sync/iletişim koşusu
+  **176/176 geçer**. black/isort **temiz**; flake8 (E9,F63,F7,F82,F811,F401,F841)
+  **0**; mypy `sync_scheduler` **"Success: no issues found in 1 source file"**.
+- Değişen dosyalar: `app/sync/sync_scheduler.py` (yeni, ~230 satır),
+  `tests/test_sync_scheduler.py` (yeni, 16 test).
+- **Gün sonu puanı:** 9,4/10 (korundu — ekleme + test kaliteyi düşürmedi; kapılar 0).
+
