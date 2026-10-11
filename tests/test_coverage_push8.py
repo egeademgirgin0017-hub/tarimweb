@@ -154,7 +154,9 @@ def test_metrics_service_enabled_paths():
     service = MetricsService(app)
     client = app.test_client()
 
-    assert client.get("/metrics").status_code == 200
+    metrics_resp = client.get("/metrics")
+    assert metrics_resp.status_code == 200
+    assert b"python_info" in metrics_resp.data
 
     service.increment("bilinmeyen_metrik")
     service.gauge("bilinmeyen_metrik", 1.0)

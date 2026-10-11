@@ -98,9 +98,9 @@ def test_weather_city_and_forecast_paths(client):
     token = register_and_login(client)
     headers = auth_headers(token)
 
-    assert (
-        client.get("/api/weather/current-by-city", headers=headers).status_code == 400
-    )
+    missing_city = client.get("/api/weather/current-by-city", headers=headers)
+    assert missing_city.status_code == 400
+    assert "error" in missing_city.get_json()
     assert client.get(
         "/api/weather/current-by-city?city=Konya", headers=headers
     ).status_code in (200, 400)
@@ -109,16 +109,16 @@ def test_weather_city_and_forecast_paths(client):
         200,
         400,
     )
-    assert (
-        client.get("/api/weather/forecast-by-city", headers=headers).status_code == 400
-    )
+    missing_forecast = client.get("/api/weather/forecast-by-city", headers=headers)
+    assert missing_forecast.status_code == 400
+    assert "error" in missing_forecast.get_json()
     assert client.get(
         "/api/weather/forecast-by-city?city=Konya&days=3", headers=headers
     ).status_code in (200, 400)
 
-    assert (
-        client.get("/api/weather/irrigation-advice", headers=headers).status_code == 400
-    )
+    missing_advice = client.get("/api/weather/irrigation-advice", headers=headers)
+    assert missing_advice.status_code == 400
+    assert "error" in missing_advice.get_json()
     assert client.get(
         "/api/weather/irrigation-advice?lat=37.8&lon=32.5", headers=headers
     ).status_code in (200, 400)
@@ -158,6 +158,7 @@ def test_sensors_data_validation_errors(client):
         headers=headers,
     )
     assert resp.status_code in (200, 201, 400, 401)
+    assert resp.get_json() is not None
 
 
 # -------------------------------------------------------------------- push
@@ -179,6 +180,7 @@ def test_push_send_and_test_paths(client):
         "/api/push/test", json={"title": "t", "body": "b"}, headers=headers
     )
     assert ok.status_code == 200
+    assert ok.get_json()["notification"]["type"] == "test"
 
     with patch(
         "app.services.websocket.broadcast_notification",
