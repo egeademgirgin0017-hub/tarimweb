@@ -6764,3 +6764,79 @@ sayılmaz. P0 yok, P1 kalmadı; açık kalemler **M** (mimari) ve **D** (API.md/
 
 
 
+
+### 2026-10-11 — IoT haberleşme şartnamesi Aşama 6: otomatik bağlantı değiştirme (failover) + üretim entegrasyonu
+
+- **Oturum amacı:** `yapılması_gereken_lot_sistemi` şartnamesinin Aşama 6
+  (Bağlantı yöneticisi) kalan parçaları — **otomatik bağlantı değiştirme
+  (failover)** ve bunun Aşama 2–5 senkronizasyon motoruna **üretim
+  entegrasyonu**. Önceki oturumlar Aşama 1–5 (mesaj modeli, kalıcı kuyruk,
+  sunucu aktarımı, mükerrer önleme, SyncEngine) ve Aşama 6'nın adaptör
+  sözleşmelerini (`ConnectionInterface` + Wi‑Fi/hücresel/uydu/LoRa adaptörleri)
+  tamamlamıştı.
+
+- **1) Failover mantığı (`app/communication/connection_manager.py`):**
+  - `FailoverAttempt` / `FailoverResult` (frozen dataclass; `attempts` geçiş
+    kaydı, `response` sunucu yanıtı, `succeeded` özelliği).
+  - `ConnectionManager.send_with_failover(device_id, adapters, data, timeout)` —
+    veriyi cihazın **yapılandırılmış öncelik sırasına** göre dener; kapalı
+    adaptörü atlar, `send()` SUCCESS değilse sıradakine geçer (Senaryo F/G),
+    hiçbiri başarılı olmazsa `LOCAL_STORAGE` + `NO_DESTINATION` döner (kuyruğa
+    alınmalı — §8, §10.3). Kuyruğa alma çağırana bırakılır (§21).
+  - `ConnectionInterface.get_last_response()` (geriye dönük uyumlu concrete
+    metod, varsayılan `None`) — sunucunun mesaj-bazlı kabul yanıtı (`results[]`,
+    §13.1) taşıyan gerçek adaptörler override eder.
+
+- **2) Üretim entegrasyonu (`app/iot/comms_manager.py`):**
+  - `SyncManager.make_failover_transport(adapters, timeout)` — Aşama 6'yı Aşama
+    2–5'e bağlayan köprü. Dönen `transport(batch_dict) -> response_dict` **mevcut
+    `run_sync_batch(..., transport=...)` sözleşmesini** birebir karşılar (sözleşme
+    bozulmadı, yalnız opsiyonel fabrika eklendi).
+  - Doğrulama: bağlantı yoksa `OSError` → `run_sync_batch` tüm batch'i ağ hatası
+    sayıp yeniden kuyruğa alar (§11); gönderim başarılı ama sunucu yanıtı
+    yoksa boş sözlük → `run_sync_batch` yanıtı doğrulayamaz, hiçbir mesajı kabul
+    saymaz, hepsini requeue eder (§10.2 güvenli taraf; idempotent message_id
+    sayesinde tekrar gönderim güvenli — §9).
+  - **Doğru entegrasyon noktası notu:** `/api/iot/sync` **sunucu-tarafı
+    ingestion**'dır (gelen veriyi MongoDB'ye yazar); failover **istemci/gateway
+    tarafı** bağlantı seçimi olduğundan doğrudan oraya değil, `run_sync_batch`'in
+    `transport` kanalına bağlandı.
+
+- **Bulgu (üretim, düzeltildi):** `app/communication/lora_gateway_adapter.py:69`
+  yorumda yabancı dil (Korece) metin `구현입니다` vardı — dikkatsiz bulk commit
+  (`876a710`) izi. Türkçe açıklamayla değiştirildi.
+- **Bulgu (hijyen, düzeltildi):** `app/communication/packet_protocol.py` kullanılmayan
+  `import json` taşıyordu (F401). Kaldırıldı.
+- **Bulgu (test hijyeni, düzeltildi):** köprü testlerindeki `_wire_sync_batch`
+  ilk yazımda `ConnectionManager.get_communication_priority`'yi **global monkeypatch
+  ile override ediyordu** ve bu `test_bulk_modules::test_connection_manager_priority_and_transition`'i
+  (ayrı bir testte `@patch("app.communication.connection_manager.db")` ile aynı
+  metodu kullanan) **kırıyordu** — test sızıntısı. Çözüm: metodu override etmek
+  yerine iki modülün `db`'sini de aynı sahte db'ye bağlayıp `communication_config.find_one`
+  boş döndürerek `get_communication_priority`'yi **gerçek metot** olarak deterministik
+  DEFAULT döndürmek. Sızıntı kapandı (`test_bulk` + köprü birlikte yeşil).
+
+- **Testler:** `tests/test_communication_failover.py` (11 test) — Senaryo F, G,
+  kapalı adaptör atlama, bağlantı yoksa kuyruk, adaptör yoksa güvenli çıkış,
+  LOCAL_STORAGE'ın fiziksel aktarım sayılmaması, sunucu yanıtının taşınması +
+  `run_sync_batch` köprüsü (3 uçtan uca: failover+ACK, bağlantı yok→requeue,
+  yanıt yok→güvenli requeue). Sahte in-memory adaptörler (gerçek donanım yok — §21).
+- **Kanıt:** failover + köprü odaklı koşu **20/20**; genişletilmiş iletişim/IoT
+  koşusu (`failover + sync_engine + local_queue + sync_reliability + comms +
+  message_model + lora + bulk_modules + coverage_push + lot_system`) **137/137
+  geçer**. flake8 (E9,F63,F7,F82,F811,F401,F841) benim dosyalarımda **0**;
+  black/isort **temiz**; mypy `app/communication + comms_manager`
+  **"Success: no issues found in 9 source files"**.
+- **Kapsam etkisi:** yeni kod testlerle kapsandı; mevcut davranışa dokunulmadı
+  (yalnızca ekleme + 1 ölü import), dolayısıyla kapsam korundu.
+- Değişen dosyalar: `app/communication/connection_manager.py` (+~150: failover
+  + sonuç tipleri), `app/communication/connection_interface.py` (+`get_last_response`,
+  +`Optional` import), `app/communication/__init__.py` (+2 ihraç),
+  `app/communication/lora_gateway_adapter.py` (yorum), `app/communication/packet_protocol.py`
+  (−1 import), `app/iot/comms_manager.py` (+`make_failover_transport` köprüsü),
+  `tests/test_communication_failover.py` (yeni, 11 test).
+- **Gün sonu puanı:** 9,4/10 (değişmedi — ekleme + entegrasyon kaliteyi düşürmedi;
+  mevcut kapılar 0 hata). Not: Aşama 6'nın gerçek HTTP/MQTT adaptörleri ve
+  cihaz-tarafı orkestrasyon Aşama 8 (ESP32 firmware) ile gelecek; bu turda
+  sahte adaptörler üretimde **"bağlı" gösterilmedi** (§21, §23.14).
+

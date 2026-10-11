@@ -28,6 +28,7 @@ from abc import abstractmethod
 from enum import Enum
 from typing import Any
 from typing import Dict
+from typing import Optional
 
 from app.iot.models import ConnectionState
 
@@ -61,3 +62,17 @@ class ConnectionInterface(ABC):
     @abstractmethod
     def get_capabilities(self) -> Dict[str, Any]:
         """Gerçek yeteneklerini döndür."""
+
+    def get_last_response(self) -> Optional[Dict[str, Any]]:
+        """Son `send()` çağrısında sunucudan alınan yanıtı döndürür.
+
+        Sunucu tarafı mesaj-bazlı kabul yanıtı (`results[]`, §13.1) taşıyan
+        adaptörler (gerçek HTTP/MQTT) bunu doldurur; istemci kuyruktan hangi
+        mesajları çıkaracağını kesin bilir (kısmi başarı — Senaryo E).
+
+        Desteklenmeyen / mock adaptörlerde `None` döner. Bu durumda çağıran
+        yanıtı doğrulayamaz ve güvenli tarafta kalıp hiçbir mesajı kabul
+        saymamalıdır (§10.2). Varsayılan uygulama geriye dönük uyumluluk için
+        `None` döndürür; somut adaptörler gerekirse override eder.
+        """
+        return None

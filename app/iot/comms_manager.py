@@ -704,3 +704,62 @@ class SyncManager:
         if summary["rejected"]:
             summary["status"] = "partial"
         return summary
+
+    @staticmethod
+    def make_failover_transport(
+        adapters: Dict[CommunicationMethod, Any],
+        *,
+        timeout: float = 30.0,
+    ):
+        """`run_sync_batch` transport sözleşmesini karşılayan failover transport üretir.
+
+        Aşama 6 bağlantı yöneticisini (Aşama 2–5 senkronizasyon motoruna)
+        birleştiren köprü. Dönen `transport(batch_dict) -> response_dict`
+        doğrudan `run_sync_batch(..., transport=...)` argümanına verilir.
+
+        Davranış (şartname §4.1, §10.2, §13.1):
+        * Batch sözlüğü JSON bayt dizisine çevrilip adaptörler üzerinden
+          öncelik sırasına göre gönderilir (Wi-Fi → GSM → uydu; Senaryo F/G).
+        * Hiçbir bağlantı gönderemezse `OSError` yükseltilir; `run_sync_batch`
+          bunu ağ hatası sayar ve tüm batch'i yeniden kuyruğa alar (§11).
+        * Gönderim başarılı ama adaptör sunucunun mesaj-bazlı kabul yanıtını
+          (`results[]`) taşımıyorsa boş sözlük döner; `run_sync_batch` yanıtı
+          doğrulayamaz ve güvenli tarafta kalıp hiçbir mesajı kabul saymaz,
+          hepsini yeniden kuyruğa alar (§10.2 — kabul, doğrulanabilir yanıt
+          şartı). Mesajlar idempotent (message_id) olduğundan güvenle yeniden
+          gönderilebilir (§9).
+
+        Args:
+            adapters: yöntem → adaptör eşlemesi (donanımdan bağımsız; testlerde
+                sahte adaptör verilebilir — §21).
+            timeout: her bağlantı denemesi için azami süre (saniye).
+
+        Returns:
+            transport(batch_dict) -> response_dict çağrılabilir.
+        """
+        # Lazy import: app.communication, app.iot.models üzerinden kurulur;
+        # modül seviyesinde import etmek olası döngüsel bağımlılık yaratır.
+        from app.communication.connection_manager import ConnectionManager
+
+        def transport(batch_dict: Dict[str, Any]) -> Dict[str, Any]:
+            device_id = str(batch_dict.get("device_id") or "")
+            payload = {
+                "device_id": device_id,
+                "farm_id": batch_dict.get("farm_id"),
+                "sync_id": batch_dict.get("sync_id"),
+                "messages": batch_dict.get("messages", []),
+            }
+            data = json.dumps(payload, default=str).encode("utf-8")
+            failover = ConnectionManager.send_with_failover(
+                device_id, adapters, data, timeout=timeout
+            )
+            if not failover.succeeded:
+                raise OSError(
+                    f"Device {device_id}: no connection available after "
+                    f"{len(failover.attempts)} attempt(s) — requeue batch"
+                )
+            # Sunucu yanıtı yoksa boş sözlük: run_sync_batch "results" alamayınca
+            # güvenli tarafta kalıp tümünü yeniden kuyruğa alar (§10.2).
+            return failover.response if failover.response is not None else {}
+
+        return transport

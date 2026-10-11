@@ -18,6 +18,8 @@ from app.communication.cellular_adapter import CellularAdapter
 from app.communication.connection_interface import ConnectionInterface
 from app.communication.connection_interface import SendResult
 from app.communication.connection_manager import ConnectionManager
+from app.communication.connection_manager import FailoverAttempt
+from app.communication.connection_manager import FailoverResult
 from app.communication.lora_gateway_adapter import LoRaGatewayAdapter
 from app.communication.packet_protocol import PRIORITY_LEVELS
 from app.communication.packet_protocol import SCHEMA_VERSION
@@ -30,6 +32,8 @@ __all__ = [
     "ConnectionInterface",
     "SendResult",
     "ConnectionManager",
+    "FailoverAttempt",
+    "FailoverResult",
     "WiFiAdapter",
     "CellularAdapter",
     "SatelliteAdapter",

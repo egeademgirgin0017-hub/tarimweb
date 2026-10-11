@@ -65,8 +65,8 @@ class LoRaGatewayAdapter(ConnectionInterface):
         return SendResult.SUCCESS
 
     def request_ack(self, message_id: str, timeout: float) -> bool:
-        # LoRa gateway'lerde ACK isteği ek ücretli olabilir veya
-        # uygulama katmanında 구현입니다.
+        # LoRa gateway'lerde ACK isteği ek ücretli olabilir veya uygulama
+        # katmanında ayrıca kararlılaştırılması gerekebilir; burada desteklenmez.
         logger.debug("LoRa: ack requested %s (mock)", message_id)
         return False
 
