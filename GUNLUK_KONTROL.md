@@ -6840,3 +6840,40 @@ sayılmaz. P0 yok, P1 kalmadı; açık kalemler **M** (mimari) ve **D** (API.md/
   cihaz-tarafı orkestrasyon Aşama 8 (ESP32 firmware) ile gelecek; bu turda
   sahte adaptörler üretimde **"bağlı" gösterilmedi** (§21, §23.14).
 
+#### Aynı gün (devam) — Dosya düzeni: şartname §16 uyumu
+
+- **Amaç:** kullanıcı talebi — *"dosya düzeninde şartname yönergeleri dahilinde
+  çalış"*. Şartname §16 (Proje Dosya Yapısı) ile mevcut `app/` yapısı
+  karşılaştırıldı.
+- **§16 haritası:** 22 modülden **21'i mevcut ve uyumlu**. Önceki turda eksik
+  olan `sync/acknowledgement.py` eklendi (aşağı).
+- **Karar (`storage/queue_repository.py` — bilinçli olarak OLUŞTURULMADI):**
+  §16 bu modülü listeler ama `app/storage/local_queue.py` aynı sorumluluğu
+  (kalıcı kuyruk: enqueue/dequeue/acknowledge/retry/dead_letter/stats) çoktan
+  görüyor. §16'nın kendi kuralı *"sıfu listede diye oluşturma, her dosyanın
+  gerçek sorumluluğu olmalı; aynı işi yapan modül varsa genişlet"* gereği
+  gereksiz tekrar yerine mevcut modül korundu.
+- **Eklenen (`app/sync/acknowledgement.py`, commit `74120a5`):** sunucunun
+  mesaj-bazlı kabul yanıtı (`results[]`, §13.1) işlemesi daha önce
+  `sync/sync_engine.py` ve `app/iot/comms_manager.py::SyncManager.run_sync_batch`
+  içinde **iki yerde kopyalanmıştı**; tek yerde toplandı (DRY). Saf fonksiyonlar:
+  `parse_results` / `resolve_status` / `normalize_status` / `is_accepted` /
+  `is_duplicate`. **Davranış birebir aynı** (mevcut "results missing" guard'ları
+  korundu; bilinmeyen durum eskisi gibi `rejected`). İki sync motoru da bu
+  modüle bağlandı. Test: `tests/test_sync_acknowledgement.py` (19 test).
+- **Bulgu (yapısal, henüz kapatılmadı):** `SyncManager.run_sync_batch`
+  (`comms_manager.py`) ve `SyncEngine` (`sync_engine.py`) — ikisi de benzer
+  "kuyruk→transport→ACK→requeue" akışı — **üretimde hiçbir route/servisten
+  çağrılmıyor** (yalnızca birbirleri ve testler). Yani şartname §10.1 "otomatik
+  senkronizasyonun başlaması" + Senaryo C (bağlantı geri gelince otomatik sync)
+  için bir tetikleyici yok. §23.20 (gereksizce baştan yazma) gereği iki motoru
+  şimdikleştirmedim; sıradaki aşama kararı aşağıda.
+- **Kanıt (dosya düzeni turu):** `acknowledgement` + sync + failover odaklı
+  koşu **53/53**; geniş IoT/sync/iletişim koşusu **190/190 geçer**. black/isort
+  **temiz**; flake8 (E9,F63,F7,F82,F811,F401,F841) **0**; mypy `sync + comms_manager`
+  **"Success: no issues found in 3 source files"**.
+- Değişen dosyalar: `app/sync/acknowledgement.py` (yeni), `app/sync/sync_engine.py`
+  (modüle bağla), `app/iot/comms_manager.py` (modüle bağla),
+  `tests/test_sync_acknowledgement.py` (yeni, 19 test).
+- **Gün sonu puanı:** 9,4/10 (korundu — refactor davranışı değiştirmedi, kapılar 0).
+
