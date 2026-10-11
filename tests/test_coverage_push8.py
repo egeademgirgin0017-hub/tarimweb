@@ -156,7 +156,7 @@ def test_metrics_service_enabled_paths():
 
     metrics_resp = client.get("/metrics")
     assert metrics_resp.status_code == 200
-    assert b"python_info" in metrics_resp.data
+    assert b"http_requests_total" in metrics_resp.data
 
     service.increment("bilinmeyen_metrik")
     service.gauge("bilinmeyen_metrik", 1.0)
