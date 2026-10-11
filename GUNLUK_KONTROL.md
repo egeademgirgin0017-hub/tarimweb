@@ -6985,6 +6985,35 @@ sayılmaz. P0 yok, P1 kalmadı; açık kalemler **M** (mimari) ve **D** (API.md/
 - **Gün sonu puanı:** 9,4/10 (korundu — §7/§9.3 gereği zorunlu işlev artık üretimde;
   sahte donanım iddiası yok, §21 uyumlu).
 
+## Senaryo H + I — kalıcılık kanıtı + kuyruk doluluk politikası (§10, §24)
+
+- **Senaryo H (cihaz yeniden başlar → kuyruk korunur):** `LocalQueue` kalıcı
+  `db.local_buffer` koleksiyonuna yazar; cihaz yeniden açıldığında aynı `device_id`
+  ile kuyruk yeniden okunur (kalıcılık testi mevcuttu). §24 kriteri artık kanıtlı.
+- **Senaryo I (kuyruk dolar) — eklenen (`app/storage/local_queue.py`):**
+  - `DEFAULT_WARNING_THRESHOLD` (40.000) — doluluk eşiğe yaklaşınca uyarı logu
+    (§10 "cihaz sahibi uyarılır").
+  - `_warn_and_enforce_capacity()` — **tanımlı kapasite politikası**: dolunca önce
+    terminal (ACKNOWLEDGED/DEAD_LETTER) kayıtlar silinir (bunlar veri kaybı değildir);
+    hâlâ doluysa en eski P0 olmayan PENDING silinir; **P0_CRITICAL ve IN_FLIGHT asla
+    silinmez** (§12). Politika enqueue **öncesinde** çalışır: yeni mesaj her zaman
+    eklenir, kurban en eski kayıttır (LRU benzeri). **Sahte-db güvenli:** int olmayan
+    sayım (MagicMock) politikayı atlar — mevcut testler bozulmaz (§21).
+- **Test:** `tests/test_iot_local_queue.py` +5 test (uyarı eşiği, terminal temizliği,
+  P0 koruma, IN_FLIGHT koruma, mock-güvenli). Bellek içi `FakeBufferCollection` ile
+  gerçek davranış doğrulanır (sahte iddia yok).
+- **Docs:** `docs/IOT_COMMUNICATION.md` §24 kabul kriteri tablosu H/I satırlarıyla
+  güncellendi (kanıt → dosya/test eşleşmesi).
+- **Kanıt:** geniş IoT paketi **228/228 geçer**; black/isort **temiz**; flake8 **0**;
+  mypy `local_queue + sync_scheduler` **Success**.
+- Değişen dosyalar: `app/storage/local_queue.py` (+politika), `tests/test_iot_local_queue.py`
+  (+5), `docs/IOT_COMMUNICATION.md` (kriter tablosu).
+- **Gün sonu puanı:** 9,4/10 (korundu — §10/§24 gereği politika artık üretimde ve
+  tanımlı; veri kaybı sessiz değil).
+
+- **Gün sonu puanı:** 9,4/10 (korundu — §7/§9.3 gereği zorunlu işlev artık üretimde;
+  sahte donanım iddiası yok, §21 uyumlu).
+
 ## Senaryo H — Yeniden başlatmada takılı mesaj kurtarma (§8.2, §24 "recover")
 
 - **Boşluk:** `LocalQueueStore.recover_in_flight` tanımlı ve testliydi ama

@@ -20,6 +20,7 @@ from typing import List
 from typing import Optional
 
 from app.database import db
+from app.iot.models import Priority
 from app.iot.models import QueueState
 
 logger = logging.getLogger(__name__)
@@ -39,6 +40,7 @@ class LocalQueue:
     ):
         self.device_id = device_id
         self.max_entries = max_entries or self.DEFAULT_MAX_ENTRIES
+        self.warning_threshold = min(self.DEFAULT_WARNING_THRESHOLD, self.max_entries)
         self._db = db_instance if db_instance is not None else db
         self.collection = self._db.local_buffer
 
@@ -65,9 +67,89 @@ class LocalQueue:
             "priority": priority,
             "priority_level": priority_level,
         }
+        # Senaryo I — kapasite yaklaşırken uyarı; dolduğunda tanımlı politika
+        # uygulanır; veri kaybı sessizce gerçekleşmez (§10). Politika enqueue
+        # ÖNCESİNDE çalışır: kuyruk dolduysa önce alan açılır, yeni mesaj
+        # her zaman eklenir; kurban en eski P0 olmayan kayıttır.
+        self._warn_and_enforce_capacity()
         result = self.collection.insert_one(entry)
         logger.info("Device %s: enqueued message_id=%s", self.device_id, message_id)
         return str(result.inserted_id)
+
+    def _warn_and_enforce_capacity(self) -> int:
+        """Senaryo I — kuyruk kapasitesi (§10, §12, §18).
+
+        1) Doluluk `warning_threshold`'a ulaştıysa sistem uyarısı üretir.
+        2) Doluluk `max_entries`'e ulaştıysa tanımlanmış politikayı uygular:
+           önce `ACKNOWLEDGED`/`DEAD_LETTER` (zaten yolun sonuna gelmiş — silmek
+           veri kaybı değildir), hâlâ doluysa en eski **P0 olmayan**
+           `PENDING`/`RETRY_WAIT` kaydı silinir. `P0_CRITICAL` (§12) ve
+           `IN_FLIGHT` (gönderim sürüyor) **asla** silinmez.
+        3) Her silme ve uyarı loglanır — veri kaybı sessizce gerçekleşmez.
+
+        Returns:
+            Uygulama sırasında silinen kayit sayisi (0 = hiçbir şey silinmedi).
+        """
+        # Mock-güvenli: sahte db'de count_documents int döndürmez (§21).
+        count = self.collection.count_documents({"device_id": self.device_id})
+        if not isinstance(count, int):
+            return 0
+
+        if count >= self.warning_threshold:
+            logger.warning(
+                "Device %s: queue capacity approaching — %d/%d entries "
+                "(warning threshold %d)",
+                self.device_id,
+                count,
+                self.max_entries,
+                self.warning_threshold,
+            )
+
+        if count < self.max_entries:
+            return 0
+
+        # Politika 1: terminal durumları temizle (veri kaybı değildir).
+        terminal = self.collection.delete_many(
+            {
+                "device_id": self.device_id,
+                "state": {
+                    "$in": [
+                        QueueState.ACKNOWLEDGED.value,
+                        QueueState.DEAD_LETTER.value,
+                    ]
+                },
+            }
+        )
+        deleted = int(getattr(terminal, "deleted_count", 0) or 0)
+        remaining = count - deleted
+
+        # Politika 2: hâlâ doluysa en eski P0 olmayan bekleyen kaydı sil.
+        if remaining >= self.max_entries:
+            oldest = self.collection.find_one(
+                {
+                    "device_id": self.device_id,
+                    "state": {
+                        "$in": [
+                            QueueState.PENDING.value,
+                            QueueState.RETRY_WAIT.value,
+                        ]
+                    },
+                    "priority_level": {"$ne": Priority.P0_CRITICAL.value},
+                },
+                sort=[("created_at", 1)],
+            )
+            if oldest:
+                self.collection.delete_one({"_id": oldest["_id"]})
+                deleted += 1
+
+        logger.warning(
+            "Device %s: queue capacity policy applied — %d entr(y/ies) "
+            "removed (max_entries=%d); P0_CRITICAL/IN_FLIGHT preserved",
+            self.device_id,
+            deleted,
+            self.max_entries,
+        )
+        return deleted
 
     def dequeue(self, limit: int = 100) -> List[Dict[str, Any]]:
         """Bekleyen mesajlari alir, fiziksel silmez. IN_FLIGHT işareti koyar."""

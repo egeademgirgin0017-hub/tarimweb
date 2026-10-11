@@ -158,7 +158,9 @@ gerçek cihaz gerekir (§23.15, §23.19):
 
 | Kabul kriteri (§24) | Kanıt |
 |---|---|
-| Gönderilemeyen mesajlar kalıcı kuyruğa alınır | `app/storage/local_queue.py`, `tests/test_iot_local_queue.py` |
+| Gönderilemeyen mesajlar kalıcı kuyruğa alınır | `app/storage/local_queue.py`, `tests/test_iot_local_queue.py` (Senaryo B) |
+| Cihaz yeniden başlarsa kuyruk kaybolmaz (Senaryo H) | `LocalQueue` kalıcı koleksiyonda; `tests/test_iot_local_queue.py` (yeniden açma / kalıcılık) |
+| Kuyruk dolarsa tanımlı politika çalışır, veri kaybı sessiz değildir (Senaryo I) | `LocalQueue._warn_and_enforce_capacity`: eşikte uyarı, dolunca terminal → en eski P0 olmayan silinir; P0/IN_FLIGHT korunur; `tests/test_iot_local_queue.py` (5 test) |
 | Bağlantı yeniden geldiğinde senkronizasyon otomatik başlar | `app/sync/sync_scheduler.py`, `tests/test_sync_scheduler.py` (Senaryo C) |
 | Toplu aktarım desteklenir | `run_sync_batch` + BatchBuilder, `tests/test_iot_comms.py` |
 | Aynı mesaj ikinci kez kaydedilmez | `app/sync/acknowledgement.py`, `tests/test_sync_acknowledgement.py` (Senaryo E) |
