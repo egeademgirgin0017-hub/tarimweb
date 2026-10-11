@@ -7078,4 +7078,29 @@ sayılmaz. P0 yok, P1 kalmadı; açık kalemler **M** (mimari) ve **D** (API.md/
 - **Gün sonu puanı:** 9,4/10 (korundu — Aşama 10 tamamlandı; donanım aşamaları
   7/8 şeffafça "doğrulanmadı" olarak işaretli).
 
+- **Gün sonu puanı:** 9,4/10 (korundu — §10/§24 gereği politika artık üretimde ve
+  tanımlı; veri kaybı sessiz değil).
+
+## Senaryo A–L kapsama denetimi + iki sync motoru değerlendirmesi (§9, §23.20)
+
+- **İki senkronizasyon motoru incelendi** (`app/sync/sync_engine.py::SyncEngine` +
+  `app/iot/comms_manager.py::SyncManager.run_sync_batch`): ikisi de "kuyruktan
+  batch al → transport → sonucu işle" aynı işi yapar; ortak **saf çekirdek**
+  (`app/sync/acknowledgement.py`: parse_results/resolve_status/is_accepted/
+  is_duplicate) **zaten paylaşılmış** (önceki turda DRY yapıldı). Kalan fark yalnızca
+  kuyruk erişim API'si (LocalQueue nesnesi vs `CommunicationManager`).
+- **Karar (§23.20 — gereksizce baştan yazmama/birleştirme):** çalışma kodu + 228
+  test yeşilken motorları birleştirmek riski/kazancı karşılamaz; paylaşılmayan kısım
+  yalnızca ~20 satırlık IO döngüsü. Zorunlu birleştirme **yapılmadı**; şeffaflık
+  gereği docs'a "iki sync yoru" sınırlaması zaten yazılıydı, denetimle desteklendi.
+- **Kapsama denetimi (`docs/IOT_COMMUNICATION.md` §8):** Şartnamedeki 12 senaryo
+  (A–L) ↔ test dosyası eşlemesi çıkarıldı ve tabloya kondu. Sonuç: **12/12 senaryo
+  testlerde etiketli ve kanıtlı**; D/E/K "çift kanıt" (motor + alt sistem ayrı
+  test ediyor). Kapsam notu (§21): bu testler sahte transport/adaptör ile iş
+  mantığını kanıtlar, gerçek RF/modem/Aşama 7–8 donanımını değil.
+- **Kanıt:** docs testi 6/6 + hedefli koşu geçer; flake8 **0**.
+- Değişen dosya: `docs/IOT_COMMUNICATION.md` (+§8 kapsama denetimi tablosu).
+- **Gün sonu puanı:** 9,4/10 (korundu — sunucu tarafı iş mantığı 12/12 senaryo ile
+  kapsandı; donanım doğrulaması Aşama 7–8'e şeffafça bırakıldı).
+
 

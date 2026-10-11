@@ -168,3 +168,29 @@ gerçek cihaz gerekir (§23.15, §23.19):
 | Kuyruk doluluk durumu izlenebilir | `app/monitoring/queue_monitor.py`, `tests/test_monitoring.py` |
 | Gönderim sağlığı izlenebilir (§18) | `ConnectionMonitor._get_transmission_metrics` |
 | Cihaz saati güvenilmezse kesin sunulmaz (§7) | `resolve_measurement_time`, `tests/test_iot_clock_scenario.py` (Senaryo K) |
+
+## 8. Senaryo A–L kapsama denetimi (§9 hata senaryoları)
+
+Şartnamedeki 12 senaryonun her biri test dosyalarında etiketli ve kanıtlı.
+"Çift kanıt" = senkron motoru + ilgili alt sistem ayrı ayrı da test ediyor.
+
+| Senaryo | Adı | Kanıt testi |
+|---|---|---|
+| A | Normal bağlantı | `test_iot_sync_engine.py` |
+| B | İnternet tamamen kesilir | `test_iot_sync_engine.py` |
+| C | Bağlantı geri gelir | `test_sync_scheduler.py` (otomatik tetikleyici) |
+| D | Sunucu kaydeder, yanıt kaybolur | `test_iot_sync_engine.py` + `test_iot_sync_reliability.py` (çift) |
+| E | Kısmi başarısızlık | `test_iot_sync_engine.py` + `test_iot_sync_reliability.py` (çift) |
+| F | Wi-Fi kesilir, GSM kullanılabilir | `test_communication_failover.py` |
+| G | GSM başarısız, uydu kullanılabilir | `test_communication_failover.py` |
+| H | Cihaz yeniden başlar | `test_sync_scheduler.py` (yeniden başlatma + kurtarma) |
+| I | Kuyruk dolar | `test_iot_local_queue.py` (kapasite politikası) |
+| J | Kimlik doğrulama başarısız | `test_iot_local_queue.py` |
+| K | Saat yanlış | `test_iot_clock_scenario.py` + `test_iot_message_model.py` (çift) |
+| L | Çok sayıda cihaz aynı anda | `test_iot_local_queue.py` |
+
+**Kapsam notu (şeffaflık, §21):** Bu testler bağlantı/donanım olmadan, sahte
+transport/adaptör ile koşar. Gerçek ağ/SIM/kart senaryoları Aşama 7–8'de gerçek
+donanımla doğrulanır — bu testler sunucu-tarafı iş mantığını (kuyruk, yeniden
+deneme, idempotans, failover kararı) kanıtlar, gerçek RF/modem davranışı değil.
+
