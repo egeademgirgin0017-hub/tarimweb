@@ -21,6 +21,10 @@ from app.iot.models import ConnectionState
 from app.iot.models import Priority
 from app.iot.models import QueueState
 from app.iot.models import new_message_id
+from app.sync.acknowledgement import is_accepted
+from app.sync.acknowledgement import is_duplicate
+from app.sync.acknowledgement import parse_results
+from app.sync.acknowledgement import resolve_status
 
 logger = logging.getLogger(__name__)
 
@@ -675,19 +679,15 @@ class SyncManager:
             return summary
 
         # Mesaj bazlı sonuçları eşle (§13.1, kısmi başarı).
-        result_by_id = {
-            r.get("message_id"): r.get("status")
-            for r in response.get("results", [])
-            if isinstance(r, dict)
-        }
+        result_by_id = parse_results(response)
         for entry in batch:
             mid = entry.get("message_id")
-            status = result_by_id.get(mid, "rejected")
-            if status in ("accepted", "duplicate"):
+            status = resolve_status(result_by_id, mid)
+            if is_accepted(status):
                 CommunicationManager.mark_buffer_synced(
                     entry["_id"], device_id, successfully_synced=True
                 )
-                if status == "duplicate":
+                if is_duplicate(status):
                     summary["duplicates"] += 1
                 else:
                     summary["acknowledged"] += 1

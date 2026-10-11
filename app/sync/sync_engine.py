@@ -23,6 +23,10 @@ from typing import Optional
 
 from app.iot.models import QueueState
 from app.storage.local_queue import LocalQueue
+from app.sync.acknowledgement import is_accepted
+from app.sync.acknowledgement import is_duplicate
+from app.sync.acknowledgement import parse_results
+from app.sync.acknowledgement import resolve_status
 from app.sync.retry_policy import RetryPolicy
 
 logger = logging.getLogger(__name__)
@@ -142,18 +146,14 @@ class SyncEngine:
             stats["status"] = "failed"
             return stats
 
-        result_by_id = {
-            r.get("message_id"): r.get("status")
-            for r in response.get("results", [])
-            if isinstance(r, dict)
-        }
+        result_by_id = parse_results(response)
 
         for entry in packed_batch:
             mid = entry.get("message_id")
-            status = result_by_id.get(mid, "rejected")
-            if status in ("accepted", "duplicate"):
+            status = resolve_status(result_by_id, mid)
+            if is_accepted(status):
                 self.local_queue.acknowledge(entry["_id"])
-                if status == "duplicate":
+                if is_duplicate(status):
                     stats["duplicates"] += 1
                 else:
                     stats["acknowledged"] += 1
