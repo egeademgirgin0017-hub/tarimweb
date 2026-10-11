@@ -14,10 +14,12 @@ Sabitledig ayarlar (§18):
  - Senkronizasyon süresi
  - Ortalama veri boyutu
 """
+
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime
+from datetime import timedelta
 from typing import Any
 from typing import Dict
 
@@ -53,20 +55,24 @@ class ConnectionMonitor:
                 "status": device.get("status", "unknown") if device else "unknown",
                 "firmware": device.get("firmware_version", "") if device else "",
             },
-            "last_critical_event_count": db.critical_events.count_documents({
-                "device_id": device_id,
-                "timestamp": {"$gte": datetime.utcnow() - timedelta(minutes=5)},
-            }),
+            "last_critical_event_count": db.critical_events.count_documents(
+                {
+                    "device_id": device_id,
+                    "timestamp": {"$gte": datetime.utcnow() - timedelta(minutes=5)},
+                }
+            ),
         }
 
     def _get_queue_stats(self, device_id: str) -> Dict[str, int]:
         """Kuyruk istatistiklerini dokunabilir."""
         pipeline = [
             {"$match": {"device_id": device_id}},
-            {"$group": {
-                "_id": "$state",
-                "count": {"$sum": 1},
-            }},
+            {
+                "$group": {
+                    "_id": "$state",
+                    "count": {"$sum": 1},
+                }
+            },
         ]
         results = list(db.local_buffer.aggregate(pipeline))
         summary: Dict[str, int] = {}
@@ -92,7 +98,9 @@ class ConnectionMonitor:
             "method": device.get("communication_method", "local_storage"),
             "state": "connected",  # sample; production'da gerçek durum
             "local_storage_usage_pct": device.get("local_storage_usage", 0.0),
-            "last_successful_communication": device.get("last_successful_communication", None),
+            "last_successful_communication": device.get(
+                "last_successful_communication", None
+            ),
         }
 
     def generate_report(self, device_id: str) -> str:

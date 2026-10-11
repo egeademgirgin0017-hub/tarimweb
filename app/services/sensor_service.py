@@ -1,11 +1,12 @@
 """TOPRAK - Sensör hizmeti (services/sensor_service.py).
 
-Normal ölçümleri işleyen hizmet katmanı. Mesaj oluşturma, 
+Normal ölçümleri işleyen hizmet katmanı. Mesaj oluşturma,
 önceliklandırma ve kalıcı kuyruğa ekleme görevi görür.
 
 Not: Gerçek sensör okuma cihaz katmanında calisir; bu modül
 soyutlar (normal calisan) - henuz gerçek donanim yok.
 """
+
 from __future__ import annotations
 
 import logging
@@ -13,11 +14,12 @@ from datetime import datetime
 from typing import Any
 from typing import Dict
 from typing import List
+from typing import Optional
 
-from app.storage.local_queue import LocalQueue
-from app.iot.models import Priority
-from app.communication.packet_protocol import build_message
 from app.communication.packet_protocol import SCHEMA_VERSION
+from app.communication.packet_protocol import build_message
+from app.iot.models import Priority
+from app.storage.local_queue import LocalQueue
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +52,7 @@ class SensorService:
         sensor_type: str,
         value: float,
         *,
-        timestamp: datetime = None,
+        timestamp: Optional[datetime] = None,
         sequence_number: int = 0,
     ) -> Dict[str, Any]:
         """
@@ -62,7 +64,7 @@ class SensorService:
         if not isinstance(value, (int, float)) or isinstance(value, bool):
             raise ValueError("value float veya int olmali")
 
-        max_val = self.MEASUREMENT_TYPES[sensor_type]["range"][1]
+        max_val = float(self.MEASUREMENT_TYPES[sensor_type]["range"][1])
         if value > max_val:
             raise ValueError(f"{sensor_type} nasil {value} > {max_val}")
 
@@ -87,9 +89,9 @@ class SensorService:
         event_type: str,
         message: str,
         *,
-        value: float = None,
-        threshold: float = None,
-        location: Dict[str, float] = None,
+        value: Optional[float] = None,
+        threshold: Optional[float] = None,
+        location: Optional[Dict[str, float]] = None,
         priority: Priority = Priority.P0_CRITICAL,
     ) -> Dict[str, Any]:
         """
@@ -126,7 +128,9 @@ class SensorService:
             message_id=msg_id,
             data_type=data_type,
             data=message,
-            priority=Priority.P2 if data_type == "measurement" else 1,
+            priority=(
+                Priority.P2_MEASUREMENT.rank if data_type == "measurement" else 1
+            ),
             priority_level=None,
         )
         logger.info("SensorService enqueue: type=%s id=%s", data_type, msg_id)

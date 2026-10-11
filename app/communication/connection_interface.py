@@ -20,6 +20,7 @@ Her haberleşme yönteminin ortak arayüzünü tanımlar:
     get_capabilities() -> Dict[str, Any]
         Yöntemin gerçek yeteneklerini döndürür. Örn: {max_payload: 242, supports_ack: False, ...}
 """
+
 from __future__ import annotations
 
 from abc import ABC

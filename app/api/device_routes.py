@@ -5,6 +5,7 @@ GET /api/devices/<device_id>/queue-status
 
 Cihaz durumu ve kuyruk durumlarını sorgular.
 """
+
 from __future__ import annotations
 
 import logging
@@ -18,8 +19,8 @@ from flask import request
 
 from app.core.security import device_auth_required
 from app.database import db
-from app.iot.models import QueueState
 from app.iot.models import ConnectionState
+from app.iot.models import QueueState
 
 logger = logging.getLogger(__name__)
 
@@ -40,18 +41,25 @@ def sync_status(device_id: str):
         return jsonify({"error": "device not found"}), 404
 
     # Queue stats
-    queue_stats = db.local_buffer.count_documents({
-        "device_id": device_id,
-        "state": {"$ne": QueueState.ACKNOWLEDGED.value},
-    })
+    queue_stats = db.local_buffer.count_documents(
+        {
+            "device_id": device_id,
+            "state": {"$ne": QueueState.ACKNOWLEDGED.value},
+        }
+    )
 
-    return jsonify({
-        "device_id": device_id,
-        "profile_id": device.get("profile_id", ""),
-        "last_successful_sync": device.get("last_successful_sync", None),
-        "pending_sync_count": queue_stats,
-        "status": device.get("status", "unknown"),
-    }), 200
+    return (
+        jsonify(
+            {
+                "device_id": device_id,
+                "profile_id": device.get("profile_id", ""),
+                "last_successful_sync": device.get("last_successful_sync", None),
+                "pending_sync_count": queue_stats,
+                "status": device.get("status", "unknown"),
+            }
+        ),
+        200,
+    )
 
 
 @bp.route("/<device_id>/queue-status", methods=["GET"])
@@ -81,11 +89,18 @@ def queue_status(device_id: str):
     ]
 
     entries = list(db.local_buffer.aggregate(pipeline))
-    return jsonify({
-        "device_id": device_id,
-        "queue_entries": entries,
-        "total_pending": db.local_buffer.count_documents({
-            "device_id": device_id,
-            "state": QueueState.PENDING.value,
-        }),
-    }), 200
+    return (
+        jsonify(
+            {
+                "device_id": device_id,
+                "queue_entries": entries,
+                "total_pending": db.local_buffer.count_documents(
+                    {
+                        "device_id": device_id,
+                        "state": QueueState.PENDING.value,
+                    }
+                ),
+            }
+        ),
+        200,
+    )

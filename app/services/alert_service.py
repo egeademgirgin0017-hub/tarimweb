@@ -3,16 +3,18 @@
 Kritik alarmları (P0) ayrı işleyen hizmet katmanı.
 Yerel kalıcı kayıt, öncelikli gönderim ve operatör bildirimi.
 """
+
 from __future__ import annotations
 
 import logging
 from datetime import datetime
 from typing import Any
 from typing import Dict
+from typing import Optional
 
 from app.database import db
-from app.storage.local_queue import LocalQueue
 from app.services.sensor_service import SensorService
+from app.storage.local_queue import LocalQueue
 
 logger = logging.getLogger(__name__)
 
@@ -38,9 +40,9 @@ class AlertService:
         event_type: str,
         message: str,
         *,
-        value: float = None,
-        threshold: float = None,
-        location: Dict[str, float] = None,
+        value: Optional[float] = None,
+        threshold: Optional[float] = None,
+        location: Optional[Dict[str, float]] = None,
     ) -> Dict[str, Any]:
         """Kritik olay mesajı oluşturur."""
         return {

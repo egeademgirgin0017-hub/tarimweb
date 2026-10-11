@@ -8,10 +8,12 @@ Kuyruk durumunu ve doluluk oranini izler.
  - Haziran (DEAD_LETTER) mesaj sayisi
  - Aktif connection turu
 """
+
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime
+from datetime import timedelta
 from typing import Any
 from typing import Dict
 
@@ -37,7 +39,9 @@ class QueueMonitor:
         # Default kapasite (sample), configuration'de degistirilebilir
         self.default_capacity = 50000
 
-    def get_queue_status(self, device_id: str, capacity: int | None = None) -> Dict[str, Any]:
+    def get_queue_status(
+        self, device_id: str, capacity: int | None = None
+    ) -> Dict[str, Any]:
         """Kuyruk durumu ve istatistiklerini getirir."""
         queue_stats = self._get_queue_counts(device_id)
         total = queue_stats.get("total", 0)
@@ -60,10 +64,12 @@ class QueueMonitor:
         """State bazli kuyruk sayilarini hesaplar."""
         pipeline = [
             {"$match": {"device_id": device_id}},
-            {"$group": {
-                "_id": "$state",
-                "count": {"$sum": 1},
-            }},
+            {
+                "$group": {
+                    "_id": "$state",
+                    "count": {"$sum": 1},
+                }
+            },
         ]
         results = list(db.local_buffer.aggregate(pipeline))
         summary: Dict[str, int] = {}
@@ -89,7 +95,7 @@ class QueueMonitor:
         )
         if not doc:
             return -1
-        age = (datetime.utcnow() - doc["created_at"]).total_seconds()
+        age: float = (datetime.utcnow() - doc["created_at"]).total_seconds()
         return max(0, age)
 
     def get_audit_log(self, device_id: str, limit: int = 50) -> Dict[str, Any]:

@@ -3,6 +3,7 @@ from app.sync.retry_policy import RetryPolicy
 
 class TestRetryPolicy:
     """Sec. 11 - Yeniden deneme politikaları."""
+
     def test_compute_backoff(self):
         policy = RetryPolicy()
         first = policy.compute_backoff(0)
@@ -17,12 +18,15 @@ class TestRetryPolicy:
 
 class TestSyncEngine:
     """Sec. 10 - Senkronizasyon motoru testleri."""
+
     def test_sync_partial(self):
         fake_queue = FakeLocalQueue()
         fake_queue.enqueue("mid-001", "measurement", {"v": 5}, priority=0)
         fake_queue.enqueue("mid-002", "measurement", {"v": 6}, priority=0)
         fake_queue.enqueue("mid-003", "measurement", {"v": 7}, priority=0)
-        engine = SyncEngine("dev-1", max_records=3, max_bytes=10_000, local_queue=fake_queue)
+        engine = SyncEngine(
+            "dev-1", max_records=3, max_bytes=10_000, local_queue=fake_queue
+        )
         transport = FakeTransport()
         stats = engine.sync(transport)
         assert stats["status"] == "partial"
@@ -35,6 +39,7 @@ class TestSyncEngine:
 
 class TestSensorService:
     """Sec. 6 - Sensör hizmeti testleri."""
+
     def test_create_measurement(self):
         svc = SensorService("dev-1")
         msg = svc.create_measurement_packet("soil_moisture", 42.5)
@@ -45,8 +50,10 @@ class TestSensorService:
     def test_create_critical_event(self):
         svc = SensorService("dev-1")
         event = svc.create_critical_event(
-            "high_temperature", "temp high",
-            value=55.0, threshold=45.0,
+            "high_temperature",
+            "temp high",
+            value=55.0,
+            threshold=45.0,
         )
         assert event["message_type"] == "critical_event"
         assert event["priority"] == "P0"
@@ -54,6 +61,7 @@ class TestSensorService:
 
 class TestLocalQueue:
     """Sec. 8 - Kalıcı kuyruk testleri."""
+
     def test_enqueue_and_dequeue(self):
         queue = FakeLocalQueue()
         entry_id = queue.enqueue("mid-001", "measurement", {"v": 5})
@@ -72,8 +80,13 @@ class TestLocalQueue:
 
 class TestConnectionManager:
     """Sec. 4 - Bağlantı yöneticisi testleri."""
+
     def test_select_best_method(self):
-        assert ConnectionManager.select_best_method("dev-1", [ConnectionManager]) is not None
+        assert (
+            ConnectionManager.select_best_method("dev-1", [ConnectionManager])
+            is not None
+        )
+
 
 """TOPRAK - Lot / haberleşim sistemi testleri.
 
@@ -92,39 +105,48 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import pytest
 
-from app.communication.packet_protocol import build_message, validate_message
 from app.communication.connection_manager import ConnectionManager
+from app.communication.packet_protocol import build_message
+from app.communication.packet_protocol import validate_message
+from app.services.sensor_service import SensorService
 from app.storage.local_queue import LocalQueue
 from app.sync.sync_engine import SyncEngine
-from app.services.sensor_service import SensorService
 
 
 class FakeTransport:
     """Mock transport for sync engine tests."""
+
     def __init__(self):
         self.calls = []
 
     def __call__(self, payload):
         self.calls.append(payload)
-        return {"results": [
-            {"message_id": "mid-001", "status": "accepted"},
-            {"message_id": "mid-002", "status": "duplicate"},
-            {"message_id": "mid-003", "status": "rejected"},
-        ]}
+        return {
+            "results": [
+                {"message_id": "mid-001", "status": "accepted"},
+                {"message_id": "mid-002", "status": "duplicate"},
+                {"message_id": "mid-003", "status": "rejected"},
+            ]
+        }
 
 
 class FakeLocalQueue(LocalQueue):
     """Mock LocalQueue for tests."""
+
     def __init__(self):
         self.entries = []
-        self.collection = type("Collection", (), {
-            "update_one": lambda *args, **kwargs: None,
-            "update_many": lambda *args, **kwargs: None,
-            "insert_one": lambda *args, **kwargs: None,
-            "find_one": lambda *args, **kwargs: None,
-            "aggregate": lambda *args, **kwargs: [],
-            "find": lambda *args, **kwargs: iter([]),
-        })()
+        self.collection = type(
+            "Collection",
+            (),
+            {
+                "update_one": lambda *args, **kwargs: None,
+                "update_many": lambda *args, **kwargs: None,
+                "insert_one": lambda *args, **kwargs: None,
+                "find_one": lambda *args, **kwargs: None,
+                "aggregate": lambda *args, **kwargs: [],
+                "find": lambda *args, **kwargs: iter([]),
+            },
+        )()
 
     def enqueue(self, message_id, data_type, data, priority=0):
         entry = {
@@ -155,7 +177,12 @@ class FakeLocalQueue(LocalQueue):
         return True
 
     def get_queue_stats(self):
-        return {"pending": len(self.entries), "in_flight": 0, "acknowledged": 0, "dead_letter": 0}
+        return {
+            "pending": len(self.entries),
+            "in_flight": 0,
+            "acknowledged": 0,
+            "dead_letter": 0,
+        }
 
 
 class TestMessageProtocol:
@@ -176,7 +203,8 @@ class TestMessageProtocol:
 
     def test_validate_message(self):
         msg = build_message("d1", "measurement", {"v": 1})
-        validate_message(msg)  # Should not raise
+        # Gecerli mesaj dogrulamadan sessizce gecer (None doner, hata yok).
+        assert validate_message(msg) is None
 
     def test_validate_message_rejects_bad_priority(self):
         with pytest.raises(ValueError):

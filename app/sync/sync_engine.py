@@ -11,6 +11,7 @@ Senkronizasyon şu durumlarda başlatılabilmelidir:
   - Kritik bir mesaj oluşturulduğunda
   - Önceki senkronizasyon başarısız olduğunda ve yeniden deneme zamanı geldiğinde
 """
+
 from __future__ import annotations
 
 import logging
@@ -18,10 +19,11 @@ import time
 from typing import Any
 from typing import Dict
 from typing import List
+from typing import Optional
 
 from app.iot.models import QueueState
-from app.sync.retry_policy import RetryPolicy
 from app.storage.local_queue import LocalQueue
+from app.sync.retry_policy import RetryPolicy
 
 logger = logging.getLogger(__name__)
 
@@ -34,13 +36,15 @@ class SyncEngine:
         device_id: str,
         max_records: int = 100,
         max_bytes: int = 50_000,
-        local_queue: LocalQueue = None,
+        local_queue: Optional[LocalQueue] = None,
     ):
         self.device_id = device_id
         self.max_records = max_records
         self.max_bytes = max_bytes
         self.retry_policy = RetryPolicy()
-        self.local_queue = local_queue if local_queue is not None else LocalQueue(device_id)
+        self.local_queue = (
+            local_queue if local_queue is not None else LocalQueue(device_id)
+        )
 
     def sync(self, transport: Any) -> Dict[str, Any]:
         """
@@ -48,7 +52,7 @@ class SyncEngine:
 
         Transport: def transport(payload) -> dict: ...
         """
-        stats = {
+        stats: Dict[str, Any] = {
             "device_id": self.device_id,
             "sent": 0,
             "acknowledged": 0,
@@ -67,7 +71,7 @@ class SyncEngine:
         batch = self.local_queue.dequeue(limit=self.max_records)
         if not batch:
             stats["status"] = "empty"
-            return batch
+            return stats
 
         packed_batch: List[Dict[str, Any]] = []
         approx_bytes = 0
@@ -80,7 +84,7 @@ class SyncEngine:
 
         if not packed_batch:
             stats["status"] = "empty"
-            return batch
+            return stats
 
         stats["sent"] = len(packed_batch)
 
@@ -91,18 +95,32 @@ class SyncEngine:
             )
 
         try:
-            response = transport({
-                "device_id": self.device_id,
-                "farm_id": "",
-                "sync_id": f"sync-{int(time.time())}",
-                "messages": [e.get("data", {}) for e in packed_batch],
-            })
-        except Exception as exc:
+            response = transport(
+                {
+                    "device_id": self.device_id,
+                    "farm_id": "",
+                    "sync_id": f"sync-{int(time.time())}",
+                    "messages": [e.get("data", {}) for e in packed_batch],
+                }
+            )
+        except (
+            OSError,
+            RuntimeError,
+            TypeError,
+            ValueError,
+            KeyError,
+            AttributeError,
+        ) as exc:
             logger.warning("Device %s: sync transport failed: %s", self.device_id, exc)
             for entry in packed_batch:
                 self.local_queue.collection.update_one(
                     {"_id": entry["_id"]},
-                    {"$set": {"state": QueueState.PENDING.value, "last_error": str(exc)}},
+                    {
+                        "$set": {
+                            "state": QueueState.PENDING.value,
+                            "last_error": str(exc),
+                        }
+                    },
                 )
             stats["requeued"] = len(packed_batch)
             stats["status"] = "failed"
@@ -113,7 +131,12 @@ class SyncEngine:
             for entry in packed_batch:
                 self.local_queue.collection.update_one(
                     {"_id": entry["_id"]},
-                    {"$set": {"state": QueueState.PENDING.value, "last_error": "missing_results"}},
+                    {
+                        "$set": {
+                            "state": QueueState.PENDING.value,
+                            "last_error": "missing_results",
+                        }
+                    },
                 )
             stats["requeued"] = len(packed_batch)
             stats["status"] = "failed"
@@ -137,13 +160,23 @@ class SyncEngine:
             else:
                 self.local_queue.collection.update_one(
                     {"_id": entry["_id"]},
-                    {"$set": {"state": QueueState.PENDING.value, "last_error": f"rejected:{status}"}},
+                    {
+                        "$set": {
+                            "state": QueueState.PENDING.value,
+                            "last_error": f"rejected:{status}",
+                        }
+                    },
                 )
                 stats["rejected"] += 1
                 stats["requeued"] += 1
 
         stats["status"] = "success" if stats["rejected"] == 0 else "partial"
-        logger.info("Device %s: sync complete status=%s sent=%d ack=%d req=%d",
-                    self.device_id, stats["status"], stats["sent"],
-                    stats["acknowledged"], stats["requeued"])
+        logger.info(
+            "Device %s: sync complete status=%s sent=%d ack=%d req=%d",
+            self.device_id,
+            stats["status"],
+            stats["sent"],
+            stats["acknowledged"],
+            stats["requeued"],
+        )
         return stats

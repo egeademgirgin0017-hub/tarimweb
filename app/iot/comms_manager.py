@@ -49,7 +49,7 @@ def compute_backoff_seconds(attempt: int, jitter_ratio: float = 0.2) -> float:
     """
     import random
 
-    base = min(RETRY_BASE_SECONDS * (2**attempt), RETRY_MAX_SECONDS)
+    base: float = min(RETRY_BASE_SECONDS * (2**attempt), RETRY_MAX_SECONDS)
     jitter = base * jitter_ratio * random.random()
     return base + jitter
 
@@ -586,7 +586,7 @@ class SyncManager:
             status: success|partial|failed|empty}
         """
         sync_id = new_message_id()
-        summary = {
+        summary: Dict[str, Any] = {
             "sync_id": sync_id,
             "device_id": device_id,
             "sent": 0,
@@ -605,7 +605,7 @@ class SyncManager:
             return summary
 
         # Batch'i boyut sınırına göre kır (JSON uzunluğu tahmini, §6).
-        batch = []
+        batch: List[Dict[str, Any]] = []
         approx_bytes = 0
         for entry in pending:
             entry_bytes = len(json.dumps(entry.get("data", {}), default=str))
@@ -635,7 +635,15 @@ class SyncManager:
                     "messages": [entry["data"] for entry in batch],
                 }
             )
-        except Exception as exc:  # bağlantı/aktarım hatası — tüm batch geçici
+        except (  # bağlantı/aktarım hatası — tüm batch geçici
+            PyMongoError,
+            OSError,
+            RuntimeError,
+            TypeError,
+            ValueError,
+            KeyError,
+            AttributeError,
+        ) as exc:
             logger.warning(f"Device {device_id}: sync transport failed: {exc}")
             for entry in batch:
                 CommunicationManager.mark_buffer_synced(

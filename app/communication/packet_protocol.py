@@ -9,6 +9,7 @@ JSON <-> ikili protokol dönüşümü için kullanılacaktır. Her iki
 format arsında deterministik ve test edilebilir dönüşüm katmanı
 olması gerekir (§7).
 """
+
 from __future__ import annotations
 
 import json
@@ -80,7 +81,9 @@ def validate_message(msg: Dict[str, Any]) -> None:
         raise ValueError(f"eksik alanlar: {missing}")
 
     if msg.get("schema_version") != SCHEMA_VERSION:
-        raise ValueError(f"desteklendiği en yeni sürüme sahip değil: {msg.get('schema_version')}")
+        raise ValueError(
+            f"desteklendiği en yeni sürüme sahip değil: {msg.get('schema_version')}"
+        )
 
     if msg.get("priority") not in PRIORITY_LEVELS:
         raise ValueError(f"geçersiz öncelik: {msg.get('priority')}")

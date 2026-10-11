@@ -9,21 +9,23 @@ gönderir. Gönderim sırasında cihaz görev kurar, unique ID ile
 bilinir, paket bütünlüğü (CRC) ve tekrar atlama (de-duplication)
 meçrası uygulanır.
 """
+
 from __future__ import annotations
 
 import logging
 from typing import Any
 from typing import Dict
 
-from app.iot.models import ConnectionState
 from app.communication.connection_interface import ConnectionInterface
 from app.communication.connection_interface import SendResult
+from app.iot.models import ConnectionState
 
 logger = logging.getLogger(__name__)
 
 
 class LoRaGatewayAdapter(ConnectionInterface):
     """LoRa gateway adaptörü."""
+
     MAX_PAYLOAD = 242  # Typical LoRa payload limit (802.15.4)
 
     def __init__(self, gateway_id: str = "gateway-001", frequency_mhz: float = 915.0):

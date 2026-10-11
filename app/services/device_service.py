@@ -2,6 +2,7 @@
 
 Cihaz kaydı, durumu ve haberleşme öncelikleri ile ilgili işlemleri barındırır.
 """
+
 from __future__ import annotations
 
 import logging
@@ -10,6 +11,9 @@ from typing import Any
 from typing import Dict
 from typing import List
 from typing import Optional
+from typing import cast
+
+from pymongo.errors import PyMongoError
 
 from app.database import db
 
@@ -24,7 +28,7 @@ class DeviceService:
         device_id: str,
         farm_id: str,
         *,
-        profile_id: str = None,
+        profile_id: Optional[str] = None,
         firmware_version: str = "1.0.0",
         status: str = "active",
     ) -> Dict[str, Any]:
@@ -43,19 +47,30 @@ class DeviceService:
         try:
             result = db.devices.insert_one(doc)
             return {"device_id": device_id, "inserted_id": str(result.inserted_id)}
-        except Exception as exc:
+        except (
+            PyMongoError,
+            TypeError,
+            ValueError,
+            KeyError,
+            AttributeError,
+        ) as exc:
             logger.exception("failed to insert device: %s", exc)
             raise
 
     @staticmethod
     def get_device(device_id: str) -> Optional[Dict[str, Any]]:
         """Cihazı getirir."""
-        return db.devices.find_one({"device_id": device_id})
+        return cast(
+            Optional[Dict[str, Any]], db.devices.find_one({"device_id": device_id})
+        )
 
     @staticmethod
     def get_device_by_token_hash(token_hash: str) -> Optional[Dict[str, Any]]:
         """Token hash'i ile cihaz getirilir."""
-        return db.devices.find_one({"device_token_hash": token_hash})
+        return cast(
+            Optional[Dict[str, Any]],
+            db.devices.find_one({"device_token_hash": token_hash}),
+        )
 
     @staticmethod
     def update_communication_method(device_id: str, method: str) -> bool:
@@ -64,7 +79,7 @@ class DeviceService:
             {"device_id": device_id},
             {"$set": {"communication_method": method, "updated_at": datetime.utcnow()}},
         )
-        return result.modified_count > 0
+        return bool(result.modified_count > 0)
 
     @staticmethod
     def update_last_sync(device_id: str) -> bool:
@@ -73,22 +88,26 @@ class DeviceService:
             {"device_id": device_id},
             {"$set": {"last_successful_communication": datetime.utcnow()}},
         )
-        return result.modified_count > 0
+        return bool(result.modified_count > 0)
 
     @staticmethod
     def get_pending_sync_count(device_id: str) -> int:
         """Bekleyen senkronizasyon sayisini döndürür."""
-        return db.local_buffer.count_documents({
-            "device_id": device_id,
-            "state": {"$ne": "acknowledged"},
-        })
+        return int(
+            db.local_buffer.count_documents(
+                {
+                    "device_id": device_id,
+                    "state": {"$ne": "acknowledged"},
+                }
+            )
+        )
 
     @staticmethod
     def get_communication_priority(device_id: str) -> List[str]:
         """Cihazin haberlesme öncelik sırasini getirir."""
         config = db.communication_config.find_one({"device_id": device_id})
         if config:
-            return config.get("priority_order", [])
+            return list(config.get("priority_order", []))
         # Default: Wi-Fi -> GSM -> LoRa -> Satellite -> LocalStorage
         return ["wifi", "gsm", "lora", "satellite", "local_storage"]
 
@@ -99,14 +118,22 @@ class DeviceService:
         if not device:
             return {"device_id": device_id, "status": "unknown"}
 
-        pending = db.local_buffer.count_documents({
-            "device_id": device_id,
-            "state": {"$ne": "acknowledged"},
-        })
-        recent_events = db.critical_events.count_documents({
-            "device_id": device_id,
-            "timestamp": {"$gte": datetime.utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0)},
-        })
+        pending = db.local_buffer.count_documents(
+            {
+                "device_id": device_id,
+                "state": {"$ne": "acknowledged"},
+            }
+        )
+        recent_events = db.critical_events.count_documents(
+            {
+                "device_id": device_id,
+                "timestamp": {
+                    "$gte": datetime.utcnow().replace(
+                        day=1, hour=0, minute=0, second=0, microsecond=0
+                    )
+                },
+            }
+        )
 
         return {
             "device_id": device_id,

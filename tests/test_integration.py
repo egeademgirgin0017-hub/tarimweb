@@ -8,6 +8,7 @@ kuyruk kapasitesi, hatali zaman, kimlik dogrulama) kontrol etmeyi amaçlar.
 Her testte veritabani (MongoDB) ya mock ya da dummy implementation
 kullanilir. Gerçek donanim/cihaz testleri #requires deyimiyle işaretlenir.
 """
+
 import sys
 from pathlib import Path
 
@@ -19,11 +20,13 @@ from flask import Flask
 app = Flask(__name__)
 app.config["TESTING"] = True
 import json
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
+from unittest.mock import patch
 
 
 class FakeMongoCollection:
     """Dummy MongoDB collection for tests."""
+
     def __init__(self):
         self._docs = []
         self.inserted_ids = []
@@ -105,12 +108,13 @@ class FakeFlaskApp:
         self.config = {}
         self.logger = MagicMock()
 
-    def test_request_context(self):
+    def request_context(self):
         return _TestRequestContext()
 
     def route(self, rule, **kwargs):
         def decorator(f):
             return f
+
         return decorator
 
 
@@ -125,16 +129,35 @@ class _TestRequestContext:
 class TestSensorBatchIntegration:
     """Sec. 13 - Sensor batch integration tests (mocked)."""
 
-    def _make_batch_receive(self, payload, device_id, token):
-        with app.test_request_context(
-            "/api/sensors/batch",
-            method="POST",
-            json=payload,
-            headers={"device-token": token},
-        ):
-            from app.api.sensor_routes import batch_receive
+    @staticmethod
+    def _message(message_id):
+        """Semaya uygun tek bir olcum mesaji (Sec. 13.1)."""
+        return {
+            "schema_version": 1,
+            "message_id": message_id,
+            "device_id": "dev-1",
+            "message_type": "measurement",
+            "priority": "P2",
+            "created_at": "2026-10-10T00:00:00Z",
+            "sequence_number": 0,
+            "payload": {"value": 1},
+        }
 
-            return batch_receive(payload, device_id, token)
+    def _make_batch_receive(self, payload):
+        """`batch_receive` ucunu gecerli bir cihaz token'i ile calistirir."""
+        with patch(
+            "app.core.security.verify_device_token",
+            return_value={"device_id": "dev-1", "farm_id": "farm-1"},
+        ):
+            with app.test_request_context(
+                "/api/sensors/batch",
+                method="POST",
+                json=payload,
+                headers={"device-token": "tok-123"},
+            ):
+                from app.api.sensor_routes import batch_receive
+
+                return batch_receive()
 
     @patch("app.api.sensor_routes.db")
     def test_sensor_route_accepts_batch(self, mock_db):
@@ -142,17 +165,11 @@ class TestSensorBatchIntegration:
         a request_id + per-message status (Sec. 13.1)."""
         mock_db.sensor_readings = FakeMongoCollection()
 
-        from app.api.sensor_routes import batch_receive
-
-        payload = {
-            "messages": [
-                {"message_id": "m-1", "data": {"v": 1}},
-                {"message_id": "m-2", "data": {"v": 2}},
-            ]
-        }
-        res = self._make_batch_receive(payload, "dev-1", "tok-123")
+        payload = {"messages": [self._message("m-1"), self._message("m-2")]}
+        res, status_code = self._make_batch_receive(payload)
         body = json.loads(res.get_data(as_text=True))
 
+        assert status_code == 200
         assert body["request_id"] is not None
         assert len(body["results"]) == 2
         assert body["results"][0]["status"] == "accepted"
@@ -161,22 +178,17 @@ class TestSensorBatchIntegration:
     @patch("app.api.sensor_routes.db")
     def test_sensor_route_duplicate_rejected(self, mock_db):
         """Duplicate message_id is recognized and marked as duplicate."""
-        mock_db.sensor_readings = FakeMongoCollection()
-        mock_db.sensor_readings.find_one.return_value = {
-            "message_id": "m-1"
-        }
+        mock_db.sensor_readings = MagicMock()
+        mock_db.sensor_readings.find_one.side_effect = lambda query, *a, **k: (
+            {"message_id": "m-1"} if query.get("message_id") == "m-1" else None
+        )
+        mock_db.sensor_readings.insert_one.return_value = MagicMock(inserted_id="x")
 
-        from app.api.sensor_routes import batch_receive
-
-        payload = {
-            "messages": [
-                {"message_id": "m-1", "data": {"v": 1}},
-                {"message_id": "m-2", "data": {"v": 2}},
-            ]
-        }
-        res = self._make_batch_receive(payload, "dev-1", "tok-123")
+        payload = {"messages": [self._message("m-1"), self._message("m-2")]}
+        res, status_code = self._make_batch_receive(payload)
         body = json.loads(res.get_data(as_text=True))
 
+        assert status_code == 200
         statuses = {r["message_id"]: r["status"] for r in body["results"]}
         assert statuses["m-1"] == "duplicate"
         assert statuses["m-2"] == "accepted"
@@ -219,12 +231,8 @@ class TestRetryPolicy:
 
         policy = RetryPolicy()
 
-        assert policy.should_retry(
-            attempt=0, error_kind="authentication"
-        ) is False
-        assert policy.should_retry(
-            attempt=0, error_kind="temporary"
-        ) is True
+        assert policy.should_retry(attempt=0, error_kind="authentication") is False
+        assert policy.should_retry(attempt=0, error_kind="temporary") is True
 
         backoff = policy.compute_backoff(3)
         assert backoff >= 4

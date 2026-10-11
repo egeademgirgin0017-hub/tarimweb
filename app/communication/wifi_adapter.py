@@ -5,15 +5,16 @@ Wi-Fi bağlantı yöntemini gerçekleştirir. Sadece gerçek cihazda
 başarılı gönderim dönmelidir; test ortamında şüpheli durumlar
 açıkça işaretlenmelidir (§21).
 """
+
 from __future__ import annotations
 
 import logging
 from typing import Any
 from typing import Dict
 
-from app.iot.models import ConnectionState
 from app.communication.connection_interface import ConnectionInterface
 from app.communication.connection_interface import SendResult
+from app.iot.models import ConnectionState
 
 logger = logging.getLogger(__name__)
 

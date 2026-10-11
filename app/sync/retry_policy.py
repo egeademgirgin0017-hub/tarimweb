@@ -9,11 +9,13 @@ Gerçek değerler yapılandırılabilir olmalıdır (§19).
 Kural: Her hata için sabit aralıkta sürekli yeniden deneme yapma.
 Sürekli başarısızlık durumunda DEAD_LETTER'ta tutulabilir.
 """
+
 from __future__ import annotations
 
 import logging
 import random
-from datetime import datetime, timedelta
+from datetime import datetime
+from datetime import timedelta
 from typing import Dict
 from typing import Optional
 
@@ -39,10 +41,26 @@ class RetryPolicy:
     }
 
     def __init__(self, config: Dict | None = None):
-        self.base_seconds = config.get("base_seconds", self.DEFAULTS["base_seconds"]) if config else self.DEFAULTS["base_seconds"]
-        self.max_seconds = config.get("max_seconds", self.DEFAULTS["max_seconds"]) if config else self.DEFAULTS["max_seconds"]
-        self.max_attempts = config.get("max_attempts", self.DEFAULTS["max_attempts"]) if config else self.DEFAULTS["max_attempts"]
-        self.jitter_ratio = config.get("jitter_ratio", self.DEFAULTS["jitter_ratio"]) if config else self.DEFAULTS["jitter_ratio"]
+        self.base_seconds: float = (
+            config.get("base_seconds", self.DEFAULTS["base_seconds"])
+            if config
+            else self.DEFAULTS["base_seconds"]
+        )
+        self.max_seconds: float = (
+            config.get("max_seconds", self.DEFAULTS["max_seconds"])
+            if config
+            else self.DEFAULTS["max_seconds"]
+        )
+        self.max_attempts: int = int(
+            config.get("max_attempts", self.DEFAULTS["max_attempts"])
+            if config
+            else self.DEFAULTS["max_attempts"]
+        )
+        self.jitter_ratio: float = (
+            config.get("jitter_ratio", self.DEFAULTS["jitter_ratio"])
+            if config
+            else self.DEFAULTS["jitter_ratio"]
+        )
 
     def compute_backoff(self, attempt: int, jitter_ratio: float | None = None) -> float:
         """
@@ -51,7 +69,7 @@ class RetryPolicy:
         """
         import random
 
-        base = min(self.base_seconds * (2**attempt), self.max_seconds)
+        base: float = min(self.base_seconds * (2**attempt), self.max_seconds)
         jitter = base * (jitter_ratio or self.jitter_ratio) * random.random()
         return base + jitter
 
@@ -63,7 +81,13 @@ class RetryPolicy:
         - network: True (sürekli deneme ama limits)
         - unknown: depending on count
         """
-        permanent_kinds = {"authentication", "schema", "permanent", "invalid_config", "auth_failed"}
+        permanent_kinds = {
+            "authentication",
+            "schema",
+            "permanent",
+            "invalid_config",
+            "auth_failed",
+        }
         if error_kind in permanent_kinds:
             return False
         return attempt < self.max_attempts
