@@ -15,6 +15,11 @@ Tetikleyiciler (§10.1):
     CRITICAL         kritik bir mesaj oluşturuldu (öncelikli; debounce'u aşar)
     RETRY_DUE        önceki sync başarısız, yeniden deneme zamanı geldi
 
+Ayrıca **Senaryo H** (§10 cihaz yeniden başlar): yeniden başlatma sonrası
+ilk senkronizasyondan önce `IN_FLIGHT` (gönderim ortasında kesilmiş)
+mesajlar `restart_recovery_queue.recover_in_flight(1)` ile `RETRY_WAIT`'e
+alınır; böylece kuyrukta takılı kalmaz, yeniden gönderilebilir (§8.2/§9).
+
 İki zorunlu koruma (§10.1):
     * **Debounce** — "her tetikleyicinin sürekli yeni senkronizasyon başlatmasına
       izin verme": aynı cihazda `min_interval_seconds` içinde yinelenen tetikleme
@@ -136,12 +141,51 @@ class SyncScheduler:
     çalışma boyunca cihazı `in_flight` işaretleyerek eşzamanlı sync'i engeller.
     """
 
-    def __init__(self, *, min_interval_seconds: float = 0.0) -> None:
+    def __init__(
+        self,
+        *,
+        min_interval_seconds: float = 0.0,
+        restart_recovery_queue: Optional[Any] = None,
+    ) -> None:
         # Debounce: aynı cihazda bu süre içinde tekrarlanan tetikleme reddedilir.
         self.min_interval_seconds = min_interval_seconds
         self._states: Dict[str, _DeviceSyncState] = {}
         # Çakışma kilidi: _states sözlüğüne eşzamanlı erişimi koru (Senaryo L).
         self._lock = threading.Lock()
+        # Senaryo H — yeniden başlatma kurtarması: `recover_in_flight(max_attempts)`
+        # çağıran bir kuyruk (ör. `LocalQueueStore`); verilmezse kurtarma atlanır.
+        self._restart_recovery_queue = restart_recovery_queue
+        self._recovery_done = False
+
+    def recover_stuck_entries(self, *, max_attempts: int = 1) -> int:
+        """Senaryo H — yeniden başlatmada takılı `IN_FLIGHT` mesajları kurtarır.
+
+        Gönderim ortasında kesilen (ör. cihaz yeniden başlayan) mesajlar
+        `IN_FLIGHT` durumunda takılı kalır; bu çağrı onları yeniden denenebilir
+        (`RETRY_WAIT`) hâle getirir (§8.2). Kuyruk verilmediyse hiçbir şey yapmaz.
+
+        Returns:
+            Kurtarılan (yeniden kuyruğa alınan) mesaj sayısı; hata/kurulum
+            yokluğunda 0. Kuyruk hata verse bile senkronizasyon başlatma
+            **engellenmez** (kurtarma iyileştiricidir, yolun sahibi değildir).
+        """
+        queue = self._restart_recovery_queue
+        if queue is None or self._recovery_done:
+            return 0
+        try:
+            recovered = int(queue.recover_in_flight(max_attempts) or 0)
+        except Exception as exc:  # noqa: BLE001 — kurtarma asla sync'i bloklamaz
+            logger.warning("Senaryo H restart recovery failed: %s", exc)
+            return 0
+        self._recovery_done = True
+        if recovered:
+            logger.info(
+                "Senaryo H: requeued %d stuck IN_FLIGHT message(s) "
+                "after restart (max_attempts=%d)",
+                recovered,
+                max_attempts,
+            )
+        return recovered
 
     def _state(self, device_id: str) -> _DeviceSyncState:
         return self._states.setdefault(device_id, _DeviceSyncState())
@@ -240,6 +284,10 @@ class SyncScheduler:
         Motorun sonucu (ör. `run_sync_batch` özeti) `result` alanına taşınır.
         Çakışma/debounce ile reddedilirse hiçbir şey çalıştırılmaz (§10.1).
         """
+        # Senaryo H — yeniden başlatmadan sonra ilk sync denemesinden önce
+        # takılı IN_FLIGHT mesajları kurtar (kuyruk verilmişse, bir kez).
+        self.recover_stuck_entries()
+
         if not self.admit(
             device_id,
             trigger,

@@ -297,3 +297,100 @@ def test_devices_are_isolated():
         )
         is True
     )
+
+
+# ===== Senaryo H — cihaz yeniden başlar: takılı mesaj kurtarma (§8.2/§9) =====
+
+
+class _FakeRestartQueue:
+    """`recover_in_flight` çağıran sahte kuyruk (test çifti)."""
+
+    def __init__(self, recovered: int = 2, error: Exception | None = None):
+        self.recovered = recovered
+        self.error = error
+        self.calls: list[int] = []
+
+    def recover_in_flight(self, max_attempts: int) -> int:
+        self.calls.append(max_attempts)
+        if self.error is not None:
+            raise self.error
+        return self.recovered
+
+
+def test_maybe_sync_recovers_stuck_entries_before_first_sync():
+    """Senaryo H: ilk sync'ten ÖNCE IN_FLIGHT mesajlar kurtarılır."""
+    queue = _FakeRestartQueue(recovered=3)
+    scheduler = SyncScheduler(min_interval_seconds=0, restart_recovery_queue=queue)
+    ran = []
+
+    result = scheduler.maybe_sync(
+        "dev-1",
+        trigger=SyncTrigger.FIRST_CONNECT,
+        run_sync=lambda: ran.append(1) or {"status": "ok"},
+        pending_count=10,
+        queue_threshold=100,
+        sync_interval_seconds=300,
+    )
+
+    assert result["status"] == "synced"
+    assert ran == [1]
+    assert queue.calls == [1]  # recover_in_flight(1) tam olarak bir kez
+
+
+def test_restart_recovery_runs_only_once():
+    """Kurtarma, kuyruk yeniden başlatılana kadar yalnızca bir kez yapılır."""
+    queue = _FakeRestartQueue(recovered=1)
+    scheduler = SyncScheduler(min_interval_seconds=0, restart_recovery_queue=queue)
+
+    def _sync():
+        return {"status": "ok"}
+
+    scheduler.maybe_sync(
+        "dev-1",
+        trigger=SyncTrigger.FIRST_CONNECT,
+        run_sync=_sync,
+        pending_count=1,
+        queue_threshold=100,
+        sync_interval_seconds=0,
+    )
+    scheduler.maybe_sync(
+        "dev-2",
+        trigger=SyncTrigger.FIRST_CONNECT,
+        run_sync=_sync,
+        pending_count=1,
+        queue_threshold=100,
+        sync_interval_seconds=0,
+    )
+    assert len(queue.calls) == 1
+
+
+def test_restart_recovery_failure_does_not_block_sync():
+    """Kurtarma hatası sync'i bloklamaz (kurtarma iyileştiricidir, yol sahibi
+    değildir — §10.2 güvenli taraf: ilerle, veri kaybetme)."""
+    queue = _FakeRestartQueue(error=RuntimeError("db down"))
+    scheduler = SyncScheduler(min_interval_seconds=0, restart_recovery_queue=queue)
+
+    result = scheduler.maybe_sync(
+        "dev-1",
+        trigger=SyncTrigger.FIRST_CONNECT,
+        run_sync=lambda: {"status": "ok"},
+        pending_count=1,
+        queue_threshold=100,
+        sync_interval_seconds=300,
+    )
+    assert result["status"] == "synced"
+
+
+def test_no_recovery_queue_means_no_recovery_call():
+    """Kuyruk verilmezse kurtarma adım yok; davranış eskisi gibi."""
+    scheduler = SyncScheduler(min_interval_seconds=0)
+    assert scheduler.recover_stuck_entries() == 0
+    result = scheduler.maybe_sync(
+        "dev-1",
+        trigger=SyncTrigger.FIRST_CONNECT,
+        run_sync=lambda: {"status": "ok"},
+        pending_count=0,
+        queue_threshold=100,
+        sync_interval_seconds=300,
+    )
+    assert result["status"] == "synced"

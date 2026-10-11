@@ -6985,6 +6985,32 @@ sayılmaz. P0 yok, P1 kalmadı; açık kalemler **M** (mimari) ve **D** (API.md/
 - **Gün sonu puanı:** 9,4/10 (korundu — §7/§9.3 gereği zorunlu işlev artık üretimde;
   sahte donanım iddiası yok, §21 uyumlu).
 
+## Senaryo H — Yeniden başlatmada takılı mesaj kurtarma (§8.2, §24 "recover")
+
+- **Boşluk:** `LocalQueueStore.recover_in_flight` tanımlı ve testliydi ama
+  **üretimde hiç çağrılmıyordu** (senaryo H yalnızca kâğıtta). §24 kriteri
+  "cihaz yeniden başlar → kuyruk kurtarma" kanıtsızdı.
+- **Bağlanan (`app/sync/sync_scheduler.py`):**
+  - `SyncScheduler(restart_recovery_queue=...)` — isteğe bağlı kuyruk (örn.
+    `LocalQueueStore`); verilmezse davranış eskisi gibi.
+  - `recover_stuck_entries(max_attempts=1)` — yeniden başlatma sonrası **ilk**
+    sync'ten önce `IN_FLIGHT` mesajları `RETRY_WAIT`'e alır; instance başına
+    **bir kez** (`_recovery_done` kilidi).
+  - `maybe_sync` kurtarmayı ilk adımda çağırır; kuyruk hatası **sync'i
+    bloklamaz** (kurtarma iyileştiricidir, yolun sahibi değildir — §10.2
+    güvenli taraf: ilerle, veri kaybetme).
+- **Test (`tests/test_sync_scheduler.py` +4, sahte kuyruk test çifti):** ilk
+  sync öncesi kurtarma; instance başına tek çağrı; hata bloklamaz; kuyruk yoksa
+  eski davranış. `recover_in_flight`'ın kendisi `test_iot_local_queue`'da zaten
+  kapsanıyordu (35/39 o dosyayla birlikte geçiyor).
+- **Kanıt:** `test_sync_scheduler + test_iot_local_queue` **39/39 geçer**;
+  black/isort/temiz, flake8 0, mypy `sync_scheduler` Success.
+- **Gün sonu puanı:** 9,4/10 (korundu — senaryo H artık kâğıtta değil üretim
+  akışında; sahte donanım yok, §21 uyumlu).
+
+- **Gün sonu puanı:** 9,4/10 (korundu — §7/§9.3 gereği zorunlu işlev artık üretimde;
+  sahte donanım iddiası yok, §21 uyumlu).
+
 ## Aşama 10 — IoT haberleşme dokümantasyonu + dağıtım uyumu
 
 - **Eklenen (`docs/IOT_COMMUNICATION.md`):** Şartname Aşama 10'un 7 gereksinimini
