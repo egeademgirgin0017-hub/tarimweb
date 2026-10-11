@@ -22,6 +22,7 @@ from datetime import datetime
 from datetime import timedelta
 from typing import Any
 from typing import Dict
+from typing import Optional
 
 from app.database import db
 
@@ -43,6 +44,7 @@ class ConnectionMonitor:
         """Tum metrikleri döndürür."""
         stats = self._get_queue_stats(device_id)
         connection = self._get_connection_status(device_id)
+        transmission = self._get_transmission_metrics(device_id)
         device = db.devices.find_one({"device_id": device_id})
 
         return {
@@ -50,6 +52,7 @@ class ConnectionMonitor:
             "timestamp": datetime.utcnow().isoformat() + "Z",
             "connection": connection,
             "queue_stats": stats,
+            "transmission_metrics": transmission,
             "device_profile": {
                 "profile_id": device.get("profile_id", "") if device else "",
                 "status": device.get("status", "unknown") if device else "unknown",
@@ -61,6 +64,53 @@ class ConnectionMonitor:
                     "timestamp": {"$gte": datetime.utcnow() - timedelta(minutes=5)},
                 }
             ),
+        }
+
+    def _get_transmission_metrics(self, device_id: str) -> Dict[str, Any]:
+        """Gönderim sağlığı metrikleri (§18: başarılı/başarısız/tekrar gönderim).
+
+        Bunlar kalıcı kuyruğun (`local_buffer`) **kendi durumlarından** türetilir;
+        ayrı bir sayaç altyapısı gerektirmez:
+
+        * `successful`        -> ACKNOWLEDGED (sunucu kabul etti, §10.3)
+        * `failed`            -> DEAD_LETTER (kalıcı hata / azami deneme, §11)
+        * `pending_retry`     -> RETRY_WAIT (geçici hata, bekleyen, §11)
+        * `in_flight`         -> IN_FLIGHT (gönderim sürüyor, §8.2)
+        * `retried`           -> en az bir kez denenmiş (`attempted_sync_count` > 0)
+        * `oldest_pending_age_seconds` -> en eski bekleyen mesajın yaşı (§18);
+          bekleyen yoksa `None`.
+
+        Not: §18'in "senkronizasyon süresi", "mükerrer mesaj sayısı" ve "son
+        başarılı senkronizasyon zamanı" metrikleri bir sync özeti kaydı
+        (`sync_history`) ile gelir; bu kayıt cihaz-tarafı senkronizasyon
+        orkestrasyonu (Aşama 8) ile birlikte doldurulur. Bu yüzden burada
+        yalnızca kuyruğun kendi verisinden çıkarılabilen metrikler raporlanır
+        (§21 — sahte veri üretilmez).
+        """
+        stats = self._get_queue_stats(device_id)
+
+        # En az bir kez denenmiş mesaj sayısı (tekrar gönderim).
+        retried = db.local_buffer.count_documents(
+            {"device_id": device_id, "attempted_sync_count": {"$gt": 0}}
+        )
+
+        # En eski bekleyen (PENDING) mesajın yaşı.
+        oldest_pending = db.local_buffer.find_one(
+            {"device_id": device_id, "state": "pending"},
+            sort=[("created_at", 1)],
+        )
+        oldest_age: Optional[float] = None
+        created = oldest_pending.get("created_at") if oldest_pending else None
+        if isinstance(created, datetime):
+            oldest_age = max(0.0, (datetime.utcnow() - created).total_seconds())
+
+        return {
+            "successful": stats["acknowledged"],
+            "failed": stats["dead_letter"],
+            "pending_retry": stats["retry_wait"],
+            "in_flight": stats["in_flight"],
+            "retried": retried,
+            "oldest_pending_age_seconds": oldest_age,
         }
 
     def _get_queue_stats(self, device_id: str) -> Dict[str, int]:

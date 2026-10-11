@@ -2,6 +2,7 @@
 Monitoring service tests - mevcut Prometheus tabanlı API'ye göre.
 """
 
+from datetime import datetime
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
@@ -134,3 +135,77 @@ class TestHealthChecker:
             assert "redis" in result
             assert "mongodb" in result
             assert "timestamp" in result
+
+
+class TestConnectionMonitorTransmissionMetrics:
+    """§18 gönderim sağlığı metrikleri (app/monitoring/connection_monitor.py).
+
+    `transmission_metrics`, kalıcı kuyruğun (`local_buffer`) kendi durumlarından
+    türetilir; sahte DB ile çalışır (gerçek MongoDB gerektirmez).
+    """
+
+    @patch("app.monitoring.connection_monitor.db")
+    def test_transmission_metrics_from_queue_states(self, mock_db):
+        from app.monitoring.connection_monitor import ConnectionMonitor
+
+        mock_db.local_buffer.aggregate.return_value = [
+            {"_id": "acknowledged", "count": 3},
+            {"_id": "dead_letter", "count": 1},
+            {"_id": "retry_wait", "count": 2},
+            {"_id": "in_flight", "count": 1},
+        ]
+        mock_db.devices.find_one.return_value = {"profile_id": "p1", "status": "active"}
+        mock_db.critical_events.count_documents.return_value = 0
+        mock_db.local_buffer.count_documents.return_value = 5  # retried
+        mock_db.local_buffer.find_one.return_value = None  # bekleyen mesaj yok
+
+        monitor = ConnectionMonitor()
+        status = monitor.get_status("dev-1")
+
+        metrics = status["transmission_metrics"]
+        assert metrics["successful"] == 3
+        assert metrics["failed"] == 1
+        assert metrics["pending_retry"] == 2
+        assert metrics["in_flight"] == 1
+        assert metrics["retried"] == 5
+        # Bekleyen mesaj yok -> yaş None.
+        assert metrics["oldest_pending_age_seconds"] is None
+
+    @patch("app.monitoring.connection_monitor.db")
+    def test_oldest_pending_age_computed(self, mock_db):
+        from datetime import timedelta
+
+        from app.monitoring.connection_monitor import ConnectionMonitor
+
+        mock_db.local_buffer.aggregate.return_value = [{"_id": "pending", "count": 1}]
+        mock_db.devices.find_one.return_value = {"profile_id": "p1", "status": "active"}
+        mock_db.critical_events.count_documents.return_value = 0
+        mock_db.local_buffer.count_documents.return_value = 0
+        # 30 saniye önce oluşturulmuş bekleyen mesaj.
+        mock_db.local_buffer.find_one.return_value = {
+            "created_at": datetime.utcnow() - timedelta(seconds=30)
+        }
+
+        monitor = ConnectionMonitor()
+        status = monitor.get_status("dev-1")
+        age = status["transmission_metrics"]["oldest_pending_age_seconds"]
+        assert age is not None
+        assert 25 <= age <= 35  # tolerans
+
+    @patch("app.monitoring.connection_monitor.db")
+    def test_transmission_metrics_present_in_report(self, mock_db):
+        from app.monitoring.connection_monitor import ConnectionMonitor
+
+        mock_db.local_buffer.aggregate.return_value = [{"_id": "pending", "count": 0}]
+        mock_db.devices.find_one.return_value = {
+            "profile_id": "p1",
+            "status": "active",
+            "communication_method": "wifi",
+        }
+        mock_db.critical_events.count_documents.return_value = 0
+        mock_db.local_buffer.count_documents.return_value = 0
+        mock_db.local_buffer.find_one.return_value = None
+
+        monitor = ConnectionMonitor()
+        status = monitor.get_status("dev-1")
+        assert "transmission_metrics" in status

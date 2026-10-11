@@ -6912,3 +6912,33 @@ sayılmaz. P0 yok, P1 kalmadı; açık kalemler **M** (mimari) ve **D** (API.md/
   `tests/test_sync_scheduler.py` (yeni, 16 test).
 - **Gün sonu puanı:** 9,4/10 (korundu — ekleme + test kaliteyi düşürmedi; kapılar 0).
 
+
+#### Aynı gün (devam 3) — Şartname §18 gözlemlenebilirlik metrikleri
+
+- **Amaç:** §18 "Gözlemlenebilirlik ve Yönetim" — anlamlı metrikler. `ConnectionMonitor`
+  kuyruk durumlarını veriyordu ama §18'nin **gönderim sağlığı** metrikleri eksikti.
+- **Eklenen (`app/monitoring/connection_monitor.py`):** `get_status` yanıtına
+  `transmission_metrics` bölümü (`_get_transmission_metrics`):
+  - `successful` -> ACKNOWLEDGED, `failed` -> DEAD_LETTER, `pending_retry` ->
+    RETRY_WAIT, `in_flight` -> IN_FLIGHT (kuyruk durumlarından, §8.2/§10.3/§11).
+  - `retried` -> en az bir kez denenmiş (`attempted_sync_count` > 0).
+  - `oldest_pending_age_seconds` -> en eski bekleyen mesajın yaşı (§18);
+    bekleyen yoksa `None`.
+  - **Mock-güvenli:** `created_at` gerçek `datetime` değilse (sahte DB) yaş
+    hesaplanmaz (`isinstance` koruması) — mevcut `test_bulk_modules` mock'u bozulmaz.
+- **Şeffaflık (§21):** §18'in "senkronizasyon süresi", "mükerrer mesaj sayısı",
+  "son başarılı senkronizasyon zamanı" metrikleri bir `sync_history` özet kaydı
+  ister; bu kayıt cihaz-tarafı orkestrasyon (Aşama 8) ile dolar. Bu yüzden
+  yalnızca kuyruğun kendi verisinden çıkarılabilen metrikler raporlandı — sahte
+  veri üretilmedi.
+- **Test:** `tests/test_monitoring.py`'ye `TestConnectionMonitorTransmissionMetrics`
+  (3 test) — durumlardan metrik türetme, en eski yaş hesabı (toleranslı),
+  `transmission_metrics` alanının varlığı. Mevcut `test_bulk_modules` monitör
+  testi **bozulmadı**.
+- **Kanıt:** monitör odaklı koşu (`test_monitoring + test_bulk_modules`) **36/36
+  geçer**. black/isort **temiz**; flake8 (E9,F63,F7,F82,F811,F401,F841) **0**;
+  mypy `connection_monitor` **"Success: no issues found in 1 source file"**.
+- Değişen dosyalar: `app/monitoring/connection_monitor.py` (+`_get_transmission_metrics`,
+  +`Optional` import), `tests/test_monitoring.py` (+3 test, +`datetime` import).
+- **Gün sonu puanı:** 9,4/10 (korundu — ekleme + test kaliteyi düşürmedi; kapılar 0).
+
