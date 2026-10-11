@@ -6941,4 +6941,45 @@ sayılmaz. P0 yok, P1 kalmadı; açık kalemler **M** (mimari) ve **D** (API.md/
 - Değişen dosyalar: `app/monitoring/connection_monitor.py` (+`_get_transmission_metrics`,
   +`Optional` import), `tests/test_monitoring.py` (+3 test, +`datetime` import).
 - **Gün sonu puanı:** 9,4/10 (korundu — ekleme + test kaliteyi düşürmedi; kapılar 0).
+- Değişen dosyalar: `app/monitoring/connection_monitor.py` (+`_get_transmission_metrics`,
+  +`Optional` import), `tests/test_monitoring.py` (+3 test, +`datetime` import).
+- **Gün sonu puanı:** 9,4/10 (korundu — ekleme + test kaliteyi düşürmedi; kapılar 0).
+
+## Senaryo K — Saat yanlış: zaman güvenilirliği işleniyor (§7, §10 Aşama 9)
+
+- **Sorun:** `ClockReliability` modelde tanımlıydı (Aşama 2+3) ama **hiçbir üretim
+  mantığı okumuyordu** — `POST /api/iot/data` ingestion'ında cihazın verdiği her
+  zaman damgası (yanlış/1999 olsa bile) kesin kabul edilip kaydediliyordu. Şartname
+  §7 "cihazın gerçek saati bilinmiyorsa geçerli/kesin zaman gibi sunma" ve Senaryo K
+  3. adım "ölçümün zamanı ve zaman güvenilirliği işlenir" ihlal ediliyordu.
+- **Eklenen (`app/iot/models.py`):**
+  - `ABSOLUTE_TIME_TRUST` = {NTP_SYNCED, RTC}; UPTIME mutlak zaman değildir (§7).
+  - `has_absolute_time_trust(clock)` — enum/str/None/bozuk değer güvenli tarafta
+    False (§10.2).
+  - `resolve_measurement_time(reported, clock, server_now)` → `(effective, trusted,
+    reported_if_untrusted)`: güvenilirse cihaz zamanı birincil; değilse sunucu alım
+    zamanı birincil, cihaz değeri ikincil (`reported_timestamp`) olarak kaybolmaz.
+- **Bağlanan (`app/iot/routes/sensor.py`):** `sensor_data` ingestion'ı artık
+  payload'daki `clock_reliability`'yi okur (yoksa UNKNOWN); her kayıt metadata'ya
+  `clock_reliability` + güven yoksa `reported_timestamp` yazar. **Geriye dönük uyumlu
+  (§23):** eski istemci alanı göndermez, istek kırılmaz, sadece UNKNOWN muamelesi.
+- **Test:**
+  - `tests/test_iot_message_model.py` +7 saf çözümleme testi (güven seti, enum/str/
+    bozuk değer, birincil/ikincil seçimi, eksik zaman).
+  - `tests/test_iot_clock_scenario.py` (yeni, 4 uçtan uca senaryo): unknown saat →
+    sunucu zamanı + `reported_timestamp`; eski istemci (alan yok); NTP_SYNCED → cihaz
+    zamanı birincil; bozuk clock değeri → güvenli taraf.
+- **Karşılaşılan ve çözülen:** IDE buffer'ı ile disk içeriği senkron değildi —
+  route body düzenlemesi diske yazılmamıştı; PowerShell/py ile doğrudan diske
+  yazıldı ve doğrulandı. Test `canonical_id` (route `str(device["_id"])` yazıyor)
+  üzerinden sorgulanacak şekilde düzeltildi.
+- **Kanıt:** hedefli koşu (clock + model + comms + queue + sync + failover +
+  monitoring + lot + bulk + lora) **199/199 geçer**; p0_regressions dahil geniş
+  koşu temiz. black/isort **temiz**; flake8 **0**; mypy sensor+models **Success**.
+- Değişen dosyalar: `app/iot/models.py` (+3 saf sembol), `app/iot/routes/sensor.py`
+  (+clock işlemenin ingestion'a bağlanması), `tests/test_iot_message_model.py` (+7),
+  `tests/test_iot_clock_scenario.py` (yeni, 4 senaryo).
+- **Gün sonu puanı:** 9,4/10 (korundu — §7/§9.3 gereği zorunlu işlev artık üretimde;
+  sahte donanım iddiası yok, §21 uyumlu).
+
 

@@ -78,6 +78,48 @@ class ClockReliability(str, Enum):
     UNKNOWN = "unknown"  # saat hiç doğrulanmadı
 
 
+# Zaman damgasının mutlak zaman olarak güvenilir sayılacağı değerler.
+# UPTIME mutlak zaman değildir; UNKNOWN hiç doğrulanmamıştır (§7, Senaryo K).
+ABSOLUTE_TIME_TRUST = frozenset({ClockReliability.NTP_SYNCED, ClockReliability.RTC})
+
+
+def has_absolute_time_trust(clock: "ClockReliability | str | None") -> bool:
+    """Cihaz zamanı mutlak zaman olarak güvenilir mi? (Senaryo K)
+
+    NTP_SYNCED ve RTC güvenilirdir; UPTIME/UNKNOWN/bilinmeyen değerlerde
+    cihazın verdiği zaman damgası kesin/doğru gibi sunulmamalıdır (§7):
+    sunucu alım zamanı birincil, cihaz değeri ikincil (raporlanmış) kabul
+    edilir.
+    """
+    if isinstance(clock, ClockReliability):
+        return clock in ABSOLUTE_TIME_TRUST
+    try:
+        return ClockReliability(str(clock)) in ABSOLUTE_TIME_TRUST
+    except ValueError:
+        return False
+
+
+def resolve_measurement_time(
+    reported_time: "datetime | None",
+    clock: "ClockReliability | str | None",
+    server_received_at: "datetime",
+) -> "tuple[datetime, bool, 'datetime | None']":
+    """Ölçümün zamanını güvenilirlik bilgisine göre çözümleyer (Senaryo K).
+
+    Dönüş: `(effective_time, is_trusted, reported_time_if_untrusted)`.
+
+    - Mutlak güven varsa cihaz zamanı birincildir.
+    - Güven yoksa (UPTIME/UNKNOWN/bilinmeyen) `server_received_at` birincil
+      zaman olur; cihaz zamanı kaybolmaz, ikincil alan olarak döner.
+    - Cihaz zamanı hiç verilmemişse sunucu zamanı kullanılır.
+    """
+    if reported_time is None:
+        return server_received_at, False, None
+    if has_absolute_time_trust(clock):
+        return reported_time, True, None
+    return server_received_at, False, reported_time
+
+
 class QueueState(str, Enum):
     """Kalıcı kuyruktaki mesaj durumları (§8.2).
 

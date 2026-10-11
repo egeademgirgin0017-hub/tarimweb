@@ -22,7 +22,9 @@ from app.iot.models import MessageBase
 from app.iot.models import NormalMeasurementPacket
 from app.iot.models import Priority
 from app.iot.models import SensorReading
+from app.iot.models import has_absolute_time_trust
 from app.iot.models import new_message_id
+from app.iot.models import resolve_measurement_time
 
 NOW = datetime(2026, 10, 10, 12, 0, 0)
 
@@ -148,6 +150,68 @@ def test_clock_reliability_can_be_set():
 def test_clock_reliability_uptime_is_distinct_from_absolute():
     """UPTIME mutlak zaman değildir; NTP_SYNCED'den ayrı bir değerdir."""
     assert ClockReliability.UPTIME != ClockReliability.NTP_SYNCED
+
+
+def test_clock_reliability_uptime_is_distinct_from_absolute():
+    """UPTIME mutlak zaman değildir; NTP_SYNCED'den ayrı bir değerdir."""
+    assert ClockReliability.UPTIME != ClockReliability.NTP_SYNCED
+
+
+# ===== Zaman çözümleme (Senaryo K — yanlış saat) =====
+
+
+def _ts(h=12):
+    return datetime(2026, 1, 1, h, 0, 0)
+
+
+def test_absolute_time_trust_ntp_and_rtc():
+    """NTP_SYNCED ve RTC mutlak zaman olarak güvenilirdir."""
+    assert has_absolute_time_trust(ClockReliability.NTP_SYNCED)
+    assert has_absolute_time_trust(ClockReliability.RTC)
+
+
+def test_absolute_time_trust_rejects_uptime_and_unknown():
+    """UPTIME/UNKNOWN mutlak zaman değildir (§7)."""
+    assert not has_absolute_time_trust(ClockReliability.UPTIME)
+    assert not has_absolute_time_trust(ClockReliability.UNKNOWN)
+    assert not has_absolute_time_trust(None)
+    assert not has_absolute_time_trust("garbage")
+
+
+def test_resolve_time_trusted_device_clock_is_primary():
+    """Güvenilir cihaz saati birincil zaman olur."""
+    eff, trusted, reported = resolve_measurement_time(
+        _ts(9), ClockReliability.NTP_SYNCED, _ts(10)
+    )
+    assert eff == _ts(9)
+    assert trusted is True
+    assert reported is None
+
+
+def test_resolve_time_untrusted_clock_uses_server_time():
+    """Bilinmeyen saatte sunucu zamanı birincil, cihaz değeri ikincildir."""
+    eff, trusted, reported = resolve_measurement_time(
+        _ts(9), ClockReliability.UNKNOWN, _ts(10)
+    )
+    assert eff == _ts(10)  # sunucu alım zamanı
+    assert trusted is False
+    assert reported == _ts(9)  # cihaz değeri kaybolmaz
+
+
+def test_resolve_time_uptime_does_not_trust_device_time():
+    """UPTIME cihaz zamanı kesin kabul edilmez."""
+    _, trusted, _ = resolve_measurement_time(_ts(9), ClockReliability.UPTIME, _ts(10))
+    assert trusted is False
+
+
+def test_resolve_time_missing_reported_uses_server_time():
+    """Cihaz zamanı hiç verilmemişse sunucu zamanı kullanılır."""
+    eff, trusted, reported = resolve_measurement_time(
+        None, ClockReliability.NTP_SYNCED, _ts(10)
+    )
+    assert eff == _ts(10)
+    assert trusted is False
+    assert reported is None
 
 
 # ===== sequence_number & gateway_id (§7) =====

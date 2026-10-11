@@ -17,6 +17,8 @@ from app import limiter
 from app.core.security import device_auth_required
 from app.database import db
 from app.iot.manager import iot_manager
+from app.iot.models import ClockReliability
+from app.iot.models import resolve_measurement_time
 from app.schemas import ApiResponse
 
 logger = logging.getLogger(__name__)
@@ -168,6 +170,9 @@ def sensor_data():
     now = datetime.now(UTC).replace(tzinfo=None)
     owner_id = device.get("user_id")
     canonical_id = str(device.get("_id"))
+    # Senaryo K (§7) — cihaz saati güvenilirliği: payload'da verilmediyse
+    # UNKNOWN sayılır; kesin/doğru zaman gibi sunulmaz.
+    clock_reliability = data.get("clock_reliability") or ClockReliability.UNKNOWN.value
 
     for reading in readings:
         if not isinstance(reading, dict):
@@ -186,9 +191,22 @@ def sensor_data():
                 ts = datetime.fromisoformat(ts.replace("Z", ""))
             except ValueError:
                 ts = now
+        # Senaryo K — yanlış saat: mutlak güveni olmayan cihaz zamanı
+        # kesin kabul edilmez; sunucu alım zamanı birincil, cihaz değeri
+        # `reported_timestamp` olarak ikincil saklanır (§7).
+        ts, clock_trusted, reported_ts = resolve_measurement_time(
+            ts, clock_reliability, now
+        )
+        metadata = {
+            "device_id": canonical_id,
+            "user_id": owner_id,
+            "clock_reliability": clock_reliability,
+        }
+        if not clock_trusted and reported_ts is not None:
+            metadata["reported_timestamp"] = reported_ts
         record = {
             "timestamp": ts,
-            "metadata": {"device_id": canonical_id, "user_id": owner_id},
+            "metadata": metadata,
             "temperature": value if rtype == "temperature" else None,
             "humidity": value if rtype == "humidity" else None,
             "soil_moisture": value if rtype == "soil_moisture" else None,
