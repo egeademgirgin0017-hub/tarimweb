@@ -7322,3 +7322,35 @@ sayılmaz. P0 yok, P1 kalmadı; açık kalemler **M** (mimari) ve **D** (API.md/
 - **Gün sonu puanı:** 9,4/10 (korundu — dal kapsamı yükselişte; sunucu-tarafı
   şartname tamam, eksik yalnızca saha/donanım doğrulaması).
 
+
+---
+
+## Oturum — export + compare servis testleri (dal kapsamı 5. tur)
+
+- **Alan:** `app/export/services.py` (br=0) + `app/compare/services.py` (br=0).
+- **Dürüstlük bulgusu:** her iki servis de modül seviyesinde örneklenir
+  (`export_service`, `compare_service`) ancak **üretimde hiçbir route/servisten
+  import edilmez** — bağlı-olmayan (orphan) yardımcı sınıflar. Yine de her dal
+  kapsandı (ileride bağlanırlarsa davranış kanıtlı olsun). İkisi de saf
+  (DB'siz, bellek içi) olduğundan fixture gerekmez.
+- **`tests/test_export_compare_services.py` (yeni, 18 test):**
+  - `ExportService.create_export`: varsayılan alanlar (format=json,
+    compress=False, boş listeler/dict) + tüm alanlar verildiğinde, artan ID.
+  - `get_export`: var / yok (None).
+  - `process_export`: bulunamadı → failed mesajı; bulundu → completed +
+    record_count/file_size/download_url/completed_at.
+  - `list_exports`: filtre yok, data_type filtresi, status filtresi, ikisi
+    birlikte (eşleşmeyen kombinasyon boş).
+  - `delete_export`: var (True, kayıt silinir) / yok (False).
+  - `CompareService.compare_devices`: çoklu/tekli/boş cihaz listesi, sabit
+    metrikler, device_name türetme, period + generated_at.
+  - `compare_fields`: boş sonuç şablonu + period.
+  - `compare_time_periods`: device_id + iki dönem yer tutucuları.
+- **Sonuç:** `export/services.py` **0% → 100%** (41 satır, 8 dal),
+  `compare/services.py` **0% → 100%** (17 satır, 2 dal), ikisinde BrPart=0.
+- **Test:** yeni dosya tek başına 18/18. Kalite: black/isort **temiz**,
+  flake8 **0**.
+- Değişen dosyalar: `tests/test_export_compare_services.py` (yeni, 18 test).
+- **Gün sonu puanı:** 9,4/10 (korundu — dal kapsamı yükselişte; sunucu-tarafı
+  şartname tamam, eksik yalnızca saha/donanım doğrulaması).
+
