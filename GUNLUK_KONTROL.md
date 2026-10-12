@@ -7469,4 +7469,47 @@ sayılmaz. P0 yok, P1 kalmadı; açık kalemler **M** (mimari) ve **D** (API.md/
   nesnesi (`SimpleNamespace`) ile yazildi. Sinif seviyesinde patch tum
   Collection'lari (auth dahil) kirar — yapilmadi.
 - **Dogrulama:** 14/14 yeni + 5/5 regresyon; black/isort/flake8 0.
-- Commit: `f2fef9a` (push edildi)
+
+## Oturum — dal kapsamı 9: comms_api düzeltmesi + anomaly_detector istatistikleri (test turu 8)
+
+**Gerçek üretim bug'ı düzeltildi (`app/iot/comms_api.py`):** `/api/iot/devices/status` rotası ``last_event`` içindeki ``_id`` (ObjectId) ve ``datetime`` alanlarını stringleştirmiyordu; Flask 3.1'in JSON provider'ı ObjectId'yi **serileştiremez** (TypeError -> 400/500). Kritik olayı kaydedilen her cihaz sorguda patlıyordu. Düzeltme: route artık ``_id`` -> str + ``event_timestamp``/``occurred_at`` -> ISO 8601 yapıyor (JSON uyumlu, veri kaybı yok).
+
+**Dal kapsamı 9 (`iot/comms_api.py`, br 0.667 -> ~0.92):** status/sync-history eksik dalları için `tests/test_iot_device_status_query.py` (19 test):
+- yetkisiz (401), 404, isabet (200: _id + last_event timestamp stringleştirilmiş)
+- ``record_critical_event`` olayları -> ``status_query_events``, ``is_critical``, ``last_event``
+- ``sync`` okuma yolu (``last_sync`` yok -> ``last_sync=None``)
+- ``critical=false`` -> ``is_critical=False``
+- mongo hatasinda 503 (auth DB'den, comms_api DB'sinden ayrık)
+- ``/devices/critical-events`` (505), ``sync-history`` (518)
+- ``record_critical_event`` imza varyantları: ``details`` str / ``device_id`` yok -> None
+
+**Dal kapsamı 10 (`iot/anomaly_detector.py` istatistik dalları):** `tests/test_iot_anomaly_stats.py` (15 test):
+- ``is_anomalous``: istatistiksel 3-sigma dal (outlier, n<3, sigma==0, ortanca sarma)
+- ``analyze_device``: ``max_value``/``min_value``/``mean`` alanlari
+- ``get_anomaly_stats``: `critical=True` (kuyruk dolu) / ``stats=True`` / ``total=0`` / is_critical=1 / ``device_id`` filtresi
+- ``get_sensor_summary``: ``n >= 2`` (min/max/mean hesaplaniyor) / ``n < 2``
+- ``get_field_trends``: dolu istatistikler + ``trend`` (artis/azalis/sabit) / ``total=0`` / trend None
+
+**Doğrulama:** test_iot_device_status_query 19/19 + test_iot_anomaly_stats 15/15 + regresyon test_api_coverage_gap/test_2fa_ota_audit/test_iot_anomaly_stats=36/36 gecti; black/isort/flake8 temiz.
+
+**Kalite:** Hijyen artisi sürüyor; comms_api kalan erisilemez defansif dallari (device DB yok vs.) birakildi (dürüstlük).
+
+---
+
+## Oturum — select_connected_method dal kapsami (0% -> 100%)
+
+**Hedef:** comms_manager.py `select_connected_method` (satir 116-167) — coverage.xml'de 0% olan tek IoT karar metodu; mevcut test_iot_comms.py yalnizca `select_best_method` listesini kapsiyordu.
+
+**Bulgu:** Satir 142 (LOCAL_STORAGE atlanir), 144-149 (CONNECTED/DEGRADED secimi), 152-160 (fallback: oncelikte olmayan uygun yontem), 153 (fallback'te LOCAL_STORAGE atlanir), 162-167 (hicbir yontem yok -> LOCAL_STORAGE) hic test edilmemisti.
+
+**Eklenen:** tests/test_iot_connected_selection.py (16 test):
+- oncelik listesindeki LOCAL_STORAGE atlanir (veri tasimasa bile son care)
+- CONNECTED oncelikten secilir; DEGRADED de tasinabilir (§4.2)
+- AUTH_FAILED/RATE_LIMITED/MODEM_ERROR/CONNECTING atlanir
+- oncelikte olmayan LORA fallback ile secilir; fallback'te de LOCAL_STORAGE atlanir
+- hic usable yoksa / bos harita -> LOCAL_STORAGE (guvenli taraf)
+- is_usable_state tam matrisi: 2 True (CONNECTED, DEGRADED) + 6 False parametreli
+
+**Doğrulama:** test_iot_connected_selection 16/16 + regresyon test_iot_comms + test_communication_failover = 44/44 gecti; black/isort/flake8 temiz.
+
+**Kalite:** comms_manager.py'nin karar metodu artik tam dal kapsamina sahip; defansif dallar (bos method_states) da kapsandi.
