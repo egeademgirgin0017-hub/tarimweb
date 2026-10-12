@@ -142,7 +142,13 @@ class TestDateTimeHandling:
         assert _dt.fromisoformat(created.replace("Z", "+00:00")) is not None
 
     def test_datetime_format_variations(self, client):
-        """Liste ucunda created_at ISO bicimde ve sirali olmali."""
+        """Liste ucunda created_at ISO bicimde ve kronolojik sirali olmali.
+
+        `datetime.isoformat()` mikrosaniye 0 iken kesir yazmaz (`…56Z`),
+        aksi halde `…56.004000Z` üretir. Lexikografik string sirasi bu
+        karisimda kronolojiyi bozar (`.` < `Z`); bu yüzden parse ederek
+        karsilastirilir — MongoDB `created_at` sirasi zaten datetime'tir.
+        """
         token = register_and_login(client)
         headers = auth_headers(token)
         for i in range(3):
@@ -155,7 +161,10 @@ class TestDateTimeHandling:
         ]
         assert stamps, "hicbir kayitta created_at yok"
         assert all(s.endswith("Z") for s in stamps), stamps
-        assert stamps == sorted(stamps), f"created_at sirali degil: {stamps}"
+        from datetime import datetime as _dt
+
+        parsed = [_dt.fromisoformat(s.replace("Z", "+00:00")) for s in stamps]
+        assert parsed == sorted(parsed), f"created_at sirali degil: {stamps}"
 
     def test_timezone_conversion(self, client, mongodb):
         """Saat dilimi bilgisi kaydedilmeli ve geri okunmali."""
