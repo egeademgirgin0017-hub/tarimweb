@@ -7173,3 +7173,45 @@ sayılmaz. P0 yok, P1 kalmadı; açık kalemler **M** (mimari) ve **D** (API.md/
   rapor tamam; eksik yalnızca saha/donanım doğrulaması).
 
 
+---
+
+## Oturum — Hijyen/dal kapsamı çalışması (branch coverage)
+
+- **Amaç:** kalite puanının tek düşük kategorisi Hijyen (6,0/10) — kök nedeni
+  dal (branch) kapsamı 85,7%. Branch olmadan satır kapsamı yüksek görünse de
+  `if/else`, erken çıkış ve hata kolları yarım test ediliyordu.
+- **coverage.xml ile dal kapsamı en düşük dosyalar tespit edildi:**
+  `iot/routes/device.py` branch-rate **0** (liste/get/komut dalları hiç
+  test edilmemişti — sadece heartbeat/stats/health dolaylı görünüyordu).
+- **`tests/test_iot_device_routes.py` (yeni, 13 test):** her route'un her dalı
+  doğrudan hedeflendi —
+  - `GET /devices` → admin zorunluluğu, boş liste, `_id` stringleştirme,
+    sayfalama (`page`/`per_page`).
+  - `GET /devices/<id>` → bulundu (200) / bulunamadı (404).
+  - `POST /devices/<id>/command` → admin zorunluluğu, `command` eksik (400),
+    boş gövde (400), cihaz yok (500), cihaz var + kuyruğa yazılma (200),
+    varsayılan `payload={}`.
+  - Yetki testleri kullanıcının **kendi** kaydına `role=admin` yükseltir
+    (`matched_count==1` doğrulamasıyla) — sabit adres aramak sessizce 0 kaydı
+    güncelleyip yetki kontrolünü hiç tetiklemeden yeşil görünürdü.
+- **`app/iot/routes/device.py` ölü kod temizliği (13 satır):**
+  - `_ensure_device_registered` helper'ı hiçbir yerde çağrılmıyordu
+    (`sensor.py`'de aynı isimde ayrı bir kopya var, bu ölü); docstring satırı
+    dahil silindi.
+  - flake8 F401 ile doğrulanan 4 kullanılmayan import silindi:
+    `datetime`, `UTC`, `app.limiter`, `device_auth_required`.
+- **Sonuç:** `app/iot/routes/device.py` dal kapsamı **0% → 100%**
+  (54 satır, 8 dal, BrPart=0). Kapsanmayan tek öğe (`stats`/`health` gövdesi)
+  başka test dosyasında (test_iot_routes.py) zaten kapsanıyor.
+- **Test:** yeni dosya tek başına 13/13; `test_iot_device_routes.py` +
+  `test_iot_routes.py` + `test_iot_manager_services.py` birlikte **53/53**
+  geçti (0 hata). Kalite: black/isort **temiz**, flake8 **0**, mypy
+  **Success**.
+- **Kalan dal kapsamı fırsatları (coverage.xml, branch=0):**
+  `iot/device_manager.py`, `services/audit.py`, `api/docs.py`,
+  `export/services.py`, `compare/services.py`, `search/services.py`,
+  `services/websocket_manager.py` — sıradaki hedefler.
+- Değişen dosyalar: `app/iot/routes/device.py` (-13 ölü satır),
+  `tests/test_iot_device_routes.py` (yeni, 13 test).
+- **Gün sonu puanı:** 9,4/10 (korundu — hijyen dal kapsamı yükselişte,
+  sunucu-tarafı şartname tamam; eksik yalnızca saha/donanım doğrulaması).

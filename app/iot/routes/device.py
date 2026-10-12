@@ -6,19 +6,14 @@ Routes:
 - POST /devices/<device_id>/command      - send command (admin)
 - GET  /stats                            - IoT stats (admin)
 - GET  /health                           - IoT health (admin)
-- _ensure_device_registered              - helper
 """
 
 import logging
-from datetime import UTC
-from datetime import datetime
 
 from flask import Blueprint
 from flask import jsonify
 from flask import request
 
-from app import limiter
-from app.core.security import device_auth_required
 from app.core.security import role_required
 from app.core.security import user_auth_required
 from app.database import db
@@ -28,14 +23,6 @@ from app.schemas import ApiResponse
 logger = logging.getLogger(__name__)
 
 iot_bp = Blueprint("iot_device", __name__, url_prefix="/api/iot")
-
-
-def _ensure_device_registered(device_id, device_type="esp32", **extra):
-    """Return existing device or None (no auto-register for security)."""
-    device = db.devices.find_one({"device_id": device_id})
-    if device:
-        return device, False
-    return None, False
 
 
 @iot_bp.route("/devices", methods=["GET"])
