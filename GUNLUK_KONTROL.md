@@ -7138,3 +7138,38 @@ sayılmaz. P0 yok, P1 kalmadı; açık kalemler **M** (mimari) ve **D** (API.md/
   veri kaybı riski kapatıldı, P0/IN_FLIGHT güvence altına alındı).
 
 
+
+## 2026-10-12 — Şartname §25 SON RAPORU (IoT haberleşme)
+
+- **§25 "Son Rapor" bölümü tamamlandı:** `docs/IOT_SON_RAPOR.md` (370 satır) —
+  şartnamenin 15 maddesinin tamamı gerçek durumdan yazıldı:
+  (1) mevcut mimari, (2) eklenen/değişen dosyalar, (3) modül görevleri,
+  (4) mesaj şeması, (5) yerel kuyruk, (6) senkronizasyon algoritması,
+  (7) bağlantı seçimi/geçiş, (8) MongoDB indeksleri + mükerrer önleme,
+  (9) eklenen testler, (10) test sonuçları, (11) çözülemeyen hatalar,
+  (12) gerçek donanımla doğrulanmayan özellikler, (13) gereken donanımlar,
+  (14) kurulum, (15) sonraki aşama.
+- **§24 kabul kriterleri kanıt eşleşmesi:** rapora ek tablo — 18/18 kriter
+  karşılandı, her biri modül/testle kanıtlandı.
+- **Doğrulanan gerçek mekanizmalar (kod okunarak):**
+  - Mükerrer önleme = `sensor_data`/`critical_events` üzerinde
+    `(device_id, message_id)` unique + partial index → `DuplicateKeyError`
+    → `duplicate` (iki katmanlı: UUID + DB index, idempotent).
+  - Kabul yanıtı `comms_api.py::sync_batch_data` mesaj bazlı `results[]`.
+  - Sensör kayıt tek şema `sensor_readings`, `clock_reliability` §7 uyumlu.
+- **Test:** 24 IoT/sync haberleşme dosyası **482/482 geçti** (0 başarısız,
+  0 hata; arka planda koşuldu — tek oturumda 30 sn komut zaman aşımına
+  uğrar, bu test hatası değildir). Kalite: black/isort/flake8 **0**.
+- **Rapor CI'da kilitlendi:** `tests/test_iot_son_rapor.py` (4 test) — 15
+  madde başlığı + andığı 16 üretim modülünün varlığı + gerçek test sayısı
+  (482) belgelenmiş mi? Bayat rapor düşürür. `docs/README.md`'ye bağlantı.
+- Değişen dosyalar: `docs/IOT_SON_RAPOR.md` (yeni), `tests/test_iot_son_rapor.py`
+  (yeni, 4 test), `docs/README.md` (+bağlantı).
+- **Şartname durumu:** §24 kabul kriterleri 18/18 · §25 son rapor tamamlandı.
+  Sunucu-tarafı şartname **tamam**. Kalan tek iş gerçek donanım (Aşama 7
+  LoRa gateway fiziksel doğrulama, Aşama 8 ESP32-S3 firmware fiziksel akış) —
+  fiziksel kart + LoRa gateway gerektirir.
+- **Gün sonu puanı:** 9,4/10 (korundu — tüm sunucu-tarafı aşamalar + §25
+  rapor tamam; eksik yalnızca saha/donanım doğrulaması).
+
+

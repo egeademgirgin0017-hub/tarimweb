@@ -37,6 +37,9 @@ pytest tests/ -v
 Mimari, kurulum, ortam değişkenleri ve bilinen sınırlamalar:
 [docs/IOT_COMMUNICATION.md](IOT_COMMUNICATION.md)
 
+Şartname §25 son raporu (15 madde + §24 kabul kriterleri kanıt eşleşmesi):
+[docs/IOT_SON_RAPOR.md](IOT_SON_RAPOR.md)
+
 
 ### Mimari
 - **Backend:** Flask + MongoDB + Redis + WebSocket
