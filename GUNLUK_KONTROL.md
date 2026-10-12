@@ -7293,3 +7293,32 @@ sayılmaz. P0 yok, P1 kalmadı; açık kalemler **M** (mimari) ve **D** (API.md/
 - **Gün sonu puanı:** 9,4/10 (korundu — dal kapsamı yükselişte; sunucu-tarafı
   şartname tamam, eksik yalnızca saha/donanım doğrulaması).
 
+
+---
+
+## Oturum — API docs route testleri (dal kapsamı 4. tur)
+
+- **Alan:** `app/api/docs.py` — branch=0 (OpenAPI spec + Swagger UI).
+- **`tests/test_api_docs.py` (yeni, 11 test):** gerçek Flask test client ile
+  her route ve her dal doğrulandı —
+  - `swagger_ui` (GET /api/docs): HTML döner, Swagger bootstrap işaretleri
+    (swagger-ui, başlık, spec URL) içerir, sondaki eğik çizgi de çalışır.
+  - `openapi_spec` (GET /api/docs/openapi.json): geçerli JSON, openapi 3.0.3,
+    info/contact/servers blokları, securitySchemes (bearerAuth JWT +
+    cookieAuth apiKey/cookie/token).
+  - `_get_paths`: route haritası dolu, bilinen endpoint metotlarla var,
+    **static endpoint hariç** (rule.endpoint == "static" atlanır),
+    method girdileri summary + 200 response içerir.
+- **Dürüst düzeltme:** ilk `test_static_endpoint_excluded` denememde path
+  adında "static" geçenleri de hariç sanmıştım; kod aslında yalnız
+  `rule.endpoint == "static"` olanı atlıyor. `/flasgger_static/<...>` gibi
+  farklı endpoint'e ait route'lar listede **kalır** — bu doğru davranış,
+  testim bunu görecek şekilde düzeltildi (gerçek veriyle teyit edildi).
+- **Sonuç:** `app/api/docs.py` dal kapsamı **0% → 100%**
+  (29 satır, 8 dal, BrPart=0).
+- **Test:** yeni dosya tek başına 11/11. Kalite: black/isort **temiz**,
+  flake8 **0**.
+- Değişen dosyalar: `tests/test_api_docs.py` (yeni, 11 test).
+- **Gün sonu puanı:** 9,4/10 (korundu — dal kapsamı yükselişte; sunucu-tarafı
+  şartname tamam, eksik yalnızca saha/donanım doğrulaması).
+
