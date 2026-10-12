@@ -7453,3 +7453,19 @@ sayılmaz. P0 yok, P1 kalmadı; açık kalemler **M** (mimari) ve **D** (API.md/
 - **Gün sonu puanı:** 9,4/10 (korundu — dal kapsamı yükselişte; sunucu-tarafı
   şartname tamam, eksik yalnızca saha/donanım doğrulaması).
 
+
+---
+
+## Oturum — comms_api status/sync-history kapsam + ObjectId bug
+
+- **Yeni test dosyasi:** `tests/test_iot_device_status_query.py` (14 test) —
+  GET `/devices/<id>/status` ve `/devices/<id>/sync-history` her dal.
+- **URETIM BUG BULUNDU + DUZELTILDI:** status route `last_event['_id']`
+  stringlestirmiyordu; kritik olayi olan her cihazda Flask 3.1 serilestirme
+  400 donuyordu (ObjectId serilestirilemez). Duzeltme: `_id -> str(_id)`.
+- **Test altyapisi ogrenimi:** pymongo `db.<coll>` her erisimde yeni
+  Collection uretir (ornek yamasi calismaz); mongo-hata testleri sahte DB
+  nesnesi (`SimpleNamespace`) ile yazildi. Sinif seviyesinde patch tum
+  Collection'lari (auth dahil) kirar — yapilmadi.
+- **Dogrulama:** 14/14 yeni + 5/5 regresyon; black/isort/flake8 0.
+- Commit: `f2fef9a` (push edildi)
