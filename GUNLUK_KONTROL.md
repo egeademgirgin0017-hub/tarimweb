@@ -7424,3 +7424,32 @@ sayılmaz. P0 yok, P1 kalmadı; açık kalemler **M** (mimari) ve **D** (API.md/
   Hijyen yükselişte; sunucu-tarafı şartname tamam, eksik yalnızca saha/donanım
   doğrulaması).
 
+
+---
+
+## Oturum — OTA route hata dalları (dal kapsamı 7. tur)
+
+- **Alan:** `app/iot/routes/ota.py` — tek başına br=0.583. Başarılı OTA akışı
+  (`check`→`download`→`report`) `test_2fa_ota_audit.py`'de kapsanıyordu ama
+  **hata dalları** kapsanmıyordu.
+- **`tests/test_iot_ota_routes.py` (yeni, 11 test):** eksik hata dalları —
+  - `ota_check`: token yok (401), `device_id` eksik/boş gövde (400).
+  - `ota_report`: token yok (401), `device_id`/`firmware_version` eksik (400),
+    `success=False` → status=failed + firmware_version değişmez.
+  - `firmware_download`: token yok (401), geçersiz/olmayan firmware (404),
+    **binary diskte yok** (404 — dosya önce oluşturulup kayıt sonrası silinir,
+    çünkü `upload_firmware` checksum için dosyayı hemen okur).
+- **Birleşik sonuç:** `test_iot_ota_routes.py` + `test_2fa_ota_audit.py` → dal
+  kapsamı **0.583 → 97%** (51 satır, 12 dal).
+- **Dürüst sınır (kalan tek dal, satır 43):** `ota_check` içindeki
+  `check_update → None` (404) dalı **erişilemez** — `device_auth_required`
+  cihazın varlığını zaten garanti eder; cihaz silinirse auth önce 401 döner,
+  route 404'e hiç ulaşamaz. Bu defensive dal yerine auth'in doğru davranışı
+  (401) testle doğrulandı (`test_deleted_device_rejected_by_auth`). Sahte
+  veriyle zorlanmadı.
+- **Test:** yeni dosya tek başına 11/11; test_2fa_ota_audit ile birleşikte
+  regresyonsuz. Kalite: black/isort **temiz**, flake8 **0**.
+- Değişen dosyalar: `tests/test_iot_ota_routes.py` (yeni, 11 test).
+- **Gün sonu puanı:** 9,4/10 (korundu — dal kapsamı yükselişte; sunucu-tarafı
+  şartname tamam, eksik yalnızca saha/donanım doğrulaması).
+
