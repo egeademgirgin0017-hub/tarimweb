@@ -7215,3 +7215,45 @@ sayılmaz. P0 yok, P1 kalmadı; açık kalemler **M** (mimari) ve **D** (API.md/
   `tests/test_iot_device_routes.py` (yeni, 13 test).
 - **Gün sonu puanı:** 9,4/10 (korundu — hijyen dal kapsamı yükselişte,
   sunucu-tarafı şartname tamam; eksik yalnızca saha/donanım doğrulaması).
+
+---
+
+## Oturum — device_manager.py gerçek davranış testleri (dal kapsamı 2. tur)
+
+- **Dürüstlük bulgusu:** `app/iot/device_manager.py::DeviceManager` üretimde
+  hiçbir route/servisten çağrılmıyor (üretimde `IoTDeviceManager` kullanılıyor);
+  önceki kapsamı yalnızca **mock** ile sınırlıydı (`test_coverage_push3.py`).
+  Bu yüzden `upsert`, `expires_at`, ObjectId ve aggregation gibi **gerçek**
+  davranışlar hiç doğrulanmamıştı. coverage.xml'de branch-rate **0**.
+- **`tests/test_iot_device_manager.py` (yeni, 23 test):** gerçek MongoDB
+  (`app.database.db`, test DB'si) üzerinden her metodun her dalı doğrulandı —
+  - `register_device`: ilk kayıt `$setOnInsert` zaman damgaları, `capabilities`
+    None→[] / verildiğinde saklanır, **yeniden kayıt** upsert (tek kayıt kalır,
+    `created_at` korunur, alanlar güncellenir).
+  - `get_user_devices` / `get_device`: kullanıcı filtreleme, sıralama,
+    bulunamayan→None.
+  - `update_status`: metadata yok (alan yazılmaz) / var, bilinmeyen cihaz→None.
+  - `send_command`: varsayılan `payload={}`, ObjectId `_id`,
+    `expires_at - created_at == 24 saat`.
+  - `get_pending_commands`: teslim alındığında `delivered` işaretlenir, ikinci
+    çağrı boş döner, **süresi geçen komut atlanır** (`expires_at > now`), boşsa
+    `update_many` çağrılmaz.
+  - `acknowledge_command`: `completed` + result, varsayılan `result={}`,
+    geçersiz ObjectId hata fırlatır.
+  - `get_offline_devices`: eşik mantığı (eski+online girer, taze/already-offline
+    girmez), özel eşik.
+  - `get_device_stats`: gerçek aggregation, duruma göre gruplama, kullanıcı
+    izolasyonu, boş kullanıcı.
+- **Altyapı notu:** test imzalarına `app` fixture'ı eklendi — `DeviceManager.db`
+  yalnız `create_app()` → `init_app` sonrası bağlanır; aksi halde `db_instance.db`
+  `None` kalıp `AttributeError` veriyordu (23 test başta bu yüzden kırıldı,
+  fixture eklenince düzeldi).
+- **Sonuç:** `app/iot/device_manager.py` dal kapsamı **0% → 100%**
+  (55 satır, 4 dal, BrPart=0).
+- **Test:** yeni dosya tek başına 23/23; device_manager+routes+routes+
+  manager_services+coverage_push3 birlikte **80/80** geçti (0 hata). Eski mock
+  testleri bozulmadı (regresyon yok). Kalite: black/isort **temiz**,
+  flake8 **0**.
+- Değişen dosyalar: `tests/test_iot_device_manager.py` (yeni, 23 test).
+- **Gün sonu puanı:** 9,4/10 (korundu — dal kapsamı yükselişte; sunucu-tarafı
+  şartname tamam, eksik yalnızca saha/donanım doğrulaması).
