@@ -424,6 +424,11 @@ def get_device_status(device_id):
             )
             or None
         )
+        if last_event:
+            # ObjectId JSON'a serileştirilemez; stringleştirmezsen route
+            # TypeError → 400 ile biter (kritik olayı olan cihazda durum
+            # sorgusu hep başarısızdı).
+            last_event["_id"] = str(last_event["_id"])
 
         return (
             jsonify(
