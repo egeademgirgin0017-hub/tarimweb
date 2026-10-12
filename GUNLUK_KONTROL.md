@@ -7354,3 +7354,32 @@ sayılmaz. P0 yok, P1 kalmadı; açık kalemler **M** (mimari) ve **D** (API.md/
 - **Gün sonu puanı:** 9,4/10 (korundu — dal kapsamı yükselişte; sunucu-tarafı
   şartname tamam, eksik yalnızca saha/donanım doğrulaması).
 
+
+---
+
+## Oturum — search + websocket_manager servis testleri (dal kapsamı 6. tur)
+
+- **Alan:** `app/search/services.py` (br=0) + `app/services/websocket_manager.py`
+  (br=0).
+- **Dürüstlük notu:** her ikisi de **üretimde hiçbir route/servisten import
+  edilmez** (orphan). Mevcut `test_websocket.py`/`test_websocket_events.py`
+  farklı bir modülü (`app/services/websocket.py`) kapsar;
+  `websocket_manager.py::WebSocketManager` hiç doğrudan test edilmemişti.
+  Yine de her dal kapsandı.
+- **`tests/test_search_websocket_manager.py` (yeni, 26 test):**
+  - `SearchService`: search (şablon + sayfalama/type), suggest (boş/kısa→[],
+    iki öneri), index_item (varsayılan {} + description/metadata),
+    remove_from_index (var/yok güvenli), clear_index.
+  - `WebSocketManager`: connect/disconnect (çevrimiçi takibi, olmayan
+    kullanıcı güvenli, abonelik temizliği), device abonelik (var/yok dalları),
+    farm abonelik (var/yok dalları), broadcast_* (mock socketio.emit — cihaz
+    odası + abone kullanıcı odası, abone yok dalı, **kwargs birleşimi),
+    get_stats (boş + aktivite sayaçları).
+- **Sonuç:** `search/services.py` **0% → 100%** (16 satır, 2 dal),
+  `websocket_manager.py` **0% → 100%** (74 satır, 12 dal), ikisinde BrPart=0.
+- **Test:** yeni dosya tek başına 26/26; test_websocket + test_search ile
+  birlikte 40/40 (regresyon yok). Kalite: black/isort **temiz**, flake8 **0**.
+- Değişen dosyalar: `tests/test_search_websocket_manager.py` (yeni, 26 test).
+- **Gün sonu puanı:** 9,4/10 (korundu — dal kapsamı yükselişte; sunucu-tarafı
+  şartname tamam, eksik yalnızca saha/donanım doğrulaması).
+
