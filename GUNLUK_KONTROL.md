@@ -7257,3 +7257,39 @@ sayılmaz. P0 yok, P1 kalmadı; açık kalemler **M** (mimari) ve **D** (API.md/
 - Değişen dosyalar: `tests/test_iot_device_manager.py` (yeni, 23 test).
 - **Gün sonu puanı:** 9,4/10 (korundu — dal kapsamı yükselişte; sunucu-tarafı
   şartname tamam, eksik yalnızca saha/donanım doğrulaması).
+
+---
+
+## Oturum — AuditLogger gerçek davranış testleri (dal kapsamı 3. tur)
+
+- **Alan:** `app/services/audit.py` — branch=0 (kritik güvenlik servisi).
+- **Dürüstlük notu:** `AuditLogger.log` üretimde **aktif** (authentication
+  login/logout, automation, admin/control olayları yazıyor). `audit_log`
+  dekoratörü ise **hiç kullanılmıyor** — yine de her dalı kapsandı (ileride
+  kullanılırsa davranış kanıtlı olsun).
+- **`tests/test_audit_logger.py` (yeni, 21 test):** gerçek Flask
+  `test_request_context()` + gerçek MongoDB üzerinde —
+  - `log`: kayıt yazma, user_id ObjectId/None, açık IP+agent (or korunur),
+    `g.response_status_code` okuma, **PyMongoError sessizce yutulur** (audit
+    akışı kırmaz — monkeypatch ile patched DB'ye insert_one hata fırlattık).
+  - `get_user_logs`: kullanıcı filtreleme, _id/user_id stringleştirme,
+    action filtresi, tarih aralığı (yalnız start / yalız end / ikisi —
+    gte/lte dahil sınırlar), sayfalama.
+  - `get_resource_logs`: kaynak tipi+id filtreleme, boş sonuç.
+  - `get_activity_summary`: gerçek aggregation, periyot dışı kayıt hariç,
+    boş özet.
+  - `audit_log` dekoratörü: g.current_user okuma, res_id çözümleme
+    (kwargs id / {resource_type}_id), kullanıcı/kaynak yok dalları.
+- **Sonuç:** `app/services/audit.py` dal kapsamı **0% → 99%**
+  (59 satır, 14 dal, 1 partial).
+- **Dürüst sınır (kapsanmayan tek dal 86->84):** `get_user_logs` içindeki
+  `if log.get("user_id")` False dalı — sorgu zaten user_id ile filtreli
+  olduğundan dönen her kaydın user_id'si **her zaman vardır**; bu dal mevcut
+  metot yapısıyla **yapısal olarak erişilemez** (defensive legacy kod). Sahte
+  veriyle kapsamaya zorlamak yerine dürüstçe bırakıldı.
+- **Test:** yeni dosya tek başına 21/21; mevcut `test_2fa_ota_audit.py`
+  regresyonsuz (8/8). Kalite: black/isort **temiz**, flake8 **0**.
+- Değişen dosyalar: `tests/test_audit_logger.py` (yeni, 21 test).
+- **Gün sonu puanı:** 9,4/10 (korundu — dal kapsamı yükselişte; sunucu-tarafı
+  şartname tamam, eksik yalnızca saha/donanım doğrulaması).
+
