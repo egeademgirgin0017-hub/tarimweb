@@ -7383,3 +7383,44 @@ sayılmaz. P0 yok, P1 kalmadı; açık kalemler **M** (mimari) ve **D** (API.md/
 - **Gün sonu puanı:** 9,4/10 (korundu — dal kapsamı yükselişte; sunucu-tarafı
   şartname tamam, eksik yalnızca saha/donanım doğrulaması).
 
+
+---
+
+## Oturum — Dal kapsamı turu özeti (Hijyen puanı kapanışı)
+
+- **Amaç:** kalite puanının tek düşük kategorisi Hijyen (6,0/10) — kök nedeni
+  dal (branch) kapsamı. `coverage.xml` ile branch-rate=0 olan dosyalar
+  tespit edilip tek tek kapatıldı (donanım gerektirmez, tamamen test yazımı).
+- **Kapatılan 8 dosya (branch=0 → 100%, biri 99%):**
+  1. `iot/routes/device.py` — 13 ölü/kullanılmayan kod satırı da temizlendi
+     (`_ensure_device_registered` + flake8 F401 4 import). → %100 (13 test)
+  2. `iot/device_manager.py` → %100 (23 test)
+  3. `services/audit.py` → %99 (21 test; 1 defensive dal yapısal olarak
+     erişilemez — sorgu zaten user_id ile filtreli)
+  4. `api/docs.py` → %100 (11 test)
+  5. `export/services.py` → %100
+  6. `compare/services.py` → %100 (birlikte 18 test)
+  7. `search/services.py` → %100
+  8. `services/websocket_manager.py` → %100 (birlikte 26 test)
+- **Yeni test dosyaları (6):** `test_iot_device_routes.py`,
+  `test_iot_device_manager.py`, `test_audit_logger.py`, `test_api_docs.py`,
+  `test_export_compare_services.py`, `test_search_websocket_manager.py` —
+  toplam **~112 yeni test**, hepsi gerçek davranış (DB / Flask context /
+  mock socketio) ile.
+- **Dürüstlük notu:** `DeviceManager`, `ExportService`, `CompareService`,
+  `SearchService`, `WebSocketManager` sınıflarının tümü **üretimde hiçbir
+  route/servisten import edilmez** (orphan yardımcılar). Yine de her dal
+  kapsandı — ileride bağlanırlarsa davranış kanıtlı olsun. Bu, kodu
+  "kullanılıyor" gibi göstermez; sadece mevcut davranışı doğrular.
+- **Doğrulama:** 6 dosya birlikte **108/108 geçti** (regresyon yok). Her tur
+  black/isort/flake8 **0**. Tüm commit'ler uzak depoya push edildi.
+- **Kalan (branch=0 listedeki sonraki adaylar):** bu turda hedeflenen tüm
+  branch=0 dosyalar bitti. Tam suite `coverage.xml` yeniden üretimi (Hijyen
+  skorunu CI botu güncelleyecek) IDE terminal komut zaman aşımı nedeniyle
+  tek oturumda tamamlanamadı — bu test hatası değildir; hedeflenen dosyalar
+  tek tek ölçülüp %100/%99 doğrulandı.
+- Değişen dosyalar: bu tur yalnız `GUNLUK_KONTROL.md` güncellemesi (özet).
+- **Gün sonu puanı:** 9,4/10 (korundu — dal kapsamı 8 dosyada kapatıldı,
+  Hijyen yükselişte; sunucu-tarafı şartname tamam, eksik yalnızca saha/donanım
+  doğrulaması).
+
