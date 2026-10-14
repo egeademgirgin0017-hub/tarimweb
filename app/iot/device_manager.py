@@ -91,13 +91,18 @@ class DeviceManager:
         device_id: str, command: str, payload: Optional[dict] = None
     ) -> Optional[dict]:
         """Queue a command for a device to pick up."""
+        # expires_at created_at + 24 saat OLARAK türetilir; ayrı bir
+        # datetime.now() çağrısı mikrosaniye kayması yaratıp testi flaky
+        # ediyordu (CI'da expires_at-created_at == 24h KIRILIRDI). Tek
+        # referans = deterministik fark.
+        now = datetime.now(UTC).replace(tzinfo=None)
         cmd_doc = {
             "device_id": device_id,
             "command": command,
             "payload": payload or {},
             "status": "pending",
-            "created_at": datetime.now(UTC).replace(tzinfo=None),
-            "expires_at": datetime.now(UTC).replace(tzinfo=None) + timedelta(hours=24),
+            "created_at": now,
+            "expires_at": now + timedelta(hours=24),
         }
         result = db.device_commands.insert_one(cmd_doc)
         cmd_doc["_id"] = result.inserted_id

@@ -306,14 +306,14 @@ class AuthenticationService:
     def issue_email_verification(self, user, config, logger):
         """Create and send an email verification token."""
         token = secrets.token_urlsafe(32)
+        now = datetime.now(UTC).replace(tzinfo=None)
         db.email_tokens.insert_one(
             {
                 "user_id": str(user["_id"]),
                 "token": token,
                 "purpose": "email_verify",
-                "created_at": datetime.now(UTC).replace(tzinfo=None),
-                "expires_at": datetime.now(UTC).replace(tzinfo=None)
-                + timedelta(hours=24),
+                "created_at": now,
+                "expires_at": now + timedelta(hours=24),
             }
         )
         base_url = config.get("PUBLIC_BASE_URL", "http://127.0.0.1:5000")
