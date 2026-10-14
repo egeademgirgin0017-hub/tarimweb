@@ -15,6 +15,7 @@ sayılarla "yaklaşık" doğrulama yapılmadı.
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
+from unittest.mock import MagicMock
 from unittest.mock import patch
 
 from app.iot.anomaly_detector import AnomalyDetector
@@ -199,3 +200,162 @@ class TestRecordAnomaly:
             )
         assert out["severity"] == "info"
         assert mongodb.anomalies.count_documents({"device_id": "dev-r2"}) == 1
+
+
+def test_stats_stdev_statistics_error_yields_zero_std():
+    """statistics.stdev StatisticsError verirse std=0 kabul edilir, stats döner.
+
+    `_get_sensor_stats` iki okumada stdev güvenli olsa da savunma amaçlı
+    try/except vardır; mock ile StatisticsError tetikleyip std=0 kolunu
+    ve sonucun bozulmadığını doğrularuz.
+    """
+    import statistics
+
+    class _AggResult:
+        def __init__(self, docs):
+            self._docs = docs
+
+        def __iter__(self):
+            return iter(self._docs)
+
+    class _SensorReadings:
+        def aggregate(self, pipeline):
+            return _AggResult(
+                [{"_id": None, "count": 3, "mean": 10.0, "values": [10, 10, 10]}]
+            )
+
+    class _DB:
+        sensor_readings = _SensorReadings()
+
+    with (
+        patch("app.iot.anomaly_detector.db", _DB()),
+        patch.object(
+            statistics, "stdev", side_effect=statistics.StatisticsError("identical")
+        ),
+    ):
+        stats = AnomalyDetector._get_sensor_stats("dev-s", "wind_speed", hours=1)
+
+    # StatisticsError yakalanıp std=0 atanır; `values` temizlenir, `_id` silinir.
+    assert stats["std"] == 0
+    assert stats["count"] == 3
+    assert "values" not in stats
+    assert "_id" not in stats
+
+
+# ===== _notify_push: push bildirim zinciri (§10.3) =====
+
+
+class TestNotifyPush:
+    """`_notify_push` dalları: app bağlamı, PUSH_ON_ANOMALY kapatması,
+    abone yokluğu, başarılı gönderim ve dar except."""
+
+    def _anomaly(self):
+        return {
+            "device_id": "dev-p",
+            "sensor_type": "temperature",
+            "value": 61.0,
+            "severity": "critical",
+            "reason": "outside range",
+        }
+
+    def test_no_app_context_returns_early(self):
+        """Flask app bağlamı yoksa sessizce döner (sensör akışı bozulmaz)."""
+        from app.iot.anomaly_detector import _notify_push
+
+        mock_db = MagicMock()
+        with patch("app.iot.anomaly_detector.db", mock_db):
+            _notify_push(self._anomaly())  # has_app_context() False → return
+        # Bağlam yokken db'ye hiç dokunulmaz (erken dönüş).
+        mock_db.push_subscriptions.find.assert_not_called()
+
+    def test_push_disabled_by_config_skips(self, app):
+        """PUSH_ON_ANOMALY=False ise bildirim zinciri çalışmaz."""
+        from app.iot.anomaly_detector import _notify_push
+
+        app.config["PUSH_ON_ANOMALY"] = False
+        db = MagicMock()
+        with patch("app.iot.anomaly_detector.db", db):
+            with app.app_context():
+                _notify_push(self._anomaly())
+        # Abone sorgusu hiç yapılmaz.
+        db.push_subscriptions.find.assert_not_called()
+
+    def test_no_subscribers_returns_early(self, app):
+        """Hiç abone yoksa _send_one çağrılmaz."""
+        from app.iot.anomaly_detector import _notify_push
+
+        db = MagicMock()
+        db.push_subscriptions.find.return_value = []
+        with (
+            patch("app.iot.anomaly_detector.db", db),
+            patch("app.push.utils._send_one") as send_one,
+        ):
+            with app.app_context():
+                _notify_push(self._anomaly())
+        send_one.assert_not_called()
+
+    def test_sends_to_each_subscriber(self, app):
+        """Aboneler varsa her birine gönderim denenir, sayı loglanır."""
+        from app.iot.anomaly_detector import _notify_push
+
+        db = MagicMock()
+        db.push_subscriptions.find.return_value = [
+            {"endpoint": "e1"},
+            {"endpoint": "e2"},
+        ]
+        with (
+            patch("app.iot.anomaly_detector.db", db),
+            patch("app.push.utils._send_one", side_effect=[True, False]) as send_one,
+        ):
+            with app.app_context():
+                _notify_push(self._anomaly())
+        # İki abone de denenir (1 başarılı, 1 başarısız).
+        assert send_one.call_count == 2
+
+    def test_import_error_is_swallowed(self, app):
+        """push modülü yoksa (ImportError) sessizce yutulur."""
+        from app.iot.anomaly_detector import _notify_push
+
+        db = MagicMock()
+        db.push_subscriptions.find.return_value = [{"endpoint": "e1"}]
+        with (
+            patch("app.iot.anomaly_detector.db", db),
+            patch(
+                "app.push.utils._send_one", side_effect=ImportError("no push")
+            ) as send_one,
+        ):
+            with app.app_context():
+                _notify_push(self._anomaly())  # except ImportError → log, return
+        # Gönderim denenir ama ImportError yutulur (hata yayılmaz).
+        assert send_one.called
+
+    def test_db_error_is_swallowed(self, app):
+        """Abone sorgusu PyMongoError verirse sessizce yutulur."""
+        from pymongo.errors import PyMongoError
+
+        from app.iot.anomaly_detector import _notify_push
+
+        db = MagicMock()
+        db.push_subscriptions.find.side_effect = PyMongoError("down")
+        with patch("app.iot.anomaly_detector.db", db):
+            with app.app_context():
+                _notify_push(self._anomaly())  # except PyMongoError → log, return
+        # Abone sorgusu denenir ama hata yayılmaz.
+        db.push_subscriptions.find.assert_called_once()
+
+
+def test_record_critical_triggers_push(app):
+    """severity='critical' → _notify_push çağrılır (kritik yol)."""
+    from app.iot.anomaly_detector import AnomalyDetector
+
+    db = MagicMock()
+    with (
+        patch("app.iot.anomaly_detector.db", db),
+        patch("app.iot.anomaly_detector._notify_push") as notify,
+    ):
+        out = AnomalyDetector.record_anomaly(
+            "dev-c", "temperature", 61.0, "critical", "outside range"
+        )
+
+    assert out["severity"] == "critical"
+    notify.assert_called_once()

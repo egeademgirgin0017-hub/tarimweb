@@ -13,6 +13,7 @@ from bson import ObjectId
 
 # Mock Flask app setup
 from flask import Flask
+from pymongo.errors import DuplicateKeyError
 from pymongo.errors import PyMongoError
 
 from app.iot.comms_api import iot_bp
@@ -277,6 +278,136 @@ class TestSyncEndpoint:
         assert body["failed_ids"] == ["pkt_002"]
         assert mock_db.sync_history.insert_one.called
         print("✓ Partial sync handled: failed_ids=%s" % body["failed_ids"])
+
+    @patch("app.core.security.verify_device_token")
+    @patch("app.iot.comms_api.db")
+    def test_sync_duplicate_measurement_counted(self, mock_db, mock_verify, client):
+        """Mükerrer ölçüm (message_id zaten kayıtlı) 'duplicate' sayılır (§9, Senaryo D).
+
+        Yeniden gönderim yeni ölçüm üRETMEZ ama istemci için kabul sayılır:
+        `processed_measurements` artar, `results` alanında "duplicate" döner.
+        """
+        mock_verify.return_value = {"device_id": "device_001", "farm_id": "farm_001"}
+        mock_db.sensor_data.insert_one.side_effect = DuplicateKeyError("dup key")
+
+        sync_data = {
+            "measurements": [
+                {
+                    "packet_id": "pkt_001",
+                    "timestamp": datetime.utcnow().isoformat(),
+                    "readings": [],
+                }
+            ],
+            "events": [],
+        }
+
+        response = client.post(
+            "/api/iot/sync",
+            json=sync_data,
+            headers={"device-token": "valid-device-token"},
+        )
+
+        assert response.status_code == 200
+        body = response.get_json()
+        # Mükerrer kabul sayılır: failed_ids boş, processed_measurements 1.
+        assert body["processed_measurements"] == 1
+        assert body["failed_ids"] == []
+        # Kimlik packet_id'den çıkarılır (§7 geri uyumluluk).
+        assert body["results"] == [{"message_id": "pkt_001", "status": "duplicate"}]
+
+    @patch("app.core.security.verify_device_token")
+    @patch("app.iot.comms_api.db")
+    def test_sync_duplicate_event_counted(self, mock_db, mock_verify, client):
+        """Mükerrer olay da 'duplicate' sayılır; istemci için kabuldür."""
+        mock_verify.return_value = {"device_id": "device_001", "farm_id": "farm_001"}
+        mock_db.critical_events.insert_one.side_effect = DuplicateKeyError("dup key")
+
+        sync_data = {
+            "measurements": [],
+            "events": [
+                {
+                    "event_id": "evt_001",
+                    "event_type": "high_temperature",
+                    "severity": "warning",
+                    "timestamp": datetime.utcnow().isoformat(),
+                }
+            ],
+        }
+
+        response = client.post(
+            "/api/iot/sync",
+            json=sync_data,
+            headers={"device-token": "valid-device-token"},
+        )
+
+        assert response.status_code == 200
+        body = response.get_json()
+        assert body["processed_events"] == 1
+        assert body["failed_ids"] == []
+        # Kimlik event_id'den çıkarılır (§7 geri uyumluluk).
+        assert body["results"] == [{"message_id": "evt_001", "status": "duplicate"}]
+
+    @patch("app.core.security.verify_device_token")
+    @patch("app.iot.comms_api.db")
+    def test_sync_event_rejected_on_schema_error(self, mock_db, mock_verify, client):
+        """Şema hatası veren olay rejected sayılır ve failed_ids'e eklenir."""
+        mock_verify.return_value = {"device_id": "device_001", "farm_id": "farm_001"}
+        mock_db.critical_events.insert_one.side_effect = PyMongoError("bad event")
+
+        sync_data = {
+            "measurements": [],
+            "events": [
+                {
+                    "event_id": "evt_001",
+                    "event_type": "high_temperature",
+                    "severity": "warning",
+                    "timestamp": datetime.utcnow().isoformat(),
+                }
+            ],
+        }
+
+        response = client.post(
+            "/api/iot/sync",
+            json=sync_data,
+            headers={"device-token": "valid-device-token"},
+        )
+
+        assert response.status_code == 200
+        body = response.get_json()
+        assert body["processed_events"] == 0
+        assert body["failed_ids"] == ["evt_001"]
+        # Kısmi başarı: reddedilen mesaj rejected sayılır, gerekçe error_code ile
+        # bildirilir (§13.1 — `_result` alan adı `error_code`).
+        assert body["results"][0]["status"] == "rejected"
+        assert body["results"][0]["error_code"] == "INVALID_SCHEMA"
+
+    @patch("app.core.security.verify_device_token")
+    @patch("app.iot.comms_api.db")
+    def test_sync_history_write_failure_returns_400(self, mock_db, mock_verify, client):
+        """sync_history yazımı PyMongoError verirse dış except 400 döner."""
+        mock_verify.return_value = {"device_id": "device_001", "farm_id": "farm_001"}
+        mock_db.sensor_data.insert_one.return_value = MagicMock(inserted_id=ObjectId())
+        mock_db.sync_history.insert_one.side_effect = PyMongoError("history down")
+
+        sync_data = {
+            "measurements": [
+                {
+                    "packet_id": "pkt_001",
+                    "timestamp": datetime.utcnow().isoformat(),
+                    "readings": [],
+                }
+            ],
+            "events": [],
+        }
+
+        response = client.post(
+            "/api/iot/sync",
+            json=sync_data,
+            headers={"device-token": "valid-device-token"},
+        )
+
+        assert response.status_code == 400
+        assert response.get_json()["status"] == "error"
 
 
 # ===== OFFLINE BUFFER TESTLERI =====

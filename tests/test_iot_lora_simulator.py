@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from app.communication.connection_interface import SendResult
 from app.communication.lora_gateway_adapter import LoRaGatewayAdapter
-from tests.iot.simulator import FakeDevice, FakeLoRaGateway
+from tests.iot.simulator import FakeDevice
+from tests.iot.simulator import FakeLoRaGateway
 
 
 class TestFakeLoRaGateway:
@@ -176,13 +177,37 @@ class TestLoraFailoverIntegration:
     """Senaryo F/G — LoRa, gecici bağlantı olarak folding testi (mock)."""
 
     def test_esp_fallback_to_lora_mocked(self):
-        from app.iot.comms_manager import SyncManager  # noqa: F401
+        """ESP/WiFi yolu kullanılamıyorsa gönderim LoRa gateway'e düşer (Senaryo F/G)."""
+        from unittest.mock import MagicMock
+        from unittest.mock import patch
 
-        # mock: sync_manager.lora_gateway'u ve esp simülatorunu alalım
+        from app.communication.connection_manager import ConnectionManager
+        from app.iot.models import CommunicationMethod
 
-        class _MockLedger:
-            def __init__(self):
-                self.chain = []
+        # ESP/WiFi adaptörü çevrimdışı; yalnızca LoRa kullanılabilir.
+        wifi = MagicMock()
+        wifi.is_available.return_value = False
+        lora = LoRaGatewayAdapter("gateway-mock-001")
+        lora._available = True
 
-            def append(self, item):
-                self.chain.append(item)
+        with patch.object(
+            ConnectionManager,
+            "get_communication_priority",
+            return_value=[
+                CommunicationMethod.WIFI,
+                CommunicationMethod.LORA,
+                CommunicationMethod.GSM,
+                CommunicationMethod.SATELLITE,
+            ],
+        ):
+            result = ConnectionManager.send_with_failover(
+                "dev-1",
+                {CommunicationMethod.WIFI: wifi, CommunicationMethod.LORA: lora},
+                b"telemetry",
+                timeout=2.0,
+            )
+
+        # Kullanılamayan ESP denenmez; gönderim LoRa üzerinden tamamlanır.
+        assert wifi.send.call_count == 0
+        assert result.succeeded is True
+        assert result.method == CommunicationMethod.LORA

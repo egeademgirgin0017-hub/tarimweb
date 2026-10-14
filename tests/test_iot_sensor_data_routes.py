@@ -373,4 +373,68 @@ class TestSensorDataBroadcast:
         assert resp.status_code == 200
         assert captured["reading"]["temperature"] == 31.5
         assert captured["reading"]["soil_moisture"] == 22.0
+        # Yanıt gövdesi de doğrulanır (ApiResponse success).
+        assert resp.get_json()["success"] is True
         assert captured["reading"]["light"] is None
+
+
+# ===== POST /api/iot/heartbeat (satır 37-108) =====
+#
+# Heartbeat device-token header'ı gerektirmez; kimlik doğrulama body'deki
+# `device_id` ile DB kaydı + authorized bayrağı üzerinden yapılır.
+
+
+class TestHeartbeat:
+    """Cihaz heartbeat uç noktası dalları."""
+
+    def test_heartbeat_requires_json_body(self, client, mongodb):
+        """Boş body → 400."""
+        resp = client.post("/api/iot/heartbeat", json={})
+        assert resp.status_code == 400
+        assert resp.get_json()["error"] == "JSON body gerekli"
+
+    def test_heartbeat_requires_device_id(self, client, mongodb):
+        """device_id eksikse → 400."""
+        resp = client.post("/api/iot/heartbeat", json={"device_type": "esp32"})
+        assert resp.status_code == 400
+        assert resp.get_json()["error"] == "device_id gerekli"
+
+    def test_heartbeat_unregistered_device_404(self, client, mongodb):
+        """Kayıtlı olmayan cihaz → 404 (güvenlik: otomatik kayıt kapalı)."""
+        resp = client.post(
+            "/api/iot/heartbeat",
+            json={"device_id": f"tanimsiz_{uuid_suffix()}"},
+        )
+        assert resp.status_code == 404
+        body = resp.get_json()
+        assert body["success"] is False
+        assert body["data"]["authorized"] is False
+
+    def test_heartbeat_unauthorized_device_403(self, client, mongodb):
+        """Kayıtlı ama yetkisiz cihaz → 403."""
+        device = _setup_device(client, mongodb, authorized=False)
+        resp = client.post(
+            "/api/iot/heartbeat",
+            json={"device_id": device["device_id"]},
+        )
+        assert resp.status_code == 403
+        assert resp.get_json()["error"].startswith("Cihaz yetkisi yok")
+
+    def test_heartbeat_success_returns_commands(self, client, mongodb):
+        """Yetkili cihaz heartbeat'i → 200, komut listesi + device_name döner."""
+        device = _setup_device(client, mongodb, authorized=True)
+        resp = client.post(
+            "/api/iot/heartbeat",
+            json={
+                "device_id": device["device_id"],
+                "device_type": "esp32",
+                "battery_level": 88,
+                "rssi": -55,
+                "firmware_version": "1.2.3",
+            },
+        )
+        assert resp.status_code == 200
+        body = resp.get_json()
+        assert body["success"] is True
+        assert "commands" in body["data"]
+        assert body["data"]["device_name"] is not None

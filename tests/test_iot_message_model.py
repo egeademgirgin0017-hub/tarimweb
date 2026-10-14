@@ -152,11 +152,6 @@ def test_clock_reliability_uptime_is_distinct_from_absolute():
     assert ClockReliability.UPTIME != ClockReliability.NTP_SYNCED
 
 
-def test_clock_reliability_uptime_is_distinct_from_absolute():
-    """UPTIME mutlak zaman değildir; NTP_SYNCED'den ayrı bir değerdir."""
-    assert ClockReliability.UPTIME != ClockReliability.NTP_SYNCED
-
-
 # ===== Zaman çözümleme (Senaryo K — yanlış saat) =====
 
 

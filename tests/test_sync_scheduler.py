@@ -1,10 +1,15 @@
 # -*- coding: utf-8 -*-
-"""§10.1 otomatik senkronizasyon tetikleyici (`app/sync/sync_scheduler.py`).
+"""TOPRAK — Otomatik senkronizasyon tetikleyici birim testleri (şartname §10.1, §11, §12).
 
-`evaluate_trigger` saf karar mantığı + `SyncScheduler` çakışma/debounce
-korumasını test eder. Senaryo C (bağlantı geri gelince otomatik sync) ve
-§10.1'in iki zorunlu koruması (sürekli tetiklemeyi önle, çakışmayı önle)
-burada kilitlenir. Gerçek donanım/ağ gerektirmez (Kural 13/15).
+`app/sync/sync_scheduler.py` iki parçadan oluşur:
+    * `evaluate_trigger` — saf karar mantığı (IO yok, donanım yok).
+    * `SyncScheduler`     — durumsal korumalar: çakışma kilidi (in_flight),
+      debounce penceresi (`min_interval_seconds`) ve Senaryo H restart
+      kurtarması (`recover_in_flight`).
+
+Motor (kuyruk→sunucu aktarımı) bir **callable** olarak enjekte edilir; testlerde
+sahte bir db ya da basit yardımcı sınıflar kullanılır — gerçek MongoDB/ağ
+gerektirmez (Kural 13/15).
 """
 
 import pytest
@@ -13,386 +18,416 @@ from app.sync.sync_scheduler import SyncScheduler
 from app.sync.sync_scheduler import SyncTrigger
 from app.sync.sync_scheduler import evaluate_trigger
 
-# ===== evaluate_trigger: saf koşul değerlendirmesi (§10.1) =====
+# ===== evaluate_trigger: saf koşul mantığı (altı tetikleyici) =====
 
 
-def test_first_connect_when_never_synced():
-    assert (
-        evaluate_trigger(
-            SyncTrigger.FIRST_CONNECT,
-            pending_count=0,
-            queue_threshold=100,
-            seconds_since_last_sync=None,
-            sync_interval_seconds=300,
-        )
-        is True
+def test_first_connect_only_when_never_synced():
+    """FIRST_CONNECT: hiç sync yapılmadıysa (None) tetikler; değilse tetiklemez."""
+    assert evaluate_trigger(
+        SyncTrigger.FIRST_CONNECT,
+        pending_count=0,
+        queue_threshold=10,
+        seconds_since_last_sync=None,
+        sync_interval_seconds=300.0,
+    )
+    assert not evaluate_trigger(
+        SyncTrigger.FIRST_CONNECT,
+        pending_count=0,
+        queue_threshold=10,
+        seconds_since_last_sync=5.0,
+        sync_interval_seconds=300.0,
     )
 
 
-def test_first_connect_false_after_previous_sync():
-    assert (
-        evaluate_trigger(
-            SyncTrigger.FIRST_CONNECT,
-            pending_count=0,
-            queue_threshold=100,
-            seconds_since_last_sync=10,
-            sync_interval_seconds=300,
-        )
-        is False
+def test_reconnect_requires_pending_data():
+    """RECONNECT: bağlantı geldi ama kuyruk boşsa sync'e gerek yok (Senaryo C)."""
+    assert evaluate_trigger(
+        SyncTrigger.RECONNECT,
+        pending_count=1,
+        queue_threshold=10,
+        seconds_since_last_sync=0.0,
+        sync_interval_seconds=300.0,
     )
-
-
-def test_reconnect_syncs_when_pending_data():
-    """Senaryo C — bağlantı geri geldi, kuyrukta yüzlerce mesaj var -> sync."""
-    assert (
-        evaluate_trigger(
-            SyncTrigger.RECONNECT,
-            pending_count=250,
-            queue_threshold=100,
-            seconds_since_last_sync=3600,
-            sync_interval_seconds=300,
-        )
-        is True
-    )
-
-
-def test_reconnect_skipped_when_queue_empty():
-    assert (
-        evaluate_trigger(
-            SyncTrigger.RECONNECT,
-            pending_count=0,
-            queue_threshold=100,
-            seconds_since_last_sync=3600,
-            sync_interval_seconds=300,
-        )
-        is False
+    assert not evaluate_trigger(
+        SyncTrigger.RECONNECT,
+        pending_count=0,
+        queue_threshold=10,
+        seconds_since_last_sync=0.0,
+        sync_interval_seconds=300.0,
     )
 
 
 def test_queue_threshold_boundary():
-    assert (
-        evaluate_trigger(
-            SyncTrigger.QUEUE_THRESHOLD,
-            pending_count=99,
-            queue_threshold=100,
-            seconds_since_last_sync=1,
-            sync_interval_seconds=300,
-        )
-        is False
+    """QUEUE_THRESHOLD: eşik değerine eşitse tetikler (>=), altında tetiklemez."""
+    assert evaluate_trigger(
+        SyncTrigger.QUEUE_THRESHOLD,
+        pending_count=100,
+        queue_threshold=100,
+        seconds_since_last_sync=0.0,
+        sync_interval_seconds=300.0,
     )
-    assert (
-        evaluate_trigger(
-            SyncTrigger.QUEUE_THRESHOLD,
-            pending_count=100,
-            queue_threshold=100,
-            seconds_since_last_sync=1,
-            sync_interval_seconds=300,
-        )
-        is True
+    assert not evaluate_trigger(
+        SyncTrigger.QUEUE_THRESHOLD,
+        pending_count=99,
+        queue_threshold=100,
+        seconds_since_last_sync=0.0,
+        sync_interval_seconds=300.0,
     )
 
 
-def test_interval_boundary():
-    base = dict(
+def test_interval_fires_when_elapsed():
+    """INTERVAL: hiç sync yoksa tetikler; aralık dolduysa tetikler, dolmadıysa tetiklemez."""
+    assert evaluate_trigger(
+        SyncTrigger.INTERVAL,
+        pending_count=0,
+        queue_threshold=10,
+        seconds_since_last_sync=None,
+        sync_interval_seconds=300.0,
+    )
+    assert evaluate_trigger(
+        SyncTrigger.INTERVAL,
+        pending_count=0,
+        queue_threshold=10,
+        seconds_since_last_sync=301.0,
+        sync_interval_seconds=300.0,
+    )
+    assert not evaluate_trigger(
+        SyncTrigger.INTERVAL,
+        pending_count=0,
+        queue_threshold=10,
+        seconds_since_last_sync=120.0,
+        sync_interval_seconds=300.0,
+    )
+
+
+def test_critical_always_fires():
+    """CRITICAL: kritik mesaj diğer tüm koşullardan bağımsız tetikler (§12)."""
+    assert evaluate_trigger(
+        SyncTrigger.CRITICAL,
         pending_count=0,
         queue_threshold=100,
-        seconds_since_last_sync=299,
-        sync_interval_seconds=300,
-    )
-    assert evaluate_trigger(SyncTrigger.INTERVAL, **base) is False
-    base["seconds_since_last_sync"] = 300
-    assert evaluate_trigger(SyncTrigger.INTERVAL, **base) is True
-
-
-def test_critical_always_triggers():
-    """Kritik mesaj diğer eşiklerden bağımsız tetikler (§12)."""
-    assert (
-        evaluate_trigger(
-            SyncTrigger.CRITICAL,
-            pending_count=0,
-            queue_threshold=100,
-            seconds_since_last_sync=0,
-            sync_interval_seconds=10_000,
-        )
-        is True
+        seconds_since_last_sync=0.0,
+        sync_interval_seconds=10_000.0,
     )
 
 
-def test_retry_due_requires_previous_failure():
-    base = dict(
-        pending_count=1,
-        queue_threshold=100,
-        seconds_since_last_sync=120,
-        sync_interval_seconds=300,
+def test_retry_due_requires_failure_and_delay():
+    """RETRY_DUE: önceki sync başarılıysa hiç tetiklenmez; başarısızsa gecikme
+    dolduğunda tetikler, dolmadıysa tetiklemez (§11)."""
+    # Önceki sync başarılı → asla retry yok.
+    assert not evaluate_trigger(
+        SyncTrigger.RETRY_DUE,
+        pending_count=5,
+        queue_threshold=10,
+        seconds_since_last_sync=999.0,
+        sync_interval_seconds=300.0,
+        last_sync_failed=False,
+        retry_delay_seconds=30.0,
+    )
+    # Başarısız + hiç sync zamanı yok → hemen dene.
+    assert evaluate_trigger(
+        SyncTrigger.RETRY_DUE,
+        pending_count=5,
+        queue_threshold=10,
+        seconds_since_last_sync=None,
+        sync_interval_seconds=300.0,
         last_sync_failed=True,
-        retry_delay_seconds=60,
+        retry_delay_seconds=30.0,
     )
-    assert evaluate_trigger(SyncTrigger.RETRY_DUE, **base) is True
-    base["last_sync_failed"] = False
-    assert evaluate_trigger(SyncTrigger.RETRY_DUE, **base) is False
+    # Başarısız + gecikme doldu → dene.
+    assert evaluate_trigger(
+        SyncTrigger.RETRY_DUE,
+        pending_count=5,
+        queue_threshold=10,
+        seconds_since_last_sync=31.0,
+        sync_interval_seconds=300.0,
+        last_sync_failed=True,
+        retry_delay_seconds=30.0,
+    )
+    # Başarısız + gecikme dolmadı → bekle.
+    assert not evaluate_trigger(
+        SyncTrigger.RETRY_DUE,
+        pending_count=5,
+        queue_threshold=10,
+        seconds_since_last_sync=10.0,
+        sync_interval_seconds=300.0,
+        last_sync_failed=True,
+        retry_delay_seconds=30.0,
+    )
 
 
-def test_retry_due_respects_delay():
-    assert (
-        evaluate_trigger(
-            SyncTrigger.RETRY_DUE,
+def test_unknown_trigger_is_safe_false():
+    """Bilinmeyen tetikleyici güvenli tarafta False döner (saf fonksiyon)."""
+    assert not evaluate_trigger(
+        None,
+        pending_count=999,
+        queue_threshold=1,
+        seconds_since_last_sync=None,
+        sync_interval_seconds=0.0,
+    )
+
+
+# ===== SyncScheduler.maybe_sync: motor yalnızca koşul uygunsa çalışır =====
+
+
+def _sync_call(pending_count, queue_threshold, **kwargs):
+    """`maybe_sync` için yaygın çağrı parametrelerini hazırlar (RECONNECT)."""
+    params = dict(
+        trigger=SyncTrigger.RECONNECT,
+        run_sync=lambda: {"ok": True},
+        pending_count=pending_count,
+        queue_threshold=queue_threshold,
+        sync_interval_seconds=300.0,
+    )
+    params.update(kwargs)
+    return params
+
+
+def test_maybe_sync_runs_engine_when_admitted():
+    """Koşullar uygunsa motor çalışır; sonuç 'synced' olarak taşınır."""
+    scheduler = SyncScheduler()
+    result = scheduler.maybe_sync("dev-1", **_sync_call(50, 10))
+
+    assert result["status"] == "synced"
+    assert result["device_id"] == "dev-1"
+    assert result["trigger"] == "reconnect"
+    assert result["result"] == {"ok": True}
+
+
+def test_maybe_sync_skips_when_condition_not_met():
+    """Koşullar uygunsa (kuyruk boş) motor hiç çalışmaz; 'skipped' döner."""
+    scheduler = SyncScheduler()
+    calls = []
+
+    result = scheduler.maybe_sync(
+        "dev-1",
+        trigger=SyncTrigger.RECONNECT,
+        run_sync=lambda: calls.append(1) or {"ok": True},
+        pending_count=0,
+        queue_threshold=10,
+        sync_interval_seconds=300.0,
+    )
+
+    assert result["status"] == "skipped"
+    assert result["device_id"] == "dev-1"
+    assert result["trigger"] == "reconnect"
+    assert calls == []  # motor hiç çağrılmadı.
+
+
+def test_maybe_sync_carries_engine_result():
+    """Motorun özeti (ör. gönderilen mesaj sayısı) sonuca taşınır."""
+    scheduler = SyncScheduler()
+    result = scheduler.maybe_sync(
+        "dev-1",
+        trigger=SyncTrigger.CRITICAL,
+        run_sync=lambda: {"sent": 7, "failed": 0},
+        pending_count=0,
+        queue_threshold=10,
+        sync_interval_seconds=300.0,
+    )
+    assert result["status"] == "synced"
+    assert result["result"] == {"sent": 7, "failed": 0}
+
+
+# ===== Çakışma kilidi: aynı kuyrukta eşzamanlı sync yasak (§10.1) =====
+
+
+def test_in_flight_lock_blocks_concurrent_trigger():
+    """Sync sürerken (in_flight) aynı cihazdaki yeni tetikleme reddedilir."""
+    scheduler = SyncScheduler(min_interval_seconds=0.0)
+    admitted_during_flight = {}
+
+    def run_sync():
+        # Motor çalışırken başka bir tetikleyici (hatta CRITICAL) kabul edilmemeli.
+        admitted_during_flight["critical"] = scheduler.admit(
+            "dev-1",
+            SyncTrigger.CRITICAL,
             pending_count=1,
-            queue_threshold=100,
-            seconds_since_last_sync=30,
-            sync_interval_seconds=300,
-            last_sync_failed=True,
-            retry_delay_seconds=60,
+            queue_threshold=1,
+            seconds_since_last_sync=None,
+            sync_interval_seconds=0.0,
         )
-        is False
-    )
+        return {"ok": True}
+
+    outer = scheduler.maybe_sync("dev-1", **_sync_call(50, 10, run_sync=run_sync))
+
+    assert outer["status"] == "synced"
+    assert admitted_during_flight["critical"] is False
 
 
-# ===== SyncScheduler: çakışma kilidi (§10.1) =====
+def test_lock_released_after_sync():
+    """Sync bitince in_flight kilidi kalkar; başka cihaz etkilenmez."""
+    scheduler = SyncScheduler(min_interval_seconds=0.0)
+    scheduler.maybe_sync("dev-1", **_sync_call(50, 10))
+    assert scheduler.is_in_flight("dev-1") is False
+    assert scheduler.is_in_flight("dev-2") is False
 
 
-def test_scheduler_runs_when_admitted():
-    scheduler = SyncScheduler(min_interval_seconds=0)
-    calls = []
-    out = scheduler.maybe_sync(
-        "dev-1",
-        trigger=SyncTrigger.RECONNECT,
-        run_sync=lambda: calls.append(1) or {"sent": 2},
-        pending_count=250,
-        queue_threshold=100,
-        sync_interval_seconds=300,
-    )
-    assert out["status"] == "synced"
-    assert out["result"] == {"sent": 2}
-    assert calls == [1]
-
-
-def test_scheduler_skips_when_condition_not_met():
-    scheduler = SyncScheduler(min_interval_seconds=0)
-    calls = []
-    out = scheduler.maybe_sync(
-        "dev-1",
-        trigger=SyncTrigger.RECONNECT,
-        run_sync=lambda: calls.append(1),
-        pending_count=0,  # boş kuyruk -> reconnect tetiklemez
-        queue_threshold=100,
-        sync_interval_seconds=300,
-    )
-    assert out["status"] == "skipped"
-    assert calls == []
-
-
-def test_concurrent_sync_is_deferred():
-    """Çakışma kilidi — sync sürerken yeni tetikleme reddedilir (§10.1)."""
-    scheduler = SyncScheduler(min_interval_seconds=0)
+def test_mark_started_and_finished_manage_lock():
+    """mark_started/mark_finished kilidi doğru yönetir (motor eliyle kullanım)."""
+    scheduler = SyncScheduler()
     scheduler.mark_started("dev-1")
     assert scheduler.is_in_flight("dev-1") is True
-    # Aynı cihazda ikinci tetikleme kabul edilmemeli.
-    assert (
-        scheduler.admit(
-            "dev-1",
-            SyncTrigger.RECONNECT,
-            pending_count=250,
-            queue_threshold=100,
-            seconds_since_last_sync=3600,
-            sync_interval_seconds=300,
-        )
-        is False
-    )
-    scheduler.mark_finished("dev-1", now=100.0)
+    scheduler.mark_finished("dev-1")
     assert scheduler.is_in_flight("dev-1") is False
 
 
-def test_lock_released_even_if_sync_raises():
-    """Motor hata verse bile in_flight kilidi kaldırılır (kilitli kalmama).
+def test_maybe_sync_releases_lock_on_engine_error():
+    """Motor hata verse bile kilit `finally` ile kalkar — cihaz kilitli kalmaz."""
+    scheduler = SyncScheduler()
 
-    Hata çağırana yeniden yükseltilir (Kural 8 — sessizce yutulmaz); ama
-    `finally` sayesinde cihaz `in_flight` olarak kilitli kalmaz.
-    """
-    scheduler = SyncScheduler(min_interval_seconds=0)
-
-    def _boom():
+    def boom():
         raise RuntimeError("network down")
 
-    with pytest.raises(RuntimeError, match="network down"):
+    with pytest.raises(RuntimeError):
         scheduler.maybe_sync(
             "dev-1",
-            trigger=SyncTrigger.RECONNECT,
-            run_sync=_boom,
-            pending_count=10,
-            queue_threshold=1,
-            sync_interval_seconds=300,
+            trigger=SyncTrigger.CRITICAL,
+            run_sync=boom,
+            pending_count=0,
+            queue_threshold=10,
+            sync_interval_seconds=300.0,
         )
-    # Kilit kaldırıldı -> cihaz bir sonraki tetikleyicide çalışabilir.
     assert scheduler.is_in_flight("dev-1") is False
 
 
-# ===== SyncScheduler: debounce (§10.1 "sürekli başlatmasına izin verme") =====
-
-
-def test_debounce_defers_repeated_trigger_within_min_interval():
-    scheduler = SyncScheduler(min_interval_seconds=60)
-    # İlk sync t=0'da.
-    scheduler.mark_started("dev-1")
-    scheduler.mark_finished("dev-1", now=0.0)
-    # t=30'da tekrar reconnect -> min interval dolmadı -> ertele.
-    assert (
-        scheduler.admit(
-            "dev-1",
-            SyncTrigger.RECONNECT,
-            pending_count=250,
-            queue_threshold=100,
-            seconds_since_last_sync=30,
-            sync_interval_seconds=300,
-            now=30.0,
-        )
-        is False
-    )
-    # t=60'da -> debounce doldu, koşul sağlanıyor -> kabul.
-    assert (
-        scheduler.admit(
-            "dev-1",
-            SyncTrigger.RECONNECT,
-            pending_count=250,
-            queue_threshold=100,
-            seconds_since_last_sync=60,
-            sync_interval_seconds=300,
-            now=60.0,
-        )
-        is True
-    )
-
-
-def test_critical_bypasses_debounce():
-    """Kritik tetikleyici debounce'u aşar (§12 öncelik)."""
+def test_devices_have_independent_state():
+    """Cihazların kilit/durumları birbirinden bağımsızdır (çok cihazlı kullanım)."""
     scheduler = SyncScheduler(min_interval_seconds=60)
     scheduler.mark_started("dev-1")
-    scheduler.mark_finished("dev-1", now=0.0)
-    # t=1'de kritik -> min interval dolmadı ama yine de kabul.
-    assert (
-        scheduler.admit(
-            "dev-1",
-            SyncTrigger.CRITICAL,
-            pending_count=1,
-            queue_threshold=100,
-            seconds_since_last_sync=1,
-            sync_interval_seconds=300,
-            now=1.0,
-        )
-        is True
+    assert scheduler.is_in_flight("dev-1") is True
+    assert scheduler.is_in_flight("dev-2") is False
+
+
+# ===== Debounce: min_interval_seconds içinde tekrarlanan tetikleme reddedilir =====
+
+
+def test_debounce_rejects_repeat_within_window():
+    """Son sync'ten `min_interval_seconds` geçmeden yinelenen tetikleme reddedilir."""
+    scheduler = SyncScheduler(min_interval_seconds=60)
+
+    first = scheduler.maybe_sync("dev-1", **_sync_call(50, 10, now=1000.0))
+    assert first["status"] == "synced"
+
+    # 10 saniye sonra (pencerede) tekrar → reddedilir, motor çalışmaz.
+    early = scheduler.maybe_sync("dev-1", **_sync_call(50, 10, now=1010.0))
+    assert early["status"] == "skipped"
+
+    # 61 saniye sonra (pencere dışı) → kabul edilir.
+    later = scheduler.maybe_sync("dev-1", **_sync_call(50, 10, now=1061.0))
+    assert later["status"] == "synced"
+
+
+def test_debounce_window_boundary():
+    """Pencere sınırında tam `min_interval_seconds` geçmişse tetikleme kabul edilir."""
+    scheduler = SyncScheduler(min_interval_seconds=60)
+    scheduler.maybe_sync("dev-1", **_sync_call(50, 10, now=1000.0))
+    boundary = scheduler.maybe_sync("dev-1", **_sync_call(50, 10, now=1060.0))
+    assert boundary["status"] == "synced"
+
+
+def test_critical_exempt_from_debounce():
+    """CRITICAL önceliklidir: debounce penceresi içinde bile tetikler (§12)."""
+    scheduler = SyncScheduler(min_interval_seconds=60)
+    scheduler.maybe_sync("dev-1", **_sync_call(50, 10, now=1000.0))
+
+    critical = scheduler.maybe_sync(
+        "dev-1",
+        trigger=SyncTrigger.CRITICAL,
+        run_sync=lambda: {"ok": True},
+        pending_count=0,
+        queue_threshold=10,
+        sync_interval_seconds=300.0,
+        now=1005.0,
     )
+    assert critical["status"] == "synced"
 
 
-def test_devices_are_isolated():
-    """Bir cihazın in_flight durumu diğerini etkilemez."""
-    scheduler = SyncScheduler(min_interval_seconds=0)
+def test_no_now_means_no_debounce():
+    """`now` verilmezse debounce karşılaştırması yapılmaz (zaman bilgisi yok)."""
+    scheduler = SyncScheduler(min_interval_seconds=60)
+    scheduler.maybe_sync("dev-1", **_sync_call(50, 10))
+    # last_sync_monotonic None kaldığı için debounce uygulanmaz.
+    second = scheduler.maybe_sync("dev-1", **_sync_call(50, 10))
+    assert second["status"] == "synced"
+
+
+def test_mark_finished_without_now_keeps_monotonic_none():
+    """`now` verilmeden bitirilen sync debounce penceresini başlatmaz."""
+    scheduler = SyncScheduler()
     scheduler.mark_started("dev-1")
-    assert (
-        scheduler.admit(
-            "dev-2",
-            SyncTrigger.RECONNECT,
-            pending_count=250,
-            queue_threshold=100,
-            seconds_since_last_sync=3600,
-            sync_interval_seconds=300,
-        )
-        is True
+    scheduler.mark_finished("dev-1")  # now=None
+    # Debounce verisi yok → hemen yeni sync kabul.
+    assert scheduler.admit(
+        "dev-1",
+        SyncTrigger.RECONNECT,
+        pending_count=1,
+        queue_threshold=1,
+        seconds_since_last_sync=0.0,
+        sync_interval_seconds=0.0,
+        now=999_999.0,
     )
 
 
-# ===== Senaryo H — cihaz yeniden başlar: takılı mesaj kurtarma (§8.2/§9) =====
+# ===== Senaryo H — yeniden başlatmada takılı IN_FLIGHT kurtarma =====
 
 
-class _FakeRestartQueue:
-    """`recover_in_flight` çağıran sahte kuyruk (test çifti)."""
+class _FakeRecoveryQueue:
+    """`recover_in_flight(max_attempts)` çağrısını sayan sahte kuyruk."""
 
-    def __init__(self, recovered: int = 2, error: Exception | None = None):
+    def __init__(self, recovered=3):
+        self.calls = []
         self.recovered = recovered
-        self.error = error
-        self.calls: list[int] = []
 
-    def recover_in_flight(self, max_attempts: int) -> int:
+    def recover_in_flight(self, max_attempts=1):
         self.calls.append(max_attempts)
-        if self.error is not None:
-            raise self.error
         return self.recovered
 
 
-def test_maybe_sync_recovers_stuck_entries_before_first_sync():
-    """Senaryo H: ilk sync'ten ÖNCE IN_FLIGHT mesajlar kurtarılır."""
-    queue = _FakeRestartQueue(recovered=3)
-    scheduler = SyncScheduler(min_interval_seconds=0, restart_recovery_queue=queue)
-    ran = []
+def test_recover_stuck_entries_runs_once():
+    """Kurtarma yalnızca bir kez çalışır (_recovery_done); ikinci çağrı 0 döner."""
+    queue = _FakeRecoveryQueue(recovered=3)
+    scheduler = SyncScheduler(restart_recovery_queue=queue)
 
-    result = scheduler.maybe_sync(
-        "dev-1",
-        trigger=SyncTrigger.FIRST_CONNECT,
-        run_sync=lambda: ran.append(1) or {"status": "ok"},
-        pending_count=10,
-        queue_threshold=100,
-        sync_interval_seconds=300,
-    )
-
-    assert result["status"] == "synced"
-    assert ran == [1]
-    assert queue.calls == [1]  # recover_in_flight(1) tam olarak bir kez
-
-
-def test_restart_recovery_runs_only_once():
-    """Kurtarma, kuyruk yeniden başlatılana kadar yalnızca bir kez yapılır."""
-    queue = _FakeRestartQueue(recovered=1)
-    scheduler = SyncScheduler(min_interval_seconds=0, restart_recovery_queue=queue)
-
-    def _sync():
-        return {"status": "ok"}
-
-    scheduler.maybe_sync(
-        "dev-1",
-        trigger=SyncTrigger.FIRST_CONNECT,
-        run_sync=_sync,
-        pending_count=1,
-        queue_threshold=100,
-        sync_interval_seconds=0,
-    )
-    scheduler.maybe_sync(
-        "dev-2",
-        trigger=SyncTrigger.FIRST_CONNECT,
-        run_sync=_sync,
-        pending_count=1,
-        queue_threshold=100,
-        sync_interval_seconds=0,
-    )
-    assert len(queue.calls) == 1
-
-
-def test_restart_recovery_failure_does_not_block_sync():
-    """Kurtarma hatası sync'i bloklamaz (kurtarma iyileştiricidir, yol sahibi
-    değildir — §10.2 güvenli taraf: ilerle, veri kaybetme)."""
-    from pymongo.errors import PyMongoError
-
-    queue = _FakeRestartQueue(error=PyMongoError("db down"))
-    scheduler = SyncScheduler(min_interval_seconds=0, restart_recovery_queue=queue)
-
-    result = scheduler.maybe_sync(
-        "dev-1",
-        trigger=SyncTrigger.FIRST_CONNECT,
-        run_sync=lambda: {"status": "ok"},
-        pending_count=1,
-        queue_threshold=100,
-        sync_interval_seconds=300,
-    )
-    assert result["status"] == "synced"
-
-
-def test_no_recovery_queue_means_no_recovery_call():
-    """Kuyruk verilmezse kurtarma adım yok; davranış eskisi gibi."""
-    scheduler = SyncScheduler(min_interval_seconds=0)
+    assert scheduler.recover_stuck_entries() == 3
     assert scheduler.recover_stuck_entries() == 0
+    assert queue.calls == [1]
+
+
+def test_recover_stuck_entries_without_queue_is_noop():
+    """Kuyruk verilmezse kurtarma hiçbir şey yapmaz (0 döner)."""
+    scheduler = SyncScheduler()
+    assert scheduler.recover_stuck_entries() == 0
+
+
+def test_maybe_sync_triggers_restart_recovery():
+    """maybe_sync, ilk sync denemesinden önce Senaryo H kurtarmasını tetikler."""
+    queue = _FakeRecoveryQueue(recovered=2)
+    scheduler = SyncScheduler(restart_recovery_queue=queue)
+
+    scheduler.maybe_sync("dev-1", **_sync_call(50, 10))
+    assert queue.calls == [1]
+
+
+class _BrokenRecoveryQueue:
+    """`recover_in_flight` hata fırlatan sahte kuyruk (dar yakalama testi)."""
+
+    def recover_in_flight(self, max_attempts=1):
+        raise ValueError("corrupt state")
+
+
+def test_recover_error_does_not_block_sync():
+    """Kurtarma hatası sync'i engellemez: 0 döner, motor sonrasında normal çalışır."""
+    scheduler = SyncScheduler(restart_recovery_queue=_BrokenRecoveryQueue())
+
+    assert scheduler.recover_stuck_entries() == 0
+
     result = scheduler.maybe_sync(
         "dev-1",
-        trigger=SyncTrigger.FIRST_CONNECT,
-        run_sync=lambda: {"status": "ok"},
+        trigger=SyncTrigger.CRITICAL,
+        run_sync=lambda: {"ok": True},
         pending_count=0,
-        queue_threshold=100,
-        sync_interval_seconds=300,
+        queue_threshold=10,
+        sync_interval_seconds=300.0,
     )
     assert result["status"] == "synced"

@@ -98,9 +98,9 @@ class FakeLoRaGateway:
 
 class FakeDevice:
     """Mock ESP32 cihazı. Fiziksel board yoksa firmware testINI bu çatıdan
-soyutlar.
+    soyutlar.
 
-    Symulates: clock, heartbeat, OTA, command queue, logging.
+        Symulates: clock, heartbeat, OTA, command queue, logging.
     """
 
     def __init__(self, device_id: str) -> None:
@@ -145,7 +145,9 @@ soyutlar.
         )
         return 200
 
-    def schedule_command(self, command: str, payload: dict[str, Any], priority_level: str = "P3") -> dict[str, Any]:
+    def schedule_command(
+        self, command: str, payload: dict[str, Any], priority_level: str = "P3"
+    ) -> dict[str, Any]:
         cmd = {
             "command": command,
             "payload": payload,

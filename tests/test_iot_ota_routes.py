@@ -165,3 +165,103 @@ class TestFirmwareDownloadErrors:
 
         assert resp.status_code == 404
         assert resp.get_json()["error"] == "Firmware dosyasi mevcut degil"
+
+
+class TestFirmwareDownloadSuccessAndIntegrity:
+    """GET /firmware/<id>/download — başarı ve bütünlük (SHA256) dalları."""
+
+    def test_checksum_mismatch_returns_409(self, client):
+        """Dosya diskte var ama içeriği değiştirilmişse dağıtım REDDEDİLİR (409, §9.46)."""
+        did = _did()
+        headers = _register_device(did, f"tok-{did}")
+
+        tmp = os.path.join(tempfile.gettempdir(), f"ota-tamper-{uuid.uuid4().hex}.bin")
+        with open(tmp, "wb") as f:
+            f.write(b"ORIGINAL-FIRMWARE")
+        fw = OTAManager.upload_firmware(version="4.0.0", binary_path=tmp)
+        fw_id = str(fw["_id"])
+        # Kayıt sonrası dosya İÇERİĞİNİ değiştir (checksum kayıtlı kopyayla
+        # artık uyuşmaz — get_firmware_binary yeniden hesaplayıp
+        # checksum_matches=False döndürür).
+        with open(tmp, "wb") as f:
+            f.write(b"TAMPERED-FIRMWARE")
+
+        resp = client.get(f"/api/iot/firmware/{fw_id}/download", headers=headers)
+
+        assert resp.status_code == 409
+        assert resp.get_json()["error"] == "Firmware butunluk dogrulamasi basarisiz"
+        os.remove(tmp)
+
+    def test_successful_download_returns_binary(self, client):
+        """Bütünlük doğrulanmışsa firmware binary octet-stream olarak döner (200)."""
+        did = _did()
+        headers = _register_device(did, f"tok-{did}")
+
+        tmp = os.path.join(tempfile.gettempdir(), f"ota-ok-{uuid.uuid4().hex}.bin")
+        content = b"FIRMWARE-BINARY-BYTES"
+        with open(tmp, "wb") as f:
+            f.write(content)
+        fw = OTAManager.upload_firmware(version="4.1.0", binary_path=tmp)
+        fw_id = str(fw["_id"])
+
+        resp = client.get(f"/api/iot/firmware/{fw_id}/download", headers=headers)
+
+        assert resp.status_code == 200
+        assert resp.data == content
+        assert resp.headers["Content-Type"] == "application/octet-stream"
+        # Windows'ta send_file dosya handle'ını geçici olarak açık bırakır;
+        # temizlik sessizce yutulur (test sonrası temp dosya zararsızdır).
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+
+
+class TestOtaCheckSuccess:
+    """POST /ota/check — cihaz bulunduğunda sözleşme çıktısı (§9.45)."""
+
+    def test_check_returns_active_firmware_fields(self, client):
+        """Yayındaki firmware bulunursa 200 + DOĞRUDAN available/version/... alanları."""
+        did = _did()
+        headers = _register_device(did, f"tok-{did}")
+
+        tmp = os.path.join(tempfile.gettempdir(), f"ota-check-{uuid.uuid4().hex}.bin")
+        with open(tmp, "wb") as f:
+            f.write(b"CHECK-FW")
+        fw = OTAManager.upload_firmware(version="5.0.0", binary_path=tmp)
+
+        resp = client.post(
+            "/api/iot/ota/check", json={"device_id": did}, headers=headers
+        )
+
+        assert resp.status_code == 200
+        body = resp.get_json()
+        assert body["success"] is True
+        # Sözleşme: `check_update` çıktısı doğrudan data altında — yeniden
+        # sarmalanmamalı (test_2fa_ota_audit cihaz istemcisi bu alanları okur).
+        assert body["data"]["version"] == fw["version"]
+        assert body["data"]["available"] is True
+        assert "download_url" in body["data"]
+        os.remove(tmp)
+
+    def test_check_update_none_returns_404(self, client, monkeypatch):
+        """`check_update` None dönerse route 404 döner (savunma dalı).
+
+        Dürüst not: `device_auth_required` cihazı zaten doğruladığı için bu dal
+        gerçek akışta erişilemez (cihaz yoksa auth 401 döner); burada
+        `check_update` sahtelenerek route'un kendi 404 yolu kilitlenir.
+        """
+        from app.iot.routes import ota as ota_routes
+
+        did = _did()
+        headers = _register_device(did, f"tok-{did}")
+        monkeypatch.setattr(
+            ota_routes.OTAManager, "check_update", staticmethod(lambda device_id: None)
+        )
+
+        resp = client.post(
+            "/api/iot/ota/check", json={"device_id": did}, headers=headers
+        )
+
+        assert resp.status_code == 404
+        assert resp.get_json()["error"] == "Cihaz bulunamadi"

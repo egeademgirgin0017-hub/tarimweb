@@ -340,3 +340,7 @@ frontend/templates/_*.html
 
 # Redis yerel dump (calisma dizinine yazilir)
 dump.rdb
+
+# 2026-10-14 denetim karsilastirma kopyasi (gecici; depoya girmez)
+.basecheck/
+

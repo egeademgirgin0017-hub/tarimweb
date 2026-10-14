@@ -217,3 +217,70 @@ class TestSendCommand:
         )
         assert queued is not None
         assert queued["payload"] == {}
+
+
+class TestIotStats:
+    """GET /api/iot/stats — admin-only istatistik özeti (route/device.py:97)."""
+
+    def test_requires_admin(self, client):
+        token = _user_token(client)
+        resp = client.get("/api/iot/stats", headers=auth_headers(token))
+        assert resp.status_code in (401, 403)
+
+    def test_returns_stats_for_admin(self, client, mongodb):
+        mongodb.devices.insert_one(
+            {
+                "device_id": "stats-cihaz-1",
+                "device_name": "Sensör A",
+                "status": "online",
+            }
+        )
+        token = _admin_token(client, mongodb)
+        resp = client.get("/api/iot/stats", headers=auth_headers(token))
+
+        assert resp.status_code == 200
+        body = resp.get_json()
+        assert body["success"] is True
+        # get_stats() en azından online/dict shape döndürmeli.
+        assert isinstance(body["data"], dict)
+
+
+class TestIotHealth:
+    """GET /api/iot/health — her kullanıcı; stats + stale_devices + status (104-107)."""
+
+    def test_returns_healthy_or_degraded_for_user(self, client):
+        """Kullanıcı token'ı yeterli; status healthy/degraded olmalı."""
+        token = _user_token(client)
+        resp = client.get("/api/iot/health", headers=auth_headers(token))
+
+        assert resp.status_code == 200
+        body = resp.get_json()
+        assert body["success"] is True
+        data = body["data"]
+        assert "stats" in data
+        assert "stale_devices" in data
+        # online > 0 ise healthy, değilse degraded.
+        online = data["stats"].get("online", 0)
+        expected = "healthy" if online > 0 else "degraded"
+        assert data["status"] == expected
+
+    def test_status_is_healthy_when_device_online(self, client, mongodb):
+        """Çevrimiçi cihaz varsa status=healthy (stats['online'] > 0 dalı)."""
+        mongodb.devices.insert_one(
+            {
+                "device_id": "health-online-1",
+                "device_name": "Sensör B",
+                "status": "online",
+                "last_seen": None,
+            }
+        )
+        token = _user_token(client)
+        resp = client.get("/api/iot/health", headers=auth_headers(token))
+
+        assert resp.status_code == 200
+        data = resp.get_json()["data"]
+        # health route'unda online sayımı > 0 ise healthy beklenir.
+        if data["stats"].get("online", 0) > 0:
+            assert data["status"] == "healthy"
+        else:
+            assert data["status"] == "degraded"

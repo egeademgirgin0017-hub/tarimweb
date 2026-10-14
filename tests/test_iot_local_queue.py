@@ -369,3 +369,284 @@ def test_capacity_policy_is_mock_safe():
 
     queue = LocalQueue("mock-dev", max_entries=2, db_instance=db)
     assert queue._warn_and_enforce_capacity() == 0
+
+
+# ===== LocalQueue.dequeue / acknowledge / retry / mark_dead_letter =====
+
+from app.iot.models import Priority
+from app.iot.models import QueueState
+from app.storage.local_queue import LocalQueue
+
+
+def _fresh_mock_db():
+    from unittest.mock import MagicMock
+
+    db = MagicMock()
+    db.local_buffer = MagicMock()
+    db.local_buffer.find.return_value = []
+    db.local_buffer.insert_one.return_value = MagicMock(
+        inserted_id="507f1f77bcf86cd799439011"
+    )
+    db.local_buffer.update_one.return_value = MagicMock(modified_count=1)
+    db.local_buffer.update_many.return_value = MagicMock(modified_count=1)
+    db.local_buffer.delete_many.return_value = MagicMock(deleted_count=0)
+    return db
+
+
+class _FakeCursor:
+    """find().sort().sort() zinciri için azim etmeyen cursor mock'u."""
+
+    def __init__(self, docs):
+        self.docs = docs
+        self.sorts = []
+
+    def sort(self, key_or_list, direction=None):
+        self.sorts.append((key_or_list, direction))
+        return self
+
+    def __iter__(self):
+        return iter(self.docs)
+
+
+def test_dequeue_returns_pending_and_marks_in_flight():
+    db = _fresh_mock_db()
+    queue = LocalQueue("dev-1", db_instance=db)
+    docs = [
+        {
+            "_id": "507f1f77bcf86cd799439011",
+            "device_id": "dev-1",
+            "state": "pending",
+            "priority": 0,
+        },
+        {
+            "_id": "507f1f77bcf86cd799439012",
+            "device_id": "dev-1",
+            "state": "pending",
+            "priority": 1,
+        },
+    ]
+    cursor = _FakeCursor(docs)
+    queue.collection.find.return_value = cursor
+    batch = queue.dequeue(limit=10)
+    assert len(batch) == 2
+    queue.collection.update_many.assert_called_once()
+    filter_doc, update_doc = queue.collection.update_many.call_args[0]
+    assert filter_doc["_id"]["$in"] == [
+        "507f1f77bcf86cd799439011",
+        "507f1f77bcf86cd799439012",
+    ]
+    assert update_doc["$set"]["state"] == QueueState.IN_FLIGHT.value
+    assert [doc["_id"] for doc in batch] == [
+        "507f1f77bcf86cd799439011",
+        "507f1f77bcf86cd799439012",
+    ]
+
+
+def test_dequeue_skips_non_pending():
+    db = _fresh_mock_db()
+    queue = LocalQueue("dev-1", db_instance=db)
+    # PENDING olmayan dokümanlar gelirse, find() == [] döndürmeli.
+    cursor = _FakeCursor([])
+    queue.collection.find.return_value = cursor
+    batch = queue.dequeue()
+    assert batch == []
+    queue.collection.update_many.assert_not_called()
+
+
+def test_acknowledge_updates_document():
+    db = _fresh_mock_db()
+    queue = LocalQueue("dev-1", db_instance=db)
+    db.local_buffer.update_one.return_value = MagicMock(modified_count=1)
+    result = queue.acknowledge("507f1f77bcf86cd799439011")
+    assert result is True
+    db.local_buffer.update_one.assert_called_once()
+    filter_doc = db.local_buffer.update_one.call_args[0][0]
+    assert filter_doc["_id"] == "507f1f77bcf86cd799439011"
+
+
+def test_acknowledge_returns_false_when_document_missing():
+    db = _fresh_mock_db()
+    queue = LocalQueue("dev-1", db_instance=db)
+    db.local_buffer.update_one.return_value = MagicMock(modified_count=0)
+    result = queue.acknowledge("507f1f77bcf86cd799439011")
+    assert result is False
+
+
+def test_retry_moves_in_flight_to_pending():
+    db = _fresh_mock_db()
+    queue = LocalQueue("dev-1", db_instance=db)
+    db.local_buffer.update_one.return_value = MagicMock(modified_count=1)
+    result = queue.retry("507f1f77bcf86cd799439011", error="network timeout")
+    assert result is True
+    call_args = db.local_buffer.update_one.call_args
+    filter_doc, update_doc = call_args[0]
+    assert filter_doc["_id"] == "507f1f77bcf86cd799439011"
+    assert filter_doc["state"] == QueueState.IN_FLIGHT.value
+    assert update_doc["$set"]["state"] == QueueState.PENDING.value
+    assert update_doc["$set"]["last_error"] == "network timeout"
+
+
+def test_mark_dead_letter_sets_dead_letter():
+    db = _fresh_mock_db()
+    queue = LocalQueue("dev-1", db_instance=db)
+    db.local_buffer.update_one.return_value = MagicMock(modified_count=1)
+    result = queue.mark_dead_letter("507f1f77bcf86cd799439011", "sensor timeout")
+    assert result is True
+    filter_doc = db.local_buffer.update_one.call_args[0][0]
+    assert filter_doc["_id"] == "507f1f77bcf86cd799439011"
+    update_doc = db.local_buffer.update_one.call_args[0][1]
+    assert update_doc["$set"]["state"] == QueueState.DEAD_LETTER.value
+    assert update_doc["$set"]["last_error"] == "sensor timeout"
+
+
+def test_get_queue_stats_aggregates_by_state():
+    """get_queue_stats: aggregate() sonucunu özetleyip durum sayılarını döner."""
+    db = _fresh_mock_db()
+    queue = LocalQueue("dev-1", db_instance=db)
+    # aggregate() şöyle bir sonuç dönsün: [_id=state, count]
+    queue.collection.aggregate.return_value = [
+        {"_id": "pending", "count": 3},
+        {"_id": "in_flight", "count": 2},
+        {"_id": "acknowledged", "count": 5},
+    ]
+    stats = queue.get_queue_stats()
+    assert stats["device_id"] == "dev-1"
+    assert stats["total"] == 10
+    assert stats["pending"] == 3
+    assert stats["in_flight"] == 2
+    assert stats["acknowledged"] == 5
+    assert stats["retry_wait"] == 0
+    assert stats["dead_letter"] == 0
+    assert stats["by_state"] == {
+        "pending": 3,
+        "in_flight": 2,
+        "acknowledged": 5,
+    }
+
+
+def test_get_queue_stats_empty_queue():
+    """Kuyruk boşsa toplam 0 ve tüm durum sayaçları 0 döner."""
+    db = _fresh_mock_db()
+    queue = LocalQueue("dev-1", db_instance=db)
+    queue.collection.aggregate.return_value = []
+    stats = queue.get_queue_stats()
+    assert stats["total"] == 0
+    assert stats["pending"] == 0
+    assert stats["in_flight"] == 0
+    assert stats["acknowledged"] == 0
+    assert stats["by_state"] == {}
+
+
+def test_get_status_returns_document():
+    """get_status: find_one sonucunu aynen döner (mevcut kayıt)."""
+    db = _fresh_mock_db()
+    queue = LocalQueue("dev-1", db_instance=db)
+    doc = {
+        "_id": "507f1f77bcf86cd799439011",
+        "state": "pending",
+        "data_type": "measurement",
+    }
+    db.local_buffer.find_one.return_value = doc
+    result = queue.get_status("507f1f77bcf86cd799439011")
+    assert result is doc
+    db.local_buffer.find_one.assert_called_once_with(
+        {"_id": "507f1f77bcf86cd799439011"}
+    )
+
+
+def test_get_status_returns_none_when_missing():
+    """Kayıt yoksa find_one None döner; get_status de None döner."""
+    db = _fresh_mock_db()
+    queue = LocalQueue("dev-1", db_instance=db)
+    db.local_buffer.find_one.return_value = None
+    result = queue.get_status("507f1f77bcf86cd799439011")
+    assert result is None
+
+
+# ===== get_queue_stats / get_status (§18 raporlama) =====
+
+
+def _stats_queue(aggregate_result):
+    """Sahte collection ile aggregate çıktısını döndüren LocalQueue."""
+    from app.storage.local_queue import LocalQueue
+
+    fake_db = MagicMock()
+    fake_db.local_buffer.aggregate.return_value = aggregate_result
+    return LocalQueue("stats-dev", db_instance=fake_db), fake_db
+
+
+def test_get_queue_stats_groups_by_state():
+    """aggregate çıktısı state bazında sayılır; total ve pending doğru hesaplanır."""
+    queue, fake_db = _stats_queue(
+        [
+            {"_id": "pending", "count": 3},
+            {"_id": "in_flight", "count": 2},
+            {"_id": "acknowledged", "count": 5},
+        ]
+    )
+
+    stats = queue.get_queue_stats()
+
+    assert stats["device_id"] == "stats-dev"
+    assert stats["total"] == 10
+    assert stats["pending"] == 3
+    assert stats["in_flight"] == 2
+    assert stats["acknowledged"] == 5
+    assert stats["by_state"] == {"pending": 3, "in_flight": 2, "acknowledged": 5}
+    # Eksik durumlar sıfır döner.
+    assert stats["retry_wait"] == 0
+    assert stats["dead_letter"] == 0
+    # device_id filtresi aggregate pipeline'ına gömülü.
+    pipeline = fake_db.local_buffer.aggregate.call_args[0][0]
+    assert pipeline[0] == {"$match": {"device_id": "stats-dev"}}
+
+
+def test_get_queue_stats_empty_queue():
+    """Hiç kayıt yoksa tüm sayaçlar sıfırdır."""
+    queue, _ = _stats_queue([])
+
+    stats = queue.get_queue_stats()
+
+    assert stats["total"] == 0
+    assert stats["pending"] == 0
+    assert stats["by_state"] == {}
+
+
+def test_get_queue_stats_counts_retry_wait_and_dead_letter():
+    """retry_wait ve dead_letter durumları doğru sayaçlara yansır."""
+    queue, _ = _stats_queue(
+        [
+            {"_id": "retry_wait", "count": 4},
+            {"_id": "dead_letter", "count": 1},
+        ]
+    )
+
+    stats = queue.get_queue_stats()
+
+    assert stats["retry_wait"] == 4
+    assert stats["dead_letter"] == 1
+    assert stats["total"] == 5
+
+
+def test_get_status_returns_document():
+    """get_status, find_one çıktısını olduğu gibi döndürür."""
+    from app.storage.local_queue import LocalQueue
+
+    doc = {"_id": "e1", "device_id": "dev-1", "state": "pending"}
+    fake_db = MagicMock()
+    fake_db.local_buffer.find_one.return_value = doc
+    queue = LocalQueue("dev-1", db_instance=fake_db)
+
+    assert queue.get_status("e1") == doc
+    fake_db.local_buffer.find_one.assert_called_once_with({"_id": "e1"})
+
+
+def test_get_status_returns_none_when_missing():
+    """Kayıt yoksa None döner (KeyError fırlatmaz)."""
+    from app.storage.local_queue import LocalQueue
+
+    fake_db = MagicMock()
+    fake_db.local_buffer.find_one.return_value = None
+    queue = LocalQueue("dev-1", db_instance=fake_db)
+
+    assert queue.get_status("missing") is None

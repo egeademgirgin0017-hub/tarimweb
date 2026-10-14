@@ -122,3 +122,69 @@ def test_pywebpush_missing_falls_back_to_degraded_mode(monkeypatch):
     finally:
         monkeypatch.undo()
         importlib.reload(push_mod)
+
+
+# ===== _notify_push: PUSH_ON_ANOMALY kapalıyken sessizce atlanır =====
+
+
+def test_notify_push_skipped_when_disabled_by_config(app_ctx, fake_db, monkeypatch):
+    """PUSH_ON_ANOMALY=False ise abone olsa bile hiç gönderim yapılmaz."""
+    fake_db.push_subscriptions = _FakeCollection(
+        [{"_id": 1, "endpoint": "https://push.example/1", "keys": {}}]
+    )
+    sent = []
+    monkeypatch.setattr(
+        push_mod, "_send_one", lambda sub, payload: (sent.append(payload), True)[1]
+    )
+    app_ctx.config["PUSH_ON_ANOMALY"] = False  # anahtar kapalı
+
+    ad._notify_push({"device_id": "d1", "sensor_type": "temperature", "reason": "r"})
+
+    assert sent == []
+
+
+# ===== _notify_push: bildirim zinciri hata alsa sessizce yutulur (§ push kritik değil) =====
+
+
+def test_notify_push_error_is_swallowed(app_ctx, fake_db, monkeypatch):
+    """_send_one hata verse bile (TypeError) zincir çökmez, istisna yutulur."""
+    fake_db.push_subscriptions = _FakeCollection(
+        [{"_id": 1, "endpoint": "https://push.example/1", "keys": {}}]
+    )
+
+    def _boom(sub, payload):
+        raise TypeError("payload beklenmedik tip")
+
+    monkeypatch.setattr(push_mod, "_send_one", _boom)
+
+    # İstisna fırlatmamalı, sessizce log'lanmalı.
+    assert (
+        ad._notify_push(
+            {"device_id": "d1", "sensor_type": "temperature", "reason": "r"}
+        )
+        is None
+    )
+
+
+def test_notify_push_partial_send_counts_only_successful(app_ctx, fake_db, monkeypatch):
+    """Birden çok aboneden yalnızca başarılı gönderimler sayılır (hepsi denenir)."""
+    fake_db.push_subscriptions = _FakeCollection(
+        [
+            {"_id": 1, "endpoint": "https://push.example/1", "keys": {}},
+            {"_id": 2, "endpoint": "https://push.example/2", "keys": {}},
+            {"_id": 3, "endpoint": "https://push.example/3", "keys": {}},
+        ]
+    )
+    attempts = []
+
+    def _flaky(sub, payload):
+        attempts.append(sub["_id"])
+        # Yalnızca çift _id'li aboneler başarılı.
+        return sub["_id"] % 2 == 0
+
+    monkeypatch.setattr(push_mod, "_send_one", _flaky)
+
+    ad._notify_push({"device_id": "d1", "sensor_type": "temperature", "reason": "r"})
+
+    # Tüm aboneler denenir (biri hata verse bile zincir sürer).
+    assert sorted(attempts) == [1, 2, 3]
