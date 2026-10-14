@@ -42,4 +42,67 @@ config TOPRAK_DEEP_SLEEP
         ciddi şekilde uzatır ancak USB-JTAG monitör bağlantısı
         uyku sırasında kopar.
 
+config TOPRAK_SD_ENABLED
+    bool "SD kart çevrimdışı kuyruk (§8)"
+    default y
+    help
+        Açıkken her ölçüm önce SD karta kalıcı kuyruğa yazılır; internet
+        varken /api/iot/sync (batch) ile gönderilen mesajlar ACK sonrası
+        kuyruktan düşer. İnternet kesilince veri SD'de birikir.
+
+config TOPRAK_SD_PIN_MOSI
+    int "SD SPI MOSI pini"
+    depends on TOPRAK_SD_ENABLED
+    default 38
+
+config TOPRAK_SD_PIN_MISO
+    int "SD SPI MISO pini"
+    depends on TOPRAK_SD_ENABLED
+    default 37
+
+config TOPRAK_SD_PIN_CLK
+    int "SD SPI CLK pini"
+    depends on TOPRAK_SD_ENABLED
+    default 36
+
+config TOPRAK_SD_PIN_CS
+    int "SD SPI CS pini"
+    depends on TOPRAK_SD_ENABLED
+    default 35
+
+config TOPRAK_QUEUE_MAX_FILES
+    int "Kuyruk azami mesaj sayısı (§12)"
+    depends on TOPRAK_SD_ENABLED
+    default 4096
+    range 16 100000
+    help
+        Kuyruk dolunca enqueue öncesi en eski P1 (kritik olmayan) mesaj
+        silinir; P0 (kritik olay) asla otomatik silinmez.
+
+config TOPRAK_SYNC_URL
+    string "Senkronizasyon batch adresi (§13.1)"
+    default "http://192.168.1.100:5000/api/iot/sync"
+    help
+        Cihazın toplu (batch) gönderim yaptığı sunucu ucu.
+
+config TOPRAK_SYNC_BATCH_MAX
+    int "Tek batch başına azami mesaj"
+    default 32
+    range 1 256
+
+config TOPRAK_DRY_SOIL_THRESHOLD
+    float "Toprak kuruma eşiği (%)"
+    default 20.0
+    range 0.0 100.0
+    help
+        Toprak nemi bu değerin altına düşerse P0 kritik olay (soil_dry)
+        kuyruğa alınır ve öncelikli gönderilir (§12).
+
+config TOPRAK_RETRY_BASE_MS
+    int "Retry taban bekleme (ms, §11)"
+    default 5000
+    range 1000 600000
+    help
+        Üstel geri çekilme tabanı; çarpan 2, jitter %50, üst sınır 10 dk.
+
 endmenu

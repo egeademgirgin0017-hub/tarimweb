@@ -85,7 +85,7 @@ Ayrıntılar için günlük denetim kayıtlarına bakın: [`GUNLUK_KONTROL.md`](
 
 ## Bilinen sınırlar (dürüstlük notu)
 
-Şu anda **açık olarak kapatılmamış** iki konu var; ikisi de günlükte kayıtlı:
+Şu anda **açık olarak kapatılmamış** iki konu var; ikisi de günlükte kayıtlı: 
 
 1. **Firmware imza doğrulaması yalnız sunucuda.** OTA dağıtımı SHA256
    özetini sunucu tarafında doğrular; **cihaz tarafındaki doğrulama kodu
