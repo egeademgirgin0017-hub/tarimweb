@@ -35,9 +35,12 @@ DEVICE_TOKEN = {"device-token": "tok-1"}
 
 
 class _FakeCursor(list):
-    """pymongo cursor yerine: `.sort()` zincirini ve iterasyonu destekler."""
+    """pymongo cursor yerine: `.sort()`/`.limit()` zincirini ve iterasyonu destekler."""
 
     def sort(self, *args, **kwargs):
+        return self
+
+    def limit(self, *args, **kwargs):
         return self
 
 

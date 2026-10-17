@@ -1,7 +1,7 @@
 /* offline_queue.c — SD kart (SPI-SD, FATFS) kalıcı kuyruk uygulaması.
  * bkz. offline_queue.h (tasarım notları, §8/§9/§11/§12).
  */
-#include <unistd.h>
+#include <stdio.h>
 
 #include <dirent.h>
 #include <errno.h>
@@ -9,6 +9,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
+
+#include "offline_queue.h"
 
 #include "driver/sdspi_host.h"
 #include "driver/spi_common.h"

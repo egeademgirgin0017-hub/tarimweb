@@ -275,6 +275,12 @@ class _FakeBufferCollection:
             matches = sorted(matches, key=lambda d: d.get(key), reverse=(direction < 0))
         return matches[0] if matches else None
 
+    def find(self, query=None):
+        """Repository'nin get_by_state/get_pending çağrıları için cursor döndürür."""
+        from tests.test_iot_local_queue import _FakeCursor
+
+        return _FakeCursor(self._match(query or {}))
+
     def _match(self, query):
         out = []
         for doc in self.docs:
@@ -394,7 +400,7 @@ def _fresh_mock_db():
 
 
 class _FakeCursor:
-    """find().sort().sort() zinciri için azim etmeyen cursor mock'u."""
+    """find().sort().limit() zinciri için azim etmeyen cursor mock'u."""
 
     def __init__(self, docs):
         self.docs = docs
@@ -402,6 +408,10 @@ class _FakeCursor:
 
     def sort(self, key_or_list, direction=None):
         self.sorts.append((key_or_list, direction))
+        return self
+
+    def limit(self, n):
+        self.docs = self.docs[:n]
         return self
 
     def __iter__(self):

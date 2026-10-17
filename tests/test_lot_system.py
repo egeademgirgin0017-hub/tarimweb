@@ -1,3 +1,5 @@
+from typing import Dict, Any
+
 from app.sync.retry_policy import RetryPolicy
 
 
@@ -135,6 +137,8 @@ class FakeLocalQueue(LocalQueue):
 
     def __init__(self):
         self.entries = []
+        # Provide a dummy repository so the `collection` property setter works
+        self.repository = type("FakeRepo", (), {"collection": None})()
         self.collection = type(
             "Collection",
             (),
@@ -147,6 +151,15 @@ class FakeLocalQueue(LocalQueue):
                 "find": lambda *args, **kwargs: iter([]),
             },
         )()
+
+    def count_by_state(self, device_id: str) -> Dict[str, int]:
+        return {
+            QueueState.PENDING.value: len(self.entries),
+            QueueState.IN_FLIGHT.value: 0,
+            QueueState.ACKNOWLEDGED.value: 0,
+            QueueState.RETRY_WAIT.value: 0,
+            QueueState.DEAD_LETTER.value: 0,
+        }
 
     def enqueue(self, message_id, data_type, data, priority=0):
         entry = {

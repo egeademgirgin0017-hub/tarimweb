@@ -15,7 +15,10 @@ from werkzeug.exceptions import BadRequest
 from app.core.security import device_auth_required
 from app.database import db
 from app.devices.service import VALID_DEVICE_STATUSES
+from app.iot.models import CommunicationMethod
 from app.iot.models import SCHEMA_VERSION
+from app.storage.local_queue import LocalQueue
+from app.storage.queue_repository import QueueRepository
 
 iot_bp = Blueprint("iot_comms", __name__, url_prefix="/api/iot")
 
@@ -137,6 +140,153 @@ def record_measurement():
         _write_canonical_reading(measurement, user_id)
         return jsonify({"status": "success", "id": str(result.inserted_id)}), 201
 
+    except (
+        BadRequest,
+        KeyError,
+        TypeError,
+        ValueError,
+        AttributeError,
+        PyMongoError,
+        RuntimeError,
+    ) as e:
+        return jsonify({"status": "error", "message": str(e)}), 400
+
+
+# ===== KUYRUK İSTATİSTİKLERİ =====
+
+
+@iot_bp.route("/devices/<device_id>/queue-stats", methods=["GET"])
+@device_auth_required
+def get_queue_stats(device_id):
+    """Cihazın yerel kuyruk istatistiklerini döner (§18)."""
+    try:
+        queue = LocalQueue(device_id)
+        stats = queue.get_queue_stats()
+        return jsonify(stats), 200
+    except (
+        BadRequest,
+        KeyError,
+        TypeError,
+        ValueError,
+        AttributeError,
+        PyMongoError,
+        RuntimeError,
+    ) as e:
+        return jsonify({"status": "error", "message": str(e)}), 400
+
+
+# ===== İLETİŞİM YAPILANDIRMASI =====
+
+
+_DEFAULT_PRIORITY_VALUES = [
+    m.value for m in (
+        CommunicationMethod.WIFI,
+        CommunicationMethod.GSM,
+        CommunicationMethod.LORA,
+        CommunicationMethod.SATELLITE,
+        CommunicationMethod.LOCAL_STORAGE,
+    )
+]
+
+
+@iot_bp.route("/devices/<device_id>/communication-config", methods=["GET"])
+@device_auth_required
+def get_communication_config(device_id):
+    """Cihazın iletişim öncelik yapılandırmasını döner."""
+    try:
+        config = db.communication_config.find_one({"device_id": device_id})
+        if not config:
+            config = {
+                "device_id": device_id,
+                "priority_order": _DEFAULT_PRIORITY_VALUES,
+            }
+        config["_id"] = str(config.get("_id", ""))
+        return jsonify(config), 200
+    except (
+        BadRequest,
+        KeyError,
+        TypeError,
+        ValueError,
+        AttributeError,
+        PyMongoError,
+        RuntimeError,
+    ) as e:
+        return jsonify({"status": "error", "message": str(e)}), 400
+
+
+@iot_bp.route("/devices/<device_id>/communication-config", methods=["PUT"])
+@device_auth_required
+def put_communication_config(device_id):
+    """Cihazın iletişim öncelik yapılandırmasını günceller."""
+    try:
+        data = request.get_json(silent=True) or {}
+        priority_order = data.get("priority_order")
+
+        if priority_order is not None:
+            valid_methods = {m.value for m in CommunicationMethod}
+            if not isinstance(priority_order, list) or not all(
+                p in valid_methods for p in priority_order
+            ):
+                return (
+                    jsonify(
+                        {
+                            "status": "error",
+                            "message": "priority_order geçersiz veya eksik",
+                        }
+                    ),
+                    400,
+                )
+
+        db.communication_config.update_one(
+            {"device_id": device_id},
+            {
+                "$set": {
+                    "device_id": device_id,
+                    "priority_order": priority_order or _DEFAULT_PRIORITY_VALUES,
+                }
+            },
+            upsert=True,
+        )
+        return (
+            jsonify({"status": "ok", "message": "Yapılandırma güncellendi"}),
+            200,
+        )
+    except (
+        BadRequest,
+        KeyError,
+        TypeError,
+        ValueError,
+        AttributeError,
+        PyMongoError,
+        RuntimeError,
+    ) as e:
+        return jsonify({"status": "error", "message": str(e)}), 400
+
+
+# ===== KUYRUK İÇERİĞİ =====
+
+
+@iot_bp.route("/devices/<device_id>/buffer", methods=["GET"])
+@device_auth_required
+def get_queue_buffer(device_id):
+    """Cihazın yerel kuyruğundaki bekleyen mesajları listeler (§18)."""
+    try:
+        limit = request.args.get("limit", 50, type=int)
+        limit = max(1, min(limit, 200))
+        queue = LocalQueue(device_id)
+        pending = queue.repository.get_pending(
+            device_id, limit=limit, sort_by_priority=True
+        )
+        messages = []
+        for entry in pending:
+            entry["_id"] = str(entry["_id"])
+            entry["created_at"] = (
+                entry["created_at"].isoformat() + "Z"
+                if hasattr(entry.get("created_at"), "isoformat")
+                else entry.get("created_at")
+            )
+            messages.append(entry)
+        return jsonify({"device_id": device_id, "count": len(messages), "messages": messages}), 200
     except (
         BadRequest,
         KeyError,
@@ -494,3 +644,5 @@ def get_sync_history(device_id):
         RuntimeError,
     ) as e:
         return jsonify({"status": "error", "message": str(e)}), 400
+
+

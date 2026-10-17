@@ -56,7 +56,8 @@ TEST_FUNC_NAMES = {"test", "setUp", "tearDown", "asyncSetUp"}
 
 
 def _read(path: Path) -> str:
-    return path.read_text(encoding="utf-8")
+    """BOM (U+FEFF) dahil her dosyayı güvenle okur (utf-8-sig)."""
+    return path.read_text(encoding="utf-8-sig")
 
 
 def _test_files(root: Path) -> list[Path]:
