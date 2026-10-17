@@ -1,5 +1,6 @@
 from typing import Dict, Any
 
+from app.iot.models import QueueState
 from app.sync.retry_policy import RetryPolicy
 
 
