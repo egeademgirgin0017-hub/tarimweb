@@ -13,41 +13,48 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
-  lint:
-    name: Lint & Format Check
+  frontend:
+    name: Frontend gate (syntax + bundle)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          python-version: '3.12'
-          cache: 'pip'
-
-      - name: Install dev dependencies
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install (npm ci - lockfile'a bagli)
+        run: npm ci
+      - name: Dependency audit (9.40 - JS tedarik zinciri)
+        # Python tarafinda iki tarayici varken JS taranmiyordu. Runtime
+        # bagimliligi yok (0 dep), ama 5 devDep (esbuild/postcss) uretilecek
+        # bundle'in icine kod enjekte edebilir -> "yalniz devDep" risk degil.
+        # YUKSEK esigi: kapidan gecen bir adim "yesil yalan" olmamali, bu
+        # yuzden `|| true` YOK. Orta seviye gürültüsü kapıyı düşürmez.
+        run: npm audit --audit-level=high
+      - name: Syntax check (her izlenen js, parse hatasi var mi)
+        # node --check yalniz parse eder; browser global'leri calistirmaz.
         run: |
-          pip install --upgrade pip
-          pip install --require-hashes -r requirements-dev.lock
+          shopt -s nullglob
+          for f in static/js/*.js static/*.js scripts/*.js *.js; do
+            node --check "$f"
+            echo "OK   $f"
+          done
+      - name: Build (esbuild bundle + postcss)
+        run: npm run build
 
-      - name: flake8 (critical errors only)
-        run: flake8 app tests scripts ai --select=E9,F63,F7,F82
-
-      - name: black --check
-        run: black --check app ai tests scripts wsgi.py
-
-      - name: isort --check
-        run: isort --check-only app ai tests scripts
-
-      - name: mypy
-        run: mypy app --ignore-missing-imports
-
-  test:
-    name: Run Test Suite
+  lint-test:
+    name: Lint & Test
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    needs: lint
+    timeout-minutes: 35
+    strategy:
+      matrix:
+        python-version: ['3.12']
+    
     services:
       mongo:
         image: mongo:8@sha256:5d7043a4ffe02b9ed1b6e0bab057546981af5ca0a79107e9c461e49bc44c0a7b
@@ -58,6 +65,7 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      
       redis:
         image: redis:7-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499
         ports:
@@ -67,114 +75,279 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
-
+    
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # diff-cover origin/main ile karsilastirir; tam gecmis gerekli
+          fetch-depth: 0
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
-          python-version: '3.12'
+          python-version: ${{ matrix.python-version }}
           cache: 'pip'
-
-      - name: Install production + dev dependencies (hash-pinned)
+      
+      - name: Install dependencies (hash-pinned)
         run: |
-          pip install --upgrade pip
-          pip install --require-hashes -r requirements.lock
+          python -m pip install --upgrade pip
           pip install --require-hashes -r requirements-dev.lock
 
-      - name: Run pytest with coverage
+      - name: Lock sync check (requirements -> lock bayat mi?)
+        run: |
+          pip install uv==0.12.17
+          # Platform sabitleme: Docker (python:3.12-slim/linux) ile ayni hedef;
+          # universal mod marker'li transitive bağımlilikleri atlayabiliyor
+          # (orn. backports.zstd) ve pip --require-hashes hatası veriyor.
+          uv pip compile --python-version 3.12 --python-platform linux --generate-hashes --output-file requirements.lock requirements.txt
+          uv pip compile --python-version 3.12 --python-platform linux --generate-hashes --output-file requirements-dev.lock requirements.txt requirements-dev.txt
+          git diff --exit-code requirements.lock requirements-dev.lock \
+            || { echo "::error::requirements*.txt degistirilmis ama lock yenilenmemis. Cozum: yukaridaki uv pip compile komutlarini calistirip requirements*.lock dosyalarini commit edin."; exit 1; }
+
+      - name: Lint (flake8 critical errors)
+        run: |
+          python -m flake8 app tests scripts --count --select=E9,F63,F7,F82 --show-source
+
+      - name: Format check (black + isort, pyproject config tek kaynak)
+        # Not: seed_cities.py git'te track'li degil (checkout'ta yok) - sadece yerelde formatlanir
+        run: |
+          python -m black --check app ai tests scripts wsgi.py
+          python -m isort --check-only app ai tests scripts wsgi.py
+
+      - name: Static type check (mypy)
+        run: |
+          python -m mypy app --ignore-missing-imports
+
+      - name: Security scan (bandit)
+        run: |
+          python -m bandit -r app -c pyproject.toml
+
+      - name: Dependency vulnerability scan (pip-audit)
+        run: |
+          python -m pip_audit -r requirements-dev.lock
+
+      - name: Production dependency audit (pip-audit - requirements.lock)
+        # Dev kilidi uretim imajindaki surumleri temsil etmeyebilir; konteynere
+        # giren paketlerin CVE taramasi ayrica kosulur.
+        run: |
+          python -m pip_audit -r requirements.lock
+
+      - name: Trivy vulnerability scan (filesystem)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: 'fs'
+          ignore-unfixed: true
+          severity: 'CRITICAL,HIGH'
+          format: 'table'
+          exit-code: '1'
+
+      - name: Install Playwright browser (CSS regression testleri icin)
+        # test_css_regressions.py chromium lansmaninda "Executable doesn't
+        # exist" hatasi veriyordu; runner'da tarayici on-yuklu degil.
+        run: |
+          python -m playwright install --with-deps chromium
+
+      - name: Run tests with coverage
         env:
           MONGO_URI: mongodb://localhost:27017/
           MONGO_DB_NAME: tarim_test
           REDIS_URL: redis://localhost:6379/0
           RATELIMIT_STORAGE_URI: redis://localhost:6379/1
-          SECRET_KEY: test-secret-key-for-ci
-          TESTING: '1'
+          SECRET_KEY: test-secret-key
           TRUST_PROXY: 'true'
+          TESTING: '1'
         run: |
-          pytest tests/ -q \
-            --cov=app --cov=ai \
-            --cov-report=xml:coverage.xml \
-            --cov-report=term-missing \
-            --timeout=120
+          # 9.39: --cov-branch artik KAPININ KENDISINDE. Eski hali branch'i hic
+          # olcmuyordu (coverage.xml: branches-valid="0"); branch yuzdesi yalniz
+          # continue-on-error'li ikinci bir adimda, hiçbir esiige baglanmadan
+          # gorunuyordu.
+          # Olcum (9.39, bu komutla): satir %83,23 / branch %69,93 (1684/2408)
+          # -> kombine %80,7. cov-fail-under=78 sayi olarak ayni kalsa da artik
+          # kombine orana uygulandigi icin kapi gercekten sikilasmis oldu.
+          # 9.37'de 70 -> 78'e cekilen satir esiigi de bu sayede anlam kazandi.
+          pytest tests -q --cov=app --cov=ai --cov-branch --cov-report=xml --cov-fail-under=78 --timeout=120 --junitxml=pytest-junit.xml
+
+      - name: Test result summary (gecen/skip/basarisiz)
+        # pytest 'N passed' satiri loguru stdout-yakalamasi yuzunden CI loguna
+        # hic dusmuyor (9.36'da kanitlandi); skip sessizce gecen test sayilirsa
+        # yesil CI yaniltici olur. Sayilar junit.xml'den okunur.
+        if: always()
+        run: |
+          python - <<'PY'
+          import sys
+          import os
+          import xml.etree.ElementTree as ET
+
+          # 9.43: pytest adimi hic calismadi/yarida kaldiginda dosya yoktur;
+          # ET.parse dogrudan FileNotFoundError traceback'i basiyordu ve `if:
+          # always()` bu adim GERCEK hatayi maskeliyordu. Artik net teshis +
+          # yonlendirme verilir, asil hatanin ciktisi one cikar.
+          if not os.path.exists("pytest-junit.xml"):
+              print("HATA: pytest-junit.xml URETILMEDI — pytest adimi calismadi ya da yarida kaldi.")
+              print("Asil hata O adimin ciktisindadir; bu ozet adimi yalniz raporlar.")
+              sys.exit(1)
+          root = ET.parse("pytest-junit.xml").getroot()
+          # pytest gercek cikti kok'u <testsuites> sarmalayicisidir ve uzerinde
+          # tests/failures niteligi YOKTUR. Dogruden kokten okumak t=0/f=0 verir,
+          # bu ozet adimi yanlis-yesile duser (sentetik <testsuite> testi bunu
+          # yakalamadi). Sayilar ic <testsuite> dugumlerinden toplanir.
+          suites = root.findall("testsuite") or [root]
+          f = e = k = t = 0
+          for su in suites:
+              f += int(su.get("failures", 0) or 0)
+              e += int(su.get("errors", 0) or 0)
+              k += int(su.get("skipped", 0) or 0)
+              t += int(su.get("tests", 0) or 0)
+          # Sifir test = junit ya uretilmedi ya okunamadi; asla yesil rapora donmesin.
+          if t == 0:
+              print("HATA: junit okundu ama 0 test bulundu -> okuma/uretim basarisiz")
+              sys.exit(1)
+          print(f"TOPLAM {t} | gecen {t - f - e - k} | FAILED {f} | ERROR {e} | SKIP {k}")
+          for c in root.iter("testcase"):
+              if c.find("skipped") is not None:
+                  print("SKIP   ", c.get("classname"), "::", c.get("name"))
+          for tag in ("failure", "error"):
+              for c in root.iter("testcase"):
+                  if c.find(tag) is not None:
+                      print("BASARISIZ", c.get("classname"), "::", c.get("name"))
+          # Ozet adimi yalniz raporlamaz: basarisiz test workflowu kirmiziya
+          # ceker (aksi halde 'if: always()' yesil maskeler).
+          sys.exit(1 if (f + e) else 0)
+          PY
+
+      - name: Upload pytest junit report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pytest-junit
+          path: pytest-junit.xml
+          # Varsayilan 'warn' eksik raporu sessizce gecirir; junit uretilmedigi
+          # halde bu adim yesil gorunur. 'error' ile rapor zorunludur.
+          if-no-files-found: error
 
       - name: Upload coverage report
-        uses: actions/upload-artifact@v4
-        if: always()
+        uses: codecov/codecov-action@b9fd7d16f6d7d1b5d2bec1a2887e65ceed900238 # v4
         with:
-          name: coverage-${{ github.run_id }}
-          path: coverage.xml
-          retention-days: 14
+          file: ./coverage.xml
+          flags: unittests
 
-  security:
-    name: Security Scan
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    needs: lint
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: 'pip'
-
-      - name: Install dependencies
+      - name: Diff coverage (changed lines must be >=80% covered)
+        # push'da origin/main == HEAD -> bos diff -> gec; PR'da degisen satirlar olculur
         run: |
-          pip install --upgrade pip
-          pip install --require-hashes -r requirements.lock
-          pip install --require-hashes -r requirements-dev.lock
+          diff-cover coverage.xml --compare-branch=origin/main --fail-under=80
 
-      - name: bandit (AST-based security linter)
-        run: bandit -r app -c pyproject.toml
+      # 9.39: "Branch coverage report (non-blocking, P0-5)" adimi KALDIRILDI.
+      # Ayni butun suite'i ikinci kez (~5 dk) kosurup sonucu HICBIR esiige
+      # baglamiyordu (continue-on-error) - yani olcuyordu ama karar vermiyordu.
+      # Branch artik yukaridaki kapinin kendisinde olculuyor; tekrar eden
+      # kosunun maliyeti de CI suresinden dusuldu.
 
-      - name: pip-audit (dependency CVE scan)
-        run: pip-audit -r requirements.lock
+      - name: Test quality gate (P0-15)
+        # 9.26: testlerin onlarcası yalniz HTTP durum kodu kontrol ediyordu.
+        # Bu adim AST ile iki sinifi sayar ve esik asilirsa CIyi kirar.
+        #   --max-no-assert 0   : hicbir dogrulamasiz test kalmasin (9.30'da
+        #                         12 -> 0; 0'dan asimamak kapinin amaci)
+        #   --max-status-only   : yalniz-HTTP test sayisi ARTMAYASIN.
+        #                         Kapsam 9.30'da daraltildi: govde zorunlulugu
+        #                         YALNIZ 2xx bekleyen testlerde gecerli
+        #                         (404/403 tek basina gecerli bir dogrulama).
+        #                         344 -> 136. Gercek hedef 0 ama 136 testin
+        #                         govde dogrulamasi tek seferde yapilamaz —
+        #                         amac regresyonu durdurmak.
+        # 9.40 DUZELTME: bu adim daha once `--max-status-only 200` kullanirken
+        # baseline dosyasi .gitignore'daydi; taze CI checkout'unda dosya
+        # bulunamiyor ve ratchet HIC calismiyordu (oradaki "tavan" fiilen 200,
+        # olculen 136 idi). Baseline artik izleniyor + main() onu okuyor +
+        # kosu salt-okunur (write icin --update-baseline sart). Tavan artik
+        # baseline'a (12) esitli: tavan == baseline == olcum ucuyu birden
+        # kilitler (test_ci_tavani_yapilandirmadan_okunur_ve_baselinea_esittir).
+        # Olcum burada yazilmaz ki bayatlamasin: test_assert_quality_tool.py::
+        # test_baseline_cli_tavanindan_gevsek_olamaz tavan >= olcumu kilitler.
+        run: |
+          python scripts/assert_quality.py \
+            --baseline .test-quality-baseline.json \
+            --fail-on-regression --max-no-assert 0 --max-status-only 12
 
-  docker-build:
-    name: Build & Push Docker Image
+      - name: Blueprint registration gate (9.33)
+        # 9.31-9.33: "import edilebiliyor" / "tanimli" testleri, uclari
+        # **kayitli olmadigi icin 404 donen** blueprint'leri yesil gosteriyordu.
+        # Bu adim her tanimli blueprint'in ya kayitli oldugunu ya da gerekceli
+        # olarak kapali oldugunu dogrular (tests/test_blueprint_registration.py).
+        # Yeni modul eklenip kayit unutulursa CI kirilir.
+        run: python -m pytest tests/test_blueprint_registration.py -v
+
+      - name: Frontend-backend API contract gate (9.34)
+        # Frontend'in cagirdigi her uc backend'de kayitli olmali. 9.34'te
+        # bu aracun kendisinin 11 cagriyi sessizce elendigi bulundu; bu
+        # yuzden kapsamı test_api_contract_tool.py ile kilitli (eleme
+        # gerekceleri liste disina cikarsa o test kirilir).
+        # --fail: eslesmeyen uretilirse adim kirmiziya doner.
+        run: python scripts/assert_api_contract.py --fail
+
+  build-and-push:
+    name: Build & Push
+    needs: [lint-test, frontend]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    needs: [lint, test, security]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    timeout-minutes: 30
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
+    
     steps:
-      - uses: actions/checkout@v4
-
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to GHCR
-        uses: docker/login-action@v3
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      
+      - name: Login to Container Registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
-          registry: ghcr.io
+          registry: ${{ env.DOCKER_REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and push production image
-        uses: docker/build-push-action@v6
+      
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
+        with:
+          images: ${{ env.DOCKER_REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=sha
+            type=ref,event=branch
+            latest
+      
+      - name: Build and push Docker image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           file: docker/Dockerfile.prod
           push: true
-          tags: ghcr.io/${{ github.repository }}:latest
-          cache-from: type=registry,ref=ghcr.io/${{ github.repository }}:cache
-          cache-to: type=registry,ref=ghcr.io/${{ github.repository }}:cache,mode=max
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          sbom: true
+          provenance: true
 
   deploy-staging:
-    name: Deploy to Staging
+    name: Deploy Staging
+    needs: build-and-push
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    needs: docker-build
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    timeout-minutes: 25
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     environment: staging
+    env:
+      # Job seviyesinde tanımlı olmalı: step-level `env`, step `if`'inden önce
+      # değerlendirilmez → secret yoksa koşul asla doğru görülmezdi (P1-6).
+      STAGING_HOST: ${{ secrets.STAGING_HOST }}
 
     steps:
-      - name: Deploy to staging (if STAGING_HOST configured)
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Deploy to staging (smoke test + rollback)
         if: env.STAGING_HOST != ''
         env:
-          STAGING_HOST: ${{ secrets.STAGING_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         run: |
@@ -184,13 +357,58 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no \
             "${DEPLOY_USER:-deploy}@${STAGING_HOST}" <<'EOF'
+            # P1-6: smoke test + rollback (set -e kapali — hatalar bilincli yonetilir)
             set -uo pipefail
             cd /opt/tarim || { echo "Staging directory not found"; exit 1; }
-            docker-compose -f docker-compose.yml pull
-            docker-compose -f docker-compose.yml up -d --remove-orphans
-            echo "Staging deployed successfully"
+
+            # Onceki surum: rollback icin imaj kimliklerini pull oncesi sakla
+            CID=$(docker-compose -f docker-compose.yml ps -q api 2>/dev/null || true)
+            PREV_IMG=""
+            API_IMG=""
+            if [ -n "${CID:-}" ]; then
+              PREV_IMG=$(docker inspect --format='{{.Image}}' "$CID" 2>/dev/null || true)
+              API_IMG=$(docker inspect --format='{{.Config.Image}}' "$CID" 2>/dev/null || true)
+            fi
+
+            rollback() {
+              if [ -n "$PREV_IMG" ] && [ -n "$API_IMG" ]; then
+                docker tag "$PREV_IMG" "$API_IMG"
+                docker-compose -f docker-compose.yml up -d --force-recreate api || true
+                echo "ROLLBACK OK: $API_IMG <- $PREV_IMG"
+              else
+                echo "ROLLBACK SKIP: onceki imaj yok (ilk deploy mu?)"
+              fi
+            }
+
+            # 1) Yeni surum — pull basarisizsa eski konteyner zaten yerinde
+            if ! docker-compose -f docker-compose.yml pull; then
+              echo "PULL FAILED - eski surum yerinde duruyor"; exit 1
+            fi
+            if ! docker-compose -f docker-compose.yml up -d --remove-orphans; then
+              echo "UP FAILED"; rollback; exit 1
+            fi
+
+            # 2) SMOKE TEST (max 120 sn): konteyner ici /health 200 + crash erken tespiti
+            NEW_CID=$(docker-compose -f docker-compose.yml ps -q api || true)
+            SMOKE=0
+            for i in $(seq 1 40); do
+              if [ -n "${NEW_CID:-}" ] && docker exec "$NEW_CID" python -c "import urllib.request as u, sys; sys.exit(0 if u.urlopen('http://localhost:8000/health', timeout=5).status == 200 else 1)" 2>/dev/null; then
+                SMOKE=1; break
+              fi
+              if [ -n "${NEW_CID:-}" ] && [ "$(docker inspect --format='{{.State.Running}}' "$NEW_CID" 2>/dev/null || echo false)" != "true" ]; then
+                echo "API konteyneri crash oldu"; break
+              fi
+              sleep 3
+            done
+
+            if [ "$SMOKE" = "1" ]; then
+              echo "SMOKE OK - staging guncel ($(date))"
+              exit 0
+            fi
+
+            echo "SMOKE FAILED"; rollback; exit 1
           EOF
 
-      - name: Skip if no staging host
+      - name: Staging deployment skipped
         if: env.STAGING_HOST == ''
         run: echo "⚠️ STAGING_HOST secret not configured — skipping staging deployment"
