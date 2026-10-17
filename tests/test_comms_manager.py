@@ -12,8 +12,8 @@ from unittest.mock import MagicMock
 import pytest
 
 from app.communication.connection_interface import SendResult
-from app.iot.comms_manager import CommunicationManager  # noqa: E402
 from app.iot.comms_manager import RETRY_MAX_SECONDS  # noqa: E402
+from app.iot.comms_manager import CommunicationManager  # noqa: E402
 from app.iot.comms_manager import compute_backoff_seconds  # noqa: E402
 from app.iot.models import CommunicationMethod
 

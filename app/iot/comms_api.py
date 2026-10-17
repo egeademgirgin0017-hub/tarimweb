@@ -15,8 +15,8 @@ from werkzeug.exceptions import BadRequest
 from app.core.security import device_auth_required
 from app.database import db
 from app.devices.service import VALID_DEVICE_STATUSES
-from app.iot.models import CommunicationMethod
 from app.iot.models import SCHEMA_VERSION
+from app.iot.models import CommunicationMethod
 from app.storage.local_queue import LocalQueue
 from app.storage.queue_repository import QueueRepository
 
