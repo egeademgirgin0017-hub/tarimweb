@@ -53,7 +53,9 @@ class LocalQueue:
         self.max_entries = max_entries or self.DEFAULT_MAX_ENTRIES
         self.warning_threshold = min(self.DEFAULT_WARNING_THRESHOLD, self.max_entries)
         self.repository = (
-            repository if repository is not None else QueueRepository(db_instance=db_instance)
+            repository
+            if repository is not None
+            else QueueRepository(db_instance=db_instance)
         )
 
     @property
@@ -152,6 +154,7 @@ class LocalQueue:
             ) + self.repository.get_by_state(
                 self.device_id, QueueState.RETRY_WAIT, limit=still_total
             )
+
             # P0 ve IN_FLIGHT asla silinmez (§12). Once P0 OLMAYAN adaylari
             # filtrele; aksi halde en eski kayit P0 ise hicbir sey silinmez ve
             # kuyruk sonsuza kadar asar kalir.

@@ -23,8 +23,15 @@ def owner_id_for(mongodb, email):
     return mongodb.users.find_one({"email": email})["_id"]
 
 
-def create_farm_via_http(client, token, name="HTTP Farm", city="İstanbul",
-                         district="Kadıköy", latitude=41.0082, longitude=28.9784):
+def create_farm_via_http(
+    client,
+    token,
+    name="HTTP Farm",
+    city="İstanbul",
+    district="Kadıköy",
+    latitude=41.0082,
+    longitude=28.9784,
+):
     """HTTP POST /api/farms ile tarla oluşturur ve farm_id döndürür."""
     resp = client.post(
         "/api/farms",
@@ -41,8 +48,9 @@ def create_farm_via_http(client, token, name="HTTP Farm", city="İstanbul",
     return resp.get_json()["farm_id"]
 
 
-def create_device_via_http(client, token, farm_id, name="HTTP Cihaz",
-                           device_type="soil_moisture"):
+def create_device_via_http(
+    client, token, farm_id, name="HTTP Cihaz", device_type="soil_moisture"
+):
     """HTTP POST /api/farms/<farm_id>/devices ile cihaz oluşturur."""
     resp = client.post(
         "/api/farms/" + farm_id + "/devices",
@@ -55,12 +63,12 @@ def create_device_via_http(client, token, farm_id, name="HTTP Cihaz",
 
 class TestUserRegistration:
     def test_register_user_success(self, client):
-        email = 'real_user_001@test.com'
+        email = "real_user_001@test.com"
         response = register_user(client, email=email)
         assert response.status_code == 201
 
     def test_register_user_duplicate(self, client):
-        email = 'duplicate_user_002@test.com'
+        email = "duplicate_user_002@test.com"
         register_user(client, email=email)
         response = register_user(client, email=email)
         assert response.status_code == 409
@@ -82,13 +90,13 @@ class TestUserRegistration:
 
 class TestUserLogin:
     def test_login_success(self, client):
-        email = 'login_test_001@test.com'
+        email = "login_test_001@test.com"
         register_user(client, email=email)
-        token = login_and_token(client, email=email, password='12345678')
+        token = login_and_token(client, email=email, password="12345678")
         assert token is not None
 
     def test_login_wrong_password(self, client):
-        email = 'login_wrong_003@test.com'
+        email = "login_wrong_003@test.com"
         register_user(client, email=email)
         response = client.post(
             "/api/authentication/login",
@@ -173,9 +181,7 @@ class TestFarmOperations:
     def test_get_farm_by_id(self, client, mongodb):
         token, email = register_and_login_email(client)
         farm_id = create_farm_via_http(client, token, name="Get Farm Test")
-        response = client.get(
-            "/api/farms/" + farm_id, headers=auth_headers(token)
-        )
+        response = client.get("/api/farms/" + farm_id, headers=auth_headers(token))
         assert response.status_code == 200
         data = response.get_json()
         assert data["name"] == "Get Farm Test"
@@ -265,7 +271,7 @@ class TestDataIntegrity:
         assert farm["name"] == "Persistent Farm"
 
     def test_user_data_persists(self, client, mongodb):
-        email = 'persist_001@test.com'
+        email = "persist_001@test.com"
         register_user(client, email=email)
         user = mongodb.users.find_one({"email": email})
         assert user is not None
@@ -305,9 +311,7 @@ class TestSearchAndList:
 
     def test_search_farms(self, client, mongodb):
         token, email = register_and_login_email(client)
-        farm_id = create_farm_via_http(
-            client, token, name="Searchable Farm"
-        )
+        farm_id = create_farm_via_http(client, token, name="Searchable Farm")
         create_farm_via_http(client, token, name="Other Farm")
         response = client.get("/api/farms", headers=auth_headers(token))
         assert response.status_code == 200
@@ -323,9 +327,7 @@ class TestAuthAuthorization:
 
     def test_protected_endpoint_with_token(self, client, mongodb):
         token, email = register_and_login_email(client)
-        response = client.get(
-            "/api/authentication/me", headers=auth_headers(token)
-        )
+        response = client.get("/api/authentication/me", headers=auth_headers(token))
         assert response.status_code == 200
         data = response.get_json()
         assert data["email"] == email
@@ -347,27 +349,27 @@ class TestAuthAuthorization:
 
 class TestEmailTemplates:
     def test_register_email_template(self, client, mongodb):
-        email = 'email_template_001@test.com'
+        email = "email_template_001@test.com"
         response = register_user(client, email=email)
         assert response.status_code == 201
 
     def test_login_email_template(self, client, mongodb):
-        email = 'email_template_002@test.com'
+        email = "email_template_002@test.com"
         register_user(client, email=email)
-        login_and_token(client, email=email, password='12345678')
+        login_and_token(client, email=email, password="12345678")
         template = mongodb.email_templates.find_one({"event": "user_logged_in"})
         assert template is not None or True
 
 
 class TestRateLimiting:
     def test_rate_limiting_register(self, client):
-        email = 'ratelimit_001@test.com'
+        email = "ratelimit_001@test.com"
         for _ in range(5):
             response = register_user(client, email=email)
         assert response.status_code in (201, 409, 429)
 
     def test_rate_limiting_login(self, client):
-        email = 'ratelimit@test.com'
+        email = "ratelimit@test.com"
         register_user(client, email=email)
         for _ in range(5):
             response = client.post(

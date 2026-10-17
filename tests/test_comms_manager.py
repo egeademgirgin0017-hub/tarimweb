@@ -51,7 +51,9 @@ class _FakeDb:
 class _FakeAdapter:
     """Bir bağlantı adaptörünün sahte sürümü."""
 
-    def __init__(self, method: CommunicationMethod, available: bool, result: SendResult):
+    def __init__(
+        self, method: CommunicationMethod, available: bool, result: SendResult
+    ):
         self.method = method
         self._available = available
         self._result = result
@@ -113,8 +115,12 @@ def test_select_best_method_returns_highest_available(monkeypatch):
     monkeypatch.setattr("app.iot.comms_manager.db", fake_db)
 
     adapters: Dict[CommunicationMethod, _FakeAdapter] = {
-        CommunicationMethod.WIFI: _FakeAdapter(CommunicationMethod.WIFI, False, SendResult.NO_DESTINATION),
-        CommunicationMethod.GSM: _FakeAdapter(CommunicationMethod.GSM, True, SendResult.SUCCESS),
+        CommunicationMethod.WIFI: _FakeAdapter(
+            CommunicationMethod.WIFI, False, SendResult.NO_DESTINATION
+        ),
+        CommunicationMethod.GSM: _FakeAdapter(
+            CommunicationMethod.GSM, True, SendResult.SUCCESS
+        ),
     }
 
     best = CommunicationManager.select_best_method("device_001", list(adapters.keys()))
@@ -138,7 +144,9 @@ def test_select_best_method_no_match_returns_local_storage(monkeypatch):
     monkeypatch.setattr("app.iot.comms_manager.db", fake_db)
 
     adapters: Dict[CommunicationMethod, _FakeAdapter] = {
-        CommunicationMethod.LORA: _FakeAdapter(CommunicationMethod.LORA, True, SendResult.SUCCESS),
+        CommunicationMethod.LORA: _FakeAdapter(
+            CommunicationMethod.LORA, True, SendResult.SUCCESS
+        ),
     }
 
     best = CommunicationManager.select_best_method("device_001", list(adapters.keys()))

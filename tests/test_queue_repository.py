@@ -96,9 +96,7 @@ class _FakeCollection:
 
     def find(self, filter_doc, sort=None, limit=None, **kwargs):
         matched = [
-            dict(doc)
-            for doc in self.docs.values()
-            if self._matches(doc, filter_doc)
+            dict(doc) for doc in self.docs.values() if self._matches(doc, filter_doc)
         ]
         return _FakeCursor(matched)
 
@@ -109,11 +107,7 @@ class _FakeCollection:
         group_stage = pipeline[1] if len(pipeline) > 1 else {}
         group_id = group_stage.get("$group", {}).get("_id", "")
 
-        docs = [
-            doc
-            for doc in self.docs.values()
-            if self._matches(doc, match_filter)
-        ]
+        docs = [doc for doc in self.docs.values() if self._matches(doc, match_filter)]
 
         if group_id == "$state":
             groups: Dict[str, int] = {}
@@ -192,7 +186,13 @@ def _make_repo(entries=None):
     return QueueRepository(db_instance=fake_db), fake_collection
 
 
-def _entry(message_id, state=QueueState.PENDING.value, priority=0, device_id="device_001", **extra):
+def _entry(
+    message_id,
+    state=QueueState.PENDING.value,
+    priority=0,
+    device_id="device_001",
+    **extra,
+):
     doc = {
         "device_id": device_id,
         "data_type": "measurement",
@@ -364,11 +364,13 @@ def test_get_by_id_unknown_returns_none():
 
 
 def test_get_pending_returns_pending_sorted_by_priority():
-    repo, collection = _make_repo([
-        _entry("m1", priority=2),
-        _entry("m2", priority=0),
-        _entry("m3", priority=1),
-    ])
+    repo, collection = _make_repo(
+        [
+            _entry("m1", priority=2),
+            _entry("m2", priority=0),
+            _entry("m3", priority=1),
+        ]
+    )
 
     pending = repo.get_pending("device_001", limit=10)
     ids = [d["message_id"] for d in pending]
@@ -376,11 +378,13 @@ def test_get_pending_returns_pending_sorted_by_priority():
 
 
 def test_get_pending_respects_limit():
-    repo, collection = _make_repo([
-        _entry("m1"),
-        _entry("m2"),
-        _entry("m3"),
-    ])
+    repo, collection = _make_repo(
+        [
+            _entry("m1"),
+            _entry("m2"),
+            _entry("m3"),
+        ]
+    )
 
     pending = repo.get_pending("device_001", limit=2)
     assert len(pending) == 2
@@ -390,10 +394,12 @@ def test_get_pending_respects_limit():
 
 
 def test_get_in_flight_returns_in_flight():
-    repo, collection = _make_repo([
-        _entry("m1", state=QueueState.IN_FLIGHT.value),
-        _entry("m2", state=QueueState.PENDING.value),
-    ])
+    repo, collection = _make_repo(
+        [
+            _entry("m1", state=QueueState.IN_FLIGHT.value),
+            _entry("m2", state=QueueState.PENDING.value),
+        ]
+    )
 
     in_flight = repo.get_in_flight("device_001")
     assert len(in_flight) == 1
@@ -404,10 +410,12 @@ def test_get_in_flight_returns_in_flight():
 
 
 def test_get_by_state_filters_by_state():
-    repo, collection = _make_repo([
-        _entry("m1", state=QueueState.ACKNOWLEDGED.value),
-        _entry("m2", state=QueueState.PENDING.value),
-    ])
+    repo, collection = _make_repo(
+        [
+            _entry("m1", state=QueueState.ACKNOWLEDGED.value),
+            _entry("m2", state=QueueState.PENDING.value),
+        ]
+    )
 
     acked = repo.get_by_state("device_001", QueueState.ACKNOWLEDGED)
     assert len(acked) == 1
@@ -418,11 +426,13 @@ def test_get_by_state_filters_by_state():
 
 
 def test_count_by_state_groups_correctly():
-    repo, collection = _make_repo([
-        _entry("m1", state=QueueState.PENDING.value),
-        _entry("m2", state=QueueState.PENDING.value),
-        _entry("m3", state=QueueState.ACKNOWLEDGED.value),
-    ])
+    repo, collection = _make_repo(
+        [
+            _entry("m1", state=QueueState.PENDING.value),
+            _entry("m2", state=QueueState.PENDING.value),
+            _entry("m3", state=QueueState.ACKNOWLEDGED.value),
+        ]
+    )
 
     counts = repo.count_by_state("device_001")
     assert counts.get(QueueState.PENDING.value) == 2
@@ -433,21 +443,25 @@ def test_count_by_state_groups_correctly():
 
 
 def test_count_pending():
-    repo, collection = _make_repo([
-        _entry("m1", state=QueueState.PENDING.value),
-        _entry("m2", state=QueueState.PENDING.value),
-        _entry("m3", state=QueueState.ACKNOWLEDGED.value),
-    ])
+    repo, collection = _make_repo(
+        [
+            _entry("m1", state=QueueState.PENDING.value),
+            _entry("m2", state=QueueState.PENDING.value),
+            _entry("m3", state=QueueState.ACKNOWLEDGED.value),
+        ]
+    )
 
     assert repo.count_pending("device_001") == 2
 
 
 def test_count_total():
-    repo, collection = _make_repo([
-        _entry("m1"),
-        _entry("m2"),
-        _entry("m3"),
-    ])
+    repo, collection = _make_repo(
+        [
+            _entry("m1"),
+            _entry("m2"),
+            _entry("m3"),
+        ]
+    )
 
     assert repo.count_total("device_001") == 3
 
@@ -456,11 +470,13 @@ def test_count_total():
 
 
 def test_delete_acknowledged_removes_acked():
-    repo, collection = _make_repo([
-        _entry("m1", state=QueueState.ACKNOWLEDGED.value),
-        _entry("m2", state=QueueState.PENDING.value),
-        _entry("m3", state=QueueState.ACKNOWLEDGED.value),
-    ])
+    repo, collection = _make_repo(
+        [
+            _entry("m1", state=QueueState.ACKNOWLEDGED.value),
+            _entry("m2", state=QueueState.PENDING.value),
+            _entry("m3", state=QueueState.ACKNOWLEDGED.value),
+        ]
+    )
 
     deleted = repo.delete_acknowledged("device_001")
     assert deleted == 2
@@ -474,10 +490,12 @@ def test_delete_acknowledged_removes_acked():
 
 
 def test_delete_dead_letter_removes_dead():
-    repo, collection = _make_repo([
-        _entry("m1", state=QueueState.DEAD_LETTER.value),
-        _entry("m2", state=QueueState.PENDING.value),
-    ])
+    repo, collection = _make_repo(
+        [
+            _entry("m1", state=QueueState.DEAD_LETTER.value),
+            _entry("m2", state=QueueState.PENDING.value),
+        ]
+    )
 
     deleted = repo.delete_dead_letter("device_001")
     assert deleted == 1
@@ -491,10 +509,12 @@ def test_delete_dead_letter_removes_dead():
 
 
 def test_delete_by_message_id():
-    repo, collection = _make_repo([
-        _entry("m1"),
-        _entry("m2"),
-    ])
+    repo, collection = _make_repo(
+        [
+            _entry("m1"),
+            _entry("m2"),
+        ]
+    )
 
     deleted = repo.delete_by_message_id("device_001", "m1")
     assert deleted == 1
@@ -508,10 +528,12 @@ def test_delete_by_message_id():
 
 
 def test_enforce_capacity_under_limit_deletes_nothing():
-    repo, collection = _make_repo([
-        _entry("m1"),
-        _entry("m2"),
-    ])
+    repo, collection = _make_repo(
+        [
+            _entry("m1"),
+            _entry("m2"),
+        ]
+    )
 
     deleted = repo.enforce_capacity("device_001", max_entries=100, warning_threshold=80)
     assert deleted == 0
@@ -520,15 +542,20 @@ def test_enforce_capacity_under_limit_deletes_nothing():
 
 def test_enforce_capacity_warning_at_threshold(caplog):
     """Uyarı eşiğine ulaşıldığında log üretilir, silinmez."""
-    repo, collection = _make_repo([
-        _entry("m1"),
-        _entry("m2"),
-        _entry("m3"),
-    ])
+    repo, collection = _make_repo(
+        [
+            _entry("m1"),
+            _entry("m2"),
+            _entry("m3"),
+        ]
+    )
 
     import logging
+
     with caplog.at_level(logging.WARNING, logger="app.storage.queue_repository"):
-        deleted = repo.enforce_capacity("device_001", max_entries=100, warning_threshold=3)
+        deleted = repo.enforce_capacity(
+            "device_001", max_entries=100, warning_threshold=3
+        )
 
     assert deleted == 0
     assert any("queue at" in r.getMessage() for r in caplog.records)
@@ -536,12 +563,14 @@ def test_enforce_capacity_warning_at_threshold(caplog):
 
 def test_enforce_capacity_deletes_acknowledged_first():
     """max_entries aşıldığında önce ACKNOWLEDGED silinir."""
-    repo, collection = _make_repo([
-        _entry("m1", state=QueueState.ACKNOWLEDGED.value),
-        _entry("m2", state=QueueState.ACKNOWLEDGED.value),
-        _entry("m3", state=QueueState.PENDING.value),
-        _entry("m4", state=QueueState.PENDING.value),
-    ])
+    repo, collection = _make_repo(
+        [
+            _entry("m1", state=QueueState.ACKNOWLEDGED.value),
+            _entry("m2", state=QueueState.ACKNOWLEDGED.value),
+            _entry("m3", state=QueueState.PENDING.value),
+            _entry("m4", state=QueueState.PENDING.value),
+        ]
+    )
 
     deleted = repo.enforce_capacity("device_001", max_entries=3, warning_threshold=100)
     assert deleted == 2  # iki ACKNOWLEDGED silinir
@@ -552,11 +581,13 @@ def test_enforce_capacity_deletes_acknowledged_first():
 
 def test_enforce_capacity_preserves_p0_and_in_flight():
     """P0_CRITICAL ve IN_FLIGHT asla silinmez."""
-    repo, collection = _make_repo([
-        _entry("m1", priority=0, state=QueueState.PENDING.value),   # P0
-        _entry("m2", priority=1, state=QueueState.IN_FLIGHT.value),  # IN_FLIGHT
-        _entry("m3", priority=1, state=QueueState.PENDING.value),    # silinebilir
-    ])
+    repo, collection = _make_repo(
+        [
+            _entry("m1", priority=0, state=QueueState.PENDING.value),  # P0
+            _entry("m2", priority=1, state=QueueState.IN_FLIGHT.value),  # IN_FLIGHT
+            _entry("m3", priority=1, state=QueueState.PENDING.value),  # silinebilir
+        ]
+    )
 
     deleted = repo.enforce_capacity("device_001", max_entries=2, warning_threshold=100)
     assert deleted == 1  # yalnızca m3 silinir
@@ -567,11 +598,13 @@ def test_enforce_capacity_preserves_p0_and_in_flight():
 
 def test_enforce_capacity_evicts_oldest_non_p0_first():
     """Aynı öncelikte en eski kayıt önce silinir; P0 asla silinmez."""
-    repo, collection = _make_repo([
-        _entry("m1", priority=1, state=QueueState.PENDING.value),
-        _entry("m2", priority=1, state=QueueState.PENDING.value),
-        _entry("m3", priority=0, state=QueueState.PENDING.value),   # P0, koru
-    ])
+    repo, collection = _make_repo(
+        [
+            _entry("m1", priority=1, state=QueueState.PENDING.value),
+            _entry("m2", priority=1, state=QueueState.PENDING.value),
+            _entry("m3", priority=0, state=QueueState.PENDING.value),  # P0, koru
+        ]
+    )
 
     # 3 kayıt, max_entries=2, P0 korunur → 2 non-P0 silinir, remaining=1 (≤2)
     deleted = repo.enforce_capacity("device_001", max_entries=2, warning_threshold=100)

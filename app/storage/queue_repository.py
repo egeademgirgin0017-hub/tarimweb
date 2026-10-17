@@ -194,14 +194,14 @@ class QueueRepository:
     ) -> List[Dict[str, Any]]:
         """Belirli bir durumdaki girdileri döner."""
         return list(
-            self.collection.find(
-                {"device_id": device_id, "state": state.value}
-            )
+            self.collection.find({"device_id": device_id, "state": state.value})
             .sort("created_at", 1)
             .limit(limit)
         )
 
-    def get_all_for_device(self, device_id: str, limit: int = 1000) -> List[Dict[str, Any]]:
+    def get_all_for_device(
+        self, device_id: str, limit: int = 1000
+    ) -> List[Dict[str, Any]]:
         """Bir cihaza ait tüm kuyruk girdilerini döner."""
         return list(
             self.collection.find({"device_id": device_id})
@@ -233,7 +233,9 @@ class QueueRepository:
 
     # ── Silme / bakım ──
 
-    def delete_acknowledged(self, device_id: str, older_than: Optional[datetime] = None) -> int:
+    def delete_acknowledged(
+        self, device_id: str, older_than: Optional[datetime] = None
+    ) -> int:
         """ACKNOWLEDGED girdileri siler. İsteğe bağlı olarak belirli tarihten öncekiler."""
         query: Dict[str, Any] = {
             "device_id": device_id,

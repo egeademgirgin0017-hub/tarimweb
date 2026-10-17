@@ -179,7 +179,8 @@ def get_queue_stats(device_id):
 
 
 _DEFAULT_PRIORITY_VALUES = [
-    m.value for m in (
+    m.value
+    for m in (
         CommunicationMethod.WIFI,
         CommunicationMethod.GSM,
         CommunicationMethod.LORA,
@@ -286,7 +287,12 @@ def get_queue_buffer(device_id):
                 else entry.get("created_at")
             )
             messages.append(entry)
-        return jsonify({"device_id": device_id, "count": len(messages), "messages": messages}), 200
+        return (
+            jsonify(
+                {"device_id": device_id, "count": len(messages), "messages": messages}
+            ),
+            200,
+        )
     except (
         BadRequest,
         KeyError,
@@ -644,5 +650,3 @@ def get_sync_history(device_id):
         RuntimeError,
     ) as e:
         return jsonify({"status": "error", "message": str(e)}), 400
-
-

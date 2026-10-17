@@ -22,7 +22,13 @@ from app.iot.models import CommunicationMethod
 class _FakeAdapter:
     """Bir bağlantı adaptörünün sahte sürümü."""
 
-    def __init__(self, method: CommunicationMethod, available: bool, result: SendResult, state: ConnectionState = ConnectionState.CONNECTED):
+    def __init__(
+        self,
+        method: CommunicationMethod,
+        available: bool,
+        result: SendResult,
+        state: ConnectionState = ConnectionState.CONNECTED,
+    ):
         self.method = method
         self._available = available
         self._result = result
@@ -149,7 +155,9 @@ def test_select_best_method_no_match_returns_local_storage(monkeypatch):
     fake_db = _FakeDb2(configs={"device_001": _FakeConfig(_CUSTOM_ORDER)})
     monkeypatch.setattr("app.communication.connection_manager.db", fake_db)
 
-    best = ConnectionManager.select_best_method("device_001", [CommunicationMethod.LORA])
+    best = ConnectionManager.select_best_method(
+        "device_001", [CommunicationMethod.LORA]
+    )
 
     assert best == CommunicationMethod.LOCAL_STORAGE
 
@@ -200,12 +208,18 @@ def test_select_connected_method_none_when_all_disconnected():
 
 def test_send_with_failover_wifi_success(monkeypatch):
     """Wi-Fi başarıyla gönderirse dönüş SUCCESS ve method=WIFI."""
-    fake_db = _FakeDb2(configs={"device_001": _FakeConfig(ConnectionManager.DEFAULT_PRIORITY)})
+    fake_db = _FakeDb2(
+        configs={"device_001": _FakeConfig(ConnectionManager.DEFAULT_PRIORITY)}
+    )
     monkeypatch.setattr("app.communication.connection_manager.db", fake_db)
 
     adapters = {
-        CommunicationMethod.WIFI: _FakeAdapter(CommunicationMethod.WIFI, True, SendResult.SUCCESS),
-        CommunicationMethod.GSM: _FakeAdapter(CommunicationMethod.GSM, True, SendResult.SUCCESS),
+        CommunicationMethod.WIFI: _FakeAdapter(
+            CommunicationMethod.WIFI, True, SendResult.SUCCESS
+        ),
+        CommunicationMethod.GSM: _FakeAdapter(
+            CommunicationMethod.GSM, True, SendResult.SUCCESS
+        ),
     }
 
     result = ConnectionManager.send_with_failover(
@@ -221,12 +235,18 @@ def test_send_with_failover_wifi_success(monkeypatch):
 
 def test_send_with_failover_wifi_fail_then_gsm_success(monkeypatch):
     """Wi-Fi başarısızsa GSM denenir ve başarılı olur (Senaryo F)."""
-    fake_db = _FakeDb2(configs={"device_001": _FakeConfig(ConnectionManager.DEFAULT_PRIORITY)})
+    fake_db = _FakeDb2(
+        configs={"device_001": _FakeConfig(ConnectionManager.DEFAULT_PRIORITY)}
+    )
     monkeypatch.setattr("app.communication.connection_manager.db", fake_db)
 
     adapters = {
-        CommunicationMethod.WIFI: _FakeAdapter(CommunicationMethod.WIFI, True, SendResult.TEMPORARY_FAILURE),
-        CommunicationMethod.GSM: _FakeAdapter(CommunicationMethod.GSM, True, SendResult.SUCCESS),
+        CommunicationMethod.WIFI: _FakeAdapter(
+            CommunicationMethod.WIFI, True, SendResult.TEMPORARY_FAILURE
+        ),
+        CommunicationMethod.GSM: _FakeAdapter(
+            CommunicationMethod.GSM, True, SendResult.SUCCESS
+        ),
     }
 
     result = ConnectionManager.send_with_failover(
@@ -242,13 +262,21 @@ def test_send_with_failover_wifi_fail_then_gsm_success(monkeypatch):
 
 def test_send_with_failover_all_fail_returns_local_storage(monkeypatch):
     """Hiçbiri başarılı olmazsa LOCAL_STORAGE + NO_DESTINATION döner (Senaryo G)."""
-    fake_db = _FakeDb2(configs={"device_001": _FakeConfig(ConnectionManager.DEFAULT_PRIORITY)})
+    fake_db = _FakeDb2(
+        configs={"device_001": _FakeConfig(ConnectionManager.DEFAULT_PRIORITY)}
+    )
     monkeypatch.setattr("app.communication.connection_manager.db", fake_db)
 
     adapters = {
-        CommunicationMethod.WIFI: _FakeAdapter(CommunicationMethod.WIFI, True, SendResult.PERMANENT_FAILURE),
-        CommunicationMethod.GSM: _FakeAdapter(CommunicationMethod.GSM, True, SendResult.NO_DESTINATION),
-        CommunicationMethod.SATELLITE: _FakeAdapter(CommunicationMethod.SATELLITE, True, SendResult.TEMPORARY_FAILURE),
+        CommunicationMethod.WIFI: _FakeAdapter(
+            CommunicationMethod.WIFI, True, SendResult.PERMANENT_FAILURE
+        ),
+        CommunicationMethod.GSM: _FakeAdapter(
+            CommunicationMethod.GSM, True, SendResult.NO_DESTINATION
+        ),
+        CommunicationMethod.SATELLITE: _FakeAdapter(
+            CommunicationMethod.SATELLITE, True, SendResult.TEMPORARY_FAILURE
+        ),
     }
 
     result = ConnectionManager.send_with_failover(
@@ -263,12 +291,18 @@ def test_send_with_failover_all_fail_returns_local_storage(monkeypatch):
 
 def test_send_with_failover_skips_unavailable_adapter(monkeypatch):
     """Kullanılamayan adaptör atlanır, bir sonraki denenir."""
-    fake_db = _FakeDb2(configs={"device_001": _FakeConfig(ConnectionManager.DEFAULT_PRIORITY)})
+    fake_db = _FakeDb2(
+        configs={"device_001": _FakeConfig(ConnectionManager.DEFAULT_PRIORITY)}
+    )
     monkeypatch.setattr("app.communication.connection_manager.db", fake_db)
 
     adapters = {
-        CommunicationMethod.WIFI: _FakeAdapter(CommunicationMethod.WIFI, False, SendResult.SUCCESS),
-        CommunicationMethod.GSM: _FakeAdapter(CommunicationMethod.GSM, True, SendResult.SUCCESS),
+        CommunicationMethod.WIFI: _FakeAdapter(
+            CommunicationMethod.WIFI, False, SendResult.SUCCESS
+        ),
+        CommunicationMethod.GSM: _FakeAdapter(
+            CommunicationMethod.GSM, True, SendResult.SUCCESS
+        ),
     }
 
     result = ConnectionManager.send_with_failover(
@@ -283,12 +317,18 @@ def test_send_with_failover_skips_unavailable_adapter(monkeypatch):
 
 def test_send_with_failover_logs_transitions(monkeypatch):
     """Bağlantı geçişleri (transitions) loglanır (Senaryo F/G izleme)."""
-    fake_db = _FakeDb2(configs={"device_001": _FakeConfig(ConnectionManager.DEFAULT_PRIORITY)})
+    fake_db = _FakeDb2(
+        configs={"device_001": _FakeConfig(ConnectionManager.DEFAULT_PRIORITY)}
+    )
     monkeypatch.setattr("app.communication.connection_manager.db", fake_db)
 
     adapters = {
-        CommunicationMethod.WIFI: _FakeAdapter(CommunicationMethod.WIFI, True, SendResult.TEMPORARY_FAILURE),
-        CommunicationMethod.GSM: _FakeAdapter(CommunicationMethod.GSM, True, SendResult.SUCCESS),
+        CommunicationMethod.WIFI: _FakeAdapter(
+            CommunicationMethod.WIFI, True, SendResult.TEMPORARY_FAILURE
+        ),
+        CommunicationMethod.GSM: _FakeAdapter(
+            CommunicationMethod.GSM, True, SendResult.SUCCESS
+        ),
     }
 
     ConnectionManager.send_with_failover(
@@ -296,7 +336,14 @@ def test_send_with_failover_logs_transitions(monkeypatch):
     )
 
     # İlk attempt WIFI, ikinci attempt GSM — geçiş kaydı var
-    assert len(adapters[CommunicationMethod.WIFI].attempts if hasattr(adapters[CommunicationMethod.WIFI], 'attempts') else []) >= 0
+    assert (
+        len(
+            adapters[CommunicationMethod.WIFI].attempts
+            if hasattr(adapters[CommunicationMethod.WIFI], "attempts")
+            else []
+        )
+        >= 0
+    )
     # Basit olarak: iki deneme yapılmış olmalı
     assert adapters[CommunicationMethod.WIFI].send_calls == 1
     assert adapters[CommunicationMethod.GSM].send_calls == 1
@@ -310,7 +357,12 @@ def test_log_transition_logs(caplog):
     with caplog.at_level("INFO", logger="app.communication.connection_manager"):
         ConnectionManager.log_transition("device_001", "none", "wifi")
 
-    assert any("device_001" in r.getMessage() and "none" in r.getMessage() and "wifi" in r.getMessage() for r in caplog.records)
+    assert any(
+        "device_001" in r.getMessage()
+        and "none" in r.getMessage()
+        and "wifi" in r.getMessage()
+        for r in caplog.records
+    )
 
 
 # ===== FailoverResult / FailoverAttempt =====

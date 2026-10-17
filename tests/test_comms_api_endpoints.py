@@ -91,9 +91,7 @@ class _FakeCollection:
 
     def find(self, filter_doc, sort=None, limit=None, **kwargs):
         matched = [
-            dict(doc)
-            for doc in self.docs.values()
-            if self._matches(doc, filter_doc)
+            dict(doc) for doc in self.docs.values() if self._matches(doc, filter_doc)
         ]
         if sort:
             for key, direction in reversed(sort):
@@ -108,11 +106,7 @@ class _FakeCollection:
         group_stage = pipeline[1] if len(pipeline) > 1 else {}
         group_id = group_stage.get("$group", {}).get("_id", "")
 
-        docs = [
-            doc
-            for doc in self.docs.values()
-            if self._matches(doc, match_filter)
-        ]
+        docs = [doc for doc in self.docs.values() if self._matches(doc, match_filter)]
 
         if group_id == "$state":
             groups: Dict[str, int] = {}
@@ -241,9 +235,7 @@ def test_queue_stats_returns_stats(monkeypatch):
     _patch_auth(monkeypatch)
 
     with app.test_client() as client:
-        resp = client.get(
-            "/api/iot/devices/dev-1/queue-stats", headers=_HEADERS
-        )
+        resp = client.get("/api/iot/devices/dev-1/queue-stats", headers=_HEADERS)
 
     assert resp.status_code == 200
     data = resp.get_json()
@@ -373,9 +365,7 @@ def test_buffer_respects_limit(monkeypatch):
     _patch_auth(monkeypatch)
 
     with app.test_client() as client:
-        resp = client.get(
-            "/api/iot/devices/dev-1/buffer?limit=2", headers=_HEADERS
-        )
+        resp = client.get("/api/iot/devices/dev-1/buffer?limit=2", headers=_HEADERS)
 
     assert resp.status_code == 200
     data = resp.get_json()
