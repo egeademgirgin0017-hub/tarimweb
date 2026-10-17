@@ -154,7 +154,8 @@ class QueueRepository:
 
     def get_by_id(self, entry_id: str) -> Optional[Dict[str, Any]]:
         """Tek bir kuyruk girdisini döner."""
-        return self.collection.find_one({"_id": entry_id})
+        result: Optional[Dict[str, Any]] = self.collection.find_one({"_id": entry_id})
+        return result
 
     def get_pending(
         self,
@@ -223,13 +224,15 @@ class QueueRepository:
 
     def count_pending(self, device_id: str) -> int:
         """PENDING kayıt sayısını döner."""
-        return self.collection.count_documents(
-            {"device_id": device_id, "state": QueueState.PENDING.value}
+        return int(
+            self.collection.count_documents(
+                {"device_id": device_id, "state": QueueState.PENDING.value}
+            )
         )
 
     def count_total(self, device_id: str) -> int:
         """Toplam kayıt sayısını döner."""
-        return self.collection.count_documents({"device_id": device_id})
+        return int(self.collection.count_documents({"device_id": device_id}))
 
     # ── Silme / bakım ──
 
@@ -249,7 +252,7 @@ class QueueRepository:
             result.deleted_count,
             device_id,
         )
-        return result.deleted_count
+        return int(result.deleted_count)
 
     def delete_dead_letter(self, device_id: str) -> int:
         """DEAD_LETTER girdilerini siler."""
@@ -264,14 +267,14 @@ class QueueRepository:
             result.deleted_count,
             device_id,
         )
-        return result.deleted_count
+        return int(result.deleted_count)
 
     def delete_by_message_id(self, device_id: str, message_id: str) -> int:
         """Belirli message_id'ye sahip girdiyi siler (idempotent temizlik)."""
         result = self.collection.delete_many(
             {"device_id": device_id, "message_id": message_id}
         )
-        return result.deleted_count
+        return int(result.deleted_count)
 
     # ── Enforcement / capacity ──
 

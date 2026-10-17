@@ -164,7 +164,7 @@ class LocalQueue:
                 level = doc.get("priority_level")
                 if level is not None:
                     return str(level) == Priority.P0_CRITICAL.value
-                return doc.get("priority", 0) <= 0
+                return bool(doc.get("priority", 0) <= 0)
 
             non_p0 = [d for d in candidates if not _is_critical(d)]
             non_p0.sort(key=lambda d: d.get("created_at", datetime.min))
