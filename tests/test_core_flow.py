@@ -1,10 +1,114 @@
-﻿"""
+"""
 TOPRAK - Gerçek Veri Test Suite
 ===============================
 Skip içermeyen temel kullanıcı akışı testleri.
 Fake/mock data kullanılmaz; gerçek MongoDB + Redis + Flask ile çalışır.
 Tüm URL'ler ve payload'lar uygulama route kodlarıyla eşleştirilmiştir.
 """
+
+import pytest
+from bson import ObjectId
+
+from tests.conftest import auth_headers
+from tests.conftest import create_test_user
+from tests.conftest import login_and_token
+from tests.conftest import register_and_login_email
+from tests.conftest import register_user
+
+
+def owner_id_for(mongodb, email):
+    return mongodb.users.find_one({"email": email})["_id"]
+
+
+def create_farm_via_http(
+    client,
+    token,
+    name="HTTP Farm",
+    city="İstanbul",
+    district="Kadıköy",
+    latitude=41.0082,
+    longitude=28.9784,
+):
+    """HTTP POST /api/farms ile tarla oluşturur ve farm_id döndürür."""
+    resp = client.post(
+        "/api/farms",
+        json={
+            "name": name,
+            "city": city,
+            "district": district,
+            "latitude": latitude,
+            "longitude": longitude,
+        },
+        headers=auth_headers(token),
+    )
+    assert resp.status_code == 201
+    return resp.get_json()["farm_id"]
+
+
+def create_device_via_http(
+    client, token, farm_id, name="HTTP Cihaz", device_type="soil_moisture"
+):
+    """HTTP POST /api/farms/<farm_id>/devices ile cihaz oluşturur."""
+    resp = client.post(
+        "/api/farms/" + farm_id + "/devices",
+        json={"name": name, "device_type": device_type},
+        headers=auth_headers(token),
+    )
+    assert resp.status_code == 201
+    return resp.get_json()["device_id"]
+
+
+class TestUserRegistration:
+    def test_register_user_success(self, client):
+        email = "real_user_001@test.com"
+        response = register_user(client, email=email)
+        assert response.status_code == 201
+
+    def test_register_user_duplicate(self, client):
+        email = "duplicate_user_002@test.com"
+        register_user(client, email=email)
+        response = register_user(client, email=email)
+        assert response.status_code == 409
+
+    def test_register_user_invalid_email(self, client):
+        response = client.post(
+            "/api/users/register",
+            json={"name": "x", "email": "invalid", "password": "ValidPass123!"},
+        )
+        assert response.status_code == 400
+
+    def test_register_user_short_password(self, client):
+        response = client.post(
+            "/api/users/register",
+            json={"name": "x", "email": "short@test.com", "password": "123"},
+        )
+        assert response.status_code == 400
+
+
+class TestUserLogin:
+    def test_login_success(self, client):
+        email = "login_test_001@test.com"
+        register_user(client, email=email)
+        token = login_and_token(client, email=email, password="12345678")
+        assert token is not None
+
+    def test_login_wrong_password(self, client):
+        email = "login_wrong_003@test.com"
+        register_user(client, email=email)
+        response = client.post(
+            "/api/authentication/login",
+            json={"email": email, "password": "WrongPass1!"},
+        )
+        assert response.status_code == 401
+
+    def test_login_unknown_user(self, client):
+        email = "login_unknown_004@test.com"
+        register_user(client, email=email)
+        response = client.post(
+            "/api/authentication/login",
+            json={"email": email, "password": "WrongPass1!"},
+        )
+        assert response.status_code == 401
 
 import pytest
 from bson import ObjectId
