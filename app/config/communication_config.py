@@ -60,7 +60,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     # Sunucu
     "server_url": "https://api.toprak.local",
     "server_port": 443,
-    "device_auth_token": "",  # Botlanti kodu indexden alınır
+    "device_auth_token": "",  # nosec - Botlanti kodu indexden alınır (.env ile doldurulur)
     # Güvenlik
     "tls_enabled": True,
     "tls_ca_cert": "/etc/ssl/certs/ca-certificates.crt",
