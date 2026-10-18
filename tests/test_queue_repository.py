@@ -159,11 +159,13 @@ class _FakeCursor:
         if not self._sort_order:
             return
         matched = list(self._docs)
-        for key, direction in self._sort_order:
+        # MongoDB semantic: ilk sort anahtari birincil, ikincisi ayracidir.
+        # _FakeCursor siralari siralama uygulayarak ekler, bu yuzden sondan
+        # başa dogru siralamak gerekir (en son eklenen en az onemli).
+        for key, direction in reversed(self._sort_order):
             reverse = direction == -1
             matched.sort(key=lambda d: d.get(key, 0), reverse=reverse)
         self._docs = matched
-        self._sort_order = []
 
     def limit(self, n):
         self._apply_sort()

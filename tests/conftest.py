@@ -76,6 +76,24 @@ def _clean_shared_test_db():
 
 
 @pytest.fixture(autouse=True)
+def _clean_db_per_test():
+    """Her test öncesi ve sonrası test veritabanını temizler (test isolation).
+
+    Full suite'de testler birbirini etkilememesi icin her testten sonra
+    test DB'si drop edilir. Bu sayede onceki testlerin kalan verileri
+    (kullanici, 2fa secret, failed_attempts vb.) sonraki testleri bozmuyor.
+    """
+    yield
+    try:
+        mongo_uri = os.getenv("MONGO_URI", "mongodb://localhost:27017/")
+        client = MongoClient(mongo_uri, serverSelectionTimeoutMS=2000)
+        client.drop_database(TEST_DB_NAME)
+        client.close()
+    except Exception:  # pragma: no cover - DB bagli degilse sorun yok
+        pass
+
+
+@pytest.fixture(autouse=True)
 def _isolate_ai_model_artifacts(tmp_path, monkeypatch):
     """Eğitim yapan testler gerçek `ai/models/` dosyalarını ezmesin.
 
