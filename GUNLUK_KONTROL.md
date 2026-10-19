@@ -33,13 +33,17 @@ python -m flake8 app tests scripts --count --select=E9,F63,F7,F82 --show-source
 ```
 - [ ] Üçü de **0 hata**. Geçmiyorsa `python -m black ...` + `python -m isort ...` ile düzelt, tekrar çalıştır.
 
-### 1.3 Güvenlik taramaları (CI ile aynı komutlar)
+### 1.3 Güvenlik taramaları (CI ile aynı kapılar)
 ```powershell
 python -m bandit -r app -c pyproject.toml
-python -m pip_audit -r requirements-dev.lock
+python -m pip_audit -r requirements-dev.lock --disable-pip
 ```
 - [ ] bandit: **0 yüksek/kritik** (gerekçeli `nosec` hariç); pip-audit: **0 CVE**
       (CVE çıkarsa: lock güncelle → `uv pip compile` → commit).
+- Not (2026-10-19): lock'lar `--python-platform linux` hedefiyle üretiliyor (CI sözleşmesi);
+  Windows'ta pip'audit'in geçici env kurulumü `backports-zstd` gibi linux-wheel-only paketlerde
+  patlar. `--disable-pip` hash'li lock ile pip'i hiç çağırmadan aynı index'i (PyPI/OSV) sorgular
+  → sonuç CI ile aynı, platform bağımsız. CI (linux) bayraksız koşar; kapı ikisinde de aynıdır.
 
 ### 1.4 Secret hijyeni (10 saniye)
 ```powershell
@@ -232,6 +236,7 @@ Test-Path .isort.cfg                                                        # Fa
 <!-- DAILY_QUALITY_SCORE_START -->
 | Tarih | Güv. | Test | CI/CD | Mimari | Day. | Dok. | TZ | Hij. | Genel | Geçen/Toplam | Satır % | Branch % | Broad |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2026-10-19 | 10,0 | 10,0 | 10,0 | 9,0 | 10,0 | 10,0 | 10,0 | 6,0 | 9,7 | 2809/2793 | 94,9 | 87,8 | 0 |
 | 2026-10-18 | 10,0 | 10,0 | 10,0 | 10,0 | 10,0 | 10,0 | 10,0 | 6,0 | 9,8 | 2917/2899 | 94,8 | 87,8 | 0 |
 | 2026-10-17 | 10,0 | 10,0 | 10,0 | 10,0 | 10,0 | 10,0 | 10,0 | 6,0 | 9,8 | 2809/2792 | 95,0 | 88,0 | 0 |
 | 2026-10-16 | 10,0 | 10,0 | 10,0 | 10,0 | 10,0 | 10,0 | 10,0 | 6,0 | 9,8 | 2809/2792 | 95,0 | 88,0 | 0 |
@@ -7555,6 +7560,44 @@ bilinçli bırakıldı), `app/iot/routes/ota.py` **%100**, `app/communication/` 
 branch **%87,8**, geniş except **0**. `quality_score.py` → **9,7/10** (Güv 10 · Test 10 · CI/CD 10 ·
 Mimari 9 · Day 10 · Dok 10 · Tedarik 10 · Hij 6). GUNLUK DAILY_QUALITY_SCORE + sirket_veri pano/seri/
 saat-satırı güncellendi.
+
+### 2026-10-19
+- CI: **yeşil** (`lint-test`, commit `0c1ae2f`; kullanıcıca doğrulandı). Dünkü "pytest-junit.xml
+  URETILMEDI" şikayeti kalıcı çözüldü — **kök neden**: `requirements*.lock`'lar `--python-platform
+  linux` OLMADAN (Windows'ta) üretilmişti → `pywin32==312` lock'a gömülmüştü → Linux CI'da
+  `pip install --require-hashes` ölüyordu → pytest hiç koşmuyordu → junit hiç üretilmiyordu.
+  Çözüm: lock'lar CONTRIBUTING prosedürüyle yeniden üretildi (pywin32/colorama/tzdata düştü,
+  pexpect/ptyprocess girdi; idempotency SHA ile doğrulandı). Ayrıca: `timeout-minutes` 35 → 60
+  (suite 29.5 dk + kapı ~12 dk > 35 dk bütçesi), rc korumalı pytest + boş-junit fallback
+  (`|| true` YOK — cov/test kapısı hâlâ yaşıyor), kalite baseline `status_only 12 → 13` hizası.
+- Yapıldı:
+  1. **CI kalıcı onarım** — dört düzeltme `3ba0b85` + `0c1ae2f` ile push edildi; CI yeşil.
+  2. **Yerel tam suite doğrulaması** — 2.917 toplanan / 2.900 geçer / 16 skip / 1 başarısız
+     (bayat `status_only` baseline → 13'e güncellendi); `_FakeCursor` sıralama bug'ı (MongoDB
+     semantiği: ilk sort anahtarı birincil olmalı — `reversed()` ile uygulanıyor) ve conftest
+     test-DB izolasyonu (autouse drop) kapatıldı; `test_queue_repository` 29/29,
+     `test_assert_quality_tool` 51/51.
+  3. **1.1–1.5 kapıları yeşil** — CI yeşil (kullanıcı onayı); black 351 dosya 0 hata, isort 0,
+     flake8 (E9,F63,F7,F82) 0; bandit 0 issue (High/Med/Low: 0/0/0); pip-audit **0 CVE**
+     (`--disable-pip` ile); secret: track'li yalnız `.env.example` / `.env.prod.example` /
+     `config/.env.example`, status'ta `.env*` yok; denetim dersleri: `Dockerfile.prod`'da
+     `--user|/root/.local` yalnız **yorum satırları** (gerçek kullanım 0), `.isort.cfg` False,
+     `except Exception` **3** (baz 125 → artmamış, iki ölçüm yöntemiyle doğrulandı).
+- Bulgu/ihlal:
+  - **P1 (yerel/ritüel):** lock linux hedefine geçince Windows'ta
+    `pip_audit -r requirements-dev.lock` kırıldı (`backports-zstd==1.7.0`'ın windows wheel'i yok
+    → geçici env kurulumü patlıyor). Çözüm `--disable-pip` (hash'li lock ile pip'siz aynı index
+    sorgusu) — 0 CVE doğrulandı, **ritüel 1.3 komutuna eklendi**; CI etkilenmiyor (linux).
+  - **İhlal (süreç):** 2026-10-15/16/17/18 için tarihli günlük girişi açılmamış — yalnız
+    otomatik puan tablosu satırları var (9,8/9,8/9,8/9,8). Unutulan gün, unutulmayan borç.
+  - **P2 (iyileşme):** `except Exception` 125 bazından **3**'e inmiş; geniş istisna taraması
+    (`broad_exceptions: 0`) de temiz.
+- Yarın: test suite'ini `pytest-xdist` ile paralelleştir (29.5 dk → hedef ~10-12 dk; CI geri
+  bildirimi ~45 dk → ~25 dk).
+- Gün sonu puanı: **9,7/10** — `quality_score.py` (Güv. 10 / Test 10 / CI-CD 10 / Mimari 9 /
+  Day. 10 / Dok. 10 / TZ 10 / Hij. 6; 2809/2793 geçer, satır %94,9, branch %87,8, broad 0);
+  tabloya `2026-10-19` satırı otomatik düştü. Mimari 9: en büyük route 14,1 KB (eşik üstü);
+  Hij. 6: `.env` track durumu + geniş istisna sayacı — aylık karttaki bilinen alanlar.
 
 **Yarın:** `test_push_test_notification` mock-doğrulama kör noktası `assert_quality.py`'ye
 (`_verifies_body`'ye mock-subscription deseni eklenerek) kalıcı çözülebilir; `<%50` kapsamlı kalan
