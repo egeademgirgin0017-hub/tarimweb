@@ -12,6 +12,27 @@ from datetime import datetime
 # .env dosyasında MONGO_DB_NAME=tarim_web tanımlıdır; testler canlı
 # veritabanına ASLA dokunmamalıdır (bazı testler drop_database çağırır).
 os.environ["MONGO_DB_NAME"] = "tarim_web_test"
+
+# ── xdist paralel koşu: worker başına İZOLE Mongo DB + Redis DB ──
+# 2026-19 dersi: "paralel pytest = aynı test DB'ye yazarsa sahte hata üretir".
+# Her worker per-test drop / flushdb yapar; AYNI kaynağı paylaşırlarsa birinin
+# temizliği diğerinin verisini siler (yarış → sahte kırmızı). Pytest-xdist
+# her worker'ın sürecine PYTEST_XDIST_WORKER (örn. "gw0") yazar; SERİ koşuda
+# bu değişken yoktur ve tekil adlar aynen korunur. Her şey import-öncesi
+# set edilir ki app.config (load_dotenv dahil) bunları okusun.
+# Redis 16 db sınırı: gw0..gw14 → db 1..15 (db0 seri koşuya ayrı); gw15+
+# mod 15'e düşer (yalnız cache flush yarışı; Mongo izolasyonu adlandırılmayla
+# korunur). CI 4 vCPU'da -n 8 kullanır (bkz. pytest.ini).
+_XDIST_WORKER = os.environ.get("PYTEST_XDIST_WORKER", "")
+if _XDIST_WORKER:
+    os.environ["MONGO_DB_NAME"] = f"tarim_web_test_{_XDIST_WORKER}"
+    from urllib.parse import urlparse as _urlparse
+    from urllib.parse import urlunparse as _urlunparse
+
+    _wid = _XDIST_WORKER.removeprefix("gw")
+    _redis_db = 1 + (int(_wid) % 15) if _wid.isdigit() else 1
+    _redis_url = _urlparse(os.environ.get("REDIS_URL", "redis://localhost:6379/0"))
+    os.environ["REDIS_URL"] = _urlunparse(_redis_url._replace(path=f"/{_redis_db}"))
 os.environ["SECRET_KEY"] = "test-secret-key-that-is-32-bytes!"
 # pytest altında olduğumuzu işaretle (e-posta vb. yerlerde kontrol için)
 os.environ["PYTEST_RUNNING"] = "1"
