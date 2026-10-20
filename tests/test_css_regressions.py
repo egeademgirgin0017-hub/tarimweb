@@ -209,14 +209,12 @@ def probe_html():
 
 def test_stat_grid_mobilde_tek_kolon(page):
     """768px altinda .stat-grid TEK kolon olmali (9.75 oncesi: 3 kolon)."""
-    sonuc = page.evaluate(
-        """() => {
+    sonuc = page.evaluate("""() => {
             const g = document.getElementById('g');
             const cs = getComputedStyle(g);
             const satirlar = [...g.children].map(c => Math.round(c.getBoundingClientRect().top));
             return {kolon: cs.gridTemplateColumns, satir: new Set(satirlar).size};
-        }"""
-    )
+        }""")
     # 4 kart tek satirda ise -> grid-template-columns tek deger (tek kolon)
     assert (
         sonuc["satir"] == 4
