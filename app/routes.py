@@ -131,6 +131,22 @@ def register_blueprints(app: Flask) -> None:
     except (ImportError, AttributeError, RuntimeError, TypeError, ValueError) as exc:
         app.logger.warning("ai_dashboard_bp kayitli olamadi: %s", exc)
 
+    # AI Verim Tahmini blueprint
+    try:
+        from ai.api.yield_prediction import yield_prediction_bp as ai_yield_bp
+
+        app.register_blueprint(ai_yield_bp)
+    except (ImportError, AttributeError, RuntimeError, TypeError, ValueError) as exc:
+        app.logger.warning("ai_yield_prediction_bp kayitli olamadi: %s", exc)
+
+    # AI Bildirim Merkezi blueprint
+    try:
+        from ai.api.notifications import notifications_bp as ai_notifications_bp
+
+        app.register_blueprint(ai_notifications_bp)
+    except (ImportError, AttributeError, RuntimeError, TypeError, ValueError) as exc:
+        app.logger.warning("ai_notifications_bp kayitli olamadi: %s", exc)
+
     # ── PWA: manifest + service worker ────────────────────────
     # Not: /manifest.json ve /sw.js route'lari app/__init__.py icinde tek
     # tanim olarak servis edilir (once frontend/static, yoksa mobile/).

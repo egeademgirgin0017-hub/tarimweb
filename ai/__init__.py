@@ -10,5 +10,14 @@ __version__ = "1.0.0"
 from ai.services.anomaly_detector import AnomalyDetector
 from ai.services.crop_recommender import CropRecommender
 from ai.services.irrigation_predictor import IrrigationPredictor
+from ai.services.notification_center import NotificationCenter, notification_center
+from ai.services.yield_predictor import YieldPredictor
 
-__all__ = ["IrrigationPredictor", "CropRecommender", "AnomalyDetector"]
+__all__ = [
+    "IrrigationPredictor",
+    "CropRecommender",
+    "AnomalyDetector",
+    "YieldPredictor",
+    "NotificationCenter",
+    "notification_center",
+]
