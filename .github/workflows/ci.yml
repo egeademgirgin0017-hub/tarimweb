@@ -65,11 +65,20 @@ jobs:
         image: mongo:8@sha256:5d7043a4ffe02b9ed1b6e0bab057546981af5ca0a79107e9c461e49bc44c0a7b
         ports:
           - 27017:27017
+        # 9.44: mongo:8 ilk acilisinda 10-30sn surebilir (system koleksiyonlarini
+        # kurar). --health-start-period bu baslangic penceresini "grace" yapar;
+        # oncesindeki basarisiz denemeler sayilmaz. Eski hali (retries 5, timeout
+        # 5s, start-period YOK) soguk runner'da ~50sn butceyi doldurup saglik
+        # denetimini dusuruyordu -> "Service container mongo failed" -> pytest hic
+        # calismiyor -> "junit URETILMEDI". Not: log "Waiting for all services...
+        # failed" dedigi icin image PULL degil, saglik denetimi ZAMAN ASIMI; digest
+        # gecerli. retries 5->10 + timeout 5s->10s ile butce ~130sn'e cikti.
         options: >-
           --health-cmd "mongosh --eval 'db.runCommand({ping:1})'"
           --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+          --health-timeout 10s
+          --health-retries 10
+          --health-start-period 30s
       
       redis:
         image: redis:7-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499
