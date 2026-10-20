@@ -65,20 +65,13 @@ jobs:
         image: mongo:8@sha256:5d7043a4ffe02b9ed1b6e0bab057546981af5ca0a79107e9c461e49bc44c0a7b
         ports:
           - 27017:27017
-        # 9.44: mongo:8 ilk acilisinda 10-30sn surebilir (system koleksiyonlarini
-        # kurar). --health-start-period bu baslangic penceresini "grace" yapar;
-        # oncesindeki basarisiz denemeler sayilmaz. Eski hali (retries 5, timeout
-        # 5s, start-period YOK) soguk runner'da ~50sn butceyi doldurup saglik
-        # denetimini dusuruyordu -> "Service container mongo failed" -> pytest hic
-        # calismiyor -> "junit URETILMEDI". Not: log "Waiting for all services...
-        # failed" dedigi icin image PULL degil, saglik denetimi ZAMAN ASIMI; digest
-        # gecerli. retries 5->10 + timeout 5s->10s ile butce ~130sn'e cikti.
-        options: >-
-          --health-cmd "mongosh --eval 'db.runCommand({ping:1})'"
-          --health-interval 10s
-          --health-timeout 10s
-          --health-retries 10
-          --health-start-period 30s
+        # 9.45: docker saglik denetimi GitHub Actions'da kararsiz: --health-start-period
+        # gozardi ediliyor ve mongod hazir olmadan "unhealthy" damgasi butun job'u
+        # olduruyordu (ayni health-cmd lokalde ~2 dk'da "healthy" oluyor). Dayanikli
+        # bekleyis "Wait for MongoDB readiness" adimina tasinildi: pymongo ile 27017'ye
+        # dogrudan ping atilir. Health check bilincli olarak KALDIRILDI ki GH yalniz
+        # konteynerin "running" olmasini beklesin; hazirlik adima ait, boylece
+        # "Service container mongo failed" -> "junit URETILMEDI" zinciri kirildi.
       
       redis:
         image: redis:7-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499
@@ -160,6 +153,43 @@ jobs:
         # exist" hatasi veriyordu; runner'da tarayici on-yuklu degil.
         run: |
           python -m playwright install --with-deps chromium
+
+      - name: Wait for MongoDB readiness
+        # 9.45: mongo servis konteyneri icin docker saglik denetimi kararsiz oldugu
+        # icin (yukarida) kaldirildi; mongod'un 27017'de dinlemeye baslamasi burada
+        # sabirla (120 sn) beklenir. Ayni pymongo/URI ile pytest'in baglanacagi
+        # uçnoktaya dogrudan ping atilir; hazir olmazsa net hata + exit 1 verir
+        # (böylece "Service container mongo failed" -> "junit URETILMEDI" zinciri
+        # yerine asil sorun acikca gorunur).
+        env:
+          MONGO_URI: mongodb://localhost:27017/
+        run: |
+          python - <<'PY'
+          import os
+          import sys
+          import time
+
+          from pymongo import MongoClient
+          from pymongo.errors import PyMongoError
+
+          uri = os.environ["MONGO_URI"]
+          deadline = time.time() + 120
+          ready = False
+          last = None
+          while time.time() < deadline:
+              try:
+                  client = MongoClient(uri, serverSelectionTimeoutMS=3000)
+                  client.admin.command("ping")
+                  ready = True
+                  break
+              except PyMongoError as exc:
+                  last = exc
+                  time.sleep(2)
+          if not ready:
+              print(f"::error::MongoDB 120 sn icinde hazir olmadi: {last}")
+              sys.exit(1)
+          print("MongoDB hazir.")
+          PY
 
       - name: Run tests with coverage
         env:
