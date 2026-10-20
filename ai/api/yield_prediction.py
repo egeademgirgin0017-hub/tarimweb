@@ -6,6 +6,7 @@ AI destekli verim tahmini uçları.
 """
 
 import logging
+
 from flask import Blueprint
 from flask import jsonify
 from flask import request
@@ -16,7 +17,9 @@ from app.core.auth import token_required
 
 logger = logging.getLogger(__name__)
 
-yield_prediction_bp = Blueprint("ai_yield_prediction", __name__, url_prefix="/api/ai/yield")
+yield_prediction_bp = Blueprint(
+    "ai_yield_prediction", __name__, url_prefix="/api/ai/yield"
+)
 
 predictor = YieldPredictor()
 

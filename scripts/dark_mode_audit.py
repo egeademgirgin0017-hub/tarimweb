@@ -516,7 +516,8 @@ def main():
                 tema_var = sayfa.evaluate(
                     "() => document.documentElement.getAttribute('data-theme') === 'dark'"
                 )
-                zemin = sayfa.evaluate("""() => {
+                zemin = sayfa.evaluate(
+                    """() => {
                         // 9.87: body background-color SAYSIZ olabiliyor
                         // (transition bitisinde rgba(244,246,249,0) gibi:
                         // light RGB + alpha 0) ya da bg tamamen gradient
@@ -535,7 +536,8 @@ def main():
                             }
                         }
                         return bg;
-                    }""")
+                    }"""
+                )
                 pz = _rgb(zemin or "")
                 zemin_koyu = bool(
                     pz and (pz[0] * 299 + pz[1] * 587 + pz[2] * 114) / 1000 < KOYU_ESIK

@@ -163,9 +163,7 @@ class YieldPredictor:
             "rainfall": 0.15,
             "soil_moisture": 0.15,
         }
-        confidence = round(
-            sum(scores[k] * weights[k] for k in weights), 2
-        )
+        confidence = round(sum(scores[k] * weights[k] for k in weights), 2)
 
         # Verim tahmini: base_yield * confidence * küçük varyans
         predicted_yield = round(base_yield * confidence, 1)
@@ -183,9 +181,7 @@ class YieldPredictor:
                 )
 
         # İyileştirme önerileri
-        recommendations = self._generate_recommendations(
-            conditions, profile, scores
-        )
+        recommendations = self._generate_recommendations(conditions, profile, scores)
 
         return {
             "crop_type": crop_type,

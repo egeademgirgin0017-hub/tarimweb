@@ -15,7 +15,6 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from typing import Any
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -129,9 +128,7 @@ TOPRAK AI Bildirim Merkezi
             },
         }
 
-    def register_template(
-        self, template_id: str, subject: str, body: str
-    ) -> None:
+    def register_template(self, template_id: str, subject: str, body: str) -> None:
         """Yeni bir bildirim şablonu kaydeder."""
         self.templates[template_id] = {
             "subject": subject,
@@ -214,8 +211,12 @@ TOPRAK AI Bildirim Merkezi
             record["sent_at"] = datetime.now(UTC).isoformat()
             self.sent_history.append(record)
             self.queue.remove(record)
-            logger.info("Bildirim gönderildi: %s -> %s", record["template_id"], record["to"])
-        except Exception as exc:  # noqa: BLE001 - gönderim hatası yakalanıp yeniden denenir
+            logger.info(
+                "Bildirim gönderildi: %s -> %s", record["template_id"], record["to"]
+            )
+        except (
+            Exception
+        ) as exc:  # noqa: BLE001 - gönderim hatası yakalanıp yeniden denenir
             record["error"] = str(exc)
             if attempts >= max_attempts:
                 record["status"] = "failed"

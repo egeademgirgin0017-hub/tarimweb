@@ -6,6 +6,7 @@ Bildirim Merkezi API
 """
 
 import logging
+
 from flask import Blueprint
 from flask import jsonify
 from flask import request
@@ -16,7 +17,9 @@ from app.core.auth import token_required
 
 logger = logging.getLogger(__name__)
 
-notifications_bp = Blueprint("ai_notifications", __name__, url_prefix="/api/ai/notifications")
+notifications_bp = Blueprint(
+    "ai_notifications", __name__, url_prefix="/api/ai/notifications"
+)
 
 
 @notifications_bp.route("/send", methods=["POST"])
@@ -80,7 +83,10 @@ def send_notification():
 @limiter.limit("30 per minute")
 def get_queue():
     """Kuyruk durumunu döner."""
-    return jsonify({"status": "ok", "queue": notification_center.get_queue_status()}), 200
+    return (
+        jsonify({"status": "ok", "queue": notification_center.get_queue_status()}),
+        200,
+    )
 
 
 @notifications_bp.route("/queue/process", methods=["POST"])
@@ -98,7 +104,15 @@ def process_queue():
 def get_history():
     """Gönderim geçmişini döner."""
     limit = request.args.get("limit", default=50, type=int)
-    return jsonify({"status": "ok", "history": notification_center.get_sent_history(limit=limit)}), 200
+    return (
+        jsonify(
+            {
+                "status": "ok",
+                "history": notification_center.get_sent_history(limit=limit),
+            }
+        ),
+        200,
+    )
 
 
 @notifications_bp.route("/templates", methods=["GET"])

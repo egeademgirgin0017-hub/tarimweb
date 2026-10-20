@@ -24,7 +24,7 @@ class AutomationRuleSchema(Schema):
         validate=validate.OneOf(["irrigation", "notification", "relay", "camera"]),
     )
     action_config = fields.Dict()
-    enabled = fields.Bool(default=True)
+    enabled = fields.Bool(dump_default=True)
     farm_id = fields.Str()
     field_id = fields.Str()
     created_at = fields.DateTime(dump_only=True)
