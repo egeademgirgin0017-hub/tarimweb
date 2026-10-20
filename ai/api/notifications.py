@@ -117,7 +117,7 @@ def list_templates():
 
 @notifications_bp.route("/templates", methods=["POST"])
 @token_required
-@limiter.limit="10 per minute"
+@limiter.limit("10 per minute")
 def register_template():
     """
     Yeni bir bildirim şablonu kaydeder.
