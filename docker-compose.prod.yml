@@ -93,7 +93,12 @@ services:
           memory: 256M
 
   mongo:
-    image: mongo:8@sha256:5d7043a4ffe02b9ed1b6e0bab057546981af5ca0a79107e9c461e49bc44c0a7b
+    # 9.44: mongo:8 digest'i bayatti (5d7043a4... artik manifest-list'te yok) ve
+    # GitHub Actions runner'inda bu imaj servis konteynerini ayağa kaldiramiyordu
+    # ("Service container mongo failed"). CI da mongo:7.0'a gecti; prod compose
+    # ile ayni imaji kullanmak ortamlar arasindaki farki kapatir.
+    # Digest yeniden guncellendi: 2026-10-21, docker.io/library/mongo:7.0
+    image: mongo:7.0@sha256:c53852c00c23ca9f23fc39690350ffa9a80e3642fe8f96879726d8da0abe80a7
     container_name: tarim-mongo
     restart: always
     command: mongod --wiredTigerCacheSizeGB 0.5
@@ -105,8 +110,12 @@ services:
     healthcheck:
       test: echo 'db.runCommand("ping").ok' | mongosh --quiet
       interval: 10s
-      timeout: 5s
-      retries: 5
+      timeout: 10s
+      # 9.44: soguk runner'da mongod'un 27017'yi dinlemeye baslamasi
+      # 30-60 saniye surabiliyor. start_period bu pencereyi sayma disi birakir
+      # (CI ile ayni mantik); retries 5 -> 10 ile toplam butce ~110 saniyeye cikar.
+      start_period: 30s
+      retries: 10
     deploy:
       resources:
         limits:
