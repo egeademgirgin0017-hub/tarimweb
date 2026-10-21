@@ -17,9 +17,12 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 CI = REPO / ".github" / "workflows" / "ci.yml"
 
-_BLOCK = re.search(
-    r"python - <<'PY'\n(.*?)\n\s*PY\n", CI.read_text(encoding="utf-8"), re.S
+_BLOCK_MATCHES = list(
+    re.finditer(
+        r"python - <<'PY'\n(.*?)\n\s*PY\n", CI.read_text(encoding="utf-8"), re.S
+    )
 )
+_BLOCK = _BLOCK_MATCHES[-1] if _BLOCK_MATCHES else None
 
 
 def _write_script(tmp_path: Path) -> Path:

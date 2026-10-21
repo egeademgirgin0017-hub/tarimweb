@@ -163,7 +163,7 @@ jobs:
         env:
           MONGO_URI: mongodb://localhost:27017/
         run: |
-          python - <<'PY'
+          python - <<'MONGO_READY'
           import os
           import sys
           import time
@@ -188,7 +188,7 @@ jobs:
               print(f"::error::MongoDB 300 sn icinde hazir olmadi: {last}")
               sys.exit(1)
           print("MongoDB hazir.")
-          PY
+          MONGO_READY
 
       - name: Run tests with coverage
         env:

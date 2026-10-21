@@ -215,8 +215,11 @@ TOPRAK AI Bildirim Merkezi
                 "Bildirim gönderildi: %s -> %s", record["template_id"], record["to"]
             )
         except (
-            Exception
-        ) as exc:  # noqa: BLE001 - gönderim hatası yakalanıp yeniden denenir
+            smtplib.SMTPException,
+            ConnectionError,
+            TimeoutError,
+            OSError,
+        ) as exc:  # gönderim hatası yakalanıp yeniden denenir
             record["error"] = str(exc)
             if attempts >= max_attempts:
                 record["status"] = "failed"

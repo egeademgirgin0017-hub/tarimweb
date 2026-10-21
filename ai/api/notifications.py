@@ -71,7 +71,7 @@ def send_notification():
         )
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
-    except Exception as exc:  # noqa: BLE001 - güvenli yanıt dönmek için
+    except (KeyError, ConnectionError, TimeoutError, OSError) as exc:
         logger.exception("Bildirim gönderim hatasi: %s", exc)
         return jsonify({"error": "Bildirim gönderilemedi"}), 500
 
