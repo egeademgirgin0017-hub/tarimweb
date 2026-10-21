@@ -27,12 +27,13 @@ pydantic==2.13.5  # app/iot/models.py + advanced_models.py (BaseModel/Field, v2 
 
 # HTTP & Networking
 requests==2.34.2
+certifi==2026.10.19  # CVE: PYSEC-2026-4320 (fix >=2026.10.19); transitive dep of requests
 urllib3==2.8.0  # CVE-2026-97687/97688/97689
 
 # Utilities
 python-dateutil==2.8.2
 pytz==2024.1
-Pillow==12.3.0  # CVE: PYSEC-2026-165/1793/2253-2257/2874/3451-3456/3493-3496 (fix >=12.3.0)
+Pillow==13.0.0  # CVE: PYSEC-2026-112395/112397/112400/112404/112895/112896/112897/112899 (fix >=13.0.0)
 
 # Reports & Export (PDF raporlar + Excel çıktıları)
 reportlab==4.1.0
