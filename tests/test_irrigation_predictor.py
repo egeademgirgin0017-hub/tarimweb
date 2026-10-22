@@ -1,16 +1,18 @@
 """Irrigation predictor testleri — coverage %100 için.
-  
-  Bu dosya ai.services.irrigation_predictor'daki
-  evaluate_irrigation, build_notification_context ve
-  AnomalyDetector ile uyumlu olarak düzenlenmiştir.
+
+Bu dosya ai.services.irrigation_predictor'daki
+evaluate_irrigation, build_notification_context ve
+AnomalyDetector ile uyumlu olarak düzenlenmiştir.
 """
 
 from __future__ import annotations
 
-import pytest
 from datetime import datetime
 
-from ai.services.irrigation_predictor import IrrigationPredictor, irrigation_predictor
+import pytest
+
+from ai.services.irrigation_predictor import IrrigationPredictor
+from ai.services.irrigation_predictor import irrigation_predictor
 
 
 class TestIrrigationPredictorInit:
@@ -32,6 +34,8 @@ class TestIrrigationPredictorInit:
         """build_notification_context device_id context içinde testini kapat."""
         pred = IrrigationPredictor()
         assert pred._window_days == 7
+
+
 class TestIrrigationPredictorPredict:
     def test_predict_valid(self):
         pred = IrrigationPredictor()
@@ -99,9 +103,7 @@ class TestIrrigationPredictorPredictBatch:
 
     def test_predict_batch_single(self):
         pred = IrrigationPredictor()
-        result = pred.predict_batch(
-            records=[{"humidity": 65, "temperature": 33}]
-        )
+        result = pred.predict_batch(records=[{"humidity": 65, "temperature": 33}])
         assert len(result) == 1
         assert result[0]["success"] is True
 
@@ -121,9 +123,7 @@ class TestIrrigationPredictorPredictBatch:
 
     def test_predict_batch_boundary_humidity_60_temp_30(self):
         pred = IrrigationPredictor()
-        result = pred.predict_batch(
-            records=[{"humidity": 60, "temperature": 30}]
-        )
+        result = pred.predict_batch(records=[{"humidity": 60, "temperature": 30}])
         assert len(result) == 1
         assert result[0]["success"] is True
         assert result[0]["irrigate"] is False
@@ -132,9 +132,7 @@ class TestIrrigationPredictorPredictBatch:
 
     def test_predict_batch_just_above_humidity_60_temp_30(self):
         pred = IrrigationPredictor()
-        result = pred.predict_batch(
-            records=[{"humidity": 61, "temperature": 31}]
-        )
+        result = pred.predict_batch(records=[{"humidity": 61, "temperature": 31}])
         assert len(result) == 1
         assert result[0]["irrigate"] is True
         assert result[0]["priority"] == "moderate"
@@ -142,9 +140,7 @@ class TestIrrigationPredictorPredictBatch:
 
     def test_predict_batch_both_high_boundary(self):
         pred = IrrigationPredictor()
-        result = pred.predict_batch(
-            records=[{"humidity": 81, "temperature": 35}]
-        )
+        result = pred.predict_batch(records=[{"humidity": 81, "temperature": 35}])
         assert len(result) == 1
         assert result[0]["irrigate"] is True
         assert result[0]["priority"] == "moderate"

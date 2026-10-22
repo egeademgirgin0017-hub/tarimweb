@@ -42,7 +42,9 @@ class IrrigationPredictor:
 
     # ── Core API ───────────────────────────────────────────────────────
 
-    def predict(self, *, humidity: float, temperature: float, date: datetime | None = None) -> dict:
+    def predict(
+        self, *, humidity: float, temperature: float, date: datetime | None = None
+    ) -> dict:
         """Nem ve sıcaklık tahminiyle sulama kararı ver.
 
         Parameters
@@ -60,7 +62,12 @@ class IrrigationPredictor:
             ``{success, irrigate, priority, confidence, timestamp}``
         """
         if not (0 <= humidity <= 100 and 0 <= temperature <= 80):
-            return {"success": False, "irrigate": False, "priority": "invalid", "confidence": 0.0}
+            return {
+                "success": False,
+                "irrigate": False,
+                "priority": "invalid",
+                "confidence": 0.0,
+            }
 
         date = date or datetime.utcnow()
         moderate: bool = humidity > 60 and temperature > 30
@@ -75,9 +82,11 @@ class IrrigationPredictor:
         result = {
             "success": True,
             "irrigate": should_irrigate,
-            "priority": "high" if should_irrigate and confidence > 0.8
-                        else "moderate" if should_irrigate
-                        else "low",
+            "priority": (
+                "high"
+                if should_irrigate and confidence > 0.8
+                else "moderate" if should_irrigate else "low"
+            ),
             "confidence": round(confidence, 2),
             "timestamp": date.isoformat(),
         }
@@ -101,7 +110,11 @@ class IrrigationPredictor:
         """
         results: list[dict] = []
         for rec in records:
-            r = self.predict(humidity=rec["humidity"], temperature=rec["temperature"], date=rec.get("date"))
+            r = self.predict(
+                humidity=rec["humidity"],
+                temperature=rec["temperature"],
+                date=rec.get("date"),
+            )
             results.append(r)
         return results
 
@@ -111,6 +124,7 @@ class IrrigationPredictor:
 
 
 # ── Module-level factory ───────────────────────────────────────────────
+
 
 def irrigation_predictor() -> IrrigationPredictor:
     """Factory for :class:`IrrigationPredictor`."""
