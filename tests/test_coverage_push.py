@@ -4,10 +4,7 @@ import json
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
-import pytest
-
 from app.api import alert_routes
-from app.api import docs
 from app.communication import satellite_adapter
 from app.communication import wifi_adapter
 from app.communication.connection_interface import SendResult

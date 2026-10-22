@@ -9,10 +9,7 @@ Gerçek MongoDB gerektirmez — sahte collection kullanılır.
 from datetime import datetime
 from typing import Any
 from typing import Dict
-from typing import List
 from unittest.mock import MagicMock
-
-import pytest
 
 from app.iot.models import QueueState
 from app.storage.queue_repository import QueueRepository

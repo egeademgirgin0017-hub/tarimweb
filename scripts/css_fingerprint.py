@@ -485,20 +485,22 @@ def main() -> int:
             )
 
     farklar = []
-    for key in sorted(set(eski) | set(yeni)):
-        a, b = eski.get(key), yeni.get(key)
+    for key in sorted(set(eski or {}) | set(yeni or {})):
+        a = eski.get(key) or {}  # type: ignore[union-attr]
+        b = yeni.get(key) or {}  # type: ignore[union-attr]
         if a is None:
             farklar.append((key, "YENI sayfa-vp"))
             continue
         if b is None:
             farklar.append((key, "KAYBOLAN sayfa-vp"))
             continue
-        ra, rb = a.get("rows", []), b.get("rows", [])
+        ra = (a or {}).get("rows") or []
+        rb = (b or {}).get("rows") or []
         if len(ra) != len(rb):
             farklar.append((key, f"element sayisi {len(ra)} -> {len(rb)}"))
             continue
         degisen = 0
-        ornek = []
+        ornek: list = []
         for x, y in zip(ra, rb):
             if x.get("t") != y.get("t") or x.get("i") != y.get("i"):
                 degisen += 1
@@ -535,7 +537,7 @@ def main() -> int:
         print(f"\n[OK] yeni baseline yazildi: {FINGERPRINT_PATH.name}")
         return 1
 
-    print(f"[OK] GORSEL REGRESYON YOK ({digest(eski)[:12]} == {digest(yeni)[:12]})")
+    print(f"[OK] GORSEL REGRESYON YOK ({digest(eski or {})[:12]} == {digest(yeni or {})[:12]})")
     return 0
 
 

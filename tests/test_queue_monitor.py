@@ -16,8 +16,6 @@ from datetime import datetime
 from datetime import timedelta
 from unittest.mock import patch
 
-import pytest
-
 from app.monitoring.queue_monitor import QueueMonitor
 
 

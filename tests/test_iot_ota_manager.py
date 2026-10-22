@@ -13,8 +13,6 @@ import hashlib
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
-import pytest
-
 from app.iot.ota import OTAManager
 from app.iot.ota import verify_firmware_checksum
 

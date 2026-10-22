@@ -15,12 +15,10 @@ bozukluğunda veriyi kaybetmeden güvenli tarafta döner (veya yeniden yükselti
 Hatalar `PyMongoError` ile enjekte edilir; gerçek MongoDB/bağlantı yoktur.
 """
 
-import json
-from datetime import datetime
-from datetime import timedelta
 from unittest.mock import MagicMock
 
 import pytest
+
 from pymongo.errors import PyMongoError
 
 from app.iot import comms_manager as cm

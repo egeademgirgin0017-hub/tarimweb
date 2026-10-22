@@ -13,7 +13,6 @@ Sürekli başarısızlık durumunda DEAD_LETTER'ta tutulabilir.
 from __future__ import annotations
 
 import logging
-import random
 from datetime import datetime
 from datetime import timedelta
 from typing import Dict

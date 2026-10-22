@@ -1,5 +1,4 @@
 """ai_orchestrator ve bridge modülü için kapsam testleri."""
-import pytest
 
 from app.services.ai_orchestrator import AIOrchestrator
 

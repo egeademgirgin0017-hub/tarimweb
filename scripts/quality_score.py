@@ -16,13 +16,17 @@ from pathlib import Path
 from typing import Any
 
 try:
-    from scripts.quality_score_model import CATEGORY_LABELS
-    from scripts.quality_score_model import overall_score
-    from scripts.quality_score_model import score_categories
+    from scripts.quality_score_model import CATEGORY_LABELS as _CL  # type: ignore[no-redef]
+    from scripts.quality_score_model import overall_score as _os  # type: ignore[no-redef]
+    from scripts.quality_score_model import score_categories as _sc  # type: ignore[no-redef]
 except ModuleNotFoundError:  # Direct ``python scripts/quality_score.py`` execution.
-    from quality_score_model import CATEGORY_LABELS
-    from quality_score_model import overall_score
-    from quality_score_model import score_categories
+    from quality_score_model import CATEGORY_LABELS as _CL  # type: ignore[no-redef]
+    from quality_score_model import overall_score as _os  # type: ignore[no-redef]
+    from quality_score_model import score_categories as _sc  # type: ignore[no-redef]
+
+CATEGORY_LABELS = _CL
+overall_score = _os
+score_categories = _sc
 
 DAILY_START = "<!-- DAILY_QUALITY_SCORE_START -->"
 DAILY_END = "<!-- DAILY_QUALITY_SCORE_END -->"

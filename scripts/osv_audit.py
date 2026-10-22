@@ -57,7 +57,7 @@ def parse_lock(lock_path: Path) -> list[tuple[str, str]]:
     return entries
 
 
-def _post_json(url: str, payload: dict[str, Any]) -> dict[str, Any]:
+def _post_json(url: str, payload: dict[str, Any]) -> Any:
     data = json.dumps(payload).encode("utf-8")
     last_err: Exception | None = None
     for attempt in range(1, RETRIES + 1):
@@ -79,7 +79,7 @@ def _post_json(url: str, payload: dict[str, Any]) -> dict[str, Any]:
     raise RuntimeError(f"OSV isteği başarısız ({url}): {last_err}")
 
 
-def _get_json(url: str) -> dict[str, Any]:
+def _get_json(url: str) -> Any:
     last_err: Exception | None = None
     for attempt in range(1, RETRIES + 1):
         req = urllib.request.Request(

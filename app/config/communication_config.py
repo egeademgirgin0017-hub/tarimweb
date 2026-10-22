@@ -16,7 +16,6 @@ from __future__ import annotations
 import os
 from typing import Any
 from typing import Dict
-from typing import List
 
 DEFAULT_CONFIG: Dict[str, Any] = {
     # Ölçüm ve zamanlama

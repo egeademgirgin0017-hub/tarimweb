@@ -6,11 +6,9 @@ Fake/mock data kullanılmaz; gerçek MongoDB + Redis + Flask ile çalışır.
 Tüm URL'ler ve payload'lar uygulama route kodlarıyla eşleştirilmiştir.
 """
 
-import pytest
 from bson import ObjectId
 
 from tests.conftest import auth_headers
-from tests.conftest import create_test_user
 from tests.conftest import login_and_token
 from tests.conftest import register_and_login_email
 from tests.conftest import register_user
@@ -111,11 +109,9 @@ class TestUserLogin:
         assert response.status_code == 401
 
 
-import pytest
 from bson import ObjectId
 
 from tests.conftest import auth_headers
-from tests.conftest import create_test_user
 from tests.conftest import login_and_token
 from tests.conftest import register_and_login_email
 from tests.conftest import register_user

@@ -13,7 +13,6 @@ from typing import Dict
 from typing import Optional
 
 from app.database import db
-from app.services.sensor_service import SensorService
 from app.storage.local_queue import LocalQueue
 
 logger = logging.getLogger(__name__)

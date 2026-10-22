@@ -229,7 +229,8 @@ def main() -> int:
     # Windows konsolu (cp1254) ASCII dışı karakter basamıyor; CI çıktısı
     # bozulmasın diye yazdırma akışını sabitliyoruz.
     try:
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        out = sys.stdout  # type: ignore[attr-defined]
+        out.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
     except (AttributeError, OSError):  # pragma: no cover
         pass
 

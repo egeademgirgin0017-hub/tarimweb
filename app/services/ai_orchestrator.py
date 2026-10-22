@@ -20,8 +20,8 @@ class AIOrchestrator:
     """
 
     def __init__(self) -> None:
-        self.predictions: dict = {}
-        self.model_metrics: dict = {}
+        self.predictions: dict[str, dict] = {}
+        self.model_metrics: dict[str, dict] = {}
         self._decision_engine = DecisionEngine()
         self._yield_predictor = YieldPredictor()
         self._notification_center = NotificationCenter()

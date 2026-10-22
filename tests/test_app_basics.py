@@ -1,5 +1,4 @@
 """Minimum app testleri - coverage için başlangıç."""
-import pytest
 
 
 def test_app_import():

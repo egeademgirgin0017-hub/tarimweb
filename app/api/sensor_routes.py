@@ -22,8 +22,6 @@ from typing import Any
 from typing import Dict
 from typing import List
 
-from bson import ObjectId
-from bson.errors import InvalidId
 from flask import Blueprint
 from flask import jsonify
 from flask import request
@@ -32,7 +30,6 @@ from pymongo.errors import PyMongoError
 from app.core.security import device_auth_required  # → modül için (§13.1)
 from app.database import db
 from app.iot.models import SCHEMA_VERSION
-from app.iot.models import Priority
 
 logger = logging.getLogger(__name__)
 

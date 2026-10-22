@@ -124,8 +124,6 @@ def test_comms_buffer_stats_and_cleanup(mock_db):
 
 @patch("app.iot.comms_manager.db")
 def test_comms_run_sync_batch_breaks(mock_db):
-    import json
-
     big = {"data": {"v": "x" * 200}, "_id": "b1", "message_id": "m1"}
     mock_db.local_buffer.count_documents.return_value = 2
     mock_db.local_buffer.find.return_value.sort.return_value.limit.return_value = [

@@ -7,9 +7,6 @@ Gerçek MongoDB gerektirmez — sahte db instance'ı enjekte edilir.
 """
 
 from typing import Dict
-from unittest.mock import MagicMock
-
-import pytest
 
 from app.communication.connection_interface import SendResult
 from app.iot.comms_manager import RETRY_MAX_SECONDS  # noqa: E402

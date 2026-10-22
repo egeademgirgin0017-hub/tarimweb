@@ -14,7 +14,6 @@ Kuyruk sahte (basit yardımcı sınıf) enjekte edilir, transport bir lambda'dı
 gerçek ağ/hardware/MongoDB GEREKTİRMEZ (Kural 13/15).
 """
 
-import time
 from unittest.mock import MagicMock
 
 from app.iot.models import QueueState

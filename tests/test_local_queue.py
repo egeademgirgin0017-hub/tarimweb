@@ -5,10 +5,7 @@
 test eder. Gerçek MongoDB gerektirmez — sahte db instance'ı enjekte edilir.
 """
 
-from datetime import datetime
 from unittest.mock import MagicMock
-
-import pytest
 
 from app.iot.models import QueueState
 from app.storage.local_queue import LocalQueue

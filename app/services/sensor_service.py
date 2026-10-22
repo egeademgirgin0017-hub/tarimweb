@@ -16,7 +16,6 @@ from typing import Dict
 from typing import List
 from typing import Optional
 
-from app.communication.packet_protocol import SCHEMA_VERSION
 from app.communication.packet_protocol import build_message
 from app.iot.models import Priority
 from app.storage.local_queue import LocalQueue

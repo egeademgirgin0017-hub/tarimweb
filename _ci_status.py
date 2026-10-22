@@ -17,7 +17,7 @@ token = next(
 HEADERS = {
     "Accept": "application/vnd.github+json",
     "User-Agent": "ci-check",
-    "Authorization": "Bearer " + token,
+    "Authorization": "Bearer " + (token or ""),
 }
 
 

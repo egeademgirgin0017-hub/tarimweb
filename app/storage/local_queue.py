@@ -24,7 +24,6 @@ from typing import Optional
 
 from pymongo.errors import PyMongoError
 
-from app.database import db
 from app.iot.models import Priority
 from app.iot.models import QueueState
 from app.storage.queue_repository import QueueRepository

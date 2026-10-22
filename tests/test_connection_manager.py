@@ -8,10 +8,7 @@ Gerçek MongoDB / donanım gerektirmez — sahte db ve adaptörler kullanılır.
 
 from typing import Any
 from typing import Dict
-from typing import List
 from unittest.mock import MagicMock
-
-import pytest
 
 from app.communication.connection_interface import ConnectionState
 from app.communication.connection_interface import SendResult

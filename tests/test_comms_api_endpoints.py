@@ -14,10 +14,8 @@ mock'lanır; cihaz doğrulaması `app.core.security.verify_device_token` sahtele
 from datetime import datetime
 from typing import Any
 from typing import Dict
-from typing import List
 from unittest.mock import MagicMock
 
-import pytest
 from flask import Flask
 
 from app.iot.comms_api import iot_bp

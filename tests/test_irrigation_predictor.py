@@ -9,8 +9,6 @@ from __future__ import annotations
 
 from datetime import datetime
 
-import pytest
-
 from ai.services.irrigation_predictor import IrrigationPredictor
 from ai.services.irrigation_predictor import irrigation_predictor
 

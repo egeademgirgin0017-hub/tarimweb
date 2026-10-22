@@ -8,7 +8,6 @@ verim tahmini modeli. Tüm mantık `ai/` modülü içinde tutulur.
 
 from datetime import UTC
 from datetime import datetime
-from typing import Any
 
 
 class YieldPredictor:

@@ -18,7 +18,6 @@ from app.devices.service import VALID_DEVICE_STATUSES
 from app.iot.models import SCHEMA_VERSION
 from app.iot.models import CommunicationMethod
 from app.storage.local_queue import LocalQueue
-from app.storage.queue_repository import QueueRepository
 
 iot_bp = Blueprint("iot_comms", __name__, url_prefix="/api/iot")
 

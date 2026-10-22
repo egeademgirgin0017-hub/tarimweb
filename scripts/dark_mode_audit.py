@@ -298,8 +298,8 @@ class _Bos(jinja2.Undefined):
     __iter__ = lambda s: iter(())
     __bool__ = lambda s: False
     __str__ = __html__ = lambda s: ""
-    __int__ = lambda s: 0
-    __call__ = lambda s, *a, **k: _Bos()
+    __int__ = lambda s: 0  # type: ignore[misc, assignment]
+    __call__ = lambda s, *a, **k: _Bos()  # type: ignore[misc, assignment]
 
 
 _GOVDE_YOK = "<!doctype html><html><head></head><body></body></html>"

@@ -12,7 +12,6 @@ from datetime import datetime
 from typing import Any
 from typing import Dict
 
-from bson.errors import InvalidId
 from flask import Blueprint
 from flask import jsonify
 from flask import request

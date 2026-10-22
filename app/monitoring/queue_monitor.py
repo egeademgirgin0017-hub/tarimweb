@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime
-from datetime import timedelta
 from typing import Any
 from typing import Dict
 

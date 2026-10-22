@@ -9,7 +9,6 @@ Cihaz durumu ve kuyruk durumlarını sorgular.
 from __future__ import annotations
 
 import logging
-from datetime import datetime
 
 from bson import ObjectId
 from bson.errors import InvalidId
@@ -19,7 +18,6 @@ from flask import request
 
 from app.core.security import device_auth_required
 from app.database import db
-from app.iot.models import ConnectionState
 from app.iot.models import QueueState
 
 logger = logging.getLogger(__name__)

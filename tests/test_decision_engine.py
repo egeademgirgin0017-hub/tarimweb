@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import pytest
 
 from ai.services.decision_engine import DecisionEngine
 
@@ -17,7 +16,6 @@ class TestDecisionEngineInit:
     def test_init_injects_correct_types(self):
         engine = DecisionEngine()
         from ai.services.irrigation_predictor import IrrigationPredictor
-        from ai.services.anomaly_detector import AnomalyDetector
         assert isinstance(engine.irrigation, IrrigationPredictor)
 
 
