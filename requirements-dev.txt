@@ -53,3 +53,5 @@ rcssmin==1.2.2
 
 # Windows-only (CI'de linux kullanildigindan atlanir)
 pywin32==312 ; sys_platform == "win32"
+
+structlog==26.1.0  # Added for CI - irrigation predictor dependency

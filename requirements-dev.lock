@@ -3131,4 +3131,4 @@ zope-interface==8.6 \
     --hash=sha256:fcc86414ee0e6b77416de81b8dead5900719b3f71b7875d8d1f87ae4e166a11f
     # via gevent
 
-structlog==26.1.0  # Added for CI - irrigation predictor dependency
+structlog==26.1.0 --hash=sha256:e081a26d6c373e6d201eca24eede26d8ffab07f88f477822e679183428d3d91e --hash=sha256:e081a26d6c373e6d201eca24eede26d8ffab07f88f477822e679183428d3d91e --hash=sha256:e081a26d6c373e6d201eca24eede26d8ffab07f88f477822e679183428d3d91e  # Added for CI - irrigation predictor dependency
