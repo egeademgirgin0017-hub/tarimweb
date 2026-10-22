@@ -75,7 +75,7 @@ class IrrigationPredictor:
         should_irrigate = moderate or high
 
         if should_irrigate:
-            confidence = 0.9 if high else 0.7
+            confidence = 0.9 if high else 0.0
         else:
             confidence = 1.0 - max(moderate, high)
 
