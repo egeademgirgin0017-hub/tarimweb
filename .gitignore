@@ -341,6 +341,17 @@ frontend/templates/_*.html
 # Redis yerel dump (calisma dizinine yazilir)
 dump.rdb
 
+# Yerel test / coverage cikti dosyalari (commit edilmez)
+_cov.json
+_cov_run.cmd
+_test_irrigation_runner.py
+_test_run.py
+debug_dir.py
+decision_engine_full.txt
+run_coverage.py
+temp.txt
+write_test.py
+
 # 2026-10-14 denetim karsilastirma kopyasi (gecici; depoya girmez)
 .basecheck/
 

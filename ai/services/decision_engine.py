@@ -77,7 +77,9 @@ class DecisionEngine:
             kural tabanlı yedek yol devreye girer.
         """
         try:
-            result = self.irrigation.predict(reading)
+            humidity = float(reading.get("humidity", 0))
+            temperature = float(reading.get("temperature", 0))
+            result = self.irrigation.predict(humidity=humidity, temperature=temperature)
         except (AttributeError, KeyError, TypeError, ValueError) as exc:
             logger.warning("Sulama tahmini basarisiz, yedek yola dusuldu: %s", exc)
             return self._fallback_irrigation(reading)
@@ -85,9 +87,9 @@ class DecisionEngine:
         if not isinstance(result, dict):
             return self._fallback_irrigation(reading)
 
-        needs = bool(result.get("needs_irrigation", False))
+        needs = bool(result.get("irrigate", False))
         confidence = self._as_float(result.get("confidence"), 0.0)
-        duration = self._as_float(result.get("duration_minutes"), 0.0)
+        duration = self._as_float(result.get("duration_minutes", 0.0))
 
         # Dusuk guvenle cihaza komut gonderilmez.
         if needs and confidence < IRRIGATION_MIN_CONFIDENCE:
@@ -99,6 +101,9 @@ class DecisionEngine:
                 f"(guven {confidence:.2f} < {IRRIGATION_MIN_CONFIDENCE} esigi; "
                 "oneriler uygulanmadi)"
             ).strip()
+        else:
+            result = dict(result)
+            result.setdefault("reason", "Model tabanli sulama karari")
 
         if crop_type:
             result = dict(result)

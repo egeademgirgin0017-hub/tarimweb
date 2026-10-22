@@ -1,39 +1,72 @@
-\"\"\"notification_center evalüasyonu ve uyarı mantığı testleri.\"\"\"
+"""notification_center evalüasyonu ve uyarı mantığı testleri."""
 import pytest
 
 from ai.services.notification_center import NotificationCenter
 
 
 def test_notification_center_import():
-    \"\"\"notification_center modülü import edilebilmeli.\"\"\"
+    """notification_center modülü import edilebilmeli."""
     from ai.services import notification_center  # noqa: F401
 
 
 def test_notification_center_initialization():
-    \"\"\"NotificationCenter başlatıldığında yapılandırılmış olmalı.\"\"\"
+    """NotificationCenter başlatıldığında şablonlar ve kuyruk oluşturulmalı."""
     nc = NotificationCenter()
-    assert nc.subscribers == {}
-    assert nc.rate_limit == 100
+    assert isinstance(nc.templates, dict)
+    assert nc.queue == []
+    assert nc.sent_history == []
 
 
-def test_notification_subscribe():
-    \"\"\"Subscriber kaydedildiğinde dinleyici eklentisi çalışmalı.\"\"\"
+def test_notification_templates_loaded():
+    """Varsayılan şablonlar yüklenmeli."""
     nc = NotificationCenter()
-    nc.subscribe("sensor.temp", "client_a")
-    assert "sensor.temp" in nc.subscribers
-    assert "client_a" in nc.subscribers["sensor.temp"]
+    assert "irrigation_alert" in nc.templates
+    assert "anomaly_alert" in nc.templates
 
 
-def test_notification_unsubscribe():
-    \"\"\"Subscriber iptal edildiğinde dinleyici kaldırılmalı.\"\"\"
+def test_notification_send_valid_template():
+    """Geçerli bir şablonla bildirim gönderilmeli (SMTP yoksa test modunda sent)."""
     nc = NotificationCenter()
-    nc.subscribe("sensor.temp", "client_a")
-    nc.unsubscribe("sensor.temp", "client_a")
-    assert "sensor.temp" not in nc.subscribers or "client_a" not in nc.subscribers.get("sensor.temp", [])
+    result = nc.send(
+        template_id="irrigation_alert",
+        to="iftah@ciftlik.com",
+        context={
+            "device_id": "D1",
+            "minutes": 30,
+            "reason": "Toprak kuru",
+            "confidence": 0.85,
+        },
+    )
+    assert result["status"] in ("queued", "sent")
+    assert result["template_id"] == "irrigation_alert"
+    assert result["to"] == "iftah@ciftlik.com"
 
 
-def test_notification_send_valid():
-    \"\"\"Geçerli bir bildirimi göndermesi gerekir.\"\"\"
+def test_notification_send_unknown_template_raises():
+    """Bilinmeyen şablon ValueError firlatmalı."""
     nc = NotificationCenter()
-    result = nc.send("sensor.temp", {"temp": 25, "status": "normal"})
-    assert result is True
+    with pytest.raises(ValueError, match="Bilinmeyen bildirim sablonu"):
+        nc.send(
+            template_id="nonexistent_template",
+            to="user@example.com",
+            context={},
+        )
+
+
+def test_notification_process_queue():
+    """Kuyruk işlenebilmeli."""
+    nc = NotificationCenter()
+    nc.send(
+        template_id="irrigation_alert",
+        to="iftah@ciftlik.com",
+        context={
+            "device_id": "D1",
+            "minutes": 30,
+            "reason": "Toprak kuru",
+            "confidence": 0.85,
+        },
+    )
+    status = nc.process_queue()
+    assert "sent" in status
+    assert "failed" in status
+    assert "remaining" in status

@@ -9,4 +9,4 @@ def test_app_import():
 
 def test_wsgi_import():
     """wsgi modülü import edilebilmeli."""
-    from tarimplatform import wsgi
+    from wsgi import app  # noqa: F401

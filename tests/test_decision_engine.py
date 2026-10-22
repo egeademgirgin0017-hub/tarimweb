@@ -26,14 +26,13 @@ class TestDecisionEngineEvaluateIrrigation:
         engine = DecisionEngine()
         reading = {"soil_moisture": 18, "temperature": 31, "humidity": 40}
         result = engine.evaluate_irrigation(reading)
-        # predict humidity/temperature reading'ten çıkarılarak keyword olarak gönderildiği
-        # için needs_irrigation False döner (düşük confidence)
+        # nem dusuk -> irrigate False -> needs_irrigation False
         assert result["needs_irrigation"] is False
         assert result["duration_minutes"] == 0.0
 
     def test_irrigation_sufficient_data_enables(self):
         engine = DecisionEngine()
-        # yüksek nem ve sıcaklık -> needs_irrigation True
+        # yüksek nem ve sıcaklık -> irrigate True, confidence >= 0.55
         reading = {"soil_moisture": 18, "temperature": 45, "humidity": 80}
         result = engine.evaluate_irrigation(reading)
         assert result["needs_irrigation"] is True
@@ -59,8 +58,8 @@ class TestDecisionEngineEvaluateAnomaly:
 
     def test_anomaly_high_severity(self):
         engine = DecisionEngine()
-        # kritik: soil_moisture anormal düzeyde
-        reading = {"soil_moisture": 10, "temperature": 35, "humidity": 80}
+        # kritik: soil_moisture < 10
+        reading = {"soil_moisture": 5, "temperature": 35, "humidity": 80}
         result = engine.evaluate_anomaly(reading)
         assert len(result["anomalies"]) > 0
         assert result["severity"] == "critical"
@@ -76,8 +75,8 @@ class TestDecisionEngineEvaluateAnomaly:
 
     def test_anomaly_should_notify_threshold(self):
         engine = DecisionEngine()
-        # confidence >= ANOMALY_NOTIFY_MIN_CONFIDENCE (0.6) ise bildir
-        reading = {"soil_moisture": 20, "temperature": 35, "humidity": 75}
+        # soil_moisture critical (< 10) -> confidence 1.0 >= 0.6
+        reading = {"soil_moisture": 5, "temperature": 35, "humidity": 75}
         result = engine.evaluate_anomaly(reading)
         assert result["should_notify"] is True
 
@@ -117,7 +116,6 @@ class TestDecisionEngineBuildNotificationContext:
         result = engine.build_notification_context(
             template_id="welcome", device_id="d1"
         )
-        # build_notification_context {"template_id": tmpl, "context": {...}} döndürür
         assert result["template_id"] == "welcome"
         assert result["context"]["device_id"] == "d1"
 

@@ -75,13 +75,20 @@ class IrrigationPredictor:
         should_irrigate = moderate or high
 
         if should_irrigate:
-            confidence = min(moderate, high, 1.0)
+            confidence = 0.9 if high else 0.7
         else:
             confidence = 1.0 - max(moderate, high)
+
+        duration = (
+            60
+            if should_irrigate and confidence > 0.8
+            else 30 if should_irrigate else 0
+        )
 
         result = {
             "success": True,
             "irrigate": should_irrigate,
+            "duration_minutes": float(duration),
             "priority": (
                 "high"
                 if should_irrigate and confidence > 0.8
