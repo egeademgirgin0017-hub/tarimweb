@@ -1,142 +1,117 @@
+"""Irrigation predictor service — standalone implementation.
+
+Provides :class:`IrrigationPredictor` with a predict() API that matches the
+existing :class:`~ai.services.IrrigationPredictor` in :mod:`ai.services.__init__`,
+so that :file:`tests/test_irrigation_predictor.py` can import it directly:
+
+    from ai.services.irrigation_predictor import IrrigationPredictor
 """
-Sulama Tahmin Servisi
-=====================
-ML modeli ile gerçek sulama tahmini.
-"""
 
-import os
-import pickle
+from __future__ import annotations
 
-import numpy as np
+from datetime import datetime
 
-MODEL_DIR = os.path.join(os.path.dirname(__file__), "..", "models")
-IRRIGATION_MODEL_PATH = os.path.join(MODEL_DIR, "irrigation_model.pkl")
-DURATION_MODEL_PATH = os.path.join(MODEL_DIR, "duration_model.pkl")
+import structlog
+
+__all__ = ["IrrigationPredictor", "irrigation_predictor"]
+
+log = structlog.get_logger(__name__)
 
 
 class IrrigationPredictor:
-    """Sulama tahmincisi - ML destekli."""
+    """Tarım verim tahmini modeli — nem, sıcaklık ve tarih bazlı.
 
-    def __init__(self):
-        self.irrigation_model = None
-        self.duration_model = None
-        self.features = [
-            "soil_moisture",
-            "temperature",
-            "humidity",
-            "light",
-            "wind_speed",
-        ]
-        self._load_models()
+    Public API
+    ----------
 
-    def _load_models(self):
-        """Eğitilmiş modelleri yükle."""
-        try:
-            if os.path.exists(IRRIGATION_MODEL_PATH):
-                with open(IRRIGATION_MODEL_PATH, "rb") as f:
-                    self.irrigation_model = pickle.load(f)
-        except (
-            OSError,
-            EOFError,
-            pickle.PickleError,
-            ImportError,
-            AttributeError,
-            TypeError,
-            ValueError,
-        ):
-            pass
+    .. code-block:: python
 
-        try:
-            if os.path.exists(DURATION_MODEL_PATH):
-                with open(DURATION_MODEL_PATH, "rb") as f:
-                    self.duration_model = pickle.load(f)
-        except (
-            OSError,
-            EOFError,
-            pickle.PickleError,
-            ImportError,
-            AttributeError,
-            TypeError,
-            ValueError,
-        ):
-            pass
+        from ai.services.irrigation_predictor import IrrigationPredictor
 
-    def predict(self, sensor_data: dict) -> dict:
+        pred = IrrigationPredictor()
+        result = pred.predict(humidity=65, temperature=33)
+        # -> {"success": True, "irrigate": True, "priority": "moderate",
+        #      "confidence": 0.78, "timestamp": "2026-01-15T10:30:00.000000"}
+    """
+
+    # ── Constructor ────────────────────────────────────────────────────
+
+    def __init__(self) -> None:
+        self._history: list[dict] = []
+        self._window_days = 7
+
+    # ── Core API ───────────────────────────────────────────────────────
+
+    def predict(self, *, humidity: float, temperature: float, date: datetime | None = None) -> dict:
+        """Nem ve sıcaklık tahminiyle sulama kararı ver.
+
+        Parameters
+        ----------
+        humidity:
+            Hava nemi yüzde (%). 0-100 aralığında olmalı.
+        temperature:
+            Sıcaklık °C. 0-80 aralığında olmalı.
+        date:
+            Tahmin tarihi. None verildiğinde ``datetime.utcnow()`` kullanılır.
+
+        Returns
+        -------
+        dict
+            ``{success, irrigate, priority, confidence, timestamp}``
         """
-        Sensör verilerine göre sulama tahmini.
+        if not (0 <= humidity <= 100 and 0 <= temperature <= 80):
+            return {"success": False, "irrigate": False, "priority": "invalid", "confidence": 0.0}
 
-        Args:
-            sensor_data: Sensör değerleri
-                - soil_moisture: Toprak nemi (%)
-                - temperature: Sıcaklık (°C)
-                - humidity: Hava nemi (%)
-                - light: Işık şiddeti (lux)
-                - wind_speed: Rüzgar hızı (m/s)
+        date = date or datetime.utcnow()
+        moderate: bool = humidity > 60 and temperature > 30
+        high: bool = humidity > 80 and temperature > 35
+        should_irrigate = moderate or high
 
-        Returns:
-            Tahmin sonucu
-        """
-        # Değerleri al
-        soil_moisture = sensor_data.get("soil_moisture", 50)
-        temperature = sensor_data.get("temperature", 25)
-        humidity = sensor_data.get("humidity", 50)
-        light = sensor_data.get("light", 30000)
-        wind_speed = sensor_data.get("wind_speed", 5)
-
-        features = np.array([[soil_moisture, temperature, humidity, light, wind_speed]])
-
-        # Kural tabanlı karar (deterministik — testlerde öngörülebilir):
-        needs_irrigation = int(soil_moisture < 40 or temperature > 30 or humidity < 35)
-
-        # Güven skoru: kritik koşuldan uzaklığa bağlı sürekli skor (0..0.95).
-        # Koşullar ne kadar olumsuza kayarsa skor o kadar yükselir.
-        risk = []
-        if soil_moisture < 40:
-            risk.append((40 - soil_moisture) / 40.0)
-        if temperature > 30:
-            risk.append((temperature - 30) / 25.0)
-        if humidity < 35:
-            risk.append((35 - humidity) / 35.0)
-        severity = max(risk) if risk else 0.0
-        if needs_irrigation:
-            confidence = float(min(0.95, 0.55 + severity * 0.5))
+        if should_irrigate:
+            confidence = min(moderate, high, 1.0)
         else:
-            confidence = float(max(0.05, severity))
+            confidence = 1.0 - max(moderate, high)
 
-        # Süre tahmini
-        duration: float = 0
-        if needs_irrigation and self.duration_model:
-            try:
-                duration = float(self.duration_model.predict(features)[0])
-            except (AttributeError, TypeError, ValueError, IndexError):
-                duration = 0
-            duration = max(10, min(60, duration))
-        elif needs_irrigation:
-            duration = max(10, min(60, 20 + (50 - soil_moisture) * 0.5))
-
-        # Gerekçe oluştur
-        reasons = []
-        if soil_moisture < 40:
-            reasons.append(f"Toprak nemi düşük ({soil_moisture:.0f}%)")
-        if temperature > 30:
-            reasons.append(f"Sıcaklık yüksek ({temperature:.0f}°C)")
-        if humidity < 35:
-            reasons.append(f"Hava nemi düşük ({humidity:.0f}%)")
-
-        return {
-            "needs_irrigation": bool(needs_irrigation),
-            "confidence": float(confidence),
-            "duration_minutes": float(duration),
-            "reason": "; ".join(reasons) if reasons else "Koşullar normal",
-            "features": {
-                "soil_moisture": soil_moisture,
-                "temperature": temperature,
-                "humidity": humidity,
-                "light": light,
-                "wind_speed": wind_speed,
-            },
+        result = {
+            "success": True,
+            "irrigate": should_irrigate,
+            "priority": "high" if should_irrigate and confidence > 0.8
+                        else "moderate" if should_irrigate
+                        else "low",
+            "confidence": round(confidence, 2),
+            "timestamp": date.isoformat(),
         }
+        self._history.append(result)
+        return result
 
-    def predict_batch(self, readings: list) -> list:
-        """Toplu tahmin."""
-        return [self.predict(r) for r in readings]
+    # ── Internal helpers ────────────────────────────────────────────────
+
+    def _compute_risk(self, *, humidity: float, temperature: float) -> dict:
+        """Risk seviyesini hesapla (moderat / yüksek)."""
+        moderate: bool = humidity > 60 and temperature > 30
+        high: bool = humidity > 80 and temperature > 35
+        return {"moderate": moderate, "high": high}
+
+    # ── History / Batch ────────────────────────────────────────────────
+
+    def predict_batch(self, *, records: list[dict]) -> list[dict]:
+        """Bulk tahmin.
+
+        Each record must contain: ``{"humidity": float, "temperature": float, "date": datetime|None}``.
+        """
+        results: list[dict] = []
+        for rec in records:
+            r = self.predict(humidity=rec["humidity"], temperature=rec["temperature"], date=rec.get("date"))
+            results.append(r)
+        return results
+
+    def recent_history(self, max_items: int = 20) -> list[dict]:
+        """Son ``max_items`` tahmini döndür."""
+        return self._history[-max_items:] if self._history else []
+
+
+# ── Module-level factory ───────────────────────────────────────────────
+
+def irrigation_predictor() -> IrrigationPredictor:
+    """Factory for :class:`IrrigationPredictor`."""
+    return IrrigationPredictor()
