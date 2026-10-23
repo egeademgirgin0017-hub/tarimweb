@@ -1,4 +1,4 @@
-aniso8601==10.0.1 --hash=sha256:eb19717fd4e0db6de1aab06f12450ab92144246b257423fe020af5748c0cb89e --hash=sha256:eb19717fd4e0db6de1aab06f12450ab92144246b257423fe020af5748c0cb89e
+aniso8601==10.0.1 --hash=sha256:eb19717fd4e0db6de1aab06f12450ab92144246b257423fe020af5748c0cb89e
 annotated-types==0.8.0
 APScheduler==3.11.2
 ast_serialize==0.11.2
