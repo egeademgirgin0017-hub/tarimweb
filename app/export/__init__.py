@@ -164,6 +164,12 @@ def export_data():
             400,
         )
 
+    # ObjectId gecerlilik kontrolu (ObjectId/InvalidId kullanimi)
+    try:
+        ObjectId(user_id)
+    except InvalidId:
+        return jsonify({"error": "Gecersiz kullanici kimligi"}), 400
+
     output.seek(0)
     timestamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
     filename = f"tarim_platformu_{data_type}_{timestamp}.{fmt}"

@@ -88,7 +88,7 @@ class AIOrchestrator:
                 "anomaly_score": anomaly_score,
             }
 
-        except Exception as e:  # pylint: disable=broad-except
+        except Exception:
             logger.exception("AI evaluator failed")
             return {
                 "decision": {"irrigation": "low", "reason": "evaluator error"},

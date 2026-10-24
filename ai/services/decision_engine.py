@@ -119,7 +119,7 @@ class DecisionEngine:
         soil = self._as_float(reading.get("soil_moisture"), 50.0)
         temp = self._as_float(reading.get("temperature"), 25.0)
 
-        needs = soil < 40
+        needs = soil < 40 or temp > 35
         duration = 0.0
         reason = "Toprak nemi yeterli"
         if needs:
@@ -132,6 +132,8 @@ class DecisionEngine:
             "confidence": 0.6 if needs else 0.1,
             "reason": reason,
             "source": "fallback",
+            "soil_moisture": soil,
+            "temperature": temp,
         }
 
     # ── 2) Sensör Anomali Tespiti ──────────────────────────────

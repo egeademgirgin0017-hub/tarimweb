@@ -11,7 +11,7 @@ Specification #16 dosya listesinde `storage/queue_repository.py` istenir.
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import datetime, UTC
 from typing import Any
 from typing import Dict
 from typing import List
@@ -57,7 +57,7 @@ class QueueRepository:
             "data_type": data_type,
             "data": data,
             "message_id": message_id,
-            "created_at": created_at or datetime.utcnow(),
+            "created_at": created_at or datetime.now(UTC),
             "state": QueueState.PENDING.value,
             "attempted_sync_count": 0,
             "last_sync_attempt": None,
@@ -81,7 +81,7 @@ class QueueRepository:
             {
                 "$set": {
                     "state": QueueState.ACKNOWLEDGED.value,
-                    "acknowledged_at": datetime.utcnow(),
+                    "acknowledged_at": datetime.now(UTC),
                 }
             },
         )
@@ -100,7 +100,7 @@ class QueueRepository:
         update: Dict[str, Any] = {
             "$set": {
                 "state": QueueState.PENDING.value,
-                "last_sync_attempt": datetime.utcnow(),
+                "last_sync_attempt": datetime.now(UTC),
             }
         }
         if error is not None:

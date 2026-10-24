@@ -65,13 +65,19 @@ def create_app():
     if Config.TRUST_PROXY:
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 
-    # CORS: CORS_ORIGINS verilmişse kısıtlı, yoksa geliştirme için açık
-    cors_origins = (
+    # CORS: CORS_ORIGINS verilmişse kısıtlı, yoksa geliştirme için açık.
+    # origins="*" ile supports_credentials=True bir arada kullanilamaz
+    # (tarayicilar CORS hatasi verir). origin yoksa credentials kapali.
+    cors_origins_list = (
         [o.strip() for o in Config.CORS_ORIGINS.split(",") if o.strip()]
         if Config.CORS_ORIGINS
-        else "*"
+        else []
     )
-    CORS(app, supports_credentials=True, origins=cors_origins)
+    CORS(
+        app,
+        supports_credentials=bool(cors_origins_list),
+        origins=cors_origins_list if cors_origins_list else "*",
+    )
     # init_app'ten ONCE etkinlestir: flask-limiter 3.x, init aninda devre disiysa
     # after_request header hook'larini hic kaydetmiyor (test suite'te sirali
     # create_app cagrilarinda header'larin kaybolmasinin nedeni buydu)
@@ -99,10 +105,10 @@ def create_app():
 
     init_middleware(app)
 
-    # ── Security headers (zorunlu — tüm response'lar için) ──
-    from app.core.hooks import register_enforce_headers
+    # ── Security headers (tek katman — tüm response'lar için) ──
+    from app.core.hooks import register_security_headers
 
-    register_enforce_headers(app)
+    register_security_headers(app)
 
     # ── Veritabanı index'lerini otomatik oluştur (eksik olursa) ──
     from app.database import db_instance
@@ -153,9 +159,7 @@ def create_app():
 
     register_force_https(app)
 
-    from app.core.hooks import register_apply_headers
 
-    register_apply_headers(app)
 
     from app.core.hooks import register_compression
 

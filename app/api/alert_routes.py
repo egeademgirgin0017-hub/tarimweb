@@ -8,7 +8,7 @@ Kritik alarmlar normallerde 1-2 saniyede gönderilir (P0).
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import datetime, UTC
 from typing import Any
 from typing import Dict
 
@@ -55,15 +55,15 @@ def create_alert():
     # Critical event collection (§12)
     event_doc = {
         "device_id": device_id,
-        "event_id": f"evt-{datetime.utcnow().timestamp()}",
+        "event_id": f"evt-{datetime.now(UTC).timestamp()}",
         "event_type": event_type,
         "severity": severity,
         "message": message,
-        "timestamp": datetime.utcnow(),
+        "timestamp": datetime.now(UTC),
         "location": data.get("location", None),
         "value": data.get("value", None),
         "threshold": data.get("threshold", None),
-        "created_at": datetime.utcnow(),
+        "created_at": datetime.now(UTC),
     }
 
     try:

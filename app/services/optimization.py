@@ -171,7 +171,7 @@ def timed_query(collection_name: str, operation: str):
                 return result
             finally:
                 duration = time.time() - start
-                if metrics._enabled:
+                if metrics._enabled and duration > 0:
                     metrics.increment(
                         "db_query_duration_seconds",
                         labels={"collection": collection_name, "operation": operation},

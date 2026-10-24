@@ -11,10 +11,7 @@ class Config:
     MONGO_DB_NAME = os.getenv("MONGO_DB_NAME", "tarim_web")
 
     # Security
-    SECRET_KEY = os.getenv(
-        "SECRET_KEY",
-        "tarim-platform-secret-key-256-bit-prod-CHANGE-ME-IN-PRODUCTION-32bytes",
-    )
+    SECRET_KEY = os.getenv("SECRET_KEY")
 
     # Ortam: development | production
     # Not: Flask 3.x FLASK_ENV ortam degiskenini app.config'e kopyalamaz; bu

@@ -3,7 +3,7 @@ ESP32 Haberleşme Veri Modelleri ve Schema Tanımlamaları.
 Normal ölçüm, kritik event, cihaz durumu, senkronizasyon verilerini içerir.
 """
 
-from datetime import datetime
+from datetime import datetime, UTC
 from enum import Enum
 from typing import Any
 from typing import Dict
@@ -234,7 +234,7 @@ class NormalMeasurementPacket(MessageBase):
 
     device_id: str
     farm_id: str
-    packet_id: str = Field(default_factory=lambda: str(datetime.utcnow().timestamp()))
+    packet_id: str = Field(default_factory=lambda: str(datetime.now(UTC).timestamp()))
     packet_type: str = "measurement"
     timestamp: datetime
     readings: List[SensorReading]
@@ -257,7 +257,7 @@ class CriticalEvent(MessageBase):
 
     device_id: str
     farm_id: str
-    event_id: str = Field(default_factory=lambda: str(datetime.utcnow().timestamp()))
+    event_id: str = Field(default_factory=lambda: str(datetime.now(UTC).timestamp()))
     event_type: (
         str  # "high_temperature", "low_soil_moisture", "sensor_disconnected", etc.
     )
@@ -301,7 +301,7 @@ class SyncBatch(BaseModel):
 
     device_id: str
     farm_id: str
-    sync_id: str = Field(default_factory=lambda: str(datetime.utcnow().timestamp()))
+    sync_id: str = Field(default_factory=lambda: str(datetime.now(UTC).timestamp()))
     timestamp: datetime
     measurements: List[NormalMeasurementPacket]
     events: List[CriticalEvent]

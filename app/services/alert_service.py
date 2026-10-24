@@ -7,7 +7,7 @@ Yerel kalıcı kayıt, öncelikli gönderim ve operatör bildirimi.
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import datetime, UTC
 from typing import Any
 from typing import Dict
 from typing import Optional
@@ -49,11 +49,11 @@ class AlertService:
             "event_type": event_type,
             "severity": "critical",
             "message": message,
-            "timestamp": datetime.utcnow().isoformat() + "Z",
+            "timestamp": datetime.now(UTC).isoformat() + "Z",
             "value": value,
             "threshold": threshold,
             "location": location,
-            "created_at": datetime.utcnow(),
+            "created_at": datetime.now(UTC),
         }
 
     def dispatch(self, event: Dict[str, Any]) -> Dict[str, Any]:
@@ -79,7 +79,7 @@ class AlertService:
             "threshold": event.get("threshold"),
             "location": event.get("location"),
             "state": "pending",
-            "created_at": event.get("created_at", datetime.utcnow()),
+            "created_at": event.get("created_at", datetime.now(UTC)),
             "acknowledged_at": None,
             "attempted_sync_count": 0,
             "last_sync_attempt": None,

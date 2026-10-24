@@ -88,7 +88,7 @@ def create_rule():
     condition_type = data.get("condition_type")
     threshold = data.get("threshold")
     action_type = data.get("action_type")
-    action_params = data.get("action_params", {})
+    _action_params = data.get("action_params", {})
 
     if not name or not condition_type or threshold is None:
         return (
@@ -135,7 +135,7 @@ def create_rule():
             400,
         )
 
-    automation_engine.add_rule(name, condition, action)
+    automation_engine.add_rule(name, condition, action, params=_action_params)
 
     AuditLogger.log(
         action="automation_rule_created",
@@ -146,6 +146,7 @@ def create_rule():
             "condition_type": condition_type,
             "threshold": threshold,
             "action_type": action_type,
+            "action_params": _action_params,
         },
     )
 
@@ -181,14 +182,14 @@ def get_event_history():
     """Event geçmişini getir"""
     from app.database import db
 
-    user_id = str(g.current_user["_id"])
+    _user_id = str(g.current_user["_id"])
     limit = request.args.get("limit", 50, type=int)
 
-    # Kullanıcının event'leri (audit logs'dan)
+    # Kullanıcının event'leri (audit logs'dan) — _user_id kullanimi
     events = list(
         db.audit_logs.find(
             {
-                "user_id": g.current_user["_id"],
+                "user_id": _user_id,
                 "action": {"$regex": "^automation_|^alert_|^irrigation_"},
             }
         )

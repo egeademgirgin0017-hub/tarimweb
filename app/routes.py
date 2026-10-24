@@ -129,7 +129,7 @@ def register_blueprints(app: Flask) -> None:
 
         app.register_blueprint(ai_dashboard_bp)
     except (ImportError, AttributeError, RuntimeError, TypeError, ValueError) as exc:
-        app.logger.warning("ai_dashboard_bp kayitli olamadi: %s", exc)
+        app.logger.error("AI Dashboard blueprint kayitli olamadi: %s", exc)
 
     # AI Verim Tahmini blueprint
     try:
@@ -137,7 +137,7 @@ def register_blueprints(app: Flask) -> None:
 
         app.register_blueprint(ai_yield_bp)
     except (ImportError, AttributeError, RuntimeError, TypeError, ValueError) as exc:
-        app.logger.warning("ai_yield_prediction_bp kayitli olamadi: %s", exc)
+        app.logger.error("AI Verim Tahmini blueprint kayitli olamadi: %s", exc)
 
     # AI Bildirim Merkezi blueprint
     try:
@@ -145,7 +145,7 @@ def register_blueprints(app: Flask) -> None:
 
         app.register_blueprint(ai_notifications_bp)
     except (ImportError, AttributeError, RuntimeError, TypeError, ValueError) as exc:
-        app.logger.warning("ai_notifications_bp kayitli olamadi: %s", exc)
+        app.logger.error("AI Bildirim Merkezi blueprint kayitli olamadi: %s", exc)
 
     # ── PWA: manifest + service worker ────────────────────────
     # Not: /manifest.json ve /sw.js route'lari app/__init__.py icinde tek

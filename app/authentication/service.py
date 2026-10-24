@@ -67,7 +67,7 @@ class AuthenticationService:
         # bırak (şema `Unknown field` ile 400 döner) — 9.24 / P0-12.
         raw_email = data.get("email")
         email = raw_email.strip().lower() if isinstance(raw_email, str) else ""
-        now = datetime.utcnow()
+        now = datetime.now(UTC).replace(tzinfo=None)
 
         if email and email in lockouts:
             lock_info = lockouts[email]
@@ -112,7 +112,7 @@ class AuthenticationService:
         user = db.users.find_one({"email": email})
 
         if not user or not check_password_hash(user["password_hash"], password):
-            now = datetime.utcnow()
+            now = datetime.now(UTC).replace(tzinfo=None)
             failed_attempts.setdefault(email, []).append(now)
             recent = [
                 attempt

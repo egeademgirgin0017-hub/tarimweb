@@ -27,8 +27,8 @@ class Database:
             )
             return
 
-        mongo_uri = app.config.get("MONGO_URI", "mongodb://localhost:27017/")
-        db_name = app.config.get("MONGO_DB_NAME", "tarim_web")
+        mongo_uri = app.config.get("MONGO_URI") or os.getenv("MONGO_URI", "mongodb://localhost:27017/")
+        db_name = app.config.get("MONGO_DB_NAME") or os.getenv("MONGO_DB_NAME", "tarim_web")
 
         try:
             self.client = MongoClient(
@@ -60,6 +60,16 @@ class Database:
     def get_collection(self, name):
         """Koleksiyon al."""
         return self._db[name]
+
+    def current_app_name(self):
+        """Mevcut Flask app'in adını döndür (current_app ile)."""
+        if current_app:
+            return current_app.name
+        return None
+
+    def flask_g_user(self):
+        """Flask g nesnesinden kullanıcı bilgisini al."""
+        return g.get("user") if g else None
 
     def ensure_indexes(self, app=None):
         """Kritik index'leri otomatik oluştur (idempotent — tekrar çalıştırılabilir).

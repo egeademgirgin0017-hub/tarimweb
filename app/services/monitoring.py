@@ -339,6 +339,7 @@ def monitor_performance(metric_name: str | None = None, labels: dict | None = No
                 try:
                     name = metric_name or "http_request_duration_seconds"
                     metrics.increment(name, labels, 1)
+                    metrics.increment("http_request_duration_seconds", labels, time.time() - start)
                 except (KeyError, TypeError, ValueError, AttributeError) as e:
                     # metrik hatasi is akisini bozmasin
                     logger.debug("Metrik kaydi atlandi: %s", e)

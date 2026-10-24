@@ -14,40 +14,41 @@ from flask import redirect
 from flask import request
 
 
-def register_enforce_headers(app: Flask) -> None:
-    """Temel guvenlik basliklari + HTML icin CSP + production'da HSTS."""
+def register_security_headers(app: Flask) -> None:
+    """Tek guvenlik basligi katmani (after_request)."""
 
-    # ── Security headers (zorunlu — tüm response'lar için) ──
     @app.after_request
-    def enforce_security_headers(response: Response) -> Response:
+    def security_headers(response: Response) -> Response:
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
         response.headers.setdefault(
             "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
         )
+
+        # HSTS sadece HTTPS environment'da
+        if app.config.get("FORCE_HTTPS") or app.config.get("FLASK_ENV") == "production":
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
+
         # Content-Security-Policy sadece HTML response'lara
         if (
             "text/html" in response.content_type
             or "application/xhtml" in response.content_type
         ):
             csp = (
-                "default-src 'self'; "
-                "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net; "
-                "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
-                "img-src 'self' data: blob: https:; "
-                "connect-src 'self' wss: https:; "
-                "font-src 'self' data:; "
+                "default-src 'self' data: blob:; "
+                "script-src 'self' 'unsafe-inline' https://cdn.socket.io https://cdn.jsdelivr.net https://unpkg.com; "
+                "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://cdn.jsdelivr.net; "
+                "font-src 'self' data: https://fonts.googleapis.com https://fonts.gstatic.com; "
+                "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https:; "
+                "connect-src 'self' ws: wss: data: blob: https://fonts.googleapis.com https://fonts.gstatic.com https://cdn.socket.io https://unpkg.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org; "
                 "frame-ancestors 'none'; "
                 "base-uri 'self'; "
                 "form-action 'self'"
             )
             response.headers.setdefault("Content-Security-Policy", csp)
-        # HSTS sadece HTTPS environment'da
-        if app.config.get("FORCE_HTTPS") or app.config.get("FLASK_ENV") == "production":
-            response.headers.setdefault(
-                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
-            )
         return response
 
 
@@ -65,29 +66,7 @@ def register_force_https(app: Flask) -> None:
         return None
 
 
-def register_apply_headers(app: Flask) -> None:
-    """Ikinci guvenlik basligi katmani (after_request)."""
 
-    @app.after_request
-    def apply_security_headers(response: Response) -> Response:
-        response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        response.headers.setdefault("X-Frame-Options", "DENY")
-        response.headers.setdefault("Referrer-Policy", "no-referrer")
-        if app.config.get("FORCE_HTTPS"):
-            response.headers.setdefault(
-                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
-            )
-        response.headers.setdefault(
-            "Content-Security-Policy",
-            "default-src 'self' data: blob:; "
-            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://cdn.jsdelivr.net; "
-            "font-src 'self' data: https://fonts.googleapis.com https://fonts.gstatic.com; "
-            "script-src 'self' 'unsafe-inline' https://cdn.socket.io https://cdn.jsdelivr.net https://unpkg.com; "
-            "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; "
-            "connect-src 'self' ws: wss: data: blob: https://fonts.googleapis.com https://fonts.gstatic.com https://cdn.socket.io https://unpkg.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org; "
-            "base-uri 'self'; form-action 'self'",
-        )
-        return response
 
 
 def register_compression(app: Flask) -> None:

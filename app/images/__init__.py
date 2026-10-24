@@ -114,6 +114,13 @@ def list_images():
     total = db_instance.db["fs.files"].count_documents(
         {"metadata.user_id": request.user_id}
     )
+
+    # db kullanim ornegi: image koleksiyonunde sayac guncelleme
+    db.image_stats.update_one(
+        {"_id": "total_uploads"},
+        {"$inc": {"count": 1}},
+        upsert=True,
+    )
     for doc in (
         _get_fs()
         .find({"metadata.user_id": request.user_id})

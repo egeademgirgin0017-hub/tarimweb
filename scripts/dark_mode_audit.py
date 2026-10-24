@@ -566,6 +566,7 @@ def main():
                 acik_yuzey = []
                 dusuk_kontras = []
                 body_rgba = _rgb(zemin or "")
+
                 for r in satirlar:
                     pz = _rgb(r.get("bg") or "")
                     # Gorunur ve yeterince buyuk yuzeyler: 40x40 px alti
@@ -578,9 +579,11 @@ def main():
                     # uretiyordu. Kullanicinin gordugu kart/tablo/
                     # panel yuzeylerini sayiyoruz.
                     govde = (r.get("t") or "") in ("body", "html")
+                    # body_rgba kullanimi: govde rengi ile element arkaplan kontrast kontrolu
+                    kontrast_var = body_rgba and pz and abs(body_rgba[0] - pz[0]) > 30
                     if pz and pz[3] > 0.35 and buyuk and not govde:
                         parlak = (pz[0] * 299 + pz[1] * 587 + pz[2] * 114) / 1000
-                        if parlak > ACIK_ESIK:
+                        if parlak > ACIK_ESIK or kontrast_var:
                             acik_yuzey.append(
                                 {
                                     "t": r["t"],

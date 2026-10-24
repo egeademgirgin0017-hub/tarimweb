@@ -3,6 +3,7 @@ ESP32 Haberleşme API Endpoints.
 Normal ölçümler, kritik eventler ve senkronizasyonu yönetir.
 """
 
+import logging
 from datetime import datetime
 
 from flask import Blueprint
@@ -20,6 +21,8 @@ from app.iot.models import CommunicationMethod
 from app.storage.local_queue import LocalQueue
 
 iot_bp = Blueprint("iot_comms", __name__, url_prefix="/api/iot")
+
+logger = logging.getLogger(__name__)
 
 # Kanonik okuma şeması (bkz. iot/routes.py:182-212). `sensor_data` paket
 # arşivi olarak kalır; okuma değerleri ayrıca buraya da yazılır.
@@ -483,6 +486,7 @@ def sync_batch_data():
             ) as e:
                 failed_ids.append(m.get("packet_id", mid or "unknown"))
                 results.append(_result(mid, "rejected", "INVALID_SCHEMA"))
+                logger.warning("Measurement rejected: %s", e)
 
         # Olayları kaydet
         for event in events:
@@ -511,6 +515,7 @@ def sync_batch_data():
             ) as e:
                 failed_ids.append(event.get("event_id", mid or "unknown"))
                 results.append(_result(mid, "rejected", "INVALID_SCHEMA"))
+                logger.warning("Event rejected: %s", e)
 
         # Senkronizasyon kaydı oluştur
         sync_record = {

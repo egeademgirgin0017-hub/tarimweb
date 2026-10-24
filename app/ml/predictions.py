@@ -81,7 +81,7 @@ def predict_crop_yield():
         # Tahmin parametreleri
         crop_type = data.get("crop_type", "wheat")
         area_hectares = data.get("area_hectares", 1)
-        soil_type = data.get("soil_type", "loam")
+        _soil_type = data.get("soil_type", "loam")
 
         # Basit tahmin
         base_yield = {"wheat": 4, "corn": 6, "barley": 3, "sunflower": 2}.get(
@@ -94,6 +94,7 @@ def predict_crop_yield():
             "estimated_yield_tons": estimated_yield,
             "confidence": 0.75,
             "unit": "tons",
+            "soil_type": _soil_type,
             "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
         }
 

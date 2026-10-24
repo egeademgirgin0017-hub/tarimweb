@@ -13,7 +13,7 @@ Sürekli başarısızlık durumunda DEAD_LETTER'ta tutulabilir.
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import datetime, UTC
 from datetime import timedelta
 from typing import Dict
 from typing import Optional
@@ -96,4 +96,4 @@ class RetryPolicy:
         if attempt >= self.max_attempts:
             return None
         backoff = self.compute_backoff(attempt)
-        return datetime.utcnow() + timedelta(seconds=backoff)
+        return datetime.now(UTC) + timedelta(seconds=backoff)

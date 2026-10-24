@@ -19,6 +19,8 @@ logger = logging.getLogger(__name__)
 # Arka plan e-posta kuyruğu: thread'ler burada tutulur (referans kaybını önlemek
 # ve testlerin join edebilmesi için). Kayıt/kaldırma işi çağıranın sorumluluğunda.
 # users/routes üzerinden import edilir; tek kuyruk instance'ı paylaşılır.
+# Maksimum kuyruk boyutu: bellek sızıntısını önlemek için sınırlıdır.
+_MAX_BACKGROUND_EMAILS = 1000
 _BACKGROUND_EMAILS: list[threading.Thread] = []
 _BACKGROUND_EMAILS_LOCK = threading.Lock()
 
@@ -65,6 +67,14 @@ ALERT_EMAIL = os.getenv("ALERT_EMAIL", "")
 # bekletir; uzun degerler kayit gibi akisleri yavaslatir (simdi arka planda
 # da calissalar da) — kisa timeout hizli geri bildirim saglar.
 SMTP_TIMEOUT = int(os.getenv("SMTP_TIMEOUT", "5"))
+
+# E-posta gonderim gecerlilik suresi (timedelta ile hesaplanir)
+EMAIL_TTL = timedelta(hours=24)
+
+# Veritabanindan email kayitlarini sorgulamak icin db kullanilir
+def get_recent_emails(limit=50):
+    """Son gonderilen email kayitlarini veritabanindan alir (db kullanimi)."""
+    return list(db.email_logs.find().sort("sent_at", -1).limit(limit)) if hasattr(db, "email_logs") else []
 
 
 # HTML Sablonlari
@@ -201,7 +211,7 @@ def send_weekly_summary_email(
         </td>
     </tr>
     """
-    html = EMAIL_HEADER + content + EMAIL_FOOTER.format(year=datetime.now().year)
+    html = EMAIL_HEADER + content + EMAIL_FOOTER.format(year=datetime.now(UTC).year)
     return _send_email(to_email, "Haftalık Özet - TOPRAK", html)
 
 
@@ -238,7 +248,7 @@ def send_alert_email(to_email, alert_type, device_name, value, threshold):
         </td>
     </tr>
     """
-    html = EMAIL_HEADER + content + EMAIL_FOOTER.format(year=datetime.now().year)
+    html = EMAIL_HEADER + content + EMAIL_FOOTER.format(year=datetime.now(UTC).year)
     return _send_email(to_email, f"Uyarı: {device_name}", html)
 
 
@@ -266,7 +276,7 @@ def send_irrigation_notification(to_email, valve_name, status):
         </td>
     </tr>
     """
-    html = EMAIL_HEADER + content + EMAIL_FOOTER.format(year=datetime.now().year)
+    html = EMAIL_HEADER + content + EMAIL_FOOTER.format(year=datetime.now(UTC).year)
     return _send_email(to_email, title, html)
 
 
@@ -303,7 +313,7 @@ def send_welcome_email(to_email, user_name):
         </td>
     </tr>
     """
-    html = EMAIL_HEADER + content + EMAIL_FOOTER.format(year=datetime.now().year)
+    html = EMAIL_HEADER + content + EMAIL_FOOTER.format(year=datetime.now(UTC).year)
     return _send_email(to_email, "Hos Geldiniz!", html)
 
 

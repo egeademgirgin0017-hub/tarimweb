@@ -16,7 +16,7 @@ i, kalıcı olarak saklar. MongoDB db.local_buffer koleksiyonu kullanilir.
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import datetime, UTC
 from typing import Any
 from typing import Dict
 from typing import List
@@ -222,7 +222,7 @@ class LocalQueue:
             else:
                 self.repository.mark_retry_wait(
                     str(entry["_id"]),
-                    next_retry_at=datetime.utcnow(),
+                    next_retry_at=datetime.now(UTC),
                     error="recovered_after_restart",
                 )
             self.repository.increment_attempt(str(entry["_id"]))

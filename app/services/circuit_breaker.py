@@ -154,6 +154,7 @@ class CircuitBreaker:
             return result
         except self.expected_exceptions as e:
             self._record_failure()
+            logger.warning("CircuitBreaker %s caught: %s", self.name, e)
             raise
 
     def __call__(self, func: Callable) -> Callable:
