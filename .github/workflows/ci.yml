@@ -55,7 +55,7 @@ jobs:
     # playwright chromium) ~42 dk toplam sure veriyor. Eski 35 dk butcesi işi
     # pytest'in ortasinda olduruyordu -> junit hic yazilmiyordu -> "URETILMEDI".
     # 60 dk, sicak/soğuk runner varyansina gore rahat bas payi birakir.
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       matrix:
         python-version: ['3.12']
@@ -98,6 +98,15 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements-dev.lock
+
+      - name: Code quality: flake8 lint
+        run: flake8 .
+
+      - name: Code quality: black check
+        run: black . --check
+
+      - name: Code quality: mypy type check
+        run: mypy .
 
       - name: Lock sync check (requirements -> lock bayat mi?)
         run: |

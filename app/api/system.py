@@ -207,3 +207,41 @@ def system_info():
     }
 
     return success_response(data=info)
+
+
+@system_bp.route("/stats", methods=["GET"])
+@limiter.exempt
+def system_stats():
+    """Sistem istatistikleri (public, token gerektirmez)."""
+    from app.database import db_instance
+
+    db = db_instance.db
+
+    # Cihaz sayısı
+    try:
+        device_count = db.devices.count_documents({})
+    except PyMongoError:
+        device_count = 0
+
+    # Farm sayısı
+    try:
+        farm_count = db.farms.count_documents({})
+    except PyMongoError:
+        farm_count = 0
+
+    # Kullanıcı sayısı
+    try:
+        user_count = db.users.count_documents({})
+    except PyMongoError:
+        user_count = 0
+
+    stats = {
+        "timestamp": datetime.now(UTC).isoformat(),
+        "statistics": {
+            "total_devices": device_count,
+            "total_farms": farm_count,
+            "total_users": user_count,
+        },
+    }
+
+    return success_response(data=stats)
