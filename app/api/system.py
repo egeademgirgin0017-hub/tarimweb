@@ -143,14 +143,14 @@ def external_health():
     if not ayrintili:
         # Kimliksiz çağrı: yalnız genel durum. Servis haritası kurumsal
         # altyapıyı (hangi servislerin açık olduğunu) ele verir.
-        return jsonify(
-            {
+        return success_response(
+            data={
                 "timestamp": results["timestamp"],
                 "overall": results["overall"],
             }
         )
 
-    return jsonify(results)
+    return success_response(data=results)
 
 
 @system_bp.route("/settings", methods=["GET"])

@@ -1,8 +1,7 @@
-"""
-Database optimization tests - mevcut QueryOptimizer API'sine göre.
-"""
+"""Tests for QueryOptimizer class in app/services/optimization.py"""
+"""Database optimization tests - QueryOptimizer API tests"""
 
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from bson import ObjectId
 
@@ -121,3 +120,193 @@ class TestTimedQuery:
         result = my_func(5)
         assert result == 10
         assert calls == [5]
+
+    @patch("app.services.monitoring.metrics")
+    def test_timed_query_decorator_no_metrics(self, mock_metrics):
+        """Test timed query decorator when metrics are disabled."""
+        mock_metrics._enabled = False
+
+        @timed_query("users", "find")
+        def my_func(x):
+            return x * 2
+
+        result = my_func(5)
+        assert result == 10
+        mock_metrics.increment.assert_not_called()
+
+    @patch("app.services.monitoring.metrics")
+    def test_timed_query_decorator_zero_duration(self, mock_metrics):
+        """Test timed query decorator with zero duration."""
+        mock_metrics._enabled = True
+
+        @timed_query("users", "find")
+        def my_func(x):
+            return x * 2
+
+        result = my_func(5)
+        assert result == 10
+        # Should still call increment even with zero duration
+        mock_metrics.increment.assert_called_once()
+
+
+class TestQueryOptimizerGetUserEntities:
+    """Tests for QueryOptimizer.get_user_entities method."""
+
+    def test_get_user_entities_basic(self):
+        """Test basic user entities retrieval with pagination."""
+        mock_collection = MagicMock()
+        mock_collection.count_documents.return_value = 3
+
+        result = QueryOptimizer.get_user_entities(
+            mock_collection,
+            user_id="user_123",
+            entity_type="sensor",
+        )
+
+        mock_collection.find.assert_called_once()
+        # find is called with positional args: collection.find(query, projection)
+        call_args = mock_collection.find.call_args
+        query = call_args[0][0]  # first positional arg is the query
+        assert query["user_id"] == "user_123"
+        assert query["type"] == "sensor"
+
+    def test_get_user_entities_with_additional_query(self):
+        """Test user entities with additional query filter."""
+        mock_collection = MagicMock()
+        mock_collection.count_documents.return_value = 1
+
+        result = QueryOptimizer.get_user_entities(
+            mock_collection,
+            user_id="user_123",
+            additional_query={"status": "active"},
+        )
+
+        mock_collection.find.assert_called_once()
+        call_args = mock_collection.find.call_args
+        query = call_args[0][0]  # first positional arg is the query
+        assert query["user_id"] == "user_123"
+        assert query["status"] == "active"
+
+    def test_get_user_entities_pagination(self):
+        """Test user entities with pagination."""
+        mock_collection = MagicMock()
+        mock_collection.count_documents.return_value = 5
+
+        result = QueryOptimizer.get_user_entities(
+            mock_collection,
+            user_id="user_123",
+            page=2,
+            per_page=10,
+        )
+
+        assert result["pagination"]["page"] == 2
+        assert result["pagination"]["per_page"] == 10
+
+
+class TestQueryOptimizerSearchText:
+    """Tests for QueryOptimizer.search_text method."""
+
+    def test_search_text_basic(self):
+        """Test basic full-text search."""
+        mock_collection = MagicMock()
+        mock_cursor = MagicMock()
+        mock_cursor.__iter__ = MagicMock(return_value=iter([
+            {"_id": 1, "name": "Test Item", "score": {"$meta": "textScore"}},
+        ]))
+        # Set up the sort().limit() chain to return a cursor with __iter__
+        mock_cursor.sort.return_value = mock_cursor
+        mock_cursor.limit.return_value = mock_cursor
+        mock_collection.find.return_value = mock_cursor
+
+        result = QueryOptimizer.search_text(
+            mock_collection,
+            search_term="test",
+            user_id="user_123",
+        )
+
+        assert len(result) == 1
+        mock_collection.find.assert_called_once()
+        # find is called with positional args
+        call_args = mock_collection.find.call_args
+        query = call_args[0][0]
+        assert "$text" in query
+        assert "$search" in query["$text"]
+        assert query["user_id"] == "user_123"
+
+    def test_search_text_default_fields(self):
+        """Test search text with default fields."""
+        mock_collection = MagicMock()
+        mock_cursor = MagicMock()
+        mock_cursor.__iter__ = MagicMock(return_value=iter([]))
+        # Set up the sort().limit() chain to return a cursor with __iter__
+        mock_cursor.sort.return_value = mock_cursor
+        mock_cursor.limit.return_value = mock_cursor
+        mock_collection.find.return_value = mock_cursor
+
+        result = QueryOptimizer.search_text(
+            mock_collection,
+            search_term="test",
+        )
+
+        mock_collection.find.assert_called_once()
+        call_args = mock_collection.find.call_args
+        query = call_args[0][0]
+        assert "$text" in query
+
+
+class TestQueryOptimizerAggregateTimeSeries:
+    """Tests for QueryOptimizer.aggregate_time_series method."""
+
+    def test_aggregate_time_series_basic(self):
+        """Test basic time series aggregation."""
+        mock_collection = MagicMock()
+        mock_cursor = MagicMock()
+        mock_cursor.__iter__ = MagicMock(return_value=iter([
+            {
+                "_id": 1609459200000,
+                "avg_value": 25.5,
+                "min_value": 20.0,
+                "max_value": 30.0,
+                "count": 10,
+            }
+        ]))
+        mock_collection.aggregate.return_value = mock_cursor
+
+        result = QueryOptimizer.aggregate_time_series(
+            mock_collection,
+            field_id="sensor_1",
+            metric="temperature",
+            start_date="2024-01-01T00:00:00",
+            end_date="2024-01-02T00:00:00",
+        )
+
+        assert len(result) == 1
+        mock_collection.aggregate.assert_called_once()
+        pipeline = mock_collection.aggregate.call_args[0][0]
+        assert pipeline[0]["$match"]["field_id"] == "sensor_1"
+        assert pipeline[0]["$match"]["metric"] == "temperature"
+
+    def test_aggregate_time_series_with_interval(self):
+        """Test time series aggregation with day interval."""
+        mock_collection = MagicMock()
+        mock_cursor = MagicMock()
+        mock_cursor.__iter__ = MagicMock(return_value=iter([
+            {
+                "_id": 1609459200000,
+                "avg_value": 25.5,
+                "count": 10,
+            }
+        ]))
+        mock_collection.aggregate.return_value = mock_cursor
+
+        result = QueryOptimizer.aggregate_time_series(
+            mock_collection,
+            field_id="sensor_1",
+            metric="temperature",
+            start_date="2024-01-01T00:00:00",
+            end_date="2024-01-02T00:00:00",
+            interval="day",
+        )
+
+        assert len(result) == 1
+        mock_collection.aggregate.assert_called_once()

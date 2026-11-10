@@ -53,10 +53,14 @@ class EventBus:
 class AutomationRule:
     """Otomasyon kuralı"""
 
-    def __init__(self, name: str, condition: Callable, action: Callable):
+    def __init__(
+        self, name: str, condition: Callable, action: Callable,
+        params: Optional[dict] = None,
+    ):
         self.name = name
         self.condition = condition
         self.action = action
+        self.params = params or {}
         self.enabled = True
         self.last_triggered: Optional[datetime] = None
 
@@ -117,9 +121,12 @@ class AutomationEngine:
             action=lambda d: self._send_notification(d, "Hasat zamanı yaklaşıyor!"),
         )
 
-    def add_rule(self, name: str, condition: Callable, action: Callable):
+    def add_rule(
+        self, name: str, condition: Callable, action: Callable,
+        params: Optional[dict] = None,
+    ):
         """Yeni kural ekle"""
-        rule = AutomationRule(name, condition, action)
+        rule = AutomationRule(name, condition, action, params=params)
         self.rules.append(rule)
 
     def evaluate_all(self, data: dict):

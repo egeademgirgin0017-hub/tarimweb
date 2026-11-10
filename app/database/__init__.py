@@ -155,6 +155,38 @@ class Database:
             )
         )
 
+        # ── Hava durumu TTL indexleri (90 gun sonra otomatik sil) ──
+        indexes.append(
+            (
+                "weather_history",
+                [("timestamp", 1)],
+                {
+                    "expireAfterSeconds": 90 * 24 * 3600,
+                    "name": "idx_weather_history_ttl",
+                },
+            )
+        )
+        indexes.append(
+            (
+                "weather_forecast",
+                [("timestamp", 1)],
+                {
+                    "expireAfterSeconds": 90 * 24 * 3600,
+                    "name": "idx_weather_forecast_ttl",
+                },
+            )
+        )
+
+        # ── Metin araması için test collection indexi ──
+        # Text search queries require a $text index on test_collection
+        indexes.append(
+            (
+                "test_collection",
+                [("name", "text"), ("description", "text")],
+                {"name": "text_search_index"},
+            )
+        )
+
         # ── Sulama ──
         indexes += [
             (
@@ -299,6 +331,25 @@ class Database:
                 "crops",
                 [("user_id", 1), ("season", 1)],
                 {"name": "idx_crops_user_season"},
+            ),
+        ]
+
+        # ── Toprak analizi & tarla dönüşü ──
+        indexes += [
+            (
+                "soil_tests",
+                [("user_id", 1), ("field_id", 1), ("created_at", -1)],
+                {"name": "idx_soil_tests_user_field_time"},
+            ),
+            (
+                "crop_rotation_history",
+                [("user_id", 1), ("field_id", 1)],
+                {"unique": True, "name": "idx_crop_rotation_user_field"},
+            ),
+            (
+                "harvest_predictions",
+                [("user_id", 1), ("created_at", -1)],
+                {"name": "idx_harvest_predictions_user_time"},
             ),
         ]
 
@@ -632,6 +683,21 @@ class Collections:
     def sync_history(self):
         """Senkronizasyon denemesi gecmisi (ESP32 comms)."""
         return db_instance.db.sync_history
+
+    @property
+    def soil_tests(self):
+        """Toprak analiz test kayitlari."""
+        return db_instance.db.soil_tests
+
+    @property
+    def crop_rotation_history(self):
+        """Tarla donusu gecmisi."""
+        return db_instance.db.crop_rotation_history
+
+    @property
+    def harvest_predictions(self):
+        """Hasat tahmini denetim kayitlari."""
+        return db_instance.db.harvest_predictions
 
     def list_collection_names(self):
         """Veritabanindaki koleksiyon adlarini listele (``app/models`` icin)."""

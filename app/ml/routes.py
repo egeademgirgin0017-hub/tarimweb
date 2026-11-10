@@ -10,13 +10,13 @@ Katmanlar:
 """
 
 from flask import Blueprint
-from flask import jsonify
 from flask import request
 
 from app.database import db
 from app.iot.anomaly_detector import AnomalyDetector
 from app.ml.predictor import CropPredictor
-from app.schemas import ApiResponse
+from app.schemas.response import error_response
+from app.schemas.response import success_response
 from app.services.ml_service import IrrigationOptimizer
 
 ml_bp = Blueprint("ml", __name__, url_prefix="/api/ml")
@@ -37,22 +37,12 @@ def check_anomaly():
     value = data.get("value")
 
     if not device_id or not sensor_type or value is None:
-        return (
-            jsonify(
-                ApiResponse(
-                    success=False, error="device_id, sensor_type ve value gerekli"
-                ).__dict__
-            ),
-            400,
-        )
+        return error_response("device_id, sensor_type ve value gerekli", 400)
 
     try:
         numeric_value = float(value)
     except (TypeError, ValueError):
-        return (
-            jsonify(ApiResponse(success=False, error="value sayısal olmalı").__dict__),
-            400,
-        )
+        return error_response("value sayısal olmalı", 400)
 
     result = AnomalyDetector.check_reading(device_id, sensor_type, numeric_value)
 
@@ -66,7 +56,7 @@ def check_anomaly():
             result.get("reason") or "Anomali tespit edildi",
         )
 
-    return jsonify(ApiResponse(success=True, data=result).__dict__)
+    return success_response(data=result)
 
 
 @ml_bp.route("/anomaly/history", methods=["GET"])
@@ -90,11 +80,7 @@ def anomaly_history():
         if hasattr(a.get("timestamp"), "isoformat"):
             a["timestamp"] = a["timestamp"].isoformat()
 
-    return jsonify(
-        ApiResponse(
-            success=True, data={"anomalies": anomalies, "count": len(anomalies)}
-        ).__dict__
-    )
+    return success_response(data={"anomalies": anomalies, "count": len(anomalies)})
 
 
 @ml_bp.route("/predict/yield", methods=["POST"])
@@ -107,32 +93,19 @@ def predict_yield():
     soil_data = data.get("soil_data") or {}
 
     if not crop_name:
-        return (
-            jsonify(ApiResponse(success=False, error="crop_name gerekli").__dict__),
-            400,
-        )
+        return error_response("crop_name gerekli", 400)
 
     if not isinstance(weather_data, dict) or not isinstance(soil_data, dict):
-        return (
-            jsonify(
-                ApiResponse(
-                    success=False, error="weather_data ve soil_data nesne (dict) olmalı"
-                ).__dict__
-            ),
-            400,
-        )
+        return error_response("weather_data ve soil_data nesne (dict) olmalı", 400)
 
     # CropPredictor tek bir sensor_data dict'i bekler; hava + toprak verisini birlestir.
     sensor_data = {**weather_data, **soil_data}
     prediction = CropPredictor.predict_yield(crop_name, sensor_data)
 
     if prediction.get("error"):
-        return (
-            jsonify(ApiResponse(success=False, error=prediction["error"]).__dict__),
-            404,
-        )
+        return error_response(prediction["error"], 404)
 
-    return jsonify(ApiResponse(success=True, data=prediction).__dict__)
+    return success_response(data=prediction)
 
 
 @ml_bp.route("/optimize/irrigation", methods=["POST"])
@@ -143,39 +116,25 @@ def optimize_irrigation():
     field_id = data.get("field_id")
     crop_name = data.get("crop_name") or data.get("crop_type")
 
-    if not field_id or not crop_name:
-        return (
-            jsonify(
-                ApiResponse(
-                    success=False, error="field_id ve crop_name gerekli"
-                ).__dict__
-            ),
-            400,
-        )
+    return error_response("field_id ve crop_name gerekli", 400)
 
     result = IrrigationOptimizer.get_irrigation_advice(field_id, crop_name)
 
     if result.get("error"):
-        return (
-            jsonify(ApiResponse(success=False, error=result["error"]).__dict__),
-            404,
-        )
+        return error_response(result["error"], 404)
 
-    return jsonify(ApiResponse(success=True, data=result).__dict__)
+    return success_response(data=result)
 
 
 @ml_bp.route("/health", methods=["GET"])
 def ml_health():
     """ML modülü sağlık durumu"""
-    return jsonify(
-        ApiResponse(
-            success=True,
-            data={
-                "anomaly_detector": {
-                    "tracked_sensor_types": sorted(AnomalyDetector.THRESHOLDS.keys()),
-                    "threshold_count": len(AnomalyDetector.THRESHOLDS),
-                },
-                "supported_crops": sorted(CropPredictor.CROP_CONDITIONS.keys()),
-            },
-        ).__dict__
-    )
+    return success_response(
+    data={
+        "anomaly_detector": {
+            "tracked_sensor_types": sorted(AnomalyDetector.THRESHOLDS.keys()),
+            "threshold_count": len(AnomalyDetector.THRESHOLDS),
+        },
+        "supported_crops": sorted(CropPredictor.CROP_CONDITIONS.keys()),
+    }
+)

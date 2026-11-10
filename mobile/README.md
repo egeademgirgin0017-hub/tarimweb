@@ -1,77 +1,77 @@
-# 📱 TOPRAK — Mobil (PWA)
+﻿# ğŸ“± TOPRAK â€” Mobil (PWA)
 
-Bu klasör, platformun **mobil uygulama** sürümünü içerir. Tarayıcı tabanlı
-**PWA (Progressive Web App)** yaklaşımı kullanılır: telefon tarayıcısından
-açılır, **"Ana ekrana ekle"** ile gerçek bir uygulama gibi kurulur ve offline
-kabuk (shell) desteği alır.
+Bu klasÃ¶r, platformun **mobil uygulama** sÃ¼rÃ¼mÃ¼nÃ¼ iÃ§erir. TarayÄ±cÄ± tabanlÄ±
+**PWA (Progressive Web App)** yaklaÅŸÄ±mÄ± kullanÄ±lÄ±r: telefon tarayÄ±cÄ±sÄ±ndan
+aÃ§Ä±lÄ±r, **"Ana ekrana ekle"** ile gerÃ§ek bir uygulama gibi kurulur ve offline
+kabuk (shell) desteÄŸi alÄ±r.
 
-## 📦 Klasör İçeriği
+## ğŸ“¦ KlasÃ¶r Ä°Ã§eriÄŸi
 
-| Dosya | Açıklama |
+| Dosya | AÃ§Ä±klama |
 |-------|----------|
-| `index.html` | Mobil ana sayfa (tüm bölümlere menü, oturum özeti) |
+| `index.html` | Mobil ana sayfa (tÃ¼m bÃ¶lÃ¼mlere menÃ¼, oturum Ã¶zeti) |
 | `manifest.json` | PWA manifest (ad, ikon, tema rengi, start_url) |
 | `sw.js` | Service worker (offline cache + stale-while-revalidate) |
-| `icons/` | Üretilen PWA ikonları (192x192 ve 512x512) |
+| `icons/` | Ãœretilen PWA ikonlarÄ± (192x192 ve 512x512) |
 
-> İkonları yeniden üretmek için: `python scripts/generate_pwa_icons.py`
+> Ä°konlarÄ± yeniden Ã¼retmek iÃ§in: `python scripts/generate_pwa_icons.py`
 
-## 🚀 Çalıştırma (Telefon + Bilgisayar Aynı WiFi)
+## ğŸš€ Ã‡alÄ±ÅŸtÄ±rma (Telefon + Bilgisayar AynÄ± WiFi)
 
-1. Backend'i başlat:
+1. Backend'i baÅŸlat:
    ```bash
    python wsgi.py
    ```
-   Uygulama `0.0.0.0:8090` üzerinde yayında olur (LAN erişimi açık; port `FLASK_PORT` ile değişir).
+   Uygulama `0.0.0.0:8000` Ã¼zerinde yayÄ±nda olur (LAN eriÅŸimi aÃ§Ä±k; port `FLASK_PORT` ile deÄŸiÅŸir).
 
-2. Bilgisayarının yerel IP'sini bul:
+2. BilgisayarÄ±nÄ±n yerel IP'sini bul:
    ```bash
-   ipconfig   # Windows — "IPv4 Adresi"
+   ipconfig   # Windows â€” "IPv4 Adresi"
    ```
-   Örn: `192.168.1.25`
+   Ã–rn: `192.168.1.25`
 
-3. Telefonda tarayıcıyı aç ve şu adrese git:
+3. Telefonda tarayÄ±cÄ±yÄ± aÃ§ ve ÅŸu adrese git:
    ```
    http://192.168.1.25:5000/mobile
    ```
 
-   > ⚠️ Windows Güvenlik Duvarı 5000 portuna izin vermiyorsa ilk açılışta
-   > "İzin ver" onayı gerekir. Ayrıca telefonun kapalı Wi-Fi korumasında
-   > (ör. bazı Android cihazlarda) olmamasına dikkat et.
+   > âš ï¸ Windows GÃ¼venlik DuvarÄ± 5000 portuna izin vermiyorsa ilk aÃ§Ä±lÄ±ÅŸta
+   > "Ä°zin ver" onayÄ± gerekir. AyrÄ±ca telefonun kapalÄ± Wi-Fi korumasÄ±nda
+   > (Ã¶r. bazÄ± Android cihazlarda) olmamasÄ±na dikkat et.
 
-## 📲 Uygulama Olarak Kurma (Ana Ekrana Ekle)
+## ğŸ“² Uygulama Olarak Kurma (Ana Ekrana Ekle)
 
-- **Android (Chrome):** Menü → "Uygulamayı yükle" veya "Ana ekrana ekle"
-- **iPhone/iPad (Safari):** Paylaş → "Ana Ekrana Ekle"
+- **Android (Chrome):** MenÃ¼ â†’ "UygulamayÄ± yÃ¼kle" veya "Ana ekrana ekle"
+- **iPhone/iPad (Safari):** PaylaÅŸ â†’ "Ana Ekrana Ekle"
 
 Kurulduktan sonra TOPRAK, tam ekran (standalone) ve ikonlu bir uygulama
-gibi açılır.
+gibi aÃ§Ä±lÄ±r.
 
-## 🌐 Aynı Ağda Değilsen (Uzak Erişim)
+## ğŸŒ AynÄ± AÄŸda DeÄŸilsen (Uzak EriÅŸim)
 
-PWA, `http://192.168.x.x` gibi **LAN adresinden** kurulursa güvenli bağlam
-(Secure Context) sayılmayabilir — bazı tarayıcılar service worker'ı ve
-"ana ekrana ekleme"yi yalnızca **HTTPS** altında açar.
+PWA, `http://192.168.x.x` gibi **LAN adresinden** kurulursa gÃ¼venli baÄŸlam
+(Secure Context) sayÄ±lmayabilir â€” bazÄ± tarayÄ±cÄ±lar service worker'Ä± ve
+"ana ekrana ekleme"yi yalnÄ±zca **HTTPS** altÄ±nda aÃ§ar.
 
-Seçenekler:
+SeÃ§enekler:
 
-1. **ngrok** (ücretsiz, hızlı):
+1. **ngrok** (Ã¼cretsiz, hÄ±zlÄ±):
    ```bat
    scripts\start_remote.bat
    ```
-   Link otomatik alınır, QR kodlu sayfa tarayıcıda açılır ve `LINK.txt`'e
-   yazılır. Verilen `https://xxxx.ngrok-free.dev/mobile` adresini telefonda aç.
-   (`.env`'e `NGROK_DOMAIN` eklersen link hiç değişmez.)
+   Link otomatik alÄ±nÄ±r, QR kodlu sayfa tarayÄ±cÄ±da aÃ§Ä±lÄ±r ve `LINK.txt`'e
+   yazÄ±lÄ±r. Verilen `https://xxxx.ngrok-free.dev/mobile` adresini telefonda aÃ§.
+   (`.env`'e `NGROK_DOMAIN` eklersen link hiÃ§ deÄŸiÅŸmez.)
 
-2. **Tailscale / Cloudflare Tunnel** — daha kalıcı bir çözüm.
+2. **Tailscale / Cloudflare Tunnel** â€” daha kalÄ±cÄ± bir Ã§Ã¶zÃ¼m.
 
-3. Her durumda `WEATHER_API_KEY` ve SMTP ayarları opsiyoneldir; uygulama
-   bu ayarlar olmadan da tüm temel özelliklerle çalışır.
+3. Her durumda `WEATHER_API_KEY` ve SMTP ayarlarÄ± opsiyoneldir; uygulama
+   bu ayarlar olmadan da tÃ¼m temel Ã¶zelliklerle Ã§alÄ±ÅŸÄ±r.
 
-## 🧪 Doğrulama
+## ğŸ§ª DoÄŸrulama
 
-Tüm testler hâlâ tek komutla çalışır:
+TÃ¼m testler hÃ¢lÃ¢ tek komutla Ã§alÄ±ÅŸÄ±r:
 ```bash
 pytest -q
 ```
-`/mobile`, `/manifest.json` ve `/sw.js` uçları da smoke testini geçmelidir.
+`/mobile`, `/manifest.json` ve `/sw.js` uÃ§larÄ± da smoke testini geÃ§melidir.

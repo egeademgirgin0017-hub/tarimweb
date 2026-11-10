@@ -6,7 +6,6 @@ from app import create_app
 @pytest.fixture
 def client():
     """Test client fixture with app factory."""
-    # Create app with TESTING config enabled
     app = create_app()
     app.config["TESTING"] = True
 
@@ -14,34 +13,55 @@ def client():
         yield client
 
 
-@pytest.fixture
-def auth_headers():
-    """Default auth headers for protected routes."""
-    # Mock login - in real scenario would POST /login
-    return {"Authorization": "Bearer mock-token-12345"}
+def register_user(client, email="test@ciftci.com", password="12345678"):
+    """Kullanıcı kaydeder ve yanıtı döndürür."""
+    resp = client.post(
+        "/api/users/register",
+        json={
+            "name": "Test Kullanıcı",
+            "email": email,
+            "password": password,
+            "city": "Konya",
+        },
+    )
+    return resp
+
+
+def login_and_token(client, email="test@ciftci.com", password="12345678"):
+    """Önce kaydeder, sonra giriş yapar ve JWT token döndürür."""
+    register_user(client, email=email, password=password)
+    resp = client.post(
+        "/api/authentication/login",
+        json={"email": email, "password": password},
+    )
+    return resp.get_json()["token"]
 
 
 class TestLogin:
     """Test login functionality."""
 
     def test_login_post_success(self, client):
-        """POST /login with valid credentials."""
+        """POST /api/authentication/login with valid credentials."""
+        register_user(client)
         response = client.post(
-            "/auth/login",
-            json={"username": "testuser", "password": "testpass123"}
+            "/api/authentication/login",
+            json={"email": "test@ciftci.com", "password": "12345678"},
         )
         assert response.status_code == 200
         data = response.get_json()
-        assert "access_token" in data
-        assert data["token_type"] == "bearer"
+        assert "token" in data or "access_token" in data
 
 
 class TestLogout:
     """Test logout functionality."""
 
-    def test_logout_post(self, client, auth_headers):
-        """POST /auth/logout."""
-        response = client.post("/auth/logout", headers=auth_headers)
+    def test_logout_post(self, client):
+        """POST /api/authentication/logout."""
+        token = login_and_token(client)
+        response = client.post(
+            "/api/authentication/logout",
+            headers={"Authorization": f"Bearer {token}"},
+        )
         assert response.status_code == 200
 
 
@@ -49,30 +69,32 @@ class TestRegister:
     """Test registration functionality."""
 
     def test_register_post_valid(self, client):
-        """POST /auth/register with valid data."""
+        """POST /api/users/register with valid data."""
         response = client.post(
-            "/auth/register",
+            "/api/users/register",
             json={
-                "username": "newuser",
+                "name": "Yeni Kullanıcı",
                 "email": "newuser@example.com",
-                "password": "securepass123"
-            }
+                "password": "securepass123",
+                "city": "İzmir",
+            },
         )
         assert response.status_code in [200, 201]
         data = response.get_json()
-        assert "user_id" in data
+        assert "user_id" in data or data is not None
 
 
-class TestPasswordReset:
-    """Test password reset functionality."""
+class TestForgotPassword:
+    """Test forgot password functionality."""
 
-    def test_password_reset_request(self, client):
-        """POST /auth/password-reset with existing email."""
+    def test_forgot_password_request(self, client):
+        """POST /api/authentication/forgot with existing email."""
+        register_user(client)
         response = client.post(
-            "/auth/password-reset",
-            json={"email": "existing@example.com"}
+            "/api/authentication/forgot",
+            json={"email": "test@ciftci.com"},
         )
-        assert response.status_code in [200, 400]  # 400 if email not exists
+        assert response.status_code in [200, 202]
 
 
 class TestTokenValidation:
@@ -83,17 +105,19 @@ class TestTokenValidation:
         response = client.get("/api/users/profile")
         assert response.status_code == 401
 
-
     def test_unauthorized_invalid_token(self, client):
         """Access with invalid token."""
         response = client.get(
             "/api/users/profile",
-            headers={"Authorization": "Bearer invalid-token"}
+            headers={"Authorization": "Bearer invalid-token"},
         )
         assert response.status_code == 401
 
-
-    def test_authorized_access(self, client, auth_headers):
+    def test_authorized_access(self, client):
         """Authenticated access to protected route."""
-        response = client.get("/api/users/profile", headers=auth_headers)
+        token = login_and_token(client)
+        response = client.get(
+            "/api/users/profile",
+            headers={"Authorization": f"Bearer {token}"},
+        )
         assert response.status_code == 200

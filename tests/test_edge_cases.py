@@ -1,12 +1,14 @@
 """Edge case and boundary value tests."""
 import pytest
+import concurrent.futures
+import threading
 from app import app
 
 
 @pytest.fixture
 def client():
     """Test client fixture."""
-    with app.app.test_client() as client:
+    with app.test_client() as client:
         yield client
 
 
@@ -64,9 +66,6 @@ class TestLargeInputs:
 
 class TestConcurrentRequests:
     """Test handling of concurrent requests."""
-
-    import concurrent.futures
-    import threading
 
     def test_concurrent_item_creation(self, client):
         """Multiple concurrent item creation requests."""

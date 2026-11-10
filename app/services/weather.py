@@ -29,14 +29,17 @@ def _cache_key(lat: float, lon: float) -> tuple:
     return (round(lat, 4), round(lon, 4))
 
 
-@lru_cache(maxsize=128)
-def _get_weather_cached(lat: float, lon: float) -> dict:
-    """Redis/cache tarafindan desteklenmeyen sistem level'inda hafif cache."""
+def _get_weather_uncached(lat: float, lon: float) -> dict:
+    """Önbelleksiz, doğrudan OpenWeatherMap API'ye istek atar.
+
+    `fresh=True` istendiğinde veya LRU cache'de veri yoksa çağrılır.
+    """
     api_key = current_app.config.get("WEATHER_API_KEY", "")
     if not api_key:
         return {"error": "WEATHER_API_KEY ayarlanmamış"}
 
-    url = f"{current_app.config['WEATHER_API_URL']}/weather"
+    base_url = current_app.config.get("WEATHER_API_URL", "https://api.openweathermap.org/data/2.5")
+    url = f"{base_url}/weather"
     params = {"lat": lat, "lon": lon, "appid": api_key, "units": "metric", "lang": "tr"}
 
     try:
@@ -56,9 +59,16 @@ def _get_weather_cached(lat: float, lon: float) -> dict:
             "icon": data["weather"][0]["icon"],
             "rain_probability": data.get("pop", 0) * 100,
             "timestamp": datetime.now().isoformat(),
+            "source": "openweathermap",
         }
     except requests.RequestException as e:
         return {"success": False, "error": str(e)}
+
+
+@lru_cache(maxsize=128)
+def _get_weather_cached(lat: float, lon: float) -> dict:
+    """Redis/cache tarafindan desteklenmeyen sistem level'inda hafif cache."""
+    return _get_weather_uncached(lat, lon)
 
 
 def get_weather_by_coords(lat, lon, fresh=False):
@@ -74,34 +84,30 @@ def get_weather_by_coords(lat, lon, fresh=False):
     if not api_key:
         return {"error": "WEATHER_API_KEY ayarlanmamış"}
 
-    if not fresh:
-        cached = _get_weather_cached(lat, lon)
-        if cached.get("success"):
-            return cached
+    if fresh:
+        # Cache'i tamamen bypass et, doğrudan API'ye istek at
+        return _get_weather_uncached(lat, lon)
 
-    return _get_weather_cached(lat, lon)
+    cached = _get_weather_cached(lat, lon)
+    if cached.get("success"):
+        return cached
+
+    # Cache'de yoksa veya hata varsa, uncached olarak dene
+    return _get_weather_uncached(lat, lon)
 
 
-def get_forecast_by_coords(lat, lon, days=5, fresh=False):
-    """5 günlük hava durumu tahmini al.
+# Basit dict tabanlı cache - forecast verileri için (modül seviyesi, kullanımdan önce tanımlı)
+_forecast_cache: dict = {}
 
-    Args:
-        lat: Enlem koordinatı
-        lon: Boylam koordinatı
-        days: Tahmin gün sayısı (varsayılan 5)
-        fresh: Eğer True ise önbellek yok sayılır ve API'den güncel veri alınır.
-    """
-    key = (round(lat, 4), round(lon, 4), days)
 
-    # Basit inline cache - forecast verisi daha uzun ömürlüdür (CACHE_TTL["weather_forecast"]=3600s)
-    if not fresh and key in _forecast_cache:
-        return _forecast_cache[key]
-
+def _get_forecast_uncached(lat: float, lon: float, days: int) -> dict:
+    """Önbelleksiz, doğrudan OpenWeatherMap forecast API'ye istek atar."""
     api_key = current_app.config.get("WEATHER_API_KEY", "")
     if not api_key:
         return {"error": "WEATHER_API_KEY ayarlanmamış"}
 
-    url = f"{current_app.config['WEATHER_API_URL']}/forecast"
+    base_url = current_app.config.get("WEATHER_API_URL", "https://api.openweathermap.org/data/2.5")
+    url = f"{base_url}/forecast"
     params = {
         "lat": lat,
         "lon": lon,
@@ -130,19 +136,47 @@ def get_forecast_by_coords(lat, lon, days=5, fresh=False):
                 }
             )
 
-        result = {"success": True, "city": data["city"]["name"], "forecasts": forecasts}
-
-        # Cache'e kaydet (sadece fresh=False ise)
-        if not fresh:
-            _forecast_cache[key] = result
-
-        return result
+        return {
+            "success": True,
+            "city": data["city"]["name"],
+            "forecasts": forecasts,
+            "source": "openweathermap",
+        }
     except requests.RequestException as e:
         return {"success": False, "error": str(e)}
 
 
-# Basit dict tabanlı cache - forecast verileri için (fonksiyon niteliği yerine modül seviyesi)
-_forecast_cache: dict = {}
+def get_forecast_by_coords(lat, lon, days=5, fresh=False):
+    """5 günlük hava durumu tahmini al.
+
+    Args:
+        lat: Enlem koordinatı
+        lon: Boylam koordinatı
+        days: Tahmin gün sayısı (varsayılan 5)
+        fresh: Eğer True ise önbellek yok sayılır ve API'den güncel veri alınır.
+    """
+    key = (round(lat, 4), round(lon, 4), days)
+
+    # Basit inline cache - forecast verisi daha uzun ömürlüdür
+    if not fresh and key in _forecast_cache:
+        return _forecast_cache[key]
+
+    api_key = current_app.config.get("WEATHER_API_KEY", "")
+    if not api_key:
+        return {"error": "WEATHER_API_KEY ayarlanmamış"}
+
+    if fresh:
+        # Cache'i bypass et, doğrudan API'ye istek at
+        result = _get_forecast_uncached(lat, lon, days)
+        return result
+
+    result = _get_forecast_uncached(lat, lon, days)
+
+    # Başarılıysa cache'e kaydet (sadece fresh=False ise)
+    if result.get("success"):
+        _forecast_cache[key] = result
+
+    return result
 
 
 def get_irrigation_advice(weather_data, soil_moisture):

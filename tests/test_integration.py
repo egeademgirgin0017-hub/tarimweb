@@ -7,7 +7,7 @@ from unittest.mock import patch, MagicMock
 @pytest.fixture
 def client():
     """Test client fixture."""
-    with app.app.test_client() as client:
+    with app.test_client() as client:
         yield client
 
 

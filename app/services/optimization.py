@@ -5,6 +5,7 @@ from functools import wraps
 from typing import Any
 from typing import List
 from typing import Optional
+from datetime import datetime
 
 from pymongo import UpdateOne
 
@@ -127,6 +128,12 @@ class QueryOptimizer:
             interval, 3600000
         )
 
+        # Convert string dates to datetime objects if needed
+        if isinstance(start_date, str):
+            start_date = datetime.strptime(start_date, "%Y-%m-%dT%H:%M:%S")
+        if isinstance(end_date, str):
+            end_date = datetime.strptime(end_date, "%Y-%m-%dT%H:%M:%S")
+
         pipeline = [
             {
                 "$match": {
@@ -171,7 +178,7 @@ def timed_query(collection_name: str, operation: str):
                 return result
             finally:
                 duration = time.time() - start
-                if metrics._enabled and duration > 0:
+                if metrics._enabled:
                     metrics.increment(
                         "db_query_duration_seconds",
                         labels={"collection": collection_name, "operation": operation},

@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+
+{% block title %}AI Asistan - TOPRAK{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <h2>🤖 AI Asistan</h2>
+  <p class="text-muted">Tarım danışmanınız - ürün önerileri, toprak analizi, hasat tahmini ve daha fazlası.</p>
+
+  <div class="card mb-4">
+    <div class="card-header">
+      <h5 class="mb-0">Sorgu Türü</h5>
+    </div>
+    <div class="card-body">
+      <form id="aiQueryForm">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label">Konu</label>
+            <select class="form-select" name="query_type" id="query_type" onchange="updatePlaceholder()">
+              <option value="general">Genel Soru</option>
+              <option value="fertilizer">Gübre Önerisi</option>
+              <option value="soil-analysis">Toprak Analizi</option>
+              <option value="irrigation">Sulama Tavsiyesi</option>
+              <option value="harvest">Hasat Tahmini</option>
+              <option value="crop">Bitki Seçimi</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Metin</label>
+            <input type="text" class="form-control" id="userQuery" placeholder="Sorunuzu yazın..." required>
+          </div>
+        </div>
+        <div class="d-grid mt-3">
+          <button type="submit" class="btn btn-primary btn-lg">🔍 Sor</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="chatHistory" class="mt-4">
+    <h6>Önceki Sorular</h6>
+    <div class="list-group">
+      <!-- JS ile doldurulacak -->
+    </div>
+  </div>
+
+  <div id="responseArea" style="display: none; margin-top: 30px;">
+    <div class="card">
+      <div class="card-header bg-primary text-white">
+        <h5 class="mb-0">📋 Sonuç</h5>
+      </div>
+      <div class="card-body">
+        <div id="responseContent">
+          <!-- Sonuç JS ile doldurulacak -->
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% block scripts %}
+<script>
+function updatePlaceholder() {
+  const type = document.getElementById('query_type').value;
+  const placeholders = {
+    'fertilizer': 'Örneğin: 10 da buğday için gübre önerisi',
+    'soil-analysis': 'Örneğin: pH 6.5, N:45, P:30, K:40 - ne yapmalıyım?',
+    'irrigation': 'Örneğin: buğday için haftalık sulama planı',
+    'harvest': 'Örneğin: buğday için hasat tarih tahmini',
+    'crop': 'Örneğin: buğday için en uygun tür',
+    'general': 'Sorunuzu yazın...'
+  };
+  const input = document.getElementById('userQuery');
+  input.placeholder = placeholders[type] || placeholders['general'];
+}
+
+document.getElementById('aiQueryForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  
+  const queryType = document.getElementById('query_type').value;
+  const userQuery = document.getElementById('userQuery').value;
+  const responseArea = document.getElementById('responseArea');
+  const responseContent = document.getElementById('responseContent');
+  
+  // Butonu disabled yap
+  const submitBtn = responseArea.previousElementSibling?.querySelector('button') || document.querySelector('.btn-primary');
+  submitBtn.disabled = true;
+  submitBtn.innerText = '🔄 Yükleniyor...';
+  
+  try {
+    const response = await fetch('/api/ai/chat', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        type: queryType,
+        query: userQuery
+      })
+    });
+    
+    const data = await response.json();
+    
+    if (response.ok) {
+      responseArea.style.display = 'block';
+      responseContent.innerHTML = renderResult(data);
+    } else {
+      alert('Hata: ' + (data.detail || 'Bilinmeyen hata'));
+    }
+  } catch (error) {
+    alert('Bağlantı hatası: ' + error.message);
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.innerText = '🔍 Sor';
+  }
+});
+
+function renderResult(data) {
+  if (!data) return 'Sonuç alınamadı';
+  
+  if (data.type === 'fertilizer') {
+    return `
+      <h6>🌱 Gübre Önerisi</h6>
+      <p><strong>Ürün:</strong> ${data.crop_type}</p>
+      <ul class="mb-3">
+        <li>Azot (N): ${data.fert_n} kg/da</li>
+        <li>Fosfor (P): ${data.fert_p} kg/da</li>
+        <li>Potas (K): ${data.fert_k} kg/da</li>
+      </ul>
+      <p><strong>Toplam:</strong> ${data.total_kg} kg, Tahmini Maliyet: ${data.cost} TL</p>
+      <div class="alert alert-info">
+        <small>${data.notes}</small>
+      </div>
+    `;
+  }
+  
+  if (data.type === 'soil-analysis') {
+    return `
+      <h6>🔬 Toprak Analizi</h6>
+      <p><strong>pH:</strong> ${data.pH}</p>
+      <ul class="mb-3">
+        <li>Azot (N): ${data.n} ppm</li>
+        <li>Fosfor (P): ${data.p} ppm</li>
+        <li>Potas (K): ${data.k} ppm</li>
+      </ul>
+      <p><strong>Öneri:</strong> ${data.recommendation}</p>
+    `;
+  }
+  
+  if (data.type === 'irrigation') {
+    return `
+      <h6>💧 Sulama Tavsiyesi</h6>
+      <p><strong>Talep:</strong> ${data.daily_liters} lt/da/gün</p>
+      <p><strong>Süre:</strong> ${data.duration} gün</p>
+      <p><strong>Zamanlama:</strong> ${data.schedule}</p>
+    `;
+  }
+  
+  if (data.type === 'harvest') {
+    return `
+      <h6>📅 Hasat Tahmini</h6>
+      <p><strong>Tahmini Tarih:</strong> ${data.expected_harvest}</p>
+      <p><strong>Tahmini Verim:</strong> ${data.expected_yield} kg/da</p>
+      <p><strong>Öneriler:</strong> ${data.notes}</p>
+    `;
+  }
+  
+  if (data.type === 'crop') {
+    return `
+      <h6>🌾 Bitki Seçimi</h6>
+      <p><strong>Önerilen Tür:</strong> ${data.recommended_crop}</p>
+      <ul class="mb-3">
+        <li>Sozlandırma süresi: ${data.growing_period}</li>
+        <li>Gönderi yield: ${data.expected_yield} kg/da</li>
+        <li>Görev: ${data.notes}</li>
+      </ul>
+    `;
+  }
+  
+  return `<pre>${JSON.stringify(data, null, 2)}</pre>`;
+}
+
+// Başlangıç placeholder'ını ayarla
+updatePlaceholder();
+</script>
+{% endblock %}

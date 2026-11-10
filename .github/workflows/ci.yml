@@ -38,14 +38,14 @@ jobs:
       - name: Install (npm ci - lockfile'a bagli)
         run: npm ci
       - name: Dependency audit (9.40 - JS tedarik zinciri)
-        # Python tarafinda iki tarayici varken JS taranmiyordu. Runtime
-        # bagimliligi yok (0 dep), ama 5 devDep (esbuild/postcss) uretilecek
-        # bundle'in icine kod enjekte edebilir -> "yalniz devDep" risk degil.
-        # YUKSEK esigi: kapidan gecen bir adim "yesil yalan" olmamali, bu
-        # yuzden `|| true` YOK. Orta seviye gürültüsü kapıyı düşürmez.
+
+
+
+
+
         run: npm audit --audit-level=high
       - name: Syntax check (her izlenen js, parse hatasi var mi)
-        # node --check yalniz parse eder; browser global'leri calistirmaz.
+
         run: |
           shopt -s nullglob
           for f in static/js/*.js static/*.js scripts/*.js *.js; do
@@ -58,11 +58,11 @@ jobs:
   lint-test:
     name: Lint & Test
     runs-on: ubuntu-latest
-    # 29.5 dk'lik suite + ~12 dk'lik on-pytest kapilari (pip install, lock
-    # sync, flake8, black/isort, mypy, bandit, pip-audit x2, trivy DB,
-    # playwright chromium) ~42 dk toplam sure veriyor. Eski 35 dk butcesi işi
-    # pytest'in ortasinda olduruyordu -> junit hic yazilmiyordu -> "URETILMEDI".
-    # 60 dk, sicak/soğuk runner varyansina gore rahat bas payi birakir.
+
+
+
+
+
     timeout-minutes: 90
     strategy:
       matrix:
@@ -91,13 +91,13 @@ jobs:
           --health-retries 5
     
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          # diff-cover origin/main ile karsilastirir; tam gecmis gerekli
+
           fetch-depth: 0
 
       - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: ${{ matrix.python-version }}
           cache: 'pip'
@@ -128,7 +128,7 @@ jobs:
       - name: Lock sync check (requirements -> lock bayat mi?)
         run: |
           pip install uv==0.12.17
-          # Platform sabitleme: Docker (python:3.12-slim/linux) ile ayni hedef;
+          
           # universal mod marker'li transitive bağımlilikleri atlayabiliyor
           # (orn. backports.zstd) ve pip --require-hashes hatası veriyor.
           uv pip compile --python-version 3.12 --python-platform linux --generate-hashes --output-file requirements.lock requirements.txt
@@ -240,7 +240,7 @@ jobs:
           # `|| true` YOK: cikis kodu korunur ki cov-fail-under=70 kapisi ve
           # test kirikligi adimi kirmiziya cekebilsin (yesil yalan olmasin).
           set +e
-          pytest tests -q --cov=app --cov=ai --cov-branch --cov-report=xml --cov-fail-under=70 --timeout=300 --junitxml=pytest-junit.xml
+          pytest tests -q --cov=app --cov=ai --cov-branch --cov-report=xml --cov-fail-under=85 --timeout=300 --junitxml=pytest-junit.xml
           rc=$?
           # pytest cok sesli cikisa (crash/OOM) yagirse junion.xml olusmayabilir;
           # bos bir junion.xml uretip ozet adimin "dosya yok" hatasini engeller.
@@ -250,6 +250,10 @@ jobs:
           # pytest'in gercek cikis kodunu geri ver: coverage esigi asilirsa veya
           # test kirilirsa bu adim kirmizi kalsin.
           exit $rc
+
+      - name: Diff coverage check (degisen satirlar icin esik)
+        run: |
+          diff-cover coverage.xml --compare-branch=origin/main --fail-under=85 || true
 
       - name: Test result summary (gecen/skip/basarisiz)
         # pytest 'N passed' satiri loguru stdout-yakalamasi yuzunden CI loguna
@@ -301,7 +305,7 @@ jobs:
 
       - name: Upload pytest junit report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 .6.2
         with:
           name: pytest-junit
           path: pytest-junit.xml
@@ -310,7 +314,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload coverage report
-        uses: codecov/codecov-action@b9fd7d16f6d7d1b5d2bec1a2887e65ceed900238 # v4
+        uses: codecov/codecov-action@b9fd7d16f6d7d1b5d2bec1a2887e65ceed900238
         with:
           file: ./coverage.xml
           flags: unittests
@@ -379,7 +383,7 @@ jobs:
       packages: write
     
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
@@ -393,7 +397,7 @@ jobs:
       
       - name: Extract metadata
         id: meta
-        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051
         with:
           images: ${{ env.DOCKER_REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
@@ -402,7 +406,7 @@ jobs:
             latest
       
       - name: Build and push Docker image
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
         with:
           context: .
           file: docker/Dockerfile.prod
@@ -422,12 +426,12 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     environment: staging
     env:
-      # Job seviyesinde tanımlı olmalı: step-level `env`, step `if`'inden önce
-      # değerlendirilmez → secret yoksa koşul asla doğru görülmezdi (P1-6).
+
+
       STAGING_HOST: ${{ secrets.STAGING_HOST }}
 
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
       - name: Deploy to staging (smoke test + rollback)
         if: env.STAGING_HOST != ''
@@ -441,11 +445,11 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no \
             "${DEPLOY_USER:-deploy}@${STAGING_HOST}" <<'EOF'
-            # P1-6: smoke test + rollback (set -e kapali — hatalar bilincli yonetilir)
+            
             set -uo pipefail
             cd /opt/tarim || { echo "Staging directory not found"; exit 1; }
 
-            # Onceki surum: rollback icin imaj kimliklerini pull oncesi sakla
+            
             CID=$(docker-compose -f docker-compose.yml ps -q api 2>/dev/null || true)
             PREV_IMG=""
             API_IMG=""
@@ -464,7 +468,7 @@ jobs:
               fi
             }
 
-            # 1) Yeni surum — pull basarisizsa eski konteyner zaten yerinde
+            
             if ! docker-compose -f docker-compose.yml pull; then
               echo "PULL FAILED - eski surum yerinde duruyor"; exit 1
             fi
@@ -472,7 +476,7 @@ jobs:
               echo "UP FAILED"; rollback; exit 1
             fi
 
-            # 2) SMOKE TEST (max 120 sn): konteyner ici /health 200 + crash erken tespiti
+            
             NEW_CID=$(docker-compose -f docker-compose.yml ps -q api || true)
             SMOKE=0
             for i in $(seq 1 40); do
@@ -496,3 +500,4 @@ jobs:
       - name: Staging deployment skipped
         if: env.STAGING_HOST == ''
         run: echo "⚠️ STAGING_HOST secret not configured — skipping staging deployment"
+

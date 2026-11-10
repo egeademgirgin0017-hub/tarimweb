@@ -260,6 +260,32 @@ tarim-mobile/build/
 _probe_*.py
 _check_*.py
 _old_*.py
+
+# Kökteki ad-hoc doğrulama / patch / çıktı artıkları (asla commit edilmez)
+/test_verify.py
+/test_endpoints.py
+/test_new_endpoints.py
+/test_server.py
+/final_verify.py
+/check_routes.py
+/check_server.py
+/start_now.py
+/start_server.py
+/compile_all.py
+/fix_routes.py
+/fix_py_syntax.py
+/fix.py
+/all_*.txt
+/route_output.txt
+/routes_found.txt
+/test_output.txt
+/bandit_output.txt
+/packages.txt
+/temp_pip_list.txt
+/SOLVED.md
+/quick_fixes.md
+/analysis_summary.md
+/ANALYSIS_REPORT.md
 # 9.67: `_*.py` deseni `app/__init__.py` gibi MEŞRU dosyalari da yiyordu
 # (kok dizinde olduklari icin degil, glob her yerde eslesiyordu).
 # Kaldirildi: kok dizindeki gecici Python betikleri artik asagidaki

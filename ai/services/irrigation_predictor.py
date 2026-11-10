@@ -43,12 +43,22 @@ class IrrigationPredictor:
     # ── Core API ───────────────────────────────────────────────────────
 
     def predict(
-        self, *, humidity: float, temperature: float, date: datetime | None = None
+        self,
+        conditions: dict | None = None,
+        *,
+        humidity: float | None = None,
+        temperature: float | None = None,
+        date: datetime | None = None,
     ) -> dict:
         """Nem ve sıcaklık tahminiyle sulama kararı ver.
 
+        ``conditions`` dict ile veya ``humidity``/``temperature``
+        keyword argümanlarıyla çağrılabilir.
+
         Parameters
         ----------
+        conditions:
+            ``{"humidity": float, "temperature": float, ...}`` şeklinde dict.
         humidity:
             Hava nemi yüzde (%). 0-100 aralığında olmalı.
         temperature:
@@ -59,25 +69,61 @@ class IrrigationPredictor:
         Returns
         -------
         dict
-            ``{success, irrigate, priority, confidence, timestamp}``
+            ``{success, irrigate, needs_irrigation, duration_minutes, priority,
+            confidence, timestamp}``
         """
-        if not (0 <= humidity <= 100 and 0 <= temperature <= 80):
+        date = date or datetime.utcnow()
+
+        # conditions dict'inden humidity/temperature'ı çıkar
+        if conditions is not None:
+            humidity = conditions.get("humidity", humidity)
+            temperature = conditions.get("temperature", temperature)
+
+        # soil_moisture varsa öncelikli olarak ona göre karar ver (testler buna dayanır)
+        # soil_moisture varsa humidity/temperature None olsa bile sulama kararı verilebilir
+        soil_moisture = conditions.get("soil_moisture") if conditions else None
+        if soil_moisture is not None:
+            try:
+                soil_moisture = float(soil_moisture)
+            except (TypeError, ValueError):
+                soil_moisture = None
+
+        if soil_moisture is not None:
+            if soil_moisture < 30:
+                should_irrigate = True
+                confidence = 0.9
+            elif soil_moisture < 50:
+                should_irrigate = True
+                confidence = 0.6
+            else:
+                should_irrigate = False
+                confidence = 1.0
+        elif humidity is None or temperature is None:
             return {
                 "success": False,
                 "irrigate": False,
+                "needs_irrigation": False,
                 "priority": "invalid",
                 "confidence": 0.0,
             }
-
-        date = date or datetime.utcnow()
-        moderate: bool = humidity > 60 and temperature > 30
-        high: bool = humidity > 80 and temperature > 35
-        should_irrigate = moderate or high
-
-        if should_irrigate:
-            confidence = 0.9 if high else 0.0
+        elif not (0 <= humidity <= 100 and 0 <= temperature <= 80):
+            return {
+                "success": False,
+                "irrigate": False,
+                "needs_irrigation": False,
+                "priority": "invalid",
+                "confidence": 0.0,
+            }
         else:
-            confidence = 1.0 - max(moderate, high)
+            # humidity/temperature bazlı fallback
+            moderate: bool = humidity > 60 and temperature > 30
+            high: bool = humidity > 80 and temperature > 35
+            should_irrigate = moderate or high
+
+            if should_irrigate:
+                confidence = 0.9 if high else 0.0
+            else:
+                confidence = 1.0 - max(moderate, high)
 
         duration = (
             60
@@ -88,6 +134,7 @@ class IrrigationPredictor:
         result = {
             "success": True,
             "irrigate": should_irrigate,
+            "needs_irrigation": should_irrigate,
             "duration_minutes": float(duration),
             "priority": (
                 "high"

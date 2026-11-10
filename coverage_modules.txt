@@ -1,0 +1,51 @@
+2026-11-01 17:19:08 | INFO     | app.services.cache |  | Redis cache connected: redis://localhost:6379/0
+2026-11-01 17:19:08 | INFO     | app.services.monitoring |  | Prometheus metrics initialized at /metrics
+2026-11-01 17:19:08 | INFO     | app |  | MongoDB baglandi: mongodb://localhost:27017//tarim_web
+2026-11-01 17:19:08 | INFO     | app |  | Index atlandi (esdeger mevcut): devices.idx_devices_user_id -> user_id_1
+2026-11-01 17:19:08 | INFO     | app |  | Index atlandi (esdeger mevcut): sensor_readings.idx_sensor_readings_time -> idx_readings_timestamp
+2026-11-01 17:19:08 | INFO     | app |  | Index atlandi (esdeger mevcut): sensor_readings.idx_sensor_readings_user_time -> metadata.user_id_1_timestamp_-1
+2026-11-01 17:19:08 | INFO     | app |  | Index atlandi (esdeger mevcut): sensor_readings.idx_sensor_readings_meta_device_time -> metadata.device_id_1_timestamp_-1
+2026-11-01 17:19:08 | INFO     | app |  | Index atlandi (esdeger mevcut): sensor_readings.idx_sensor_readings_ttl -> timestamp_1
+2026-11-01 17:19:08 | INFO     | app |  | Index atlandi (esdeger mevcut): notifications.idx_notifications_user_time -> user_id_1_created_at_-1
+2026-11-01 17:19:08 | INFO     | app |  | Index atlandi (esdeger mevcut): reports.idx_reports_user_time -> user_id_1_created_at_-1
+2026-11-01 17:19:08 | INFO     | app |  | Index yonetimi tamamlandi: 0 olusturuldu, 37 atlandi (zaten var)
+2026-11-01 17:19:10 | INFO     | app.models.indexes |  | MongoDB indexes: 0 created, 66 skipped (already exist), 0 errors
+2026-11-01 17:19:10 | INFO     | app |  | MongoDB indeksleri kontrol edildi
+2026-11-01 17:19:10 | INFO     | apscheduler.scheduler |  | Adding job tentatively -- it will be properly scheduled when the scheduler starts
+2026-11-01 17:19:10 | INFO     | apscheduler.scheduler |  | Adding job tentatively -- it will be properly scheduled when the scheduler starts
+2026-11-01 17:19:10 | INFO     | apscheduler.scheduler |  | Adding job tentatively -- it will be properly scheduled when the scheduler starts
+2026-11-01 17:19:10 | INFO     | apscheduler.scheduler |  | Adding job tentatively -- it will be properly scheduled when the scheduler starts
+2026-11-01 17:19:10 | INFO     | apscheduler.scheduler |  | Adding job tentatively -- it will be properly scheduled when the scheduler starts
+2026-11-01 17:19:10 | INFO     | apscheduler.scheduler |  | Adding job tentatively -- it will be properly scheduled when the scheduler starts
+2026-11-01 17:19:10 | INFO     | apscheduler.scheduler |  | Adding job tentatively -- it will be properly scheduled when the scheduler starts
+2026-11-01 17:19:10 | INFO     | apscheduler.scheduler |  | Added job "Clean expired JWT tokens" to job store "default"
+2026-11-01 17:19:10 | INFO     | apscheduler.scheduler |  | Added job "Clean old sensor data" to job store "default"
+2026-11-01 17:19:10 | INFO     | apscheduler.scheduler |  | Added job "Send weekly summary emails" to job store "default"
+2026-11-01 17:19:10 | INFO     | apscheduler.scheduler |  | Added job "Check IoT device health" to job store "default"
+2026-11-01 17:19:10 | INFO     | apscheduler.scheduler |  | Added job "Update weather cache" to job store "default"
+2026-11-01 17:19:10 | INFO     | apscheduler.scheduler |  | Added job "Generate daily reports" to job store "default"
+2026-11-01 17:19:10 | INFO     | apscheduler.scheduler |  | Added job "Nightly MongoDB backup" to job store "default"
+2026-11-01 17:19:10 | INFO     | apscheduler.scheduler |  | Scheduler started
+2026-11-01 17:19:10 | INFO     | app |  | Scheduler started with 7 jobs
+2026-11-01 17:19:11 | INFO     | app.services.cache |  | Redis cache connected: redis://localhost:6379/0
+2026-11-01 17:19:11 | INFO     | app.services.monitoring |  | Prometheus metrics initialized at /metrics
+2026-11-01 17:19:11 | INFO     | app |  | MongoDB baglandi: mongodb://localhost:27017//tarim_web
+2026-11-01 17:19:11 | INFO     | app |  | Index atlandi (esdeger mevcut): devices.idx_devices_user_id -> user_id_1
+2026-11-01 17:19:11 | INFO     | app |  | Index atlandi (esdeger mevcut): sensor_readings.idx_sensor_readings_time -> idx_readings_timestamp
+2026-11-01 17:19:11 | INFO     | app |  | Index atlandi (esdeger mevcut): sensor_readings.idx_sensor_readings_user_time -> metadata.user_id_1_timestamp_-1
+2026-11-01 17:19:11 | INFO     | app |  | Index atlandi (esdeger mevcut): sensor_readings.idx_sensor_readings_meta_device_time -> metadata.device_id_1_timestamp_-1
+2026-11-01 17:19:11 | INFO     | app |  | Index atlandi (esdeger mevcut): sensor_readings.idx_sensor_readings_ttl -> timestamp_1
+2026-11-01 17:19:11 | INFO     | app |  | Index atlandi (esdeger mevcut): notifications.idx_notifications_user_time -> user_id_1_created_at_-1
+2026-11-01 17:19:11 | INFO     | app |  | Index atlandi (esdeger mevcut): reports.idx_reports_user_time -> user_id_1_created_at_-1
+2026-11-01 17:19:11 | INFO     | app |  | Index yonetimi tamamlandi: 0 olusturuldu, 37 atlandi (zaten var)
+ImportError while loading conftest 'C:\Users\egead\PycharmProjects\tarimplatform\tests\conftest.py'.
+tests\conftest.py:54: in <module>
+    from pymongo import MongoClient  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\..\AppData\Roaming\Python\Python314\site-packages\pymongo\__init__.py:93: in <module>
+    from pymongo.asynchronous.mongo_client import AsyncMongoClient
+..\..\AppData\Roaming\Python\Python314\site-packages\pymongo\asynchronous\mongo_client.py:59: in <module>
+    from pymongo._telemetry import _generate_op_id_or_none, log_command_retry
+..\..\AppData\Roaming\Python\Python314\site-packages\pymongo\_telemetry.py:39: in <module>
+    from pymongo.message import _randint
+E   _frozen_importlib._DeadlockError: deadlock detected by _ModuleLock('pymongo.message') at 2049740645200

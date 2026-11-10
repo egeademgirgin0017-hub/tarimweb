@@ -18,6 +18,8 @@ from typing import cast
 
 from pymongo.errors import PyMongoError
 
+import bson
+
 from app.database import db
 from app.services.cache import cache
 
@@ -105,7 +107,7 @@ class PushService:
                 ),
             }
 
-        except (PyMongoError, TypeError, ValueError, KeyError, AttributeError) as e:
+        except (PyMongoError, TypeError, ValueError, KeyError, AttributeError, bson.errors.InvalidId) as e:
             return {"success": False, "error": str(e)}
 
     @staticmethod
@@ -172,7 +174,7 @@ class PushService:
                 "body": body,
             }
 
-        except (PyMongoError, TypeError, ValueError, KeyError, AttributeError) as e:
+        except (PyMongoError, TypeError, ValueError, KeyError, AttributeError, bson.errors.InvalidId) as e:
             return {"success": False, "error": str(e)}
 
     @staticmethod
@@ -254,7 +256,7 @@ class PushService:
                 "message": "Bildirim okundu olarak işaretlendi",
             }
 
-        except (PyMongoError, TypeError, ValueError, KeyError, AttributeError) as e:
+        except (PyMongoError, TypeError, ValueError, KeyError, AttributeError, bson.errors.InvalidId) as e:
             return {"success": False, "error": str(e)}
 
     @staticmethod
@@ -287,5 +289,5 @@ class PushService:
                 "message": "Abonelik devre dışı bırakıldı",
             }
 
-        except (PyMongoError, TypeError, ValueError, KeyError, AttributeError) as e:
+        except (PyMongoError, TypeError, ValueError, KeyError, AttributeError, bson.errors.InvalidId) as e:
             return {"success": False, "error": str(e)}

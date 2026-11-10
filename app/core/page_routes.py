@@ -75,6 +75,22 @@ def register_page_routes(app: Flask) -> None:
     def karsilastirma_page():
         return render_template("karsilastirma.html")
 
+    @app.route("/toprak-analizi")
+    def toprak_analizi_page():
+        return render_template("toprak-analizi.html")
+
+    @app.route("/hasat-tahmini")
+    def hasat_tahmini_page():
+        return render_template("hasat-tahmini.html")
+
+    @app.route("/guubre-oneri")
+    def guubre_oneri_page():
+        return render_template("guubre-oneri.html")
+
+    @app.route("/tarla-dongusu")
+    def tarla_dongusu_page():
+        return render_template("tarla-dongusu.html")
+
     @app.route("/mobile")
     def mobile_page():
         return send_from_directory(MOBILE_DIR, "index.html")

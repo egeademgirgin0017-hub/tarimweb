@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block title %}Tarla Dönüşü Planlayıcısı{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <h2>🔄 Tarla Dönüşü Planlayıcısı</h2>
+  <p class="text-muted">Hangi ürünü sonrasına ekmenin en verimli olduğunu öğrenin.</p>
+
+  <div class="card mb-4">
+    <div class="card-body">
+      <form id="rotationForm">
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label">Tarla ID</label>
+            <input type="text" class="form-control" name="field_id" id="field_id" value="field-001" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Mevcut Ürün</label>
+            <select class="form-select" name="current_crop" id="current_crop" required>
+              <option value="buğday">Buğday</option>
+              <option value="mısır">Mısır</option>
+              <option value="domates">Domates</option>
+              <option value="patates">Patates</option>
+              <option value="biber">Biber</option>
+              <option value="mercil">Mercil</option>
+              <option value="sunflower">Ayçiçeği</option>
+              <option value="pamuk">Pamuk</option>
+            </select>
+          </div>
+          <div class="col-md-4 d-flex align-items-end">
+            <button type="submit" class="btn btn-primary w-100">🔍 Öneri Al</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="rotationResult" style="display:none;">
+    <div class="row mb-4">
+      <div class="col-md-6">
+        <div class="card bg-light">
+          <div class="card-body">
+            <h6>📋 Mevcut Durum</h6>
+            <p><strong>Tarla:</strong> <span id="rotFieldId">-</span></p>
+            <p><strong>Mevcut Ürün:</strong> <span id="rotCurrentCrop">-</span></p>
+            <p><strong>Aile:</strong> <span id="rotFamily">-</span></p>
+            <p><strong>Azot Artışı:</strong> <span id="rotNBoost">-</span></p>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="card bg-light">
+          <div class="card-body">
+            <h6>⏱️ Öneriler</h6>
+            <p><strong>Mola Süresi:</strong> <span id="rotBreakYears">-</span> yıl</p>
+            <p><strong>Tavsiye Edilmeyenler:</strong> <span id="rotNotRecommended">-</span></p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-md-6">
+        <div class="card">
+          <div class="card-header bg-success text-white">
+            <h6 class="mb-0">✅ Önerilen Ürünler</h6>
+          </div>
+          <div class="card-body" id="rotRecommended">
+            <!-- JS ile doldurulacak -->
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="card">
+          <div class="card-header bg-warning text-dark">
+            <h6 class="mb-0">❌ Önerilmeyenler</h6>
+          </div>
+          <div class="card-body" id="rotNotRecommendedList">
+            <!-- JS ile doldurulacak -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mt-4">
+      <div class="card">
+        <div class="card-body">
+          <h6>🧠 Gerekçe</h6>
+          <ul id="rotReasoning" class="list-unstyled">
+            <!-- JS ile doldurulacak -->
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="mt-4">
+    <div class="card">
+      <div class="card-body">
+        <h6>📜 Geçmiş Ürünler</h6>
+        <div id="rotHistory"></div>
+        <form id="addHistoryForm" class="mt-3" style="display:inline;">
+          <input type="hidden" name="field_id" id="histFieldId">
+          <input type="text" class="form-control d-inline w-auto" name="crop" id="newCrop" placeholder="Yeni ürün ekle" style="width:200px;">
+          <button type="submit" class="btn btn-sm btn-outline-primary">Ekle</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/crop-rotation.js') }}"></script>
+{% endblock %}

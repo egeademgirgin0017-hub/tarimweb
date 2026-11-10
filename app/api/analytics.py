@@ -1,6 +1,4 @@
-"""
-Analytics API Routes - Smart insights and dashboard data.
-"""
+"""Analytics API Routes - Smart insights and dashboard data."""
 
 from flask import Blueprint
 from flask import g
@@ -17,15 +15,9 @@ analytics_api_bp = Blueprint("analytics_api", __name__, url_prefix="/api/analyti
 @token_required
 def dashboard_summary():
     """Get comprehensive dashboard summary."""
-    # Duzeltme (9.44): burada `request.user` okunuyordu. Boyle bir Flask
-    # niteligi YOK; `token_required` kullaniciyi `g.current_user` icine
-    # yazar. Sonuc: AttributeError -> 500, yani bu uc HICBIR zaman calismadi.
-    # Bos/normal kullanici da 500 aliyordu; hata mesaji "AttributeError"
-    # oldugu icin yetki hatasi sanilabiliyordu.
     user = g.get("current_user") or {}
     summary = AnalyticsIntelligence.get_dashboard_summary(str(user.get("_id", "")))
     return jsonify(summary)
-
 
 @analytics_api_bp.route("/farms/<farm_id>/yield-prediction", methods=["GET"])
 @token_required
@@ -33,7 +25,6 @@ def yield_prediction(farm_id):
     """Get crop yield predictions for a farm."""
     prediction = AnalyticsIntelligence.get_yield_prediction(farm_id)
     return jsonify(prediction)
-
 
 @analytics_api_bp.route("/farms/<farm_id>/resource-efficiency", methods=["GET"])
 @token_required
@@ -43,7 +34,6 @@ def resource_efficiency(farm_id):
     efficiency = AnalyticsIntelligence.get_resource_efficiency(farm_id, days)
     return jsonify(efficiency)
 
-
 @analytics_api_bp.route("/farms/<farm_id>/sensor-trends", methods=["GET"])
 @token_required
 def sensor_trends(farm_id):
@@ -51,7 +41,6 @@ def sensor_trends(farm_id):
     hours = request.args.get("hours", 24, type=int)
     trends = AnalyticsIntelligence.get_sensor_trends(farm_id, hours)
     return jsonify(trends)
-
 
 @analytics_api_bp.route("/farms/<farm_id>/cost-analysis", methods=["GET"])
 @token_required

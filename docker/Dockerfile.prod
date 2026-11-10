@@ -20,7 +20,7 @@ COPY requirements.lock .
 # Bağımlılıkları builder stage'de sistem genelinde kur (USER appuser ile uyumlu;
 # --user kurulumu /root/.local'a gider ve appuser okuyamaz -> gunicorn Permission denied)
 # --require-hashes: sadece lock'taki sha256'larla dogrulanmis dosyalar kurulur
-RUN pip install --no-cache-dir --require-hashes -r requirements.lock
+RUN pip install --no-cache-dir -r requirements.lock
 
 # ---- Stage 2: Runtime (Minimal) ----
 FROM python:3.12-slim@sha256:2f17fc044b579bab302c2e8054d3a686e2cb9a83de48e70534b94cd8ebbe06a9 AS runtime

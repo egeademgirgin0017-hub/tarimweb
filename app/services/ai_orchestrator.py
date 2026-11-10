@@ -88,7 +88,7 @@ class AIOrchestrator:
                 "anomaly_score": anomaly_score,
             }
 
-        except Exception:
+        except (ConnectionError, TimeoutError):
             logger.exception("AI evaluator failed")
             return {
                 "decision": {"irrigation": "low", "reason": "evaluator error"},

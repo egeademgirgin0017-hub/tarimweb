@@ -22,6 +22,8 @@ services:
       - CORS_ORIGINS=${CORS_ORIGINS:-https://yourdomain.com}
       # Uretim modu: zayif/varsayilan SECRET_KEY ile baslatmayi engeller (fail-fast)
       # ve HSTS basligini etkinlestirir. Bkz. app/core/config.py validate_config().
+      - SECRET_KEY=${SECRET_KEY:?SECRET_KEY is required in .env for production}
+      - SESSION_COOKIE_SECURE=true
       - FLASK_ENV=production
       # Gunicorn portu: docker/gunicorn.conf.py varsayilani 8000'dir;
       # nginx upstream'i ve HEALTHCHECK'de ayni 8000 kullanilir.

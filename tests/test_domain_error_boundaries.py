@@ -273,7 +273,7 @@ def test_optional_blueprint_registration_errors_are_non_critical(monkeypatch):
     monkeypatch.setattr(app, "register_blueprint", register_blueprint)
     routes.register_blueprints(app)
 
-    assert failed == {"email", "ai_dashboard"}
+    assert failed == {"email"}
 
 
 def test_scheduler_start_failure_is_not_hidden(app, monkeypatch, caplog):

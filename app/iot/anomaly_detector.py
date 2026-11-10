@@ -1,7 +1,11 @@
 """
 Anomaly Detector - Detect unusual patterns in sensor data and device behavior.
-"""
 
+Bu modül, canonical servis olan app.services.anomaly_detector.AnomalyDetector'ı
+çekirdek tespit mantığı için kullanır. MongoDB'ye bağımlı metodlar
+(_get_sensor_stats, get_anomaly_summary, record_anomaly, _notify_push) burada
+kalır. check_reading, kendi THRESHOLDS'ını kullanır (IoT özel davranış).
+"""
 import logging
 import statistics
 from datetime import UTC
@@ -13,6 +17,7 @@ from pymongo.errors import PyMongoError
 from redis.exceptions import RedisError
 
 from app.database import db
+from app.services.anomaly_detector import AnomalyDetector as _CanonicalDetector
 
 logger = logging.getLogger(__name__)
 
@@ -61,9 +66,14 @@ def _notify_push(anomaly: dict) -> None:
 
 
 class AnomalyDetector:
-    """Detect anomalies in IoT sensor readings and device behavior."""
+    """Detect anomalies in IoT sensor readings and device behavior.
 
-    # Thresholds for common sensors
+    Core detection logic delegates to app.services.anomaly_detector.AnomalyDetector
+    where applicable. check_reading uses its own THRESHOLDS for IoT-specific
+    behavior (severity "critical" for threshold violations).
+    """
+
+    # Thresholds for common sensors (IoT-specific, geriye dönük uyumluluk)
     THRESHOLDS = {
         "temperature": {"min": -20, "max": 60, "unit": "°C"},
         "humidity": {"min": 0, "max": 100, "unit": "%"},
@@ -75,7 +85,11 @@ class AnomalyDetector:
 
     @classmethod
     def check_reading(cls, device_id: str, sensor_type: str, value: float) -> dict:
-        """Check if a single reading is anomalous."""
+        """Check if a single reading is anomalous.
+
+        Uses IoT-specific THRESHOLDS for absolute range checks (severity "critical"),
+        then falls back to MongoDB-based z-score statistical detection.
+        """
         result = {
             "device_id": device_id,
             "sensor_type": sensor_type,
@@ -85,7 +99,7 @@ class AnomalyDetector:
             "reason": None,
         }
 
-        # Check absolute thresholds
+        # 1. IoT-specific absolute threshold check
         threshold = cls.THRESHOLDS.get(sensor_type)
         if threshold:
             if value < threshold["min"] or value > threshold["max"]:  # type: ignore[operator]
@@ -96,9 +110,9 @@ class AnomalyDetector:
                 )
                 return result
 
-        # Check statistical anomalies (z-score based)
+        # 2. Statistical anomaly (z-score based, MongoDB stats)
         stats = cls._get_sensor_stats(device_id, sensor_type, hours=24)
-        if stats and stats["count"] >= 10:
+        if stats and stats.get("count", 0) >= 10:
             mean = stats["mean"]
             std = stats["std"]
             if std > 0:
@@ -158,8 +172,8 @@ class AnomalyDetector:
             return None
 
         stats: dict = result[0]
-        if stats["count"] < 2:
-            return {"count": stats["count"], "mean": stats["mean"], "std": 0}
+        if stats.get("count", 0) < 2:
+            return {"count": stats.get("count", 0), "mean": stats.get("mean"), "std": 0}
 
         # Calculate standard deviation
         try:

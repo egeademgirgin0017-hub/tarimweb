@@ -1,24 +1,26 @@
-"""
-TOPRAK AI Modülü
-================
-Yapay zeka destekli tarım asistanı.
-Sulama optimizasyonu, mahsul önerisi, anomali tespiti.
-"""
+# ═══ ai/__init__.py ═══
+# AI Package - TOPRAK Platformu
 
-__version__ = "1.0.0"
+from ai.config import AI_CONFIG, AI_TYPES, AI_SERVICE_MAP
 
-from ai.services.anomaly_detector import AnomalyDetector
-from ai.services.crop_recommender import CropRecommender
-from ai.services.irrigation_predictor import IrrigationPredictor
-from ai.services.notification_center import NotificationCenter
-from ai.services.notification_center import notification_center
-from ai.services.yield_predictor import YieldPredictor
 
-__all__ = [
-    "IrrigationPredictor",
-    "CropRecommender",
-    "AnomalyDetector",
-    "YieldPredictor",
-    "NotificationCenter",
-    "notification_center",
-]
+def get_ai_service(query_type: str = 'general'):
+    """
+    Verilen query tipine göre AI servisini döndürür.
+    
+    Args:
+        query_type: 'general', 'fertilizer', 'soil_analysis', 'irrigation', 'harvest', 'crop'
+    
+    Returns:
+        AI servis nesnesi veya None
+    """
+    # Dinamik import - servis modülleri varsayılan olarak mevcut kabul edilir
+    # Gerçek implementasyonda bu modüller ai/services/ içinde olmalı
+    from ai.services import get_service
+    return get_service(query_type)
+
+
+# Kolay erişim için tanımlayalım
+ai_service = get_ai_service()
+
+__all__ = ['AI_CONFIG', 'AI_TYPES', 'AI_SERVICE_MAP', 'get_ai_service', 'ai_service']

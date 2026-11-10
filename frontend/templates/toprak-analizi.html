@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+
+{% block title %}Toprak Analizi - Tarım Platformu{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <!-- Header -->
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h2>🌍 Toprak Analizi ve Gübre Öneri</h2>
+      <p class="text-muted">Toprak test sonuçlarını kaydedin, analiz edin ve gübre önerisi alın.</p>
+    </div>
+    <button class="btn btn-primary" onclick="showTestForm()">
+      <i class="bi bi-plus-lg"></i> Yeni Toprak Testi
+    </button>
+  </div>
+
+  <!-- Test Form -->
+  <div class="card mb-4" id="testFormCard" style="display:none;">
+    <div class="card-header bg-primary text-white">
+      <h5 class="mb-0">📝 Toprak Test Kaydı</h5>
+    </div>
+    <div class="card-body">
+      <form id="soilTestForm">
+        <div class="row g-3">
+          <div class="col-md-3">
+            <label class="form-label">Tarla ID</label>
+            <input type="text" class="form-control" name="field_id" id="testFieldId" value="field-001" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">pH</label>
+            <input type="number" class="form-control" name="ph" id="testPh" value="6.5" step="0.1" min="0" max="14" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Azot (N) - ppm</label>
+            <input type="number" class="form-control" name="nitrogen" id="testNitrogen" value="45" step="0.1" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Fosfor (P) - ppm</label>
+            <input type="number" class="form-control" name="phosphorus" id="testPhosphorus" value="30" step="0.1" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Potasyum (K) - ppm</label>
+            <input type="number" class="form-control" name="potassium" id="testPotassium" value="180" step="0.1" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Organik Madde (%)</label>
+            <input type="number" class="form-control" name="organic_matter" id="testOrganicMatter" value="3.2" step="0.1" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Tuzanlık (dS/m)</label>
+            <input type="number" class="form-control" name="salinity" id="testSalinity" value="0.8" step="0.1" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Test Tarihi</label>
+            <input type="date" class="form-control" name="test_date" id="testDate" required>
+          </div>
+        </div>
+        <div class="d-grid mt-3">
+          <button type="submit" class="btn btn-success btn-lg">💾 Kaydet ve Analiz Et</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Soil Tests List -->
+  <div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <h5 class="mb-0">📋 Kayıtlı Toprak Testleri</h5>
+      <span class="badge bg-info" id="testCount">0 test</span>
+    </div>
+    <div class="card-body" id="soilTestsList">
+      <div class="text-center text-muted py-4">
+        <p>Henüz toprak testi kaydı yok.</p>
+        <p class="small">Yeni test eklemek için "Yeni Toprak Testi" butonuna tıklayın.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Soil Analysis Result -->
+  <div class="card" id="analysisCard" style="display:none;">
+    <div class="card-header bg-success text-white">
+      <h5 class="mb-0">📊 Topluk Analiz Sonucu</h5>
+    </div>
+    <div class="card-body">
+      <div class="row mb-4">
+        <div class="col-md-3">
+          <div class="card bg-light text-center">
+            <div class="card-body">
+              <h3 id="overallScore" class="text-primary">-</h3>
+              <p class="mb-0 text-muted">Genel Skor</p>
+              <span id="overallGrade" class="badge bg-secondary">-</span>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="card bg-light text-center">
+            <div class="card-body">
+              <h3 id="analysisPh" class="text-primary">-</h3>
+              <p class="mb-0 text-muted">pH Değeri</p>
+              <span id="analysisPhStatus" class="badge bg-secondary">-</span>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="card bg-light text-center">
+            <div class="card-body">
+              <h3 id="analysisOm" class="text-primary">-</h3>
+              <p class="mb-0 text-muted">Organik Madde (%)</p>
+              <span id="analysisOmStatus" class="badge bg-secondary">-</span>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="card bg-light text-center">
+            <div class="card-body">
+              <h3 id="analysisDate" class="text-primary">-</h3>
+              <p class="mb-0 text-muted">Test Tarihi</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Nutrient Cards -->
+      <div class="row g-3 mb-4">
+        <div class="col-md-4">
+          <div class="card">
+            <div class="card-header">
+              <h6 class="mb-0">🟢 Azot (N)</h6>
+            </div>
+            <div class="card-body">
+              <p class="lead" id="analysisN" class="text-primary">- ppm</p>
+              <span id="analysisNStatus" class="badge bg-secondary">-</span>
+              <p class="small text-muted mt-2" id="analysisNAdvice">-</p>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="card">
+            <div class="card-header">
+              <h6 class="mb-0">🔵 Fosfor (P)</h6>
+            </div>
+            <div class="card-body">
+              <p class="lead" id="analysisP" class="text-primary">- ppm</p>
+              <span id="analysisPStatus" class="badge bg-secondary">-</span>
+              <p class="small text-muted mt-2" id="analysisPAdvice">-</p>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="card">
+            <div class="card-header">
+              <h6 class="mb-0">🟡 Potasyum (K)</h6>
+            </div>
+            <div class="card-body">
+              <p class="lead" id="analysisK" class="text-primary">- ppm</p>
+              <span id="analysisKStatus" class="badge bg-secondary">-</span>
+              <p class="small text-muted mt-2" id="analysisKAdvice">-</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fertilizer Recommendations -->
+      <div class="card mb-4" id="fertilizerCard" style="display:none;">
+        <div class="card-header bg-warning text-dark">
+          <h6 class="mb-0">🌱 Gübre Önerisi</h6>
+        </div>
+        <div class="card-body">
+          <table class="table table-sm">
+            <thead>
+              <tr>
+                <th>Besin Elementi</th>
+                <th>İhtiyaç (ppm)</th>
+                <th>Önerilen Gübre</th>
+                <th>Miktar (kg/da)</th>
+              </tr>
+            </thead>
+            <tbody id="fertilizerTableBody">
+              <!-- JS ile doldurulacak -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/soil-analysis.js') }}"></script>
+{% endblock %}

@@ -35,6 +35,10 @@ docker-compose.yml
 # Ortam dosyaları (compose env_from ile verilir)
 .env
 
+# Yedekler ve JSONL dökümleri (production imajına girmeyecek)
+backups/
+*.jsonl
+
 # ESP32 firmware (ayrı projedir)
 esp32-s3
 

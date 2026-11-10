@@ -27,13 +27,62 @@ from flask import jsonify
 from flask import request
 from pymongo.errors import PyMongoError
 
-from app.core.security import device_auth_required  # → modül için (§13.1)
+from app.core.security import device_auth_required, user_auth_required  # → modül için (§13.1)
 from app.database import db
 from app.iot.models import SCHEMA_VERSION
 
 logger = logging.getLogger(__name__)
 
 bp = Blueprint("sensor_routes", __name__, url_prefix="/api/sensors")
+
+
+@bp.route("/history", methods=["GET"])
+@user_auth_required
+def sensor_history():
+    """Son N saatin sensör okumaları (dashboard)."""
+    from datetime import UTC
+    from datetime import timedelta
+
+    from app.schemas.response import error_response
+    from app.schemas.response import success_response
+
+    try:
+        hours = int(request.args.get("hours", 24))
+    except (TypeError, ValueError):
+        hours = 24
+    hours = max(1, min(hours, 168))
+
+    since = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=hours)
+    try:
+        cursor = (
+            db.sensor_readings.find({"timestamp": {"$gte": since}, "metadata.user_id": request.user_id})
+            .sort("timestamp", -1)
+            .limit(100)
+        )
+        readings = []
+        for doc in cursor:
+            readings.append(
+                {
+                    "_id": str(doc.get("_id", "")),
+                    "device_id": (doc.get("metadata") or {}).get("device_id")
+                    or doc.get("device_id"),
+                    "sensor_type": doc.get("sensor_type") or doc.get("type"),
+                    "value": doc.get("value"),
+                    "unit": doc.get("unit"),
+                    "timestamp": doc.get("timestamp").isoformat()
+                    if hasattr(doc.get("timestamp"), "isoformat")
+                    else doc.get("timestamp"),
+                }
+            )
+    except PyMongoError as exc:
+        logger.exception("sensor history failed: %s", exc)
+        return error_response("Sensör geçmişi alınamadı", 500)
+
+    return success_response(
+        data=readings,
+        message="Sensor history",
+        meta={"count": len(readings), "requested_hours": hours},
+    )
 
 
 def _validate_payload(data: Dict[str, Any]) -> tuple[bool, str]:

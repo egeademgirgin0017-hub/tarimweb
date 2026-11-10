@@ -51,14 +51,29 @@ import pytest  # noqa: E402
 import redis  # noqa: E402
 from bson import ObjectId  # noqa: E402
 from faker import Faker  # noqa: E402
-from pymongo import MongoClient  # noqa: E402
+
+# pymongo importi fixture'lar içinde lazy loaded (numpy çakışmasını önlemek için)
+# from pymongo import MongoClient  # noqa: E402 - imported lazily in fixtures
 
 # Testlerde gerçek SMTP'ye bağlanma; .env değerleri load_dotenv ile modül
 # sabitlerine yazılmış olabilir, import sonrası doğrudan sıfırlıyoruz.
-import app.email_templates as _email_templates  # noqa: E402
+# app import'i testleri çalıştırmak için lazily loaded
+def _get_email_templates():
+    import app.email_templates as _email_templates  # noqa: E402
+    return _email_templates
 
-_email_templates.SMTP_USERNAME = ""
-_email_templates.SMTP_PASSWORD = ""
+# email_templates init is lazy - called when needed, not at import time
+# to avoid circular imports during pytest collection (conftest.py -> app -> blueprints -> weather routes -> collect_limit_decorator undefined)
+# _email_templates = _get_email_templates()
+# _email_templates.SMTP_USERNAME = ""
+# _email_templates.SMTP_PASSWORD = ""
+
+def get_email_templates():
+    """Lazy initializer for email templates - avoids circular imports during test collection."""
+    import app.email_templates as _email_templates  # noqa: E402
+    _email_templates.SMTP_USERNAME = ""
+    _email_templates.SMTP_PASSWORD = ""
+    return _email_templates
 
 # test_esp_workflow.py canlı sunucu gerektiren uçtan uca script'tir;
 # pytest tarafından test olarak toplanmamalıdır (elle: python tests/test_esp_workflow.py)
@@ -147,6 +162,7 @@ def _isolate_ai_model_artifacts(tmp_path, monkeypatch):
 @pytest.fixture(scope="session")
 def mongodb():
     """Connect to test MongoDB."""
+    from pymongo import MongoClient  # lazy import (numpy çakışmasını önler)
     mongo_uri = os.getenv("MONGO_URI", "mongodb://localhost:27017/")
     client = MongoClient(mongo_uri)
     # Uygulamanın kullandığı test DB'siyle AYNI olmalı (tarim_web_test);

@@ -8,7 +8,7 @@ from app.services.cache import cache
 from app.services.monitoring import HealthChecker
 from app.services.monitoring import metrics
 
-monitoring_bp = Blueprint("monitoring", __name__, url_prefix="/api/monitoring")
+monitoring_bp = Blueprint("monitoring", __name__)
 
 
 @monitoring_bp.route("/health", methods=["GET"])

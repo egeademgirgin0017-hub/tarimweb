@@ -7,8 +7,11 @@ from datetime import datetime
 from datetime import timedelta
 from pathlib import Path
 
+import requests
 from flask import current_app
 from pymongo.errors import PyMongoError
+
+from app.services.weather_collector import collect_weather_for_all_cities
 
 
 def start_scheduler(app):
@@ -65,6 +68,15 @@ def start_scheduler(app):
             name="Update weather cache",
         )
 
+        # Collect daily weather for all Turkish cities (06:00 AM every day)
+        scheduler.add_job(
+            _collect_daily_weather,
+            trigger=CronTrigger(hour=6, minute=0),
+            args=[app],
+            id="daily_weather_collection",
+            name="Daily weather collection for Turkish cities",
+        )
+
         # Generate daily reports at midnight
         scheduler.add_job(
             _generate_daily_reports,
@@ -89,6 +101,21 @@ def start_scheduler(app):
 
     except (ImportError, OSError, RuntimeError, TypeError, ValueError) as exc:
         app.logger.warning("Scheduler baslatilamadi: %s", exc)
+
+
+def _collect_daily_weather(app):
+    """Gunluk hava durumu toplama gorevi. Tum Turk iller icin veri ceker."""
+    with app.app_context():
+        try:
+            result = collect_weather_for_all_cities(fresh=True)
+            app.logger.info(
+                "Gunluk hava toplama tamam: %d basarili, %d basarisiz (tarih: %s)",
+                result.get("collected", 0),
+                result.get("failed", 0),
+                result.get("date", "bilinmiyor"),
+            )
+        except (requests.RequestException, PyMongoError, ValueError, TypeError, KeyError, AttributeError, OSError) as exc:
+            app.logger.error("Gunluk hava toplama hatasi: %s", exc)
 
 
 def _cleanup_expired_tokens(app):

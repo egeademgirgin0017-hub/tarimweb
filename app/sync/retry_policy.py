@@ -13,6 +13,7 @@ Sürekli başarısızlık durumunda DEAD_LETTER'ta tutulabilir.
 from __future__ import annotations
 
 import logging
+import random
 from datetime import datetime, UTC
 from datetime import timedelta
 from typing import Dict
@@ -66,8 +67,6 @@ class RetryPolicy:
         attempt 0 tabanlıdır (0=ilk başarısızlık).
         Return: Beklenen saniye (>0). random gecikme eklenir.
         """
-        import random
-
         base: float = min(self.base_seconds * (2**attempt), self.max_seconds)
         jitter = base * (jitter_ratio or self.jitter_ratio) * random.random()
         return base + jitter

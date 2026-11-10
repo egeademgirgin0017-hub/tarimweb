@@ -221,8 +221,8 @@ def irrigation_command():
     # Dosyanin ustunde zaten modul seviyesinde `predictor` nesnesi var
     # (satir 24) — onu kullanmak dogru ve ek nesne yaratmaz.
     prediction = predictor.predict(features)
-    minutes = int(prediction.get("minutes", 0))
-    should_irrigate = minutes <= 0 and features["soil_moisture"] < 30
+    minutes = int(prediction.get("duration_minutes", 0))
+    should_irrigate = bool(prediction.get("irrigate", False))
 
     command_doc = {
         "device_id": device_id,

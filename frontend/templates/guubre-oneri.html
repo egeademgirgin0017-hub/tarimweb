@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block title %}Gübre Öneri Sistemi - Toprak Analizi{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <h2>🌱 Akıllı Gübre Öneri Sistemi</h2>
+  <p class="text-muted">Toprak analiz verilerinize göre ürüne özel gübre önerisi alın.</p>
+
+  <div class="card mb-4">
+    <div class="card-body">
+      <form id="fertilizerForm">
+        <div class="row g-3">
+          <div class="col-md-3">
+            <label class="form-label">Ürün Türü</label>
+            <select class="form-select" name="crop_type" id="crop_type" required>
+              <option value="buğday">Buğday</option>
+              <option value="mısır">Mısır</option>
+              <option value="domates">Domates</option>
+              <option value="patates">Patates</option>
+              <option value="biber">Biber</option>
+              <option value="mercil">Mercil</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Azot (N) - ppm</label>
+            <input type="number" class="form-control" name="soil_n" id="soil_n" value="45" step="0.1" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Fosfor (P) - ppm</label>
+            <input type="number" class="form-control" name="soil_p" id="soil_p" value="30" step="0.1" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Potas (K) - ppm</label>
+            <input type="number" class="form-control" name="soil_k" id="soil_k" value="40" step="0.1" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Toprak pH</label>
+            <input type="number" class="form-control" name="ph" id="ph" value="6.5" step="0.1" min="0" max="14" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Tarla Boyutu (da)</label>
+            <input type="number" class="form-control" name="field_size_da" id="field_size_da" value="10" step="0.1" required>
+          </div>
+        </div>
+        <div class="d-grid mt-3">
+          <button type="submit" class="btn btn-primary btn-lg">🔍 Gübre Önerisi Al</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="resultContainer" style="display:none;">
+    <div class="card mb-4">
+      <div class="card-header bg-success text-white">
+        <h5 class="mb-0">📊 Gübre Öneri Sonucu</h5>
+      </div>
+      <div class="card-body">
+        <div class="row">
+          <div class="col-md-6">
+            <h6>Gübre İhtiyacı (kg/da)</h6>
+            <ul class="list-group list-group-flush">
+              <li class="list-group-item d-flex justify-content-between">
+                <span>Azot (N)</span>
+                <span id="fertN" class="badge bg-primary">0</span>
+              </li>
+              <li class="list-group-item d-flex justify-content-between">
+                <span>Fosfor (P)</span>
+                <span id="fertP" class="badge bg-warning">0</span>
+              </li>
+              <li class="list-group-item d-flex justify-content-between">
+                <span>Potas (K)</span>
+                <span id="fertK" class="badge bg-danger">0</span>
+              </li>
+            </ul>
+          </div>
+          <div class="col-md-6">
+            <h6>Toplam Miktar ve Maliyet</h6>
+            <ul class="list-group list-group-flush">
+              <li class="list-group-item d-flex justify-content-between">
+                <span>Toplam Gübre</span>
+                <span id="fertTotal" class="badge bg-info">0 kg</span>
+              </li>
+              <li class="list-group-item d-flex justify-content-between">
+                <span>Tahmini Maliyet</span>
+                <span id="fertCost" class="badge bg-success">0 TL</span>
+              </li>
+              <li class="list-group-item d-flex justify-content-between">
+                <span>pH Durumu</span>
+                <span id="fertPh" class="badge bg-secondary">-</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <h6>Öneriler</h6>
+        <div id="fertRecommendations" class="mt-3">
+          <!-- Öneriler buraya gelecek -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="alert alert-info">
+    <h6>💌 Desteklenen Ürünler</h6>
+    <ul id="cropList" class="list-inline mb-0">
+      <!-- JS ile doldurulacak -->
+    </ul>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/fertilizer-recommendation.js') }}"></script>
+{% endblock %}

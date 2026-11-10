@@ -36,6 +36,10 @@
     <a href="/cihazlar">Cihazlar</a>
     <a href="/ekim-plani">Ekim Planı</a>
     <a href="/sulama">Sulama</a>
+    <a href="/toprak-analizi">Toprak</a>
+    <a href="/guubre-oneri">Gübre</a>
+    <a href="/hasat-tahmini">Hasat</a>
+    <a href="/tarla-dongusu">Dönüşüm</a>
     <a href="/harita">Harita</a>
     <a href="/karsilastirma">Karşılaştır</a>
     <a href="/ayarlar">Ayarlar</a>
@@ -797,38 +801,10 @@
   initCharts();
   loadChartData();
   loadWeather();
+  loadAlerts();
 </script>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+    <script src="/static/js/alert-manager.js" defer></script>
+    <script src="/static/js/websocket-client.js" defer></script>
     <script src="/static/js/ai-widget.js" defer></script>
 </body>
 </html>

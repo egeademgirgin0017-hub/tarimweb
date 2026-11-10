@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+
+{% block title %}Hasat Tarihi Tahmini{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <h2>🌾 Hasat Tarihi Tahmini</h2>
+  <p class="text-muted">Ekim tarihi ve hava koşullarına göre hasat zamanını tahmin edin.</p>
+
+  <div class="card mb-4">
+    <div class="card-body">
+      <form id="harvestForm">
+        <div class="row g-3">
+          <div class="col-md-3">
+            <label class="form-label">Ürün Türü</label>
+            <select class="form-select" name="crop_type" id="crop_type" required>
+              <option value="buğday">Buğday</option>
+              <option value="mısır">Mısır</option>
+              <option value="domates">Domates</option>
+              <option value="patates">Patates</option>
+              <option value="biber">Biber</option>
+              <option value="mercimek">Mercimek</option>
+              <option value="arpa">Arpa</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Ekim Tarihi</label>
+            <input type="date" class="form-control" name="planting_date" id="planting_date" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Hava Koşulu</label>
+            <select class="form-select" name="weather_condition" id="weather_condition">
+              <option value="normal">Normal</option>
+              <option value="cold">Soğuk</option>
+              <option value="hot">Sıcak</option>
+              <option value="extreme_hot">Aşırı Sıcak</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Tarla ID</label>
+            <input type="text" class="form-control" name="field_id" id="field_id" value="field-001">
+          </div>
+        </div>
+        <div class="d-grid mt-3">
+          <button type="submit" class="btn btn-primary btn-lg">🔍 Hasat Tarihi Tahmin Et</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="harvestResult" style="display:none;">
+    <div class="row mb-4">
+      <div class="col-md-4">
+        <div class="card bg-primary text-white">
+          <div class="card-body text-center">
+            <h6>Tahmini Hasat Tarihi</h6>
+            <h2 id="harvDate" class="mb-0">-</h2>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card bg-success text-white">
+          <div class="card-body text-center">
+            <h6>Güne Kalan</h6>
+            <h2 id="harvDays" class="mb-0">-</h2>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card bg-info text-dark">
+          <div class="card-body text-center">
+            <h6>Gelişim İlerleme</h6>
+            <h2 id="harvProgress" class="mb-0">-</h2>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row mb-4">
+      <div class="col-md-6">
+        <div class="card">
+          <div class="card-body">
+            <h6>📊 Hasat Penceresi</h6>
+            <p><strong>Başlangıç:</strong> <span id="harvWindowStart">-</span></p>
+            <p><strong>Bitiş:</strong> <span id="harvWindowEnd">-</span></p>
+            <p><strong>Toplam Gün:</strong> <span id="harvTotalDays">-</span></p>
+            <p><strong>Durum:</strong> <span id="harvStatus" class="badge bg-info text-dark">-</span></p>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="card">
+          <div class="card-body">
+            <h6>💡 Öneri</h6>
+            <p id="harvRecommendation" class="text-muted">-</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-12">
+        <div class="card">
+          <div class="card-header">
+            <h6 class="mb-0">🌱 Gelişim Evreleri</h6>
+          </div>
+          <div class="card-body" id="harvStages">
+            <!-- JS ile doldurulacak -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/harvest-predictor.js') }}"></script>
+{% endblock %}
