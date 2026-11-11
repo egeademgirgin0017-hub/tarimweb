@@ -381,3 +381,28 @@ write_test.py
 # 2026-10-14 denetim karsilastirma kopyasi (gecici; depoya girmez)
 .basecheck/
 
+# agent / test ciktilari
+full_test*.txt
+test_*_out*.txt
+test_run.txt
+list_tests.txt
+failed_*.txt
+main_run.txt
+compare_result.txt
+check_log.txt
+audit_log.txt
+pip_audit_out.txt
+cov_run.txt
+auth_diff.txt
+done.txt
+done2.txt
+check_env.py
+PYTEST_TIMEOUT_SUMMARY.md
+run_full_check.ps1
+launch.ps1
+status.ps1
+audit_cov.ps1
+launch2.ps1
+status2.ps1
+tests/_wip_*.txt
+
