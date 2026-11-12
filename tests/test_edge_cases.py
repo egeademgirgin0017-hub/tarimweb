@@ -4,6 +4,8 @@ import concurrent.futures
 import threading
 from app import app
 
+from conftest import auth_headers, register_and_login
+
 
 @pytest.fixture
 def client():
@@ -17,14 +19,24 @@ class TestEmptyInputs:
 
     def test_empty_string_field(self, client):
         """Endpoint should handle empty strings gracefully."""
-        response = client.post("/api/v1/items", json={"name": ""})
+        token = register_and_login(client)
+        response = client.post(
+            "/api/v1/items",
+            json={"name": ""},
+            headers=auth_headers(token),
+        )
         # Should return 422 validation error, not 500 crash
         assert response.status_code in [400, 422, 200]  # Not 500
 
 
     def test_none_payload(self, client):
         """POST with None payload."""
-        response = client.post("/api/v1/items", json=None)
+        token = register_and_login(client)
+        response = client.post(
+            "/api/v1/items",
+            json=None,
+            headers=auth_headers(token),
+        )
         assert response.status_code in [400, 422, 404]
 
 

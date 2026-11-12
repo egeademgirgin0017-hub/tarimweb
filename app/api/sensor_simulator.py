@@ -18,11 +18,13 @@ import random
 import threading
 import time
 from datetime import UTC, datetime
+from functools import wraps
 from typing import Any, Dict
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, current_app, jsonify, request
 from pymongo.errors import PyMongoError
 
+from app.core.security import role_required
 from app.core.security import user_auth_required
 from app.database import db
 from app.services.websocket import broadcast_sensor_data, broadcast_alert
@@ -43,6 +45,18 @@ _simulator_state: Dict[str, Any] = {
 }
 
 _lock = threading.Lock()
+
+
+def _disabled_in_production(f):
+    """Simulator production ortaminda devre disi (403)."""
+
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        if current_app.config.get("FLASK_ENV") == "production":
+            return jsonify({"error": "Simulator production ortaminda devre disi"}), 403
+        return f(*args, **kwargs)
+
+    return decorated
 
 
 def _generate_reading() -> Dict[str, Any]:
@@ -145,6 +159,8 @@ def _simulation_loop():
 
 @bp.route("/start", methods=["POST"])
 @user_auth_required
+@role_required("admin")
+@_disabled_in_production
 def start_simulator():
     """Simulasyonu baslatir."""
     with _lock:
@@ -198,6 +214,8 @@ def start_simulator():
 
 @bp.route("/stop", methods=["POST"])
 @user_auth_required
+@role_required("admin")
+@_disabled_in_production
 def stop_simulator():
     """Simulasyonu durdurur."""
     with _lock:
@@ -223,6 +241,8 @@ def stop_simulator():
 
 @bp.route("/status", methods=["GET"])
 @user_auth_required
+@role_required("admin")
+@_disabled_in_production
 def simulator_status():
     """Simulasyon durumunu dondurur."""
     with _lock:
@@ -240,6 +260,8 @@ def simulator_status():
 
 @bp.route("/trigger-alert", methods=["POST"])
 @user_auth_required
+@role_required("admin")
+@_disabled_in_production
 def trigger_alert():
     """El ile bir test alarmi tetikler."""
     data = request.get_json(silent=True) or {}

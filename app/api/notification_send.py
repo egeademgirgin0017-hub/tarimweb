@@ -8,12 +8,14 @@ gondermek icin kullanilir.
 
 from __future__ import annotations
 
+from smtplib import SMTPException
 from typing import Any
 
 from flask import Blueprint
 from flask import jsonify
 from flask import request
 
+from app import limiter
 from app.core.security import user_auth_required
 from app.notifications.service import send_email
 from app.notifications.service import send_sms
@@ -23,6 +25,7 @@ notification_send_bp = Blueprint("notification_send", __name__, url_prefix="/api
 
 @notification_send_bp.route("/send-email", methods=["POST"])
 @user_auth_required
+@limiter.limit("5 per minute")
 def api_send_email():
     """
     E-posta gonder.
@@ -56,18 +59,30 @@ def api_send_email():
     if not template_name or not isinstance(template_name, str):
         return jsonify({"success": False, "error": "template alani zorunludur"}), 400
 
+    is_admin = request.user.get("role") == "admin"
+    own_email = (request.user.get("email") or "").strip().lower()
+    if not is_admin and to_email.strip().lower() != own_email:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "Yalnizca kendi e-posta adresinize gonderebilirsiniz",
+                }
+            ),
+            403,
+        )
+
     try:
         result = send_email(to_email, template_name, context, locale)
         status = 200 if result.get("success") else 400
         return jsonify(result), status
     except (SMTPException, ConnectionError, TimeoutError) as exc:
-        # Specific known exceptions; broad catch kept as fallback for unexpected errors
-        if True: pass
-        return jsonify({"success": False, "error": "Unexpected error"}), 500
+        return jsonify({"success": False, "error": str(exc)}), 500
 
 
 @notification_send_bp.route("/send-sms", methods=["POST"])
 @user_auth_required
+@limiter.limit("5 per minute")
 def api_send_sms():
     """
     SMS gonder (Twilio uyumlu mock).
@@ -96,14 +111,36 @@ def api_send_sms():
     if not template_name or not isinstance(template_name, str):
         return jsonify({"success": False, "error": "template alani zorunludur"}), 400
 
+    is_admin = request.user.get("role") == "admin"
+    if not is_admin:
+        own_phone = request.user.get("phone")
+        if not own_phone:
+            return (
+                jsonify(
+                    {
+                        "success": False,
+                        "error": "SMS gondermek icin admin yetkisi gerekli",
+                    }
+                ),
+                403,
+            )
+        if to_phone.strip() != str(own_phone).strip():
+            return (
+                jsonify(
+                    {
+                        "success": False,
+                        "error": "Yalnizca kendi telefonunuza gonderebilirsiniz",
+                    }
+                ),
+                403,
+            )
+
     try:
         result = send_sms(to_phone, template_name, context, locale)
         status = 200 if result.get("success") else 400
         return jsonify(result), status
     except (SMTPException, ConnectionError, TimeoutError) as exc:
-        # Specific known exceptions; broad catch kept as fallback for unexpected errors
-        if True: pass
-        return jsonify({"success": False, "error": "Unexpected error"}), 500
+        return jsonify({"success": False, "error": str(exc)}), 500
 
 
 @notification_send_bp.route("/templates", methods=["GET"])

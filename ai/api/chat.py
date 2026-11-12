@@ -1,11 +1,16 @@
 from flask import Blueprint, request, jsonify
+
 from ai import get_ai_service
+from app import limiter
+from app.core.security import user_auth_required
 
 # Blueprint - Diğer AI blueprint'larıyla aynı pattern
 chat_bp = Blueprint('ai_chat', __name__, url_prefix='/api/ai/chat')
 
 
 @chat_bp.route('/', methods=['POST'])
+@user_auth_required
+@limiter.limit("30 per minute")
 def ai_chat():
     data = request.get_json()
     if not data:
@@ -18,7 +23,9 @@ def ai_chat():
         return jsonify({'error': 'Sorgu (query) gerekli'}), 400
     
     # AI servisini al
-    ai_service = get_ai_service()
+    ai_service = get_ai_service(query_type)
+    if ai_service is None:
+        return jsonify({'error': 'Desteklenmeyen sorgu tipi'}), 400
     
     try:
         # Sorguyu işle
