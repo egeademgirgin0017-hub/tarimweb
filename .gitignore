@@ -430,3 +430,11 @@ targeted_*
 full_test_run*.txt
 failed_*.txt
 test_output.txt
+
+# lock/docker gecici kosu dosyalari
+findcalls.*
+diffdump*.ps1
+lockgen.*
+dockercheck.*
+.venv-lock/
+requirements.lock.new
