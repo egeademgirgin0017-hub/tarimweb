@@ -406,3 +406,27 @@ launch2.ps1
 status2.ps1
 tests/_wip_*.txt
 
+
+# agent script ve cikti dosyalari
+inspect*.txt
+inspect*.ps1
+*.done
+lock_check.*
+route_audit.*
+plugin_log.txt
+process_check.txt
+status.txt
+status*.ps1
+launch*.ps1
+bg.ps1
+wait.ps1
+run_targeted.ps1
+run_full_check.ps1
+diff_dump*.ps1
+compare_runs.*
+fix_plugins.ps1
+endpoint_*.txt
+targeted_*
+full_test_run*.txt
+failed_*.txt
+test_output.txt
