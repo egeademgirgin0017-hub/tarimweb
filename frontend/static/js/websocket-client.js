@@ -1,5 +1,10 @@
 function initWebSocket() {
-    const wsSocket = io({ transports: ['websocket', 'polling'] });
+    const wsSocket = io({
+        transports: ['websocket', 'polling'],
+        query: {
+            token: localStorage.getItem('token') || localStorage.getItem('access_token') || ''
+        }
+    });
 
     wsSocket.on('connect', () => {
         const statusText = document.getElementById('statusText');

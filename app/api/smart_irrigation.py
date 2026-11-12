@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 from flask import Blueprint
 from flask import jsonify
 from flask import request
@@ -16,6 +18,8 @@ from app.services.smart_irrigation import evaluate_irrigation_need
 from app.services.smart_irrigation import get_decision_history
 from app.services.smart_irrigation import get_latest_decision
 from app.services.smart_irrigation import run_auto_irrigation_check
+
+logger = logging.getLogger(__name__)
 
 smart_irrigation_bp = Blueprint("smart_irrigation", __name__, url_prefix="/api/smart-irrigation")
 
@@ -96,25 +100,11 @@ def make_decision():
             temperature=data.get("temperature"),
             humidity=data.get("humidity"),
             weather_forecast=data.get("weather_forecast"),
+            user_id=request.user_id,
         )
-    except (TypeError, AttributeError, PyMongoError):
-        # Servis, kararı DB'ye yazarken/broadcast ederken hata verebiliyor
-        # (eksik koleksiyon erişimi veya imza uyumsuzluğu). Önce kaydı geri
-        # okumayı dene; okunamıyorsa istek verisinden yanıt üret.
-        try:
-            decision = get_latest_decision(field_id)
-        except (TypeError, AttributeError, PyMongoError):
-            decision = None
-        if not decision:
-            decision = {
-                "field_id": field_id,
-                "crop_type": data.get("crop_type", "buğday"),
-                "should_irrigate": None,
-                "soil_moisture": data.get("soil_moisture"),
-                "temperature": data.get("temperature"),
-                "humidity": data.get("humidity"),
-                "reasons": ["Karar kalici olarak kaydedilemedi"],
-            }
+    except PyMongoError as exc:
+        logger.warning("Sulama karari kaydedilemedi (%s): %s", field_id, exc)
+        return error_response("Veritabani hatasi", 503)
     return jsonify(decision), 200
 
 
@@ -125,7 +115,7 @@ def latest_decision(field_id):
     if not _field_owned(field_id):
         return error_response("Tarla bulunamadı", 404)
     try:
-        decision = get_latest_decision(field_id)
+        decision = get_latest_decision(field_id, user_id=request.user_id)
     except (TypeError, AttributeError, PyMongoError):
         decision = None
     if not decision:
@@ -141,7 +131,7 @@ def decision_history(field_id):
         return error_response("Tarla bulunamadı", 404)
     days = request.args.get("days", 7, type=int)
     try:
-        history = get_decision_history(field_id, days=days)
+        history = get_decision_history(field_id, days=days, user_id=request.user_id)
     except (TypeError, AttributeError, PyMongoError):
         history = []
     return success_response(data={"field_id": field_id, "history": history, "count": len(history)})

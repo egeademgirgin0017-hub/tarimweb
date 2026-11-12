@@ -9,8 +9,7 @@ from datetime import timedelta
 from typing import Any
 
 from app.database import db
-from app.services.websocket import broadcast_sensor_data
-from app.services.websocket import broadcast_alert
+from app.services.websocket import broadcast_to_user
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +44,7 @@ def evaluate_irrigation_need(
     temperature: float | None = None,
     humidity: float | None = None,
     weather_forecast: list[dict[str, Any]] | None = None,
+    user_id: str | None = None,
 ) -> dict[str, Any]:
     """Sulama ihtiyacını değerlendirir ve otomatik karar verir.
 
@@ -55,6 +55,7 @@ def evaluate_irrigation_need(
         temperature: Mevcut sıcaklık (°C)
         humidity: Mevcut nem (%)
         weather_forecast: Hava tahmini listesi
+        user_id: Kararı üreten kullanıcı (varsa yalnız ona yayın yapılır)
 
     Returns:
         Sulama kararı ve detayları
@@ -156,43 +157,48 @@ def evaluate_irrigation_need(
     # Veritabanına kaydet
     db.irrigation_decisions.insert_one({
         **decision,
+        "user_id": user_id,
         "_created_at": now,
     })
 
-    # WebSocket ile dashboard'a broadcast et
-    try:
-        broadcast_sensor_data(
-            {
-                "field_id": field_id,
-                "type": "irrigation_decision",
-                "decision": decision,
-            }
-        )
-    except (ConnectionError, TimeoutError) as exc:
-        logger.warning("WebSocket broadcast hatası: %s", exc)
-
-    # Yüksek öncelikliysse alert gönder
-    if should_irrigate and priority == "high":
+    # WebSocket ile yalnız kararı üreten kullanıcıya yayın yap
+    if user_id:
         try:
-            broadcast_alert(
-                {
-                    "field_id": field_id,
-                    "message": f"Akıllı sulama önerisi: {'; '.join(reasons)}",
-                    "severity": "high",
-                    "type": "irrigation",
-                    "data": decision,
-                }
+            broadcast_to_user(
+                user_id,
+                "irrigation_decision",
+                {"field_id": field_id, "decision": decision},
             )
         except (ConnectionError, TimeoutError) as exc:
-            logger.warning("Alert broadcast hatası: %s", exc)
+            logger.warning("WebSocket broadcast hatası: %s", exc)
+
+        # Yüksek öncelikliyse alert gönder
+        if should_irrigate and priority == "high":
+            try:
+                broadcast_to_user(
+                    user_id,
+                    "alert",
+                    {
+                        "field_id": field_id,
+                        "message": f"Akıllı sulama önerisi: {'; '.join(reasons)}",
+                        "severity": "high",
+                        "type": "irrigation",
+                        "data": decision,
+                    },
+                )
+            except (ConnectionError, TimeoutError) as exc:
+                logger.warning("Alert broadcast hatası: %s", exc)
 
     return decision
 
 
-def get_latest_decision(field_id: str) -> dict[str, Any] | None:
-    """Tarla için son sulama kararını döndürür."""
+def get_latest_decision(field_id: str, user_id: str | None = None) -> dict[str, Any] | None:
+    """Tarla için son sulama kararını döndürür (user_id verilirse onunkini)."""
+    query: dict[str, Any] = {"field_id": field_id}
+    if user_id is not None:
+        query["user_id"] = user_id
     doc = db.irrigation_decisions.find_one(
-        {"field_id": field_id},
+        query,
         sort=[("_created_at", -1)],
     )
     if doc:
@@ -202,12 +208,18 @@ def get_latest_decision(field_id: str) -> dict[str, Any] | None:
     return doc
 
 
-def get_decision_history(field_id: str, days: int = 7) -> list[dict[str, Any]]:
-    """Tarla için son N günlük sulama karar geçmişi."""
+def get_decision_history(
+    field_id: str, days: int = 7, user_id: str | None = None
+) -> list[dict[str, Any]]:
+    """Tarla için son N günlük sulama karar geçmişi (user_id verilirse onunkini)."""
     since = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=days)
-    cursor = db.irrigation_decisions.find(
-        {"field_id": field_id, "_created_at": {"$gte": since}},
-    ).sort("_created_at", -1)
+    query: dict[str, Any] = {
+        "field_id": field_id,
+        "_created_at": {"$gte": since},
+    }
+    if user_id is not None:
+        query["user_id"] = user_id
+    cursor = db.irrigation_decisions.find(query).sort("_created_at", -1)
     results = []
     for doc in cursor:
         doc["_id"] = str(doc["_id"])
@@ -224,9 +236,15 @@ def run_auto_irrigation_check() -> list[dict[str, Any]]:
     """
     decisions = []
 
-    # Aktif cihazlara sahip tarlaları bul
+    # Aktif cihazlara sahip tarlaları ve sahiplerini bul
     devices = list(db.devices.find({"status": "active"}))
-    field_ids = list({d.get("field_id") for d in devices if d.get("field_id")})
+    field_user_ids: dict[str, str] = {}
+    for device in devices:
+        device_field_id = device.get("field_id")
+        device_user_id = device.get("user_id")
+        if device_field_id and device_user_id:
+            field_user_ids[str(device_field_id)] = str(device_user_id)
+    field_ids = list(field_user_ids)
 
     for field_id in field_ids:
         # Tarla için ürün tipini bul (cihaz kayıtından veya varsayılan)
@@ -246,6 +264,7 @@ def run_auto_irrigation_check() -> list[dict[str, Any]]:
             field_id=field_id,
             crop_type=crop_type,
             weather_forecast=weather_forecast,
+            user_id=field_user_ids.get(field_id),
         )
         decisions.append(decision)
 

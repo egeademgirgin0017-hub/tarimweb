@@ -354,7 +354,6 @@ def _check_sensor_thresholds(sensor_id, value):
 def broadcast_alert(device_id: str, alert: dict):
     """Alert'i cihaz odasina broadcast eder."""
     socketio.emit("alert", alert, room=f"device_{device_id}")
-    socketio.emit("alert", alert)  # Tum clientlere de gonder
     ws_stats.record_message_sent()
 
 

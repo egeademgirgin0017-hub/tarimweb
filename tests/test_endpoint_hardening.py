@@ -197,3 +197,98 @@ def test_chat_unsupported_type_returns_400(client):
     )
     assert resp.status_code == 400
     assert "Desteklenmeyen" in resp.get_json().get("error", "")
+
+
+# ── Smart irrigation: kalıcı karar, sahiplik ve yayın ────────────
+
+
+def test_smart_irrigation_decision_persisted_and_owned(app, client, mongodb):
+    token, email = register_and_login_email(client)
+    other_token = register_and_login(client)
+    user = mongodb.users.find_one({"email": email})
+    assert user is not None
+    user_id = str(user["_id"])
+
+    field_oid = ObjectId()
+    field_id = str(field_oid)
+    mongodb.fields.insert_one(
+        {
+            "_id": field_oid,
+            "user_id": user_id,
+            "farm_id": str(ObjectId()),
+            "name": "Karar tarlasi",
+        }
+    )
+    mongodb.devices.insert_one(
+        {
+            "device_id": f"dev_{field_id}",
+            "field_id": field_id,
+            "user_id": user_id,
+            "status": "active",
+        }
+    )
+
+    payload = {
+        "field_id": field_id,
+        "crop_type": "buğday",
+        "soil_moisture": 40,
+        "temperature": 25,
+        "humidity": 50,
+    }
+
+    try:
+        created = client.post(
+            "/api/smart-irrigation/decision",
+            json=payload,
+            headers=auth_headers(token),
+        )
+        assert created.status_code == 200
+        body = created.get_json()
+        assert body.get("field_id") == field_id
+        assert isinstance(body.get("should_irrigate"), bool)
+
+        stored = mongodb.irrigation_decisions.find_one({"field_id": field_id})
+        assert stored is not None
+        assert stored.get("user_id") == user_id
+
+        latest = client.get(
+            f"/api/smart-irrigation/decision/{field_id}",
+            headers=auth_headers(token),
+        )
+        assert latest.status_code == 200
+        assert latest.get_json()["data"]["field_id"] == field_id
+
+        history = client.get(
+            f"/api/smart-irrigation/history/{field_id}",
+            headers=auth_headers(token),
+        )
+        assert history.status_code == 200
+        assert history.get_json()["data"]["count"] >= 1
+
+        other_latest = client.get(
+            f"/api/smart-irrigation/decision/{field_id}",
+            headers=auth_headers(other_token),
+        )
+        assert other_latest.status_code == 404
+
+        other_history = client.get(
+            f"/api/smart-irrigation/history/{field_id}",
+            headers=auth_headers(other_token),
+        )
+        assert other_history.status_code == 404
+    finally:
+        mongodb.irrigation_decisions.delete_many({"field_id": field_id})
+
+
+def test_broadcast_alert_only_targets_device_room():
+    from unittest.mock import patch
+
+    from app.services.websocket import broadcast_alert
+    from app.services.websocket import socketio
+
+    alert = {"type": "irrigation", "message": "test"}
+    with patch.object(socketio, "emit") as mock_emit:
+        broadcast_alert("dev1", alert)
+
+    assert mock_emit.call_count == 1
+    mock_emit.assert_called_once_with("alert", alert, room="device_dev1")

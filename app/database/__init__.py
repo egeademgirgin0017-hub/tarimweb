@@ -655,6 +655,11 @@ class Collections:
         return db_instance.db.irrigation_schedules
 
     @property
+    def irrigation_decisions(self):
+        """Akilli sulama karar kayitlari."""
+        return db_instance.db.irrigation_decisions
+
+    @property
     def device_status_history(self):
         """Cihaz durum degisiklik gecmisi (farm-scoped status endpoint'i)."""
         return db_instance.db.device_status_history
