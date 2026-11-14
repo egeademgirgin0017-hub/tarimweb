@@ -7,6 +7,8 @@ tek kaynaklı doğrulama: endpoint kayıtlı ve anlamlı HTTP yanıtı verir.
 import pytest
 
 from app import create_app
+from tests.conftest import auth_headers
+from tests.conftest import register_and_login
 
 
 @pytest.fixture
@@ -31,10 +33,15 @@ CORE_ENDPOINTS = [
     ("/api/sensors/history", {200}),
 ]
 
+PROTECTED_PREFIXES = ("/api/devices/battery", "/api/sensors/history")
+
 
 @pytest.mark.parametrize("path,allowed", CORE_ENDPOINTS)
 def test_core_endpoint_reachable(client, path, allowed):
-    response = client.get(path)
+    headers = {}
+    if path.startswith(PROTECTED_PREFIXES):
+        headers = auth_headers(register_and_login(client))
+    response = client.get(path, headers=headers)
     assert response.status_code in allowed, (
         f"{path} -> {response.status_code}, body={response.get_data(as_text=True)[:200]}"
     )
@@ -48,7 +55,8 @@ def test_system_info_payload(client):
 
 
 def test_devices_battery_payload_shape(client):
-    body = client.get("/api/devices/battery").get_json()
+    headers = auth_headers(register_and_login(client))
+    body = client.get("/api/devices/battery", headers=headers).get_json()
     assert body["success"] is True
     data = body["data"]
     assert "devices" in data
@@ -57,7 +65,8 @@ def test_devices_battery_payload_shape(client):
 
 
 def test_alerts_summary_payload_shape(client):
-    body = client.get("/api/alerts/summary").get_json()
+    headers = auth_headers(register_and_login(client))
+    body = client.get("/api/alerts/summary", headers=headers).get_json()
     assert body["success"] is True
     data = body["data"]
     assert "total_alerts_24h" in data
@@ -65,7 +74,8 @@ def test_alerts_summary_payload_shape(client):
 
 
 def test_sensors_history_payload_shape(client):
-    body = client.get("/api/sensors/history?hours=2").get_json()
+    headers = auth_headers(register_and_login(client))
+    body = client.get("/api/sensors/history?hours=2", headers=headers).get_json()
     assert body["success"] is True
     assert isinstance(body["data"], list)
     assert body["meta"]["requested_hours"] == 2

@@ -7,6 +7,9 @@ def test_ai_orchestrator_import():
     """ai_orchestrator modülü import edilebilmeli."""
     from app.services import ai_orchestrator  # noqa: F401
 
+    assert hasattr(ai_orchestrator, "AIOrchestrator")
+    assert callable(ai_orchestrator.AIOrchestrator)
+
 
 def test_orchestrator_initialization():
     """AIOrchestrator başlatıldığında boş dict'ler oluşturulmalı."""

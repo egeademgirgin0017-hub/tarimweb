@@ -5,6 +5,18 @@ Sensör verilerine göre sulama önerisi yapar.
 Basit regresyon modeli ile çalışır.
 """
 
+import logging
+import os
+import pickle
+from datetime import UTC
+from datetime import datetime
+
+logger = logging.getLogger(__name__)
+
+# ai/models/irrigation_model.pkl (testler monkeypatch ile ezer)
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MODEL_PATH = os.path.join(BASE_DIR, "models", "irrigation_model.pkl")
+
 def get_service(service_name: str = 'irrigation'):
     """Get a service by name."""
     if service_name == 'irrigation':

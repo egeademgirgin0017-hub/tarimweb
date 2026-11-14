@@ -59,10 +59,11 @@ class TestStartScheduler:
             "weekly_summaries",
             "device_health",
             "weather_cache",
+            "daily_weather_collection",
             "daily_reports",
             "nightly_backup",
         }
-        assert len(job_ids) == 7
+        assert len(job_ids) == 8
 
         sched.shutdown(wait=False)
 

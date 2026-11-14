@@ -249,12 +249,13 @@ class TestDeviceFingerprint:
 class TestScheduler:
     def test_start_scheduler_handles_import_error(self, app):
         with patch(
-            "app.services.scheduler.BackgroundScheduler", side_effect=ImportError
+            "apscheduler.schedulers.background.BackgroundScheduler",
+            side_effect=ImportError,
         ):
             # ImportError yutulur, app karmasa dusmez
             from app.services.scheduler import start_scheduler
 
-            start_scheduler(app)
+            assert start_scheduler(app) is None
 
 
 class TestCleanupExpiredTokens:
@@ -301,8 +302,8 @@ class TestUserSchema:
 
     def test_user_schema_load_valid(self):
         schema = UserSchema()
-        data = schema.load({"username": "x", "email": "x@y.com"})
-        assert data["username"] == "x"
+        data = schema.load({"username": "xyz", "email": "x@y.com"})
+        assert data["username"] == "xyz"
 
     def test_user_create_schema_load_valid(self):
         schema = UserCreateSchema()

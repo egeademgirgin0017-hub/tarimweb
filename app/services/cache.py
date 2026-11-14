@@ -12,6 +12,11 @@ from redis.exceptions import RedisError
 
 logger = logging.getLogger(__name__)
 
+
+class CacheConfigurationError(RuntimeError):
+    """Cache yapilandirmasi eksik veya gecersiz oldugunda firlatilir."""
+
+
 # Cache TTL'leri (saniye cinsinden)
 CACHE_TTL = {
     "user_profile": 300,  # 5 dakika
@@ -57,6 +62,7 @@ class CacheService:
     def __init__(self, app=None):
         self._redis = None
         self._enabled = True
+        self._namespace = "tarimplatform"
         if app:
             self.init_app(app)
 
@@ -65,12 +71,21 @@ class CacheService:
         """Return the active Redis client, if initialization succeeded."""
         return self._redis
 
+    @property
+    def namespace(self) -> str:
+        """Return the active cache key namespace."""
+        return self._namespace
+
     def init_app(self, app):
         """Initialize cache with Flask app."""
         try:
             import redis
 
             redis_url = app.config.get("REDIS_URL", "redis://localhost:6379/0")
+            configured_namespace = app.config.get("CACHE_KEY_NAMESPACE")
+            if configured_namespace is None:
+                configured_namespace = "tarimplatform"
+            self._namespace = str(configured_namespace).strip()
             self._redis = redis.from_url(redis_url, decode_responses=True)
             self._redis.ping()
             self._enabled = True
@@ -89,7 +104,7 @@ class CacheService:
     def _make_key(self, prefix: str, *args, **kwargs) -> str:
         """Generate cache key from arguments."""
         raw = f"{prefix}:{json.dumps(args, sort_keys=True, default=str)}:{json.dumps(kwargs, sort_keys=True, default=str)}"
-        return f"tarimplatform:{hashlib.md5(raw.encode(), usedforsecurity=False).hexdigest()}"
+        return f"{self._namespace}:{hashlib.md5(raw.encode(), usedforsecurity=False).hexdigest()}"
 
     def get(self, key: str) -> Optional[Any]:
         """Get value from cache."""
@@ -125,6 +140,15 @@ class CacheService:
             logger.debug("Cache delete error: %s", exc)
             return False
 
+    def _delete_keys(self, keys) -> int:
+        """Delete a batch of keys, preferring UNLINK over DELETE."""
+        if not keys:
+            return 0
+        unlink = getattr(self._redis, "unlink", None)
+        if callable(unlink):
+            return int(unlink(*keys))
+        return int(self._redis.delete(*keys))
+
     def invalidate_pattern(self, pattern: str) -> int:
         """Invalidate all keys matching pattern (SCAN tabanlı, KEYS yok)."""
         if not self._enabled or not self._redis:
@@ -135,7 +159,7 @@ class CacheService:
             while True:
                 cursor, keys = self._redis.scan(cursor=cursor, match=pattern, count=200)
                 if keys:
-                    deleted += self._redis.delete(*keys)
+                    deleted += self._delete_keys(keys)
                 if cursor == 0:
                     break
             return deleted
@@ -200,8 +224,18 @@ class CacheService:
         return decorator
 
     def clear(self) -> bool:
-        """Clear all tarimplatform cache keys."""
-        return self.invalidate_pattern("tarimplatform:*") > 0
+        """Clear only the keys belonging to the configured cache namespace.
+
+        Fails safe when the namespace is empty: an empty prefix would match
+        every key (including rate-limit/Socket.IO/session keys), so callers
+        get an explicit configuration error instead of a destructive clear.
+        """
+        if not self._enabled or not self._redis:
+            return False
+        namespace = str(self._namespace or "").strip()
+        if not namespace:
+            raise CacheConfigurationError("CACHE_KEY_NAMESPACE tanimli degil")
+        return self.invalidate_pattern(f"{namespace}:*") > 0
 
 
 def cache_key(key_type: str, **kwargs) -> str:

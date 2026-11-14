@@ -206,6 +206,10 @@ def denetle(izinli: tuple[str, ...] = ()) -> dict:
             if not _gercek_cagri(kod, ham, m.start(1) - 1):
                 continue
             temiz = ham.split("?")[0]
+            # Dize birleştirme tabanı: `"/api/x/" + id` → `/api/x/<X>`.
+            # Çalışma anında bir segment eklenir; gerçek kuralla eşleştir.
+            if temiz.endswith("/") and kod[m.end(1) + 1 :].lstrip().startswith("+"):
+                temiz = temiz + "<X>"
             # Uç adı olmayanlar: "/api/" (desen), "/api" (taban)
             if not _BASLANGIC.match(temiz):
                 continue

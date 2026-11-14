@@ -10,9 +10,24 @@ from typing import Optional
 from typing import cast
 
 from bson import ObjectId
+from bson.errors import InvalidId
 from flask import request
 
 from app.database import db
+
+
+def _coerce_user_id(user_id):
+    """Return ObjectId for valid ids; otherwise keep the value unchanged.
+
+    Production user ids are 24-char ObjectId strings. Legacy/tests may pass
+    other identifiers; those must not crash the session layer with InvalidId.
+    """
+    if isinstance(user_id, ObjectId):
+        return user_id
+    try:
+        return ObjectId(user_id)
+    except (InvalidId, TypeError):
+        return user_id
 
 
 class Session:
@@ -30,7 +45,7 @@ class Session:
 
     def to_dict(self) -> dict:
         return {
-            "user_id": ObjectId(self.user_id),
+            "user_id": _coerce_user_id(self.user_id),
             "token": self.token,
             "device_info": self.device_info,
             "created_at": self.created_at,
@@ -53,7 +68,7 @@ class SessionManager:
         """Yeni oturum oluştur"""
         # Maksimum oturum sayısını kontrol et
         active_count = db.sessions.count_documents(
-            {"user_id": ObjectId(user_id), "is_active": True}
+            {"user_id": _coerce_user_id(user_id), "is_active": True}
         )
 
         # Eski oturumları kapat
@@ -106,7 +121,7 @@ class SessionManager:
     @staticmethod
     def close_all_sessions(user_id: str, except_token: str | None = None):
         """Kullanıcının tüm oturumlarını kapat"""
-        query = {"user_id": ObjectId(user_id), "is_active": True}
+        query = {"user_id": _coerce_user_id(user_id), "is_active": True}
 
         if except_token:
             query["token"] = {"$ne": except_token}
@@ -119,7 +134,7 @@ class SessionManager:
     def get_active_sessions(user_id: str) -> List[dict]:
         """Kullanıcının aktif oturumlarını getir"""
         sessions = list(
-            db.sessions.find({"user_id": ObjectId(user_id), "is_active": True}).sort(
+            db.sessions.find({"user_id": _coerce_user_id(user_id), "is_active": True}).sort(
                 "last_active", -1
             )
         )
@@ -143,7 +158,7 @@ class SessionManager:
         milisaniyedekiler de eklenme sirasiyla deterministik secilir.
         """
         oldest = db.sessions.find_one(
-            {"user_id": ObjectId(user_id), "is_active": True},
+            {"user_id": _coerce_user_id(user_id), "is_active": True},
             sort=[("created_at", 1), ("_id", 1)],
         )
 
@@ -210,7 +225,7 @@ class DeviceFingerprint:
         """Tanınan device mı?"""
         return (
             db.sessions.find_one(
-                {"user_id": ObjectId(user_id), "device_info.device_id": device_id}
+                {"user_id": _coerce_user_id(user_id), "device_info.device_id": device_id}
             )
             is not None
         )

@@ -15,7 +15,16 @@ from app.services.weather_collector import collect_weather_for_all_cities
 
 
 def start_scheduler(app):
-    """Start the background scheduler with all jobs."""
+    """Start the background scheduler with all jobs.
+
+    Idempotent per app: if a scheduler is already attached (debug reloader or
+    a second factory call), reuse it instead of starting a duplicate.
+    """
+    existing = app.extensions.get("scheduler")
+    if existing is not None:
+        app.logger.debug("Scheduler zaten calisiyor - yeniden baslatma atlandi")
+        return existing
+
     try:
         from apscheduler.schedulers.background import BackgroundScheduler
         from apscheduler.triggers.cron import CronTrigger
@@ -98,6 +107,7 @@ def start_scheduler(app):
         scheduler.start()
         app.logger.info("Scheduler started with %d jobs", len(scheduler.get_jobs()))
         app.extensions["scheduler"] = scheduler
+        return scheduler
 
     except (ImportError, OSError, RuntimeError, TypeError, ValueError) as exc:
         app.logger.warning("Scheduler baslatilamadi: %s", exc)

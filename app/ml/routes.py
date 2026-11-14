@@ -116,7 +116,8 @@ def optimize_irrigation():
     field_id = data.get("field_id")
     crop_name = data.get("crop_name") or data.get("crop_type")
 
-    return error_response("field_id ve crop_name gerekli", 400)
+    if not field_id or not crop_name:
+        return error_response("field_id ve crop_name gerekli", 400)
 
     result = IrrigationOptimizer.get_irrigation_advice(field_id, crop_name)
 

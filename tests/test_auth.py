@@ -63,6 +63,7 @@ class TestLogout:
             headers={"Authorization": f"Bearer {token}"},
         )
         assert response.status_code == 200
+        assert response.get_json()["message"]
 
 
 class TestRegister:
@@ -95,6 +96,7 @@ class TestForgotPassword:
             json={"email": "test@ciftci.com"},
         )
         assert response.status_code in [200, 202]
+        assert isinstance(response.get_json(), dict)
 
 
 class TestTokenValidation:
@@ -121,3 +123,4 @@ class TestTokenValidation:
             headers={"Authorization": f"Bearer {token}"},
         )
         assert response.status_code == 200
+        assert response.get_json()["email"] == "test@ciftci.com"

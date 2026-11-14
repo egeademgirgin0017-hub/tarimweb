@@ -61,6 +61,7 @@ class TestUserRegistration:
         email = "real_user_001@test.com"
         response = register_user(client, email=email)
         assert response.status_code == 201
+        assert response.get_json()["user_id"]
 
     def test_register_user_duplicate(self, client):
         email = "duplicate_user_002@test.com"
@@ -164,6 +165,7 @@ class TestUserRegistration:
         email = "real_user_001@test.com"
         response = register_user(client, email=email)
         assert response.status_code == 201
+        assert response.get_json()["user_id"]
 
     def test_register_user_duplicate(self, client):
         email = "duplicate_user_002@test.com"
@@ -236,6 +238,7 @@ class TestFarmOperations:
             headers=auth_headers(token),
         )
         assert response.status_code == 201
+        assert response.get_json()["farm_id"]
 
     def test_create_farm_without_name(self, client, mongodb):
         token, email = register_and_login_email(client)
@@ -302,6 +305,10 @@ class TestDeviceOperations:
         )
         # Route cihaz türünü doğrulamaz; sadece name ve device_type zorunludur
         assert response.status_code == 201
+        payload = response.get_json()
+        assert payload["device_id"]
+        stored = mongodb.devices.find_one({"_id": ObjectId(payload["device_id"])})
+        assert stored["device_type"] == "unknown_type_999"
 
     def test_create_device_without_name(self, client, mongodb):
         token, email = register_and_login_email(client)
@@ -325,6 +332,11 @@ class TestSensorData:
             headers=auth_headers(token),
         )
         assert response.status_code == 201
+        assert response.get_json()["message"] == "Okuma kaydedildi"
+        stored = mongodb.sensor_readings.find_one(
+            {"metadata.device_id": device_id}
+        )
+        assert stored["soil_moisture"] == 35.5
 
     def test_send_invalid_sensor_value(self, client, mongodb):
         token, email = register_and_login_email(client)
@@ -450,6 +462,7 @@ class TestEmailTemplates:
         email = "email_template_001@test.com"
         response = register_user(client, email=email)
         assert response.status_code == 201
+        assert response.get_json()["user_id"]
 
     def test_login_email_template(self, client, mongodb):
         email = "email_template_002@test.com"
@@ -465,6 +478,7 @@ class TestRateLimiting:
         for _ in range(5):
             response = register_user(client, email=email)
         assert response.status_code in (201, 409, 429)
+        assert isinstance(response.get_json(), dict)
 
     def test_rate_limiting_login(self, client):
         email = "ratelimit@test.com"
@@ -487,3 +501,7 @@ class TestHealthChecks:
     def test_health_detailed(self, client):
         response = client.get("/health/detailed")
         assert response.status_code == 200
+        payload = response.get_json()
+        assert payload["mongodb"]["status"] in ("healthy", "unhealthy")
+        assert payload["redis"]["status"] in ("healthy", "unhealthy", "disabled")
+        assert payload["uptime_seconds"] >= 0

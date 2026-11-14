@@ -12,7 +12,6 @@ from flask import jsonify
 from flask import request
 
 from ai.data.collector import DataCollector
-from ai.services.anomaly_detector import AnomalyDetector
 from ai.services.crop_recommender import CropRecommender
 from ai.services.irrigation_predictor import IrrigationPredictor
 from ai.services.model_registry import current_models
@@ -25,8 +24,21 @@ dashboard_bp = Blueprint("ai_dashboard", __name__, url_prefix="/api/ai/dashboard
 
 predictor = IrrigationPredictor()
 recommender = CropRecommender()
-detector = AnomalyDetector()
 collector = DataCollector()
+
+# Tembel yükleme: modül seviyesinde import app paketi başlatılırken
+# dairesel import yaratıyordu (ai.api -> ai.services.anomaly_detector ->
+# app.services.anomaly_detector -> app/__init__.py -> ai.routes -> ai.api).
+_detector = None
+
+
+def _get_detector():
+    global _detector
+    if _detector is None:
+        from ai.services.anomaly_detector import AnomalyDetector
+
+        _detector = AnomalyDetector()
+    return _detector
 
 
 def _serialize_prediction(record: dict) -> dict:
@@ -77,7 +89,7 @@ def overview():
         if history:
             latest = history[0]
             prediction = predictor.predict(latest)
-            anomalies = detector.check(latest)
+            anomalies = _get_detector().check(latest)
             collector.save_prediction(kimlik, prediction)
 
             device_stats.append(

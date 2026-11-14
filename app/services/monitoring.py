@@ -1,6 +1,7 @@
 """Prometheus metrics and health monitoring."""
 
 import logging
+import re
 import time
 from functools import wraps
 
@@ -8,6 +9,16 @@ from pymongo.errors import PyMongoError
 from redis.exceptions import RedisError
 
 logger = logging.getLogger(__name__)
+
+# Bağlantı dizesindeki kullanıcı/parola bölümünü maskele (health yanıtına
+# asla kimlik bilgisi sızmasın).
+_CREDENTIALS_RE = re.compile(r"(?<=://)[^/@\s]+@")
+
+
+def _safe_error(exc: BaseException) -> str:
+    """Return an exception message with embedded credentials redacted."""
+    return _CREDENTIALS_RE.sub("***@", str(exc))
+
 
 
 class MetricsService:
@@ -235,7 +246,7 @@ class HealthChecker:
         except ImportError:
             return {"error": "psutil not installed"}
         except (OSError, RuntimeError, AttributeError, TypeError, ValueError) as e:
-            return {"error": str(e)}
+            return {"error": _safe_error(e)}
 
     @staticmethod
     def check_redis() -> dict:
@@ -265,7 +276,7 @@ class HealthChecker:
             TypeError,
             ValueError,
         ) as e:
-            return {"status": "unhealthy", "error": str(e)}
+            return {"status": "unhealthy", "error": _safe_error(e)}
 
     @staticmethod
     def check_mongodb() -> dict:
@@ -284,7 +295,7 @@ class HealthChecker:
                 "uptime_seconds": server_info.get("uptime", 0),
             }
         except (PyMongoError, OSError, AttributeError, TypeError, ValueError) as e:
-            return {"status": "unhealthy", "error": str(e)}
+            return {"status": "unhealthy", "error": _safe_error(e)}
 
     @staticmethod
     def full_check() -> dict:

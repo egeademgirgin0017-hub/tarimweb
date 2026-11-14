@@ -7,6 +7,7 @@ import jwt
 from bson import ObjectId
 from bson.errors import InvalidId
 from flask import current_app
+from flask import g
 from flask import jsonify
 from flask import request
 from pymongo.errors import PyMongoError
@@ -260,6 +261,7 @@ def user_auth_required(f):
 
         request.user_id = str(user["_id"])
         request.user = user
+        g.current_user = user
         return f(*args, **kwargs)
 
     return decorated

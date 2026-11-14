@@ -482,8 +482,10 @@ class TestWebSocketManager:
 
         mgr = WebSocketManager()
         mgr.subscribe_to_farm("user-1", "farm-1")
+        assert "farm:farm-1" in mgr._user_rooms["user-1"]
+
         mgr.unsubscribe_from_farm("user-1", "farm-1")
-        # no assertion, just coverage
+        assert "farm:farm-1" not in mgr._user_rooms["user-1"]
 
     def test_broadcast_sensor_data(self):
         from app.services.websocket_manager import WebSocketManager
@@ -881,7 +883,7 @@ class TestSyncScheduler:
         from app.sync.sync_scheduler import SyncScheduler
 
         sched = SyncScheduler()
-        sched.recover_stuck_entries()  # no queue, should not crash
+        assert sched.recover_stuck_entries() == 0  # no queue, should not crash
 
 
 # ═══ app.ws.events ═══
@@ -907,7 +909,8 @@ class TestSchedulerStart:
         with app.app_context():
             start_scheduler(app)
             assert "scheduler" in app.extensions
-            assert len(app.extensions["scheduler"].get_jobs()) == 7
+            assert len(app.extensions["scheduler"].get_jobs()) == 8
+            app.extensions["scheduler"].shutdown(wait=False)
 
 
 class TestCleanupExpiredTokens:
@@ -1003,7 +1006,7 @@ class TestUpdateWeatherCache:
         from app.services.scheduler import _update_weather_cache
 
         with app.app_context():
-            _update_weather_cache(app)
+            assert _update_weather_cache(app) is None
 
 
 class TestGenerateDailyReports:
@@ -1033,6 +1036,12 @@ class TestGenerateDailyReports:
 
         with app.app_context():
             _generate_daily_reports(app)
+            from app.database import db
+
+            report = db.daily_reports.find_one({})
+            assert report is not None
+            assert report["new_users"] == 0
+            assert report["sensor_readings"] == 0
 
 
 # ═══ app.services.rate_limiter ═══

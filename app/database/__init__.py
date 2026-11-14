@@ -253,6 +253,29 @@ class Database:
             )
         )
 
+        # ── AI sohbet onay tokenlari (TTL ile otomatik temizleme) ──
+        # `expires_at` BSON datetime olarak yazilir; expireAfterSeconds=0
+        # alan gecmis belgeleri MongoDB arka planda siler. Uygulama yine de
+        # kendi son-kullanma kontrolunu yapar (TTL silme gecikmelidir).
+        indexes += [
+            (
+                "ai_chat_confirmations",
+                [("expires_at", 1)],
+                {
+                    "expireAfterSeconds": 0,
+                    "name": "idx_ai_chat_confirmations_ttl",
+                },
+            ),
+            (
+                "ai_chat_history_confirmations",
+                [("expires_at", 1)],
+                {
+                    "expireAfterSeconds": 0,
+                    "name": "idx_ai_chat_history_confirmations_ttl",
+                },
+            ),
+        ]
+
         # ── Haritalar ──
         indexes += [
             ("fields", [("farm_id", 1)], {"name": "idx_fields_farm_id"}),
@@ -628,6 +651,11 @@ class Collections:
     @property
     def images(self):
         return db_instance.db.images
+
+    @property
+    def image_stats(self):
+        """Görsel yükleme sayaç/istatistik koleksiyonu."""
+        return db_instance.db.image_stats
 
     @property
     def ai_predictions(self):

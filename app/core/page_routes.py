@@ -35,6 +35,15 @@ def register_page_routes(app: Flask) -> None:
     def dashboard_page():
         return render_template("dashboard.html")
 
+    @app.route("/aichatbot")
+    def aichatbot_page():
+        return render_template("aichatbot.html")
+
+    # Eski "/ai-chat" baglantilari kirilmasin: ayni asistan sayfasina gider.
+    @app.route("/ai-chat")
+    def ai_chat_page():
+        return render_template("aichatbot.html")
+
     @app.route("/cihazlar")
     def cihazlar_page():
         return render_template("cihazlar.html")

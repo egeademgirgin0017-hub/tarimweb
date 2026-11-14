@@ -17,7 +17,6 @@ from app.services.weather import get_weather_by_coords
 from app.services.weather_collector import collect_weather_for_all_cities
 from app.services.weather_collector import collect_weather_for_city
 from app.services.weather_collector import export_weather_to_jsonl
-from app.services.weather_collector import get_weather_history_from_db
 from app.weather.services import get_forecast as get_forecast_by_city
 from app.weather.services import get_irrigation_advice_by_city
 from app.weather.services import get_weather as get_weather_by_city
@@ -317,31 +316,3 @@ def export_weather():
             "days": days,
         }
     ), 200
-
-
-@weather_bp.route("/history", methods=["GET"])
-@user_auth_required
-def weather_history():
-    """Veritabanindan gecmis hava durumu verilerini dondur (AI/sistem icin)."""
-    city_key = request.args.get("city_key", type=str)
-    city_name = request.args.get("city", type=str)
-    try:
-        days = int(request.args.get("days", 7))
-    except (TypeError, ValueError):
-        return jsonify({"error": "days sayisal olmali"}), 400
-    if days < 1:
-        return jsonify({"error": "days en az 1 olmali"}), 400
-    days = min(days, 30)
-
-    history = get_weather_history_from_db(
-        city_key=city_key, city_name=city_name, days=days
-    )
-    return jsonify(
-        {
-            "count": len(history),
-            "days": days,
-            "history": history,
-        }
-    ), 200
-
-

@@ -21,16 +21,16 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Cache npm dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.npm
           key: ${{ runner.os }}-npm-v2-${{ hashFiles('frontend/package-lock.json') }}
           restore-keys: |
             ${{ runner.os }}-npm-v2-
             ${{ runner.os }}-npm-
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: '20'
           cache: npm
@@ -108,7 +108,7 @@ jobs:
           pip install -r requirements-dev.lock
 
       - name: Cache pip dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.cache/pip
           key: ${{ runner.os }}-pip-v2-${{ hashFiles('requirements-dev.lock') }}
@@ -116,13 +116,13 @@ jobs:
             ${{ runner.os }}-pip-v2-
             ${{ runner.os }}-pip-
 
-      - name: Code quality: flake8 lint
+      - name: 'Code quality: flake8 lint'
         run: flake8 .
 
-      - name: Code quality: black check
+      - name: 'Code quality: black check'
         run: black . --check
 
-      - name: Code quality: mypy type check
+      - name: 'Code quality: mypy type check'
         run: mypy .
 
       - name: Lock sync check (requirements -> lock bayat mi?)
@@ -305,7 +305,7 @@ jobs:
 
       - name: Upload pytest junit report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 .6.2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: pytest-junit
           path: pytest-junit.xml

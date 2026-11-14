@@ -35,6 +35,10 @@ limiter = Limiter(
     storage_uri=_rli_uri,
     default_limits=["100 per minute", "20 per second"],
     headers_enabled=True,
+    # Bos varsayilan, kutuphane varsayilanini (bos) korur; izole test/E2E
+    # kosulari benzersiz bir onek vererek paylasilan Redis'te anahtar
+    # carpismasini onler.
+    key_prefix=os.getenv("RATELIMIT_KEY_PREFIX", ""),
 )
 
 csrf = CSRFProtect()

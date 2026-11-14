@@ -12,6 +12,8 @@ from smtplib import SMTPException
 from typing import Any
 
 from flask import Blueprint
+from flask import current_app
+from flask import g
 from flask import jsonify
 from flask import request
 
@@ -59,8 +61,11 @@ def api_send_email():
     if not template_name or not isinstance(template_name, str):
         return jsonify({"success": False, "error": "template alani zorunludur"}), 400
 
-    is_admin = request.user.get("role") == "admin"
-    own_email = (request.user.get("email") or "").strip().lower()
+    current_user = g.current_user
+    is_admin = bool(
+        current_user.get("is_admin", False) or current_user.get("role") == "admin"
+    )
+    own_email = (current_user.get("email") or "").strip().lower()
     if not is_admin and to_email.strip().lower() != own_email:
         return (
             jsonify(
@@ -76,8 +81,9 @@ def api_send_email():
         result = send_email(to_email, template_name, context, locale)
         status = 200 if result.get("success") else 400
         return jsonify(result), status
-    except (SMTPException, ConnectionError, TimeoutError) as exc:
-        return jsonify({"success": False, "error": str(exc)}), 500
+    except (SMTPException, ConnectionError, TimeoutError):
+        current_app.logger.exception("E-posta gonderilemedi")
+        return jsonify({"success": False, "error": "E-posta gonderilemedi"}), 500
 
 
 @notification_send_bp.route("/send-sms", methods=["POST"])
@@ -111,9 +117,12 @@ def api_send_sms():
     if not template_name or not isinstance(template_name, str):
         return jsonify({"success": False, "error": "template alani zorunludur"}), 400
 
-    is_admin = request.user.get("role") == "admin"
+    current_user = g.current_user
+    is_admin = bool(
+        current_user.get("is_admin", False) or current_user.get("role") == "admin"
+    )
     if not is_admin:
-        own_phone = request.user.get("phone")
+        own_phone = current_user.get("phone")
         if not own_phone:
             return (
                 jsonify(
@@ -139,8 +148,9 @@ def api_send_sms():
         result = send_sms(to_phone, template_name, context, locale)
         status = 200 if result.get("success") else 400
         return jsonify(result), status
-    except (SMTPException, ConnectionError, TimeoutError) as exc:
-        return jsonify({"success": False, "error": str(exc)}), 500
+    except (SMTPException, ConnectionError, TimeoutError):
+        current_app.logger.exception("SMS gonderilemedi")
+        return jsonify({"success": False, "error": "SMS gonderilemedi"}), 500
 
 
 @notification_send_bp.route("/templates", methods=["GET"])

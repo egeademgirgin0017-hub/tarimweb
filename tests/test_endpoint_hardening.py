@@ -175,7 +175,9 @@ def test_send_email_rate_limited(client, monkeypatch):
         limiter.reset()
 
     assert [r.status_code for r in responses[:5]] == [200] * 5
+    assert all(r.get_json()["success"] is True for r in responses[:5])
     assert responses[5].status_code == 429
+    assert responses[5].get_json().get("error")
 
 
 # ── AI chat ─────────────────────────────────────────────────────

@@ -30,6 +30,7 @@ class TestSwaggerUi:
         # Blueprint url_prefix + route("") → hem /api/docs hem /api/docs/ çalışır.
         resp = client.get("/api/docs/")
         assert resp.status_code == 200
+        assert "swagger-ui" in resp.get_data(as_text=True)
 
 
 class TestOpenApiSpec:

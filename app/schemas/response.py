@@ -22,6 +22,9 @@ def error_response(message="Bir hata oluştu", status_code=400, errors=None):
     response = {
         "success": False,
         "message": message,
+        # Frontend ve bazi istemciler `error` anahtarini okur; `message`
+        # geriye donuk uyumluluk icin korunur.
+        "error": message,
     }
     if errors:
         response["errors"] = errors

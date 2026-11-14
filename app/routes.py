@@ -63,7 +63,9 @@ def register_blueprints(app: Flask) -> None:
     from app.weather import weather_bp
 
     # Register all blueprints
-    app.register_blueprint(monitoring_bp)
+    # Kanonik izleme yolu /api/monitoring/*; prefix olmadan kayit public
+    # /health, /health/detailed ve /metrics route'larini golgeliyordu.
+    app.register_blueprint(monitoring_bp, url_prefix="/api/monitoring")
     app.register_blueprint(health_bp)
     app.register_blueprint(users_bp)
     app.register_blueprint(items_bp)

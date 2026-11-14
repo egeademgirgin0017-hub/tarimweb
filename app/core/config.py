@@ -31,14 +31,26 @@ class Config:
 
     # Redis cache servisi
     REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+    # Cache anahtar on eki. Varsayilan uretim degeri degismez; izole test/E2E
+    # kosulari benzersiz bir deger vererek yalnizca kendi anahtarlarini
+    # temizleyebilir (paylasilan Redis DB'de veri silmeden).
+    CACHE_KEY_NAMESPACE = os.getenv("CACHE_KEY_NAMESPACE", "tarimplatform")
 
     # Rate-limit depolaması: ÜRETİMDE MUTLAKA REDİS KULLANIN!
     # Çoklu worker'da rate limit sayılarının paylaşılması için gereklidir.
-    # Örnek: redis://localhost:6379/0 veya redis://redis:6379/0 (Docker)
-    RATELIMIT_STORAGE_URI = os.getenv("RATELIMIT_STORAGE_URI", "redis://localhost:6379/0")
+    # Varsayılan memory:// yalnızca geliştirme/test içindir; production'da
+    # validate_config() memory:// değerini fail-fast reddeder. Böylece env
+    # değişkeni unutulursa limiter sessizce süreç-içi sayaca düşmez.
+    # Örnek: redis://redis:6379/1 (Docker) veya redis://localhost:6379/1
+    RATELIMIT_STORAGE_URI = os.getenv("RATELIMIT_STORAGE_URI", "memory://")
 
     # Flask-Limiter varsayılan limitleri (tüm endpoint'ler için)
     RATELIMIT_DEFAULT = os.getenv("RATELIMIT_DEFAULT", "100 per minute, 20 per second")
+
+    # Flask-Limiter depolama anahtarı öneki. Boş varsayılan mevcut üretim
+    # davranışını korur (flask-limiter varsayılanı da boştur); izole test
+    # koşuları benzersiz bir önek vererek anahtarlarını ayırabilir.
+    RATELIMIT_KEY_PREFIX = os.getenv("RATELIMIT_KEY_PREFIX", "")
 
     # Rate limit yanıt başlıkları (X-RateLimit-*) istemcilere gönderilsin
     RATELIMIT_HEADERS_ENABLED = (

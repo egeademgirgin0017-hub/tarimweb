@@ -91,6 +91,12 @@ class DecisionEngine:
         confidence = self._as_float(result.get("confidence"), 0.0)
         duration = self._as_float(result.get("duration_minutes", 0.0))
 
+        # Predictor "moderate" onceliginde sulama önerir ama confidence=0.0
+        # raporlar. Bu çelişki yüzünden meşru orta öncelikli öneri her zaman
+        # düşük-güven kapısında susturuluyordu; orta öncelik eşiği karşılar.
+        if needs and result.get("priority") == "moderate":
+            confidence = max(confidence, IRRIGATION_MIN_CONFIDENCE)
+
         # Dusuk guvenle cihaza komut gonderilmez.
         if needs and confidence < IRRIGATION_MIN_CONFIDENCE:
             needs = False

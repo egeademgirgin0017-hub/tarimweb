@@ -1,0 +1,489 @@
+{% extends "base.html" %}
+
+{% block title %}AI Asistan - TOPRAK{% endblock %}
+
+{% block extra_css %}
+<style>
+  .ai-chat-shell {
+    max-width: 900px;
+    margin: 0 auto;
+  }
+  .ai-chat-card {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 210px);
+    min-height: 420px;
+    overflow: hidden;
+  }
+  .ai-chat-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  }
+  .ai-chat-header h2 {
+    margin: 0;
+    font-size: 1.15rem;
+  }
+  .ai-chat-header p {
+    margin: 4px 0 0;
+    font-size: 0.82rem;
+    opacity: 0.7;
+  }
+  .ai-chat-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .ai-chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background: rgba(141, 198, 63, 0.04);
+  }
+  .ai-msg {
+    display: flex;
+    justify-content: flex-start;
+  }
+  .ai-msg.user {
+    justify-content: flex-end;
+  }
+  .ai-bubble {
+    max-width: 82%;
+    padding: 10px 14px;
+    border-radius: 14px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    line-height: 1.45;
+    background: #ffffff;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+  }
+  .ai-msg.user .ai-bubble {
+    background: #8dc63f;
+    border-color: #8dc63f;
+    color: #17320a;
+  }
+  .ai-msg.assistant .ai-bubble {
+    background: #ffffff;
+  }
+  .ai-confirm {
+    align-self: flex-start;
+    max-width: 86%;
+    border: 1px solid #f0b429;
+    background: #fffaf0;
+    border-radius: 14px;
+    padding: 12px 14px;
+  }
+  .ai-confirm-title {
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .ai-confirm-summary {
+    margin-bottom: 10px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+  .ai-confirm-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .ai-chat-error {
+    margin: 0 18px 0;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #fdecea;
+    color: #8a1c12;
+    font-size: 0.9rem;
+  }
+  .ai-chat-form {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+    padding: 14px 18px 18px;
+    border-top: 1px solid rgba(0, 0, 0, 0.08);
+  }
+  .ai-chat-form textarea {
+    flex: 1;
+    resize: none;
+    min-height: 46px;
+    max-height: 140px;
+    padding: 11px 13px;
+    border-radius: 12px;
+    border: 1px solid rgba(0, 0, 0, 0.16);
+    font: inherit;
+    line-height: 1.4;
+  }
+  .ai-chat-form button {
+    min-width: 110px;
+  }
+  @media (max-width: 600px) {
+    .ai-chat-card {
+      height: calc(100vh - 170px);
+      border-radius: 0;
+    }
+    .ai-bubble {
+      max-width: 92%;
+    }
+    .ai-confirm {
+      max-width: 100%;
+    }
+    .ai-chat-form {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .ai-chat-form button {
+      width: 100%;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="ai-chat-shell">
+    <div class="card ai-chat-card">
+      <div class="ai-chat-header">
+        <div>
+          <h2>AI Asistan</h2>
+          <p>Cihaz, sulama, tarla/parsel, ekim, bildirim ve harita verileriniz hakkinda sorun.</p>
+        </div>
+        <div class="ai-chat-header-actions">
+          <span class="badge bg-success" id="aiStatus" role="status" aria-live="polite">Hazir</span>
+          <button class="btn btn-outline-secondary btn-sm" id="aiClearBtn" type="button">
+            Gecmisi Temizle
+          </button>
+        </div>
+      </div>
+
+      <div class="ai-chat-messages" id="aiMessages" aria-live="polite"
+        aria-busy="false" aria-label="Sohbet mesajlari"></div>
+
+      <div class="ai-chat-error" id="aiError" role="alert" hidden></div>
+
+      <form class="ai-chat-form" id="aiChatForm" novalidate>
+        <textarea id="aiInput" rows="2" maxlength="2000"
+          placeholder="Ornek: bugun tarlalarinin durumu nasil, misir kayitlarimi listele, okunmamis bildirimlerim..."
+          aria-label="Mesajiniz"></textarea>
+        <button class="btn btn-primary" id="aiSendBtn" type="submit">Gonder</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  "use strict";
+
+  var token = localStorage.getItem('token') || localStorage.getItem('access_token');
+  if (!token) {
+    window.location.href = '/login';
+    return;
+  }
+
+  var messagesEl = document.getElementById('aiMessages');
+  var errorEl = document.getElementById('aiError');
+  var formEl = document.getElementById('aiChatForm');
+  var inputEl = document.getElementById('aiInput');
+  var sendBtn = document.getElementById('aiSendBtn');
+  var clearBtn = document.getElementById('aiClearBtn');
+  var statusEl = document.getElementById('aiStatus');
+  var busy = false;
+  var clearing = false;
+  var WELCOME_TEXT =
+    'Merhaba! Hesabinizdaki tarla/parsel, cihaz, sulama, ekim, bildirim ve ' +
+    'harita verileri hakkinda soru sorabilirsiniz. Veri degistiren islemler ' +
+    'icin once onay istenir.';
+
+  function addMessage(role, text) {
+    var row = document.createElement('div');
+    row.className = 'ai-msg ' + (role === 'user' ? 'user' : 'assistant');
+    var bubble = document.createElement('div');
+    bubble.className = 'ai-bubble';
+    bubble.textContent = String(text == null ? '' : text);
+    row.appendChild(bubble);
+    messagesEl.appendChild(row);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    return row;
+  }
+
+  function showError(message) {
+    errorEl.textContent = String(message || 'Bilinmeyen hata');
+    errorEl.hidden = false;
+  }
+
+  function clearError() {
+    errorEl.hidden = true;
+    errorEl.textContent = '';
+  }
+
+  function setBusy(value) {
+    busy = value;
+    sendBtn.disabled = value;
+    sendBtn.textContent = value ? 'Gonderiliyor...' : 'Gonder';
+    statusEl.textContent = value ? 'Yanit hazirlaniyor' : 'Hazir';
+    messagesEl.setAttribute('aria-busy', value ? 'true' : 'false');
+  }
+
+  function redirectToLogin() {
+    localStorage.removeItem('token');
+    localStorage.removeItem('access_token');
+    window.location.href = '/login';
+  }
+
+  function apiRequest(path, method, body) {
+    var options = {
+      method: method || 'GET',
+      headers: {
+        'Authorization': 'Bearer ' + token
+      }
+    };
+    if (body !== undefined) {
+      options.headers['Content-Type'] = 'application/json';
+      options.body = JSON.stringify(body);
+    }
+    return fetch(path, options).then(function (response) {
+      if (response.status === 401) {
+        redirectToLogin();
+        throw new Error('Oturum suresi doldu');
+      }
+      return response.json().catch(function () {
+        return {};
+      }).then(function (data) {
+        if (!response.ok) {
+          throw new Error(data && data.error ? data.error : 'Sunucu hatasi (' + response.status + ')');
+        }
+        return data;
+      });
+    });
+  }
+
+  function api(path, body) {
+    return apiRequest(path, 'POST', body);
+  }
+
+  function addConfirmation(confirmation) {
+    var card = document.createElement('div');
+    card.className = 'ai-confirm';
+
+    var title = document.createElement('div');
+    title.className = 'ai-confirm-title';
+    title.textContent = 'Onay gerekiyor';
+
+    var summary = document.createElement('div');
+    summary.className = 'ai-confirm-summary';
+    summary.textContent = String(confirmation.summary || 'Bu islem veri degistirecek.');
+
+    var actions = document.createElement('div');
+    actions.className = 'ai-confirm-actions';
+
+    var approve = document.createElement('button');
+    approve.type = 'button';
+    approve.className = 'btn btn-primary btn-sm';
+    approve.textContent = 'Onayla';
+
+    var cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'btn btn-secondary btn-sm';
+    cancel.textContent = 'Vazgec';
+
+    approve.addEventListener('click', function () {
+      approve.disabled = true;
+      cancel.disabled = true;
+      clearError();
+      api('/api/ai/chat/confirm', { confirmation_token: confirmation.token })
+        .then(function (data) {
+          addMessage('assistant', data.reply || 'Islem tamamlandi.');
+          card.remove();
+        })
+        .catch(function (error) {
+          showError(error.message);
+          approve.disabled = false;
+          cancel.disabled = false;
+        });
+    });
+
+    cancel.addEventListener('click', function () {
+      card.remove();
+      addMessage('assistant', 'Islem iptal edildi.');
+    });
+
+    actions.appendChild(approve);
+    actions.appendChild(cancel);
+    card.appendChild(title);
+    card.appendChild(summary);
+    card.appendChild(actions);
+    messagesEl.appendChild(card);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function addHistoryClearConfirmation(confirmation) {
+    var card = document.createElement('div');
+    card.className = 'ai-confirm';
+
+    var title = document.createElement('div');
+    title.className = 'ai-confirm-title';
+    title.textContent = 'Gecmisi temizle';
+
+    var summary = document.createElement('div');
+    summary.className = 'ai-confirm-summary';
+    summary.textContent = String(
+      confirmation.summary || 'Tum sohbet gecmisi kalici olarak silinecek.'
+    );
+
+    var actions = document.createElement('div');
+    actions.className = 'ai-confirm-actions';
+
+    var approve = document.createElement('button');
+    approve.type = 'button';
+    approve.className = 'btn btn-danger btn-sm';
+    approve.textContent = 'Onayla ve Temizle';
+
+    var cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'btn btn-secondary btn-sm';
+    cancel.textContent = 'Vazgec';
+
+    approve.addEventListener('click', function () {
+      approve.disabled = true;
+      cancel.disabled = true;
+      clearing = true;
+      clearBtn.disabled = true;
+      clearError();
+      apiRequest('/api/ai/chat/history', 'DELETE', {
+        confirmation_token: confirmation.token
+      })
+        .then(function (data) {
+          card.remove();
+          finalizeClear(data || {});
+        })
+        .catch(function (error) {
+          showError(error.message);
+          approve.disabled = false;
+          cancel.disabled = false;
+        })
+        .finally(function () {
+          clearing = false;
+          clearBtn.disabled = false;
+        });
+    });
+
+    cancel.addEventListener('click', function () {
+      card.remove();
+      addMessage('assistant', 'Gecmis temizleme iptal edildi.');
+    });
+
+    actions.appendChild(approve);
+    actions.appendChild(cancel);
+    card.appendChild(title);
+    card.appendChild(summary);
+    card.appendChild(actions);
+    messagesEl.appendChild(card);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function finalizeClear(data) {
+    messagesEl.textContent = '';
+    addMessage('assistant', data.reply || 'Sohbet gecmisi temizlendi.');
+  }
+
+  function requestClearHistory() {
+    if (busy || clearing) {
+      return;
+    }
+    clearing = true;
+    clearError();
+    clearBtn.disabled = true;
+    clearBtn.textContent = 'Temizleniyor...';
+    apiRequest('/api/ai/chat/history', 'DELETE', {})
+      .then(function (data) {
+        if (data && data.requires_confirmation && data.confirmation) {
+          addHistoryClearConfirmation(data.confirmation);
+        } else {
+          finalizeClear(data || {});
+        }
+      })
+      .catch(showError)
+      .finally(function () {
+        clearing = false;
+        clearBtn.disabled = false;
+        clearBtn.textContent = 'Gecmisi Temizle';
+      });
+  }
+
+  function loadHistory() {
+    return apiRequest('/api/ai/chat/history?limit=50', 'GET')
+      .then(function (data) {
+        var messages = (data && data.messages) || [];
+        if (!messages.length) {
+          addMessage('assistant', WELCOME_TEXT);
+          return;
+        }
+        messages.forEach(function (message) {
+          if (message && message.content) {
+            addMessage(
+              message.role === 'user' ? 'user' : 'assistant',
+              message.content
+            );
+          }
+        });
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+      })
+      .catch(function () {
+        addMessage('assistant', WELCOME_TEXT);
+      });
+  }
+
+  function sendMessage() {
+    var text = inputEl.value.trim();
+    if (!text || busy) {
+      return;
+    }
+    clearError();
+    addMessage('user', text);
+    inputEl.value = '';
+    setBusy(true);
+    api('/api/ai/chat/', { query: text })
+      .then(function (data) {
+        addMessage('assistant', data.reply || 'Yanit alinamadi.');
+        if (data.requires_confirmation && data.confirmation) {
+          addConfirmation(data.confirmation);
+        }
+      })
+      .catch(function (error) {
+        showError(error.message);
+      })
+      .finally(function () {
+        setBusy(false);
+        inputEl.focus();
+      });
+  }
+
+  formEl.addEventListener('submit', function (event) {
+    event.preventDefault();
+    sendMessage();
+  });
+
+  inputEl.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      sendMessage();
+    }
+  });
+
+  clearBtn.addEventListener('click', requestClearHistory);
+  loadHistory();
+  inputEl.focus();
+})();
+</script>
+{% endblock %}

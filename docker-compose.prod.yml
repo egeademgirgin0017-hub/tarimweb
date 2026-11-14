@@ -79,12 +79,18 @@ services:
     command: >
       redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
       --requirepass "${REDIS_PASSWORD:?REDIS_PASSWORD is required in .env}"
+    # Healthcheck'in kimlik dogrulamasi icin sifre container ortamina da
+    # verilir; deger .env'den gelir, repoda plaintext tutulmaz.
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD:?REDIS_PASSWORD is required in .env}
     volumes:
       - redis-data:/data
     networks:
       - tarim-network
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli -a $$REDIS_PASSWORD ping"]
+      # redis-cli sunucu hatalarinda (NOAUTH gibi) 0 dondurebildigi icin
+      # yalnizca gercek PONG basarili sayilir.
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
       interval: 10s
       timeout: 5s
       retries: 5

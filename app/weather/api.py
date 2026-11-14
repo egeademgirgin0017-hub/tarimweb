@@ -33,7 +33,7 @@ weather_api_bp = Blueprint("weather_api", __name__, url_prefix="/api/weather")
 @user_auth_required
 def get_weather_history():
     """Geçmiş hava durumu verileri."""
-    city = request.args.get("city", "Istanbul")
+    city = request.args.get("city") or request.args.get("city_key") or "Istanbul"
     # `days` kullanıcı girdisi: geçersiz/negatif değer 400 olmalı (500 değil).
     try:
         days = int(request.args.get("days", 7))
@@ -46,14 +46,18 @@ def get_weather_history():
     since = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=days)
 
     history = list(
-        db.weather_history.find({"city": city, "timestamp": {"$gte": since}}).sort(
-            "timestamp", -1
-        )
+        db.weather_history.find(
+            {
+                "$or": [{"city": city}, {"city_key": city}],
+                "timestamp": {"$gte": since},
+            }
+        ).sort("timestamp", -1)
     )
 
     for h in history:
-        h["_id"] = str(h["_id"])
-        if "timestamp" in h:
+        if "_id" in h:
+            h["_id"] = str(h["_id"])
+        if hasattr(h.get("timestamp"), "isoformat"):
             h["timestamp"] = h["timestamp"].isoformat()
 
     return jsonify({"city": city, "history": history, "count": len(history)}), 200

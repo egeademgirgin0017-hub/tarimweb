@@ -436,9 +436,47 @@ class IrrigationOptimizer:
 
     @staticmethod
     def get_irrigation_advice(field_id: str, crop_type: str) -> dict:
-        """Optulama önerisi.
+        """Tarla bazlı sulama tavsiyesi (cihaz + son sensör okuması).
 
-        Returns:
-            dict: Sulama tavsiyesi
+        Cihaz veya okuma yoksa mevcut sözleşme korunur:
+        ``{"error": "Cihaz verisi yok"}``.
         """
-        return {"error": "Cihaz verisi yok"}
+        device_ids = [
+            d.get("device_id")
+            for d in db.devices.find({"field_id": field_id}, {"device_id": 1})
+            if d.get("device_id")
+        ]
+        if not device_ids:
+            return {"error": "Cihaz verisi yok"}
+
+        latest = db.sensor_readings.find_one(
+            {"metadata.device_id": {"$in": device_ids}},
+            sort=[("timestamp", -1)],
+        )
+        if not latest:
+            return {"error": "Cihaz verisi yok"}
+
+        # Kural tabanlı sulama kararı (tek kaynak: CropPredictor).
+        from app.ml.predictor import CropPredictor
+
+        reading = {
+            "soil_moisture": latest.get("soil_moisture"),
+            "temperature": latest.get("temperature"),
+        }
+        advice = CropPredictor.irrigation_recommendation(reading, crop_type)
+
+        return {
+            "field_id": field_id,
+            "crop": crop_type,
+            "action": (
+                "sulama_gerekli"
+                if advice.get("should_irrigate")
+                else "sulama_gerekli_degil"
+            ),
+            "suggested_duration_minutes": advice.get("duration_minutes", 0),
+            "reason": advice.get("reason", ""),
+            "current_conditions": {
+                "soil_moisture": reading["soil_moisture"],
+                "temperature": reading["temperature"],
+            },
+        }

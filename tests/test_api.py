@@ -42,11 +42,19 @@ class TestAuthEndpoints:
         """Login page should be accessible."""
         response = client.get("/login")
         assert response.status_code in (200, 302)
+        if response.status_code == 200:
+            assert "login" in response.get_data(as_text=True).lower()
+        else:
+            assert response.headers.get("Location")
 
     def test_register_page_accessible(self, client):
         """Register page should be accessible."""
         response = client.get("/register")
         assert response.status_code in (200, 302)
+        if response.status_code == 200:
+            assert "register" in response.get_data(as_text=True).lower()
+        else:
+            assert response.headers.get("Location")
 
 
 class TestDeviceEndpoints:

@@ -6,6 +6,7 @@ halde .env'deki canlı veritabanı (tarim_web) kullanılır.
 """
 
 import os
+import uuid
 from datetime import datetime
 
 # ── Ortam izolasyonu (app import'undan ÖNCE olmalı) ──
@@ -15,13 +16,13 @@ os.environ["MONGO_DB_NAME"] = "tarim_web_test"
 
 # ── xdist paralel koşu: worker başına İZOLE Mongo DB + Redis DB ──
 # 2026-19 dersi: "paralel pytest = aynı test DB'ye yazarsa sahte hata üretir".
-# Her worker per-test drop / flushdb yapar; AYNI kaynağı paylaşırlarsa birinin
-# temizliği diğerinin verisini siler (yarış → sahte kırmızı). Pytest-xdist
-# her worker'ın sürecine PYTEST_XDIST_WORKER (örn. "gw0") yazar; SERİ koşuda
-# bu değişken yoktur ve tekil adlar aynen korunur. Her şey import-öncesi
-# set edilir ki app.config (load_dotenv dahil) bunları okusun.
+# Her worker per-test kendi namespace'li anahtarlarini temizler; AYNI kaynağı
+# paylaşırlarsa birinin temizliği diğerinin verisini siler (yarış → sahte
+# kırmızı). Pytest-xdist her worker'ın sürecine PYTEST_XDIST_WORKER (örn. "gw0")
+# yazar; SERİ koşuda bu değişken yoktur ve tekil adlar aynen korunur. Her şey
+# import-öncesi set edilir ki app.config (load_dotenv dahil) bunları okusun.
 # Redis 16 db sınırı: gw0..gw14 → db 1..15 (db0 seri koşuya ayrı); gw15+
-# mod 15'e düşer (yalnız cache flush yarışı; Mongo izolasyonu adlandırılmayla
+# mod 15'e düşer (yalnız cache temizliği yarışı; Mongo izolasyonu adlandırmayla
 # korunur). CI 4 vCPU'da -n 8 kullanır (bkz. pytest.ini).
 _XDIST_WORKER = os.environ.get("PYTEST_XDIST_WORKER", "")
 if _XDIST_WORKER:
@@ -34,11 +35,23 @@ if _XDIST_WORKER:
     _redis_url = _urlparse(os.environ.get("REDIS_URL", "redis://localhost:6379/0"))
     os.environ["REDIS_URL"] = _urlunparse(_redis_url._replace(path=f"/{_redis_db}"))
 os.environ["SECRET_KEY"] = "test-secret-key-that-is-32-bytes!"
+# Redis izolasyonu: paylasilan DB'de FLUSHDB yerine yalnizca bu test
+# surecine ait anahtarlari temizlemek icin benzersiz bir namespace kullan.
+# Deger app import'undan once set edilir; Config sinifi bunlari okur.
+_TEST_RUN_ID = uuid.uuid4().hex[:12]
+_TEST_CACHE_NAMESPACE = os.environ.get("CACHE_KEY_NAMESPACE") or (
+    f"tarimplatform:test:{_TEST_RUN_ID}"
+)
+os.environ["CACHE_KEY_NAMESPACE"] = _TEST_CACHE_NAMESPACE
+os.environ.setdefault("RATELIMIT_KEY_PREFIX", f"test:{_TEST_RUN_ID}")
 # pytest altında olduğumuzu işaretle (e-posta vb. yerlerde kontrol için)
 os.environ["PYTEST_RUNNING"] = "1"
 os.environ["TESTING"] = "true"
-# Testlerde gerçek SMTP sunucusuna bağlanma: localhost:1'e yönlendir
-# (anında bağlantı reddi; mock'layan testler zaten smtplib.SMTP'yi ezer).
+# Testlerde gerçek SMTP sunucusuna bağlanma. Config sınıfı bu değerleri
+# import anında okur; boş bırakılırsa validate_config() gereksiz bir
+# "SMTP bilgileri eksik" uyarısı üretir (prod-config testlerini bozar).
+# Bu yüzden import aşamasında dummy değerler verilir; gerçek transport
+# izolasyonu aşağıdaki session autouse fixture'da yapılır.
 os.environ["SMTP_SERVER"] = "localhost"
 os.environ["SMTP_PORT"] = "1"
 os.environ["SMTP_USERNAME"] = "test@toprak.local"
@@ -83,6 +96,38 @@ collect_ignore = ["test_esp_workflow.py"]
 TEST_DB_NAME = os.environ["MONGO_DB_NAME"]
 
 fake = Faker()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _isolate_email_transport():
+    """Testlerde gerçek SMTP transport'a çıkışı kapat.
+
+    ``.env`` dosyası gerçek kimlik bilgileri içerse bile modül sabitleri
+    boşaltılır; böylece kayıt/doğrulama akışlarındaki arka plan e-postaları
+    localhost:1'e TCP bağlantısı denemez. SMTP davranışını sınayan testler
+    kendi deterministic fake'lerini monkeypatch ile kurar.
+    """
+    email_templates = _get_email_templates()
+    email_templates.SMTP_USERNAME = ""
+    email_templates.SMTP_PASSWORD = ""
+    # Config sınıfı import anında dummy değerleri okudu (validate_config sessiz
+    # kalsın diye). Çalışma anında os.environ okuyan kod yolları (ör.
+    # app.services.notifications.send_email_notification) ise gerçek TCP
+    # denemesin: session boyunca runtime kimlik bilgilerini boşalt.
+    saved = {
+        key: os.environ.get(key)
+        for key in ("SMTP_USERNAME", "SMTP_PASSWORD")
+    }
+    os.environ["SMTP_USERNAME"] = ""
+    os.environ["SMTP_PASSWORD"] = ""
+    try:
+        yield
+    finally:
+        for key, value in saved.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
 
 
 # ===== İZOLASYON Fixture'LARI =====
@@ -240,9 +285,27 @@ def cleanup_db(mongodb):
 
 @pytest.fixture(autouse=True)
 def cleanup_redis(redis_client):
-    """Clean up Redis before each test."""
+    """Clean up only this test process's namespaced cache keys.
+
+    Paylasilan Redis DB'sinde ``FLUSHDB`` KULLANILMAZ: ayni DB'deki ilgisiz
+    kullanici verisi silinmemelidir. App cache anahtarlari benzersiz
+    ``CACHE_KEY_NAMESPACE`` onekiyle yazilir; yalnizca bu onekli anahtarlar
+    SCAN ile temizlenir.
+    """
     yield
-    redis_client.flushdb()
+    try:
+        cursor = 0
+        pattern = f"{_TEST_CACHE_NAMESPACE}:*"
+        while True:
+            cursor, keys = redis_client.scan(
+                cursor=cursor, match=pattern, count=200
+            )
+            if keys:
+                redis_client.delete(*keys)
+            if cursor == 0:
+                break
+    except Exception:
+        pass
 
 
 # ===== FACTORIES =====
