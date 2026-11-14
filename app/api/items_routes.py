@@ -2,7 +2,9 @@
 
 import threading
 
-from flask import Blueprint, request, jsonify
+from flask import Blueprint
+from flask import jsonify
+from flask import request
 
 from app.core.security import user_auth_required
 

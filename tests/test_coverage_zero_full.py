@@ -282,8 +282,9 @@ class TestSessionFull:
 
 class TestSessionManagerFull:
     def test_create_session_max_limit(self, app, mongodb):
-        from app.services.session import SessionManager
         from bson import ObjectId
+
+        from app.services.session import SessionManager
 
         uid = ObjectId()
         with app.app_context():
@@ -301,8 +302,9 @@ class TestSessionManagerFull:
                 assert mongodb.sessions.count_documents({"is_active": True}) == 5
 
     def test_validate_session_expired(self, app, mongodb):
-        from app.services.session import SessionManager
         from bson import ObjectId
+
+        from app.services.session import SessionManager
 
         uid = ObjectId()
         with app.app_context():
@@ -318,8 +320,9 @@ class TestSessionManagerFull:
             assert SessionManager.validate_session("old-tok") is None
 
     def test_close_all_sessions_except(self, app, mongodb):
-        from app.services.session import SessionManager
         from bson import ObjectId
+
+        from app.services.session import SessionManager
 
         uid = ObjectId()
         with app.app_context():
@@ -333,8 +336,9 @@ class TestSessionManagerFull:
             assert mongodb.sessions.count_documents({"is_active": True}) == 1
 
     def test_get_active_sessions_sensitive_removed(self, app, mongodb):
-        from app.services.session import SessionManager
         from bson import ObjectId
+
+        from app.services.session import SessionManager
 
         uid = ObjectId()
         with app.app_context():
@@ -351,8 +355,9 @@ class TestSessionManagerFull:
             assert "token" not in sessions[0]
 
     def test_cleanup_expired(self, app, mongodb):
-        from app.services.session import SessionManager
         from bson import ObjectId
+
+        from app.services.session import SessionManager
 
         uid = ObjectId()
         with app.app_context():
@@ -368,8 +373,9 @@ class TestSessionManagerFull:
             assert count >= 0
 
     def test_close_oldest_session(self, app, mongodb):
-        from app.services.session import SessionManager
         from bson import ObjectId
+
+        from app.services.session import SessionManager
 
         uid = ObjectId()
         with app.app_context():
@@ -433,8 +439,9 @@ class TestDeviceFingerprintFull:
                 assert len(fp) == 16
 
     def test_is_known_device(self, app, mongodb):
-        from app.services.session import DeviceFingerprint
         from bson import ObjectId
+
+        from app.services.session import DeviceFingerprint
 
         uid = ObjectId()
         with app.app_context():
@@ -712,7 +719,8 @@ class TestSyncTriggerEnum:
 
 class TestEvaluateTrigger:
     def test_first_connect_no_sync_yet(self):
-        from app.sync.sync_scheduler import SyncTrigger, evaluate_trigger
+        from app.sync.sync_scheduler import SyncTrigger
+        from app.sync.sync_scheduler import evaluate_trigger
 
         assert (
             evaluate_trigger(
@@ -726,7 +734,8 @@ class TestEvaluateTrigger:
         )
 
     def test_first_connect_synced_before(self):
-        from app.sync.sync_scheduler import SyncTrigger, evaluate_trigger
+        from app.sync.sync_scheduler import SyncTrigger
+        from app.sync.sync_scheduler import evaluate_trigger
 
         assert (
             evaluate_trigger(
@@ -740,7 +749,8 @@ class TestEvaluateTrigger:
         )
 
     def test_queue_threshold(self):
-        from app.sync.sync_scheduler import SyncTrigger, evaluate_trigger
+        from app.sync.sync_scheduler import SyncTrigger
+        from app.sync.sync_scheduler import evaluate_trigger
 
         assert (
             evaluate_trigger(
@@ -764,7 +774,8 @@ class TestEvaluateTrigger:
         )
 
     def test_interval(self):
-        from app.sync.sync_scheduler import SyncTrigger, evaluate_trigger
+        from app.sync.sync_scheduler import SyncTrigger
+        from app.sync.sync_scheduler import evaluate_trigger
 
         assert (
             evaluate_trigger(
@@ -788,7 +799,8 @@ class TestEvaluateTrigger:
         )
 
     def test_critical_always(self):
-        from app.sync.sync_scheduler import SyncTrigger, evaluate_trigger
+        from app.sync.sync_scheduler import SyncTrigger
+        from app.sync.sync_scheduler import evaluate_trigger
 
         assert (
             evaluate_trigger(
@@ -802,7 +814,8 @@ class TestEvaluateTrigger:
         )
 
     def test_retry_due(self):
-        from app.sync.sync_scheduler import SyncTrigger, evaluate_trigger
+        from app.sync.sync_scheduler import SyncTrigger
+        from app.sync.sync_scheduler import evaluate_trigger
 
         assert (
             evaluate_trigger(
@@ -834,7 +847,8 @@ class TestEvaluateTrigger:
 
 class TestSyncScheduler:
     def test_admit_first_connect(self):
-        from app.sync.sync_scheduler import SyncScheduler, SyncTrigger
+        from app.sync.sync_scheduler import SyncScheduler
+        from app.sync.sync_scheduler import SyncTrigger
 
         sched = SyncScheduler()
         result = sched.admit(
@@ -848,7 +862,8 @@ class TestSyncScheduler:
         assert result is True
 
     def test_admit_in_flight_blocks(self):
-        from app.sync.sync_scheduler import SyncScheduler, SyncTrigger
+        from app.sync.sync_scheduler import SyncScheduler
+        from app.sync.sync_scheduler import SyncTrigger
 
         sched = SyncScheduler()
         sched.mark_started("dev-1")
@@ -864,7 +879,8 @@ class TestSyncScheduler:
         sched.mark_finished("dev-1")
 
     def test_maybe_sync_skipped(self):
-        from app.sync.sync_scheduler import SyncScheduler, SyncTrigger
+        from app.sync.sync_scheduler import SyncScheduler
+        from app.sync.sync_scheduler import SyncTrigger
 
         sched = SyncScheduler()
         result = sched.maybe_sync(
@@ -879,7 +895,8 @@ class TestSyncScheduler:
         assert result["status"] == "skipped"
 
     def test_maybe_sync_executes(self):
-        from app.sync.sync_scheduler import SyncScheduler, SyncTrigger
+        from app.sync.sync_scheduler import SyncScheduler
+        from app.sync.sync_scheduler import SyncTrigger
 
         sched = SyncScheduler()
         result = sched.maybe_sync(
@@ -1064,15 +1081,18 @@ class TestGenerateDailyReports:
 
 class TestRateLimiterFull:
     def test_get_user_tier_from_jwt(self, app):
-        from app.services.rate_limiter import get_user_tier, UserTier
+        from app.services.rate_limiter import UserTier
+        from app.services.rate_limiter import get_user_tier
 
         with app.app_context():
             with app.test_request_context("/"):
                 assert get_user_tier(None) == UserTier.FREE
 
     def test_check_tier_limit(self, app):
-        from app.services.rate_limiter import check_tier_limit, UserTier
         from bson import ObjectId
+
+        from app.services.rate_limiter import UserTier
+        from app.services.rate_limiter import check_tier_limit
 
         with app.app_context():
             with app.test_request_context("/"):
@@ -1178,6 +1198,9 @@ class TestQueryOptimizer:
     def test_search_text_with_user(self, mongodb):
         from app.services.optimization import QueryOptimizer
 
+        mongodb.test_collection.create_index(
+            [("name", "text"), ("description", "text")]
+        )
         mongodb.test_collection.insert_one(
             {"name": "test", "description": "desc", "user_id": "user1"}
         )
@@ -1189,6 +1212,9 @@ class TestQueryOptimizer:
     def test_search_text_without_user(self, mongodb):
         from app.services.optimization import QueryOptimizer
 
+        mongodb.test_collection.create_index(
+            [("name", "text"), ("description", "text")]
+        )
         mongodb.test_collection.insert_one({"name": "test", "description": "desc"})
         results = QueryOptimizer.search_text(mongodb.test_collection, "test")
         assert len(results) >= 1

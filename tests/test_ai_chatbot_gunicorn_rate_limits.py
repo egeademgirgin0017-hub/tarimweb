@@ -53,37 +53,33 @@ import requests
 from pymongo import MongoClient
 
 try:  # pytest prepend import modunda tests/ sys.path'e eklenir
-    from test_ai_chatbot_redis_rate_limits import (
-        CHAT_LIMIT,
-        CONFIRM_LIMIT,
-        _assert_no_internal_leak,
-        _assert_safe_429,
-        _compose_prod,
-        _docker,
-        _insert_device,
-        _read_project_file,
-        _register_and_login,
-        _service_env,
-        _tail,
-        _uid_of,
-        _wait_until,
-    )
+    from test_ai_chatbot_redis_rate_limits import CHAT_LIMIT
+    from test_ai_chatbot_redis_rate_limits import CONFIRM_LIMIT
+    from test_ai_chatbot_redis_rate_limits import _assert_no_internal_leak
+    from test_ai_chatbot_redis_rate_limits import _assert_safe_429
+    from test_ai_chatbot_redis_rate_limits import _compose_prod
+    from test_ai_chatbot_redis_rate_limits import _docker
+    from test_ai_chatbot_redis_rate_limits import _insert_device
+    from test_ai_chatbot_redis_rate_limits import _read_project_file
+    from test_ai_chatbot_redis_rate_limits import _register_and_login
+    from test_ai_chatbot_redis_rate_limits import _service_env
+    from test_ai_chatbot_redis_rate_limits import _tail
+    from test_ai_chatbot_redis_rate_limits import _uid_of
+    from test_ai_chatbot_redis_rate_limits import _wait_until
 except ModuleNotFoundError:  # pragma: no cover - importlib/namespace paketi
-    from tests.test_ai_chatbot_redis_rate_limits import (
-        CHAT_LIMIT,
-        CONFIRM_LIMIT,
-        _assert_no_internal_leak,
-        _assert_safe_429,
-        _compose_prod,
-        _docker,
-        _insert_device,
-        _read_project_file,
-        _register_and_login,
-        _service_env,
-        _tail,
-        _uid_of,
-        _wait_until,
-    )
+    from tests.test_ai_chatbot_redis_rate_limits import CHAT_LIMIT
+    from tests.test_ai_chatbot_redis_rate_limits import CONFIRM_LIMIT
+    from tests.test_ai_chatbot_redis_rate_limits import _assert_no_internal_leak
+    from tests.test_ai_chatbot_redis_rate_limits import _assert_safe_429
+    from tests.test_ai_chatbot_redis_rate_limits import _compose_prod
+    from tests.test_ai_chatbot_redis_rate_limits import _docker
+    from tests.test_ai_chatbot_redis_rate_limits import _insert_device
+    from tests.test_ai_chatbot_redis_rate_limits import _read_project_file
+    from tests.test_ai_chatbot_redis_rate_limits import _register_and_login
+    from tests.test_ai_chatbot_redis_rate_limits import _service_env
+    from tests.test_ai_chatbot_redis_rate_limits import _tail
+    from tests.test_ai_chatbot_redis_rate_limits import _uid_of
+    from tests.test_ai_chatbot_redis_rate_limits import _wait_until
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 GATE_ENV = "RUN_AI_CHATBOT_GUNICORN_E2E"

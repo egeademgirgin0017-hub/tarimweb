@@ -1,11 +1,11 @@
 """Database query optimization utilities."""
 
 import logging
+from datetime import datetime
 from functools import wraps
 from typing import Any
 from typing import List
 from typing import Optional
-from datetime import datetime
 
 from pymongo import UpdateOne
 

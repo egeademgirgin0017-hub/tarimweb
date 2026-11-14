@@ -8,9 +8,8 @@ from __future__ import annotations
 from datetime import UTC
 from datetime import datetime
 
-from flask import Blueprint
-
 # from flask import jsonify  # replaced by response helpers
+from flask import Blueprint
 from flask import request
 from pymongo.errors import PyMongoError
 

@@ -4,7 +4,8 @@ import os
 
 import pytest
 
-from app.core.config import Config, validate_config
+from app.core.config import Config
+from app.core.config import validate_config
 
 
 def test_cors_wildcard_production_raises(monkeypatch):

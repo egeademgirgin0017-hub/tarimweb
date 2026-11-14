@@ -14,7 +14,8 @@ from __future__ import annotations
 
 import logging
 import random
-from datetime import datetime, UTC
+from datetime import UTC
+from datetime import datetime
 from datetime import timedelta
 from typing import Dict
 from typing import Optional

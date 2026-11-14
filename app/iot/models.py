@@ -3,7 +3,8 @@ ESP32 Haberleşme Veri Modelleri ve Schema Tanımlamaları.
 Normal ölçüm, kritik event, cihaz durumu, senkronizasyon verilerini içerir.
 """
 
-from datetime import datetime, UTC
+from datetime import UTC
+from datetime import datetime
 from enum import Enum
 from typing import Any
 from typing import Dict
