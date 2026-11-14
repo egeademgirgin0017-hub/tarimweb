@@ -437,6 +437,6 @@ class AnomalyDetector:
                     anomalies.append(anomaly)
 
         # Z-score'a gore sirala (en yükse z-score primero)
-        anomalies.sort(key=lambda x: x.z_score, reverse=True)
+        anomalies.sort(key=lambda x: x.z_score or 0.0, reverse=True)
 
         return anomalies

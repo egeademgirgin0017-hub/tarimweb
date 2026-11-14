@@ -17,8 +17,9 @@ from typing import Any
 
 from app.database import db
 from app.notifications.service import notify_user
-from app.services.ml_service import DiseaseDetector, IrrigationOptimizer
-from app.services.weather import get_weather_summary
+from app.services.ml_predictor import DiseaseDetector
+from app.services.ml_service import IrrigationOptimizer
+from app.services.weather import get_weather_summary  # type: ignore[attr-defined]
 
 logger = logging.getLogger(__name__)
 
@@ -88,13 +89,7 @@ def build_field_summary(field: dict, device_ids: list[str]) -> dict[str, Any]:
     irrigation = IrrigationOptimizer.get_irrigation_advice(field_id, crop_type)
 
     # Hastaligi riski
-    sensor_data = {
-        "temperature": avg_temp,
-        "humidity": avg_humidity,
-        "soil_moisture": avg_moisture,
-        "ph": avg_ph,
-    }
-    disease = DiseaseDetector.detect_risk(field_id, crop_type, sensor_data)
+    disease = DiseaseDetector.check_disease_risk(field_id)
 
     # Hava durumu
     try:

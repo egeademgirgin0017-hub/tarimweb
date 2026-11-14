@@ -14,6 +14,7 @@ Bu modül:
 import logging
 import json
 import os
+from typing import Any
 from typing import Dict
 from typing import List
 
@@ -159,7 +160,7 @@ def calculate_r2_score(y_true: List[float], y_pred: List[float]) -> float:
         R² score (0-1 arası, 1 tam eşleşme gösterir)
     """
     score = r2_score(y_true, y_pred)
-    return round(score, 4)
+    return round(float(score), 4)
 
 
 def calculate_rmse(y_true: List[float], y_pred: List[float]) -> float:
@@ -173,7 +174,7 @@ def calculate_rmse(y_true: List[float], y_pred: List[float]) -> float:
         RMSE değeri
     """
     rmse = np.sqrt(mean_squared_error(y_true, y_pred))
-    return round(rmse, 4)
+    return round(float(rmse), 4)
 
 
 def get_feature_importance(
@@ -211,12 +212,12 @@ def get_feature_importance(
             return dict(zip(feature_names, importances))
         elif feature_names:
             # Eksik isimler için otomana numaralandırma
-            result = {}
+            fallback: dict[str, float] = {}
             for i, imp in enumerate(importances):
                 name = feature_names[i] if i < len(feature_names) else f"feature_{i}"
-                result[name] = imp
-            return result
-        return {str(i): imp for i, imp in enumerate(importances)}
+                fallback[name] = float(imp)
+            return fallback
+        return {str(i): float(imp) for i, imp in enumerate(importances)}
     except (ConnectionError, TimeoutError) as e:
         logger.warning(f"Feature importance hesaplanamadı: {e}")
         return {}
@@ -231,7 +232,7 @@ def validate_sensor_data(sensor_data: dict) -> dict:
     Returns:
         Validasyon raporu dict'i
     """
-    report = {
+    report: dict[str, Any] = {
         "is_valid": True,
         "warnings": [],
         "missing_fields": [],

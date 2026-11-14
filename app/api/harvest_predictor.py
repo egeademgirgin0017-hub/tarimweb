@@ -8,6 +8,7 @@ from __future__ import annotations
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
+from typing import Any
 
 from flask import Blueprint
 from flask import current_app
@@ -21,7 +22,7 @@ from app.database import db
 
 bp = Blueprint("harvest_predictor", __name__, url_prefix="/api/harvest")
 
-CROP_GROWTH = {
+CROP_GROWTH: dict[str, dict[str, Any]] = {
     "buğday": {
         "days": 120,
         "window": 15,
@@ -61,7 +62,7 @@ CROP_GROWTH = {
 
 _CROP_ALIASES = {"mercil": "mercimek"}
 
-WEATHER_IMPACT = {
+WEATHER_IMPACT: dict[str, int] = {
     "cold": -10,
     "normal": 0,
     "hot": 5,

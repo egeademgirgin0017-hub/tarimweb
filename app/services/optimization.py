@@ -119,8 +119,8 @@ class QueryOptimizer:
         collection,
         field_id: str,
         metric: str,
-        start_date: str,
-        end_date: str,
+        start_date: str | datetime,
+        end_date: str | datetime,
         interval: str = "hour",
     ) -> List[dict]:
         """Aggregate sensor data by time interval."""

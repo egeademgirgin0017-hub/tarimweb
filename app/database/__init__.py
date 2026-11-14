@@ -536,6 +536,10 @@ class Collections:
         return db_instance.db.notifications
 
     @property
+    def notification_preferences(self):
+        return db_instance.db.notification_preferences
+
+    @property
     def feedback(self):
         return db_instance.db.feedback
 

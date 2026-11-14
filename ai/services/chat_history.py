@@ -164,7 +164,7 @@ def list_messages(
 def clear_messages(user_id: str) -> int:
     """Kullanicinin tum gecmisini siler; silinen kayit sayisini dondurur."""
     result = _collection().delete_many({"user_id": str(user_id)})
-    return result.deleted_count
+    return int(result.deleted_count)
 
 
 def create_purge_confirmation(user_id: str) -> str:

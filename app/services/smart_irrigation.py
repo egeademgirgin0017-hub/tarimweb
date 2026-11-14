@@ -7,6 +7,7 @@ from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 from typing import Any
+from typing import cast
 
 from app.database import db
 from app.services.websocket import broadcast_to_user
@@ -217,7 +218,7 @@ def get_latest_decision(
         doc["_id"] = str(doc["_id"])
         if "_created_at" in doc:
             doc["_created_at"] = doc["_created_at"].isoformat()
-    return doc
+    return cast(dict[str, Any] | None, doc)
 
 
 def get_decision_history(
