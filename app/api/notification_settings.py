@@ -9,8 +9,6 @@ Endpoints:
 
 from __future__ import annotations
 
-from typing import Any
-
 from flask import Blueprint
 from flask import jsonify
 from flask import request

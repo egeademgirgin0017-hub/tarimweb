@@ -17,7 +17,6 @@ from pymongo.errors import PyMongoError
 from redis.exceptions import RedisError
 
 from app.database import db
-from app.services.anomaly_detector import AnomalyDetector as _CanonicalDetector
 
 logger = logging.getLogger(__name__)
 

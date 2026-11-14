@@ -3,8 +3,7 @@
 Ağır DB/baglanti gerektirmeyen kısımlari kapsar.
 """
 
-from datetime import datetime, timedelta
-from unittest.mock import MagicMock, patch
+from datetime import datetime
 
 import pytest
 from marshmallow import ValidationError

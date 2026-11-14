@@ -22,7 +22,6 @@ import time
 import signal
 import os
 import requests
-from threading import Thread
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SERVER_PORT = 8090
@@ -153,8 +152,6 @@ def print_menu():
 
 
 def main():
-    global server_process
-
     signal.signal(signal.SIGINT, cleanup)
     signal.signal(signal.SIGTERM, cleanup)
 

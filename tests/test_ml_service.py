@@ -7,8 +7,6 @@ Saf (DB'siz) etki fonksiyonları + gerçek Mongo üzerinden aggregate akışlar�
 from datetime import UTC
 from datetime import datetime
 
-from app.services.ml_service import IrrigationOptimizer
-
 def _now():
     return datetime.now(UTC).replace(tzinfo=None)
 

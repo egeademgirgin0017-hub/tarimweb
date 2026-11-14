@@ -9,7 +9,6 @@ gondermek icin kullanilir.
 from __future__ import annotations
 
 from smtplib import SMTPException
-from typing import Any
 
 from flask import Blueprint
 from flask import current_app

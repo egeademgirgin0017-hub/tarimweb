@@ -15,7 +15,9 @@ from datetime import UTC
 from datetime import datetime
 from pathlib import Path
 
+import requests
 from flask import current_app
+from pymongo.errors import PyMongoError
 
 from app.database import db_instance
 from app.services.weather import get_forecast_by_coords

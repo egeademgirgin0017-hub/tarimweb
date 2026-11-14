@@ -4,8 +4,6 @@ Bu dosya ai.services.yield_predictor'daki YieldPredictor sınıfı için
  düzenlenmiştir.
 """
 
-from datetime import datetime
-
 from ai.services.yield_predictor import YieldPredictor
 
 

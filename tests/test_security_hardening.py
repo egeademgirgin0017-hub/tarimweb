@@ -2,7 +2,6 @@
 
 import os
 
-import jwt
 import pytest
 
 from app.core.config import Config, validate_config

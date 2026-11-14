@@ -14,13 +14,8 @@ Bu modül:
 import logging
 import json
 import os
-from datetime import UTC
-from datetime import datetime
-from datetime import timedelta
-from typing import cast
 from typing import Dict
 from typing import List
-from typing import Optional
 
 import numpy as np
 import joblib
@@ -28,8 +23,6 @@ from sklearn.metrics import r2_score, mean_squared_error
 from sklearn.inspection import permutation_importance
 
 from app.database import db
-from app.services.cache import cache
-from ai.training.train_models import train_irrigation_model, train_duration_model
 
 logger = logging.getLogger(__name__)
 
