@@ -54,7 +54,8 @@ class WeatherSystemTest:
     # ── Test 1: Turkish cities module ──
     def _test_01_turkish_cities_module(self):
         print("\n[1/8] Turkish Cities Modülü")
-        from app.weather.turkish_cities import get_all_cities, get_city_coords
+        from app.weather.turkish_cities import get_all_cities
+        from app.weather.turkish_cities import get_city_coords
 
         cities = get_all_cities()
         self._assert(len(cities) >= 15, f"En az 15 il bulunmalı, gerçek: {len(cities)}")
@@ -106,8 +107,8 @@ class WeatherSystemTest:
     # ── Test 3: MongoDB storage ──
     def _test_03_mongodb_storage(self):
         print("\n[3/8] MongoDB Depolama")
-        from app.services.weather_collector import get_weather_history_from_db
         from app.database import db_instance
+        from app.services.weather_collector import get_weather_history_from_db
 
         collection_count = db_instance.db.weather_history.count_documents({})
         self._assert(

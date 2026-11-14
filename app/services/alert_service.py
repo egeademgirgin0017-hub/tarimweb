@@ -7,7 +7,8 @@ Yerel kalıcı kayıt, öncelikli gönderim ve operatör bildirimi.
 from __future__ import annotations
 
 import logging
-from datetime import datetime, UTC
+from datetime import UTC
+from datetime import datetime
 from typing import Any
 from typing import Dict
 from typing import Optional

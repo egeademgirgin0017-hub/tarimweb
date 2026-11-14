@@ -18,7 +18,6 @@ from __future__ import annotations
 import uuid
 
 import pytest
-
 from test_ai_chatbot_e2e import _cleanup_redis_namespace
 
 REDIS_URL = "redis://localhost:6379/15"

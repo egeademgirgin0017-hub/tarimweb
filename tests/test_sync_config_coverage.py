@@ -205,7 +205,8 @@ class TestRetryPolicy:
         assert policy.next_retry_time(2) is None
 
     def test_next_retry_time_returns_future(self):
-        from datetime import datetime, UTC
+        from datetime import UTC
+        from datetime import datetime
         from datetime import timedelta
 
         policy = RetryPolicy({"jitter_ratio": 0})

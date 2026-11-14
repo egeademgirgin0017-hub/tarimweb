@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Training cycle script for cron-based automatic model retraining."""
 
-import sys
-import os
 import argparse
-import logging
 import json
+import logging
+import os
+import sys
+
 import joblib
 
 # Project root ekle

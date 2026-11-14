@@ -23,7 +23,6 @@ from pathlib import Path
 
 import pytest
 from bson import ObjectId
-
 from conftest import auth_headers
 from conftest import register_and_login
 from conftest import register_and_login_email

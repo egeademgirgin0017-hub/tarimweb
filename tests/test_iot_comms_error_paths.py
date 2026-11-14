@@ -18,7 +18,6 @@ Hatalar `PyMongoError` ile enjekte edilir; gerçek MongoDB/bağlantı yoktur.
 from unittest.mock import MagicMock
 
 import pytest
-
 from pymongo.errors import PyMongoError
 
 from app.iot import comms_manager as cm

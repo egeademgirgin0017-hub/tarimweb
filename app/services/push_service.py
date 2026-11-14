@@ -16,9 +16,8 @@ from typing import Dict
 from typing import List
 from typing import cast
 
-from pymongo.errors import PyMongoError
-
 import bson
+from pymongo.errors import PyMongoError
 
 from app.database import db
 from app.services.cache import cache

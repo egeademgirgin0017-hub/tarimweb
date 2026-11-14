@@ -8,7 +8,8 @@ Kritik alarmlar normallerde 1-2 saniyede gönderilir (P0).
 from __future__ import annotations
 
 import logging
-from datetime import datetime, UTC
+from datetime import UTC
+from datetime import datetime
 from typing import Any
 from typing import Dict
 

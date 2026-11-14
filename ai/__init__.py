@@ -1,7 +1,9 @@
 # ═══ ai/__init__.py ═══
 # AI Package - TOPRAK Platformu
 
-from ai.config import AI_CONFIG, AI_TYPES, AI_SERVICE_MAP
+from ai.config import AI_CONFIG
+from ai.config import AI_SERVICE_MAP
+from ai.config import AI_TYPES
 
 
 def get_ai_service(query_type: str = "general"):

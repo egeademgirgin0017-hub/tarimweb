@@ -9,13 +9,13 @@ from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 from typing import Any
+from urllib.error import URLError
 
 from flask import Blueprint
 from flask import current_app
 from flask import jsonify
 from flask import request
 from pymongo.errors import PyMongoError
-from urllib.error import URLError
 
 from app.core.security import user_auth_required
 from app.database import db

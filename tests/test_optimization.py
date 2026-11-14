@@ -2,7 +2,8 @@
 
 """Database optimization tests - QueryOptimizer API tests"""
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
+from unittest.mock import patch
 
 from bson import ObjectId
 

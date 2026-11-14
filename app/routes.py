@@ -13,20 +13,22 @@ def register_blueprints(app: Flask) -> None:
     from app.admin.web import admin_web_bp
     from app.analytics import analytics_bp
     from app.api.alert_routes import bp as alert_routes_bp
-    from app.api.items_routes import items_bp
     from app.api.analytics import analytics_api_bp
     from app.api.backup import backup_bp
+    from app.api.crop_rotation import bp as crop_rotation_bp
     from app.api.device_routes import bp as device_routes_bp
     from app.api.docs import docs_bp
+    from app.api.fertilizer_recommendation import bp as fertilizer_bp
     from app.api.gdpr import gdpr_bp
+    from app.api.harvest_predictor import bp as harvest_predictor_bp
+    from app.api.items_routes import items_bp
+    from app.api.notification_send import notification_send_bp
+    from app.api.notification_settings import bp as notification_settings_bp
     from app.api.routes import api_bp
     from app.api.sensor_routes import bp as sensor_routes_bp
-    from app.api.notification_send import notification_send_bp
     from app.api.sensor_simulator import bp as sensor_simulator_bp
-    from app.api.fertilizer_recommendation import bp as fertilizer_bp
-    from app.api.crop_rotation import bp as crop_rotation_bp
-    from app.api.harvest_predictor import bp as harvest_predictor_bp
     from app.api.smart_irrigation import smart_irrigation_bp
+    from app.api.soil_routes import soil_bp
     from app.api.system import system_bp
     from app.api.websocket_stats import ws_stats_bp
     from app.authentication.routes import auth_bp
@@ -51,8 +53,6 @@ def register_blueprints(app: Flask) -> None:
     from app.ml.routes import ml_bp
     from app.monitoring.routes import health_bp
     from app.monitoring.routes import monitoring_bp
-    from app.api.notification_settings import bp as notification_settings_bp
-    from app.api.soil_routes import soil_bp
     from app.notifications import notifications_bp
     from app.push import push_bp
     from app.reports.routes import reports_bp

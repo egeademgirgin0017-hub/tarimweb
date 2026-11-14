@@ -9,14 +9,18 @@ import pytest
 from marshmallow import ValidationError
 
 # rate_limiter - pure Python, no DB needed for constants/structures
-from app.services.rate_limiter import TIER_LIMITS, UserTier
+from app.services.rate_limiter import TIER_LIMITS
+from app.services.rate_limiter import UserTier
 
 # session - Session model is pure Python
 from app.services.session import Session
 
 # users/schemas - pure marshmallow
-from app.users.schemas import UserSchema, UserCreateSchema, UserUpdateSchema
-from app.users.schemas import UserProfileSchema, UserStatsSchema
+from app.users.schemas import UserCreateSchema
+from app.users.schemas import UserProfileSchema
+from app.users.schemas import UserSchema
+from app.users.schemas import UserStatsSchema
+from app.users.schemas import UserUpdateSchema
 
 # ═══ rate_limiter ═══
 

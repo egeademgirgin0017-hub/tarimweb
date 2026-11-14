@@ -16,11 +16,12 @@ Endpoint'ler:
     GET  http://localhost:8090/dashboard                  - Dashboard arayüzü
 """
 
+import os
+import signal
 import subprocess
 import sys
 import time
-import signal
-import os
+
 import requests
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

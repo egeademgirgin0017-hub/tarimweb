@@ -27,10 +27,8 @@ from flask import jsonify
 from flask import request
 from pymongo.errors import PyMongoError
 
-from app.core.security import (
-    device_auth_required,
-    user_auth_required,
-)  # → modül için (§13.1)
+from app.core.security import device_auth_required  # → modül için (§13.1)
+from app.core.security import user_auth_required
 from app.database import db
 from app.iot.models import SCHEMA_VERSION
 

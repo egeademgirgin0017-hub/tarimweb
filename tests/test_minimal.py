@@ -1,7 +1,7 @@
 """Minimal test for ai.services coverage"""
 
-import sys
 import os
+import sys
 
 # Add test file directory
 test_dir = os.path.dirname(__file__)
