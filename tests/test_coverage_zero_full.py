@@ -9,11 +9,8 @@ from __future__ import annotations
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
-from typing import Any
 from unittest.mock import MagicMock
-from unittest.mock import patch
 
-import pytest
 from bson import ObjectId
 
 # ═══ app.admin.routes ═══

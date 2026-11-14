@@ -17,7 +17,7 @@ from typing import Any
 
 from app.database import db
 from app.notifications.service import notify_user
-from app.services.ml_service import DiseaseDetector, IrrigationOptimizer, YieldPredictor
+from app.services.ml_service import DiseaseDetector, IrrigationOptimizer
 from app.services.weather import get_weather_summary
 
 logger = logging.getLogger(__name__)

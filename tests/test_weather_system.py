@@ -5,8 +5,6 @@ Tüm komponentlerin doğruluğunu ve yanıt verme yetisini doğrular.
 
 import json
 import sys
-from datetime import UTC
-from datetime import datetime
 from pathlib import Path
 
 from app import create_app

@@ -17,12 +17,8 @@ Kapsam:
 import json
 import subprocess
 import sys
-import threading
-import time
 from datetime import datetime
 from datetime import timedelta
-from http.server import BaseHTTPRequestHandler
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 import pytest

@@ -146,6 +146,8 @@ def _clean_shared_test_db():
     ve eski test verileri birikmişti.
     """
     try:
+        from pymongo import MongoClient
+
         mongo_uri = os.getenv("MONGO_URI", "mongodb://localhost:27017/")
         client = MongoClient(mongo_uri, serverSelectionTimeoutMS=2000)
         client.admin.command("ping")
@@ -166,6 +168,8 @@ def _clean_db_per_test():
     """
     yield
     try:
+        from pymongo import MongoClient
+
         mongo_uri = os.getenv("MONGO_URI", "mongodb://localhost:27017/")
         client = MongoClient(mongo_uri, serverSelectionTimeoutMS=2000)
         client.drop_database(TEST_DB_NAME)

@@ -8,11 +8,9 @@ import logging
 import statistics
 from datetime import UTC
 from datetime import datetime
-from datetime import timedelta
 from typing import Any
 from typing import Dict
 from typing import List
-from typing import Optional
 
 from pydantic import BaseModel
 
@@ -323,7 +321,6 @@ class AnomalyDetector:
         std_dev_multiplier: float = 2.5,
     ) -> List[AnomalyEvent]:
         """Cihazın histórico verilerindeki anomalileri kontrol eder."""
-        from app.database import db
         from ai.data.collector import DataCollector
 
         collector = DataCollector()

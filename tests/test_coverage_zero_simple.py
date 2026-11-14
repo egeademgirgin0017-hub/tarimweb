@@ -4,9 +4,6 @@ Agir DB/baglanti gerektirmeyen kısımlari kapsar.
 """
 
 from datetime import datetime
-from datetime import timedelta
-from unittest.mock import MagicMock
-from unittest.mock import patch
 
 import pytest
 from marshmallow import ValidationError

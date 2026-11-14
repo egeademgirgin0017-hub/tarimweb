@@ -1,5 +1,3 @@
-import pytest
-
 def test_health_endpoint():
     """Sistem sağlık kontrolü test"""
     from app import create_app
