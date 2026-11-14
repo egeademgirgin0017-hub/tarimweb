@@ -99,7 +99,10 @@ def test_sensor_history_user_isolation(app, client):
 
     # A'nın token'ı ile sensor_history çağrısı — B'nin verisi görünmemeli
     resp_a = client.get("/api/sensors/history", headers=headers_a)
-    assert resp_a.status_code in (200, 401), f"A çağrısı beklenmedik: {resp_a.status_code}"
+    assert resp_a.status_code in (
+        200,
+        401,
+    ), f"A çağrısı beklenmedik: {resp_a.status_code}"
     if resp_a.status_code == 200:
         data_a = resp_a.get_json()
         readings = data_a.get("readings", [])
@@ -122,4 +125,7 @@ def test_device_battery_user_isolation(app, client):
     headers_a = {"Authorization": f"Bearer {token_a}"}
 
     resp_a = client.get("/api/devices/battery", headers=headers_a)
-    assert resp_a.status_code in (200, 401), f"A çağrısı beklenmedik: {resp_a.status_code}"
+    assert resp_a.status_code in (
+        200,
+        401,
+    ), f"A çağrısı beklenmedik: {resp_a.status_code}"

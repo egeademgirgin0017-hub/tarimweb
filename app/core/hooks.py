@@ -66,9 +66,6 @@ def register_force_https(app: Flask) -> None:
         return None
 
 
-
-
-
 def register_compression(app: Flask) -> None:
     """Metin tabanli yanitlari gzip ile sikistirir (ek bagimlilik olmadan)."""
 

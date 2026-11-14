@@ -167,13 +167,16 @@ def global_search():
     total = sum(len(r) for r in results.values())
 
     # UTC ve datetime kullanimi: arama sonucina zaman damgasi ekle
-    return jsonify(
-        {
-            "count": total,
-            "results": results,
-            "searched_at": datetime.now(UTC).isoformat(),
-        }
-    ), 200
+    return (
+        jsonify(
+            {
+                "count": total,
+                "results": results,
+                "searched_at": datetime.now(UTC).isoformat(),
+            }
+        ),
+        200,
+    )
 
 
 @search_bp.route("/suggest", methods=["GET"])

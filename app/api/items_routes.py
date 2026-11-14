@@ -20,11 +20,7 @@ def get_items():
     """Tüm items listesini döndürür."""
     with _items_lock:
         items = list(_items)
-    return jsonify({
-        "success": True,
-        "items": items,
-        "count": len(items)
-    })
+    return jsonify({"success": True, "items": items, "count": len(items)})
 
 
 @items_bp.route("", methods=["POST"])
@@ -36,26 +32,25 @@ def add_item():
     data = request.get_json(silent=True) or {}
 
     if data is None or "name" not in data or not data["name"]:
-        return jsonify({
-            "success": False,
-            "error": "Name field is required and cannot be empty"
-        }), 400
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "Name field is required and cannot be empty",
+                }
+            ),
+            400,
+        )
 
     with _items_lock:
         if len(_items) >= 1000:
-            return jsonify({
-                "success": False,
-                "error": "Item limiti (1000) asildi"
-            }), 429
+            return (
+                jsonify({"success": False, "error": "Item limiti (1000) asildi"}),
+                429,
+            )
 
-        item = {
-            "id": _next_item_id,
-            "name": data.get("name", "")
-        }
+        item = {"id": _next_item_id, "name": data.get("name", "")}
         _next_item_id += 1
         _items.append(item)
 
-    return jsonify({
-        "success": True,
-        "item": item
-    }), 201
+    return jsonify({"success": True, "item": item}), 201

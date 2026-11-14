@@ -167,7 +167,9 @@ def generate_daily_summary(user_id: str) -> dict[str, Any]:
     return report
 
 
-def send_daily_summary_email(user_id: str, report: dict[str, Any], locale: str = "tr") -> dict[str, Any]:
+def send_daily_summary_email(
+    user_id: str, report: dict[str, Any], locale: str = "tr"
+) -> dict[str, Any]:
     """Raporu kullaniciya eposta olarak gonderir.
 
     Args:

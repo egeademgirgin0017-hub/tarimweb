@@ -1,4 +1,5 @@
 """Tests for QueryOptimizer class in app/services/optimization.py"""
+
 """Database optimization tests - QueryOptimizer API tests"""
 
 from unittest.mock import MagicMock, patch
@@ -210,9 +211,13 @@ class TestQueryOptimizerSearchText:
         """Test basic full-text search."""
         mock_collection = MagicMock()
         mock_cursor = MagicMock()
-        mock_cursor.__iter__ = MagicMock(return_value=iter([
-            {"_id": 1, "name": "Test Item", "score": {"$meta": "textScore"}},
-        ]))
+        mock_cursor.__iter__ = MagicMock(
+            return_value=iter(
+                [
+                    {"_id": 1, "name": "Test Item", "score": {"$meta": "textScore"}},
+                ]
+            )
+        )
         # Set up the sort().limit() chain to return a cursor with __iter__
         mock_cursor.sort.return_value = mock_cursor
         mock_cursor.limit.return_value = mock_cursor
@@ -261,15 +266,19 @@ class TestQueryOptimizerAggregateTimeSeries:
         """Test basic time series aggregation."""
         mock_collection = MagicMock()
         mock_cursor = MagicMock()
-        mock_cursor.__iter__ = MagicMock(return_value=iter([
-            {
-                "_id": 1609459200000,
-                "avg_value": 25.5,
-                "min_value": 20.0,
-                "max_value": 30.0,
-                "count": 10,
-            }
-        ]))
+        mock_cursor.__iter__ = MagicMock(
+            return_value=iter(
+                [
+                    {
+                        "_id": 1609459200000,
+                        "avg_value": 25.5,
+                        "min_value": 20.0,
+                        "max_value": 30.0,
+                        "count": 10,
+                    }
+                ]
+            )
+        )
         mock_collection.aggregate.return_value = mock_cursor
 
         result = QueryOptimizer.aggregate_time_series(
@@ -290,13 +299,17 @@ class TestQueryOptimizerAggregateTimeSeries:
         """Test time series aggregation with day interval."""
         mock_collection = MagicMock()
         mock_cursor = MagicMock()
-        mock_cursor.__iter__ = MagicMock(return_value=iter([
-            {
-                "_id": 1609459200000,
-                "avg_value": 25.5,
-                "count": 10,
-            }
-        ]))
+        mock_cursor.__iter__ = MagicMock(
+            return_value=iter(
+                [
+                    {
+                        "_id": 1609459200000,
+                        "avg_value": 25.5,
+                        "count": 10,
+                    }
+                ]
+            )
+        )
         mock_collection.aggregate.return_value = mock_cursor
 
         result = QueryOptimizer.aggregate_time_series(

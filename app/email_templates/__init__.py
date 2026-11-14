@@ -71,10 +71,15 @@ SMTP_TIMEOUT = int(os.getenv("SMTP_TIMEOUT", "5"))
 # E-posta gonderim gecerlilik suresi (timedelta ile hesaplanir)
 EMAIL_TTL = timedelta(hours=24)
 
+
 # Veritabanindan email kayitlarini sorgulamak icin db kullanilir
 def get_recent_emails(limit=50):
     """Son gonderilen email kayitlarini veritabanindan alir (db kullanimi)."""
-    return list(db.email_logs.find().sort("sent_at", -1).limit(limit)) if hasattr(db, "email_logs") else []
+    return (
+        list(db.email_logs.find().sort("sent_at", -1).limit(limit))
+        if hasattr(db, "email_logs")
+        else []
+    )
 
 
 # HTML Sablonlari

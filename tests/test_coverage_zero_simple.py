@@ -22,7 +22,6 @@ from app.users.schemas import UserSchema
 from app.users.schemas import UserStatsSchema
 from app.users.schemas import UserUpdateSchema
 
-
 # ═══ rate_limiter ═══
 
 

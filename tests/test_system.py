@@ -6,6 +6,7 @@ Tests for :file:`app/api/system.py` endpoints, particularly
 :func:`~app.api.system.system_info` and related health checks.
 
 """
+
 import pytest
 
 from app import create_app

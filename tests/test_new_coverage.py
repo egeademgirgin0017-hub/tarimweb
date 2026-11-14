@@ -18,7 +18,6 @@ from app.services.session import Session
 from app.users.schemas import UserSchema, UserCreateSchema, UserUpdateSchema
 from app.users.schemas import UserProfileSchema, UserStatsSchema
 
-
 # ═══ rate_limiter ═══
 
 
@@ -165,6 +164,7 @@ def test_import_session_manager():
 
 def test_import_scheduler():
     from app.services import scheduler
+
     assert callable(scheduler.start_scheduler)
     assert callable(scheduler._cleanup_expired_tokens)
     assert callable(scheduler._run_nightly_backup)
@@ -172,4 +172,5 @@ def test_import_scheduler():
 
 def test_import_admin_routes():
     from app.admin import routes
+
     assert routes is not None

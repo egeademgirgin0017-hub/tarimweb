@@ -131,9 +131,7 @@ class _LLMStub:
 
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self._server.daemon_threads = True
-        self._thread = threading.Thread(
-            target=self._server.serve_forever, daemon=True
-        )
+        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
         self._thread.start()
         return self
 
@@ -220,10 +218,7 @@ def test_llm_http_stub_valid_selection_end_to_end(client, mongodb, monkeypatch):
         assert body["tool"] == "list_fields"
         assert "Stub Parsel" in body["reply"]
         assert stub.requests, "stub istek almadi"
-        assert (
-            stub.requests[0]["headers"]["authorization"]
-            == "Bearer stub-secret-key"
-        )
+        assert stub.requests[0]["headers"]["authorization"] == "Bearer stub-secret-key"
         assert stub.requests[0]["body"]["model"] == "stub-model"
 
     raw = resp.get_data(as_text=True)
@@ -246,9 +241,7 @@ def test_llm_http_stub_valid_selection_end_to_end(client, mongodb, monkeypatch):
         '{"params": {}}',
     ],
 )
-def test_llm_http_stub_invalid_selections_fall_back(
-    client, monkeypatch, content
-):
+def test_llm_http_stub_invalid_selections_fall_back(client, monkeypatch, content):
     token = register_and_login(client)
     with _LLMStub(lambda _req: {"content": content}) as stub:
         _point_llm_at(monkeypatch, stub)
@@ -304,9 +297,7 @@ def test_llm_http_stub_non_string_content_returns_none(monkeypatch):
     ) as stub:
         _point_llm_at(monkeypatch, stub)
         assert (
-            llm_router.select_tool(
-                {"role": "user"}, "cihazlari goster", _llm_tools()
-            )
+            llm_router.select_tool({"role": "user"}, "cihazlari goster", _llm_tools())
             is None
         )
 
@@ -324,9 +315,7 @@ def test_llm_http_stub_connection_error_falls_back(client, monkeypatch):
     assert "stub-secret-key" not in resp.get_data(as_text=True)
 
 
-def test_llm_unconfigured_uses_rules_without_outbound_call(
-    client, monkeypatch
-):
+def test_llm_unconfigured_uses_rules_without_outbound_call(client, monkeypatch):
     """LLM kapaliyken dis cagri yapilmaz; deterministik yanit doner."""
     with _LLMStub(lambda _req: {"content": '{"tool": "list_fields"}'}) as stub:
         monkeypatch.setenv("AI_LLM_BASE_URL", stub.base_url)
@@ -484,9 +473,7 @@ def _select_via_stub(monkeypatch, stub, timeout="5"):
     import ai.services.llm_router as llm_router
 
     _point_llm_at(monkeypatch, stub, timeout=timeout)
-    return llm_router.select_tool(
-        {"role": "user"}, "cihazlari goster", _llm_tools()
-    )
+    return llm_router.select_tool({"role": "user"}, "cihazlari goster", _llm_tools())
 
 
 def test_llm_streaming_accepts_response_below_limit(monkeypatch):
@@ -545,14 +532,11 @@ def test_llm_streaming_stops_chunked_response_without_content_length(
     """Content-Length yoksa gercek parcalar sayilir; limitte durulur."""
     chunk = b"x" * 50_000
     chunks = [chunk] * 40  # 2 MB; limit 200 KB
-    with _LLMStub(
-        lambda _req: {"chunks": chunks, "chunk_delay": 0.01}
-    ) as stub:
+    with _LLMStub(lambda _req: {"chunks": chunks, "chunk_delay": 0.01}) as stub:
         result = _select_via_stub(monkeypatch, stub, timeout="10")
         deadline = time.monotonic() + 5
-        while (
-            time.monotonic() < deadline
-            and not stub.observations.get("client_closed")
+        while time.monotonic() < deadline and not stub.observations.get(
+            "client_closed"
         ):
             time.sleep(0.05)
         observations = dict(stub.observations)
@@ -603,4 +587,3 @@ def test_llm_streaming_stops_iterator_and_closes_response(monkeypatch):
     # Limiti asan parca dahil en fazla 5 parca okunur (5*50KB > 200KB).
     assert fake.yielded <= 5
     assert fake.yielded < 40
-

@@ -333,9 +333,7 @@ class TestSensorData:
         )
         assert response.status_code == 201
         assert response.get_json()["message"] == "Okuma kaydedildi"
-        stored = mongodb.sensor_readings.find_one(
-            {"metadata.device_id": device_id}
-        )
+        stored = mongodb.sensor_readings.find_one({"metadata.device_id": device_id})
         assert stored["soil_moisture"] == 35.5
 
     def test_send_invalid_sensor_value(self, client, mongodb):

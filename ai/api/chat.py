@@ -21,7 +21,7 @@ from app.core.security import user_auth_required
 logger = logging.getLogger(__name__)
 
 # Blueprint - Diğer AI blueprint'larıyla aynı pattern
-chat_bp = Blueprint('ai_chat', __name__, url_prefix='/api/ai/chat')
+chat_bp = Blueprint("ai_chat", __name__, url_prefix="/api/ai/chat")
 
 _assistant = AssistantService()
 
@@ -69,13 +69,13 @@ def _legacy_chat(data):
         return jsonify({"success": False, "error": str(e)}), 500
 
 
-@chat_bp.route('/', methods=['POST'])
+@chat_bp.route("/", methods=["POST"])
 @user_auth_required
 @limiter.limit("30 per minute")
 def ai_chat():
     data = _payload()
     if not data:
-        return jsonify({'error': 'JSON body gerekli'}), 400
+        return jsonify({"error": "JSON body gerekli"}), 400
 
     # Eski istemciler `type` gonderiyorsa eski sozlesme korunur.
     query_type = data.get("type")
@@ -118,7 +118,7 @@ def ai_chat():
     return jsonify({"success": True, "type": "assistant", **result}), 200
 
 
-@chat_bp.route('/confirm', methods=['POST'])
+@chat_bp.route("/confirm", methods=["POST"])
 @user_auth_required
 @limiter.limit("20 per minute")
 def ai_chat_confirm():
@@ -133,11 +133,13 @@ def ai_chat_confirm():
         logger.warning("AI onay veritabani hatasi: %s", exc)
         return jsonify({"success": False, "error": _GENERIC_ERROR}), 503
 
-    _safe_save(str(request.user_id), "assistant", result.get("reply"), result.get("tool"))
+    _safe_save(
+        str(request.user_id), "assistant", result.get("reply"), result.get("tool")
+    )
     return jsonify({"success": True, **result}), 200
 
 
-@chat_bp.route('/history', methods=['GET'])
+@chat_bp.route("/history", methods=["GET"])
 @user_auth_required
 @limiter.limit("60 per minute")
 def ai_chat_history():
@@ -155,7 +157,7 @@ def ai_chat_history():
     return jsonify({"success": True, "messages": messages}), 200
 
 
-@chat_bp.route('/history', methods=['DELETE'])
+@chat_bp.route("/history", methods=["DELETE"])
 @user_auth_required
 @limiter.limit("10 per minute")
 def ai_chat_history_clear():
@@ -177,8 +179,7 @@ def ai_chat_history_clear():
                         "success": False,
                         "requires_confirmation": True,
                         "reply": (
-                            "Sohbet gecmisi silinecek ve onayiniz gerekiyor: "
-                            + summary
+                            "Sohbet gecmisi silinecek ve onayiniz gerekiyor: " + summary
                         ),
                         "confirmation": {
                             "token": token,

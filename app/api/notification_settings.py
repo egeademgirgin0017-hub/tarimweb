@@ -14,9 +14,16 @@ from flask import jsonify
 from flask import request
 
 from app.core.security import user_auth_required
-from app.notifications.service import send_email, send_sms, save_preferences, get_preferences
+from app.notifications.service import (
+    send_email,
+    send_sms,
+    save_preferences,
+    get_preferences,
+)
 
-bp = Blueprint("notification_settings", __name__, url_prefix="/api/notification-settings")
+bp = Blueprint(
+    "notification_settings", __name__, url_prefix="/api/notification-settings"
+)
 
 
 @bp.route("", methods=["GET"])

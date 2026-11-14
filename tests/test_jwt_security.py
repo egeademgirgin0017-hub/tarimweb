@@ -1,4 +1,5 @@
 """JWT güvenlik testleri: alg=none, süresi dolmuş, yanlış imzalı ve iptal edilmiş token'ların reddedilmesi."""
+
 import jwt
 import secrets
 
@@ -50,7 +51,10 @@ def test_jwt_revoked_rejected(app, client):
     """İptal edilmiş (revoked) jti'ye sahip token reddedilmeli."""
     token = create_token({"user_id": "test"}, token_type="access")
     payload = jwt.decode(
-        token, app.config["SECRET_KEY"], algorithms=["HS256"], options={"verify_exp": False}
+        token,
+        app.config["SECRET_KEY"],
+        algorithms=["HS256"],
+        options={"verify_exp": False},
     )
     jti = payload["jti"]
     assert is_token_revoked(jti) is False

@@ -107,7 +107,14 @@ class PushService:
                 ),
             }
 
-        except (PyMongoError, TypeError, ValueError, KeyError, AttributeError, bson.errors.InvalidId) as e:
+        except (
+            PyMongoError,
+            TypeError,
+            ValueError,
+            KeyError,
+            AttributeError,
+            bson.errors.InvalidId,
+        ) as e:
             return {"success": False, "error": str(e)}
 
     @staticmethod
@@ -174,7 +181,14 @@ class PushService:
                 "body": body,
             }
 
-        except (PyMongoError, TypeError, ValueError, KeyError, AttributeError, bson.errors.InvalidId) as e:
+        except (
+            PyMongoError,
+            TypeError,
+            ValueError,
+            KeyError,
+            AttributeError,
+            bson.errors.InvalidId,
+        ) as e:
             return {"success": False, "error": str(e)}
 
     @staticmethod
@@ -256,7 +270,14 @@ class PushService:
                 "message": "Bildirim okundu olarak işaretlendi",
             }
 
-        except (PyMongoError, TypeError, ValueError, KeyError, AttributeError, bson.errors.InvalidId) as e:
+        except (
+            PyMongoError,
+            TypeError,
+            ValueError,
+            KeyError,
+            AttributeError,
+            bson.errors.InvalidId,
+        ) as e:
             return {"success": False, "error": str(e)}
 
     @staticmethod
@@ -289,5 +310,12 @@ class PushService:
                 "message": "Abonelik devre dışı bırakıldı",
             }
 
-        except (PyMongoError, TypeError, ValueError, KeyError, AttributeError, bson.errors.InvalidId) as e:
+        except (
+            PyMongoError,
+            TypeError,
+            ValueError,
+            KeyError,
+            AttributeError,
+            bson.errors.InvalidId,
+        ) as e:
             return {"success": False, "error": str(e)}

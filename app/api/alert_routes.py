@@ -176,12 +176,12 @@ def list_alerts():
                 "location": doc.get("location"),
                 "value": doc.get("value"),
                 "threshold": doc.get("threshold"),
-                "timestamp": doc.get("timestamp").isoformat()
-                if doc.get("timestamp")
-                else None,
-                "created_at": doc.get("created_at").isoformat()
-                if doc.get("created_at")
-                else None,
+                "timestamp": (
+                    doc.get("timestamp").isoformat() if doc.get("timestamp") else None
+                ),
+                "created_at": (
+                    doc.get("created_at").isoformat() if doc.get("created_at") else None
+                ),
                 "read": doc.get("read", False),
             }
         )

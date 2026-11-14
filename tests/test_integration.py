@@ -72,13 +72,12 @@ class TestErrorScenarios:
         """GET a missing farm returns 404 (authenticated, real route)."""
         token = register_and_login(client)
         missing_id = str(ObjectId())
-        response = client.get(
-            f"/api/farms/{missing_id}", headers=auth_headers(token)
-        )
+        response = client.get(f"/api/farms/{missing_id}", headers=auth_headers(token))
         assert response.status_code == 404
 
     def test_db_connection_timeout_handling(self, client, monkeypatch):
         """DB timeout must degrade health, not crash the endpoint."""
+
         def _timeout(*_args, **_kwargs):
             raise ConnectionFailure("Timeout")
 

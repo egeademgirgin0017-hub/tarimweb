@@ -27,8 +27,12 @@ class Database:
             )
             return
 
-        mongo_uri = app.config.get("MONGO_URI") or os.getenv("MONGO_URI", "mongodb://localhost:27017/")
-        db_name = app.config.get("MONGO_DB_NAME") or os.getenv("MONGO_DB_NAME", "tarim_web")
+        mongo_uri = app.config.get("MONGO_URI") or os.getenv(
+            "MONGO_URI", "mongodb://localhost:27017/"
+        )
+        db_name = app.config.get("MONGO_DB_NAME") or os.getenv(
+            "MONGO_DB_NAME", "tarim_web"
+        )
 
         try:
             self.client = MongoClient(

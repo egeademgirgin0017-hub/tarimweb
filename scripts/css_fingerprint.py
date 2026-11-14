@@ -537,7 +537,9 @@ def main() -> int:
         print(f"\n[OK] yeni baseline yazildi: {FINGERPRINT_PATH.name}")
         return 1
 
-    print(f"[OK] GORSEL REGRESYON YOK ({digest(eski or {})[:12]} == {digest(yeni or {})[:12]})")
+    print(
+        f"[OK] GORSEL REGRESYON YOK ({digest(eski or {})[:12]} == {digest(yeni or {})[:12]})"
+    )
     return 0
 
 

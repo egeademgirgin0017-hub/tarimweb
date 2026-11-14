@@ -1,4 +1,5 @@
 """notification_center evalüasyonu ve uyarı mantığı testleri."""
+
 import pytest
 
 from ai.services.notification_center import NotificationCenter

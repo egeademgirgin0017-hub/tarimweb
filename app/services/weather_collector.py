@@ -24,7 +24,6 @@ from app.services.weather import get_forecast_by_coords
 from app.services.weather import get_weather_by_coords
 from app.weather.turkish_cities import get_all_cities
 
-
 # JSONL yedek dosya yolu
 WEATHER_JSONL_PATH = Path("backups") / "weather_daily.jsonl"
 
@@ -178,7 +177,15 @@ def collect_weather_for_all_cities(fresh: bool = True) -> dict:
                 }
             )
 
-        except (requests.RequestException, PyMongoError, ValueError, TypeError, KeyError, AttributeError, OSError) as exc:
+        except (
+            requests.RequestException,
+            PyMongoError,
+            ValueError,
+            TypeError,
+            KeyError,
+            AttributeError,
+            OSError,
+        ) as exc:
             failed += 1
             details.append(
                 {

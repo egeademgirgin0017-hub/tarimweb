@@ -86,8 +86,7 @@ def test_expired_history_purge_confirmation_rejected_before_ttl_deletion(app, mo
         {"$set": {"expires_at": datetime.utcnow() - timedelta(minutes=1)}},
     )
     assert (
-        mongodb["ai_chat_history_confirmations"].find_one({"_id": digest})
-        is not None
+        mongodb["ai_chat_history_confirmations"].find_one({"_id": digest}) is not None
     )
 
     with pytest.raises(assistant_tools.ToolError) as excinfo:

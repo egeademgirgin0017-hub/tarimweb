@@ -35,9 +35,7 @@ def _key(name: str) -> str:
 def _admin_headers(client) -> dict:
     """Register a user, promote to admin, and return its bearer headers."""
     token, email = register_and_login_email(client)
-    db.users.update_one(
-        {"email": email}, {"$set": {"is_admin": True, "role": "admin"}}
-    )
+    db.users.update_one({"email": email}, {"$set": {"is_admin": True, "role": "admin"}})
     return auth_headers(login_and_token(client, email=email))
 
 
@@ -45,7 +43,9 @@ def _other_db_client():
     """Raw client for Redis DB1 (used for rate-limit sentinel checks)."""
     url = urlparse(cache.redis_client.connection_pool.connection_kwargs.get("url", ""))
     if not url.hostname:
-        host = cache.redis_client.connection_pool.connection_kwargs.get("host", "localhost")
+        host = cache.redis_client.connection_pool.connection_kwargs.get(
+            "host", "localhost"
+        )
         port = cache.redis_client.connection_pool.connection_kwargs.get("port", 6379)
     else:
         host, port = url.hostname, url.port or 6379

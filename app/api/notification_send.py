@@ -21,7 +21,9 @@ from app.core.security import user_auth_required
 from app.notifications.service import send_email
 from app.notifications.service import send_sms
 
-notification_send_bp = Blueprint("notification_send", __name__, url_prefix="/api/notifications")
+notification_send_bp = Blueprint(
+    "notification_send", __name__, url_prefix="/api/notifications"
+)
 
 
 @notification_send_bp.route("/send-email", methods=["POST"])

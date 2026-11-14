@@ -57,9 +57,11 @@ def device_battery_summary():
                     "device_type": device.get("device_type"),
                     "battery_level": level,
                     "status": device.get("status", "unknown"),
-                    "last_seen": last_seen.isoformat()
-                    if hasattr(last_seen, "isoformat")
-                    else last_seen,
+                    "last_seen": (
+                        last_seen.isoformat()
+                        if hasattr(last_seen, "isoformat")
+                        else last_seen
+                    ),
                 }
             )
     except PyMongoError as exc:
@@ -143,14 +145,14 @@ def queue_status(device_id: str):
 
     entries = list(db.local_buffer.aggregate(pipeline))
     return success_response(
-            data={
-                "device_id": device_id,
-                "queue_entries": entries,
-                "total_pending": db.local_buffer.count_documents(
-                    {
-                        "device_id": device_id,
-                        "state": QueueState.PENDING.value,
-                    }
-                ),
-            }
-        )
+        data={
+            "device_id": device_id,
+            "queue_entries": entries,
+            "total_pending": db.local_buffer.count_documents(
+                {
+                    "device_id": device_id,
+                    "state": QueueState.PENDING.value,
+                }
+            ),
+        }
+    )

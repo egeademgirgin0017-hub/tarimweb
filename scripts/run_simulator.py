@@ -59,7 +59,9 @@ def start_server():
 
 def start_simulator(interval=5, device_id="sim-device-001"):
     """Sensör simülatörünü başlat."""
-    print(f"[*] Sensör simülatörü başlatılıyor (cihaz: {device_id}, aralık: {interval}s) ...")
+    print(
+        f"[*] Sensör simülatörü başlatılıyor (cihaz: {device_id}, aralık: {interval}s) ..."
+    )
     try:
         r = requests.post(
             f"{SERVER_URL}/api/simulator/start",
@@ -83,12 +85,16 @@ def stop_simulator():
         r = requests.post(f"{SERVER_URL}/api/simulator/stop", timeout=5)
         if r.status_code == 200:
             data = r.json()
-            print(f"[+] Simülatör durduruldu. Gönderilen okuma: {data.get('readings_sent', 0)}, Alarm: {data.get('alerts_sent', 0)}")
+            print(
+                f"[+] Simülatör durduruldu. Gönderilen okuma: {data.get('readings_sent', 0)}, Alarm: {data.get('alerts_sent', 0)}"
+            )
     except Exception as e:
         print(f"[!] Simülatör durdurma hatası: {e}")
 
 
-def trigger_alert(device_id="sim-device-001", severity="high", message="Simülatör test aları"):
+def trigger_alert(
+    device_id="sim-device-001", severity="high", message="Simülatör test aları"
+):
     """Test alarmı tetikle."""
     try:
         r = requests.post(
@@ -178,14 +184,24 @@ def main():
         if choice == "1":
             get_status()
         elif choice == "2":
-            dev = input("Cihaz ID (varsayılan: sim-device-001): ").strip() or "sim-device-001"
-            sev = input("Şiddet (low/medium/high/critical, varsayılan: high): ").strip() or "high"
-            msg = input("Alarm mesajı (varsayılan: Simülatör test aları): ").strip() or "Simülatör test aları"
+            dev = (
+                input("Cihaz ID (varsayılan: sim-device-001): ").strip()
+                or "sim-device-001"
+            )
+            sev = (
+                input("Şiddet (low/medium/high/critical, varsayılan: high): ").strip()
+                or "high"
+            )
+            msg = (
+                input("Alarm mesajı (varsayılan: Simülatör test aları): ").strip()
+                or "Simülatör test aları"
+            )
             trigger_alert(device_id=dev, severity=sev, message=msg)
         elif choice == "3":
             stop_simulator()
         elif choice == "4":
             import webbrowser
+
             webbrowser.open(f"{SERVER_URL}/dashboard")
             print("[+] Dashboard tarayıcıda açıldı.")
         elif choice == "5":

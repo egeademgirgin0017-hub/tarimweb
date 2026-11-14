@@ -68,12 +68,15 @@ from faker import Faker  # noqa: E402
 # pymongo importi fixture'lar içinde lazy loaded (numpy çakışmasını önlemek için)
 # from pymongo import MongoClient  # noqa: E402 - imported lazily in fixtures
 
+
 # Testlerde gerçek SMTP'ye bağlanma; .env değerleri load_dotenv ile modül
 # sabitlerine yazılmış olabilir, import sonrası doğrudan sıfırlıyoruz.
 # app import'i testleri çalıştırmak için lazily loaded
 def _get_email_templates():
     import app.email_templates as _email_templates  # noqa: E402
+
     return _email_templates
+
 
 # email_templates init is lazy - called when needed, not at import time
 # to avoid circular imports during pytest collection (conftest.py -> app -> blueprints -> weather routes -> collect_limit_decorator undefined)
@@ -81,12 +84,15 @@ def _get_email_templates():
 # _email_templates.SMTP_USERNAME = ""
 # _email_templates.SMTP_PASSWORD = ""
 
+
 def get_email_templates():
     """Lazy initializer for email templates - avoids circular imports during test collection."""
     import app.email_templates as _email_templates  # noqa: E402
+
     _email_templates.SMTP_USERNAME = ""
     _email_templates.SMTP_PASSWORD = ""
     return _email_templates
+
 
 # test_esp_workflow.py canlı sunucu gerektiren uçtan uca script'tir;
 # pytest tarafından test olarak toplanmamalıdır (elle: python tests/test_esp_workflow.py)
@@ -114,10 +120,7 @@ def _isolate_email_transport():
     # kalsın diye). Çalışma anında os.environ okuyan kod yolları (ör.
     # app.services.notifications.send_email_notification) ise gerçek TCP
     # denemesin: session boyunca runtime kimlik bilgilerini boşalt.
-    saved = {
-        key: os.environ.get(key)
-        for key in ("SMTP_USERNAME", "SMTP_PASSWORD")
-    }
+    saved = {key: os.environ.get(key) for key in ("SMTP_USERNAME", "SMTP_PASSWORD")}
     os.environ["SMTP_USERNAME"] = ""
     os.environ["SMTP_PASSWORD"] = ""
     try:
@@ -212,6 +215,7 @@ def _isolate_ai_model_artifacts(tmp_path, monkeypatch):
 def mongodb():
     """Connect to test MongoDB."""
     from pymongo import MongoClient  # lazy import (numpy çakışmasını önler)
+
     mongo_uri = os.getenv("MONGO_URI", "mongodb://localhost:27017/")
     client = MongoClient(mongo_uri)
     # Uygulamanın kullandığı test DB'siyle AYNI olmalı (tarim_web_test);
@@ -301,9 +305,7 @@ def cleanup_redis(redis_client):
         cursor = 0
         pattern = f"{_TEST_CACHE_NAMESPACE}:*"
         while True:
-            cursor, keys = redis_client.scan(
-                cursor=cursor, match=pattern, count=200
-            )
+            cursor, keys = redis_client.scan(cursor=cursor, match=pattern, count=200)
             if keys:
                 redis_client.delete(*keys)
             if cursor == 0:

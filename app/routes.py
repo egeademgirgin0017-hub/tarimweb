@@ -145,6 +145,7 @@ def register_blueprints(app: Flask) -> None:
 
     # AI blueprints - centralized registration via ai.routes
     from ai.routes import ai_bp
+
     app.register_blueprint(ai_bp)
 
     # AI Dashboard blueprint (disabled - using centralized routes)
@@ -179,5 +180,3 @@ def register_blueprints(app: Flask) -> None:
     # Not: /manifest.json ve /sw.js route'lari app/__init__.py icinde tek
     # tanim olarak servis edilir (once frontend/static, yoksa mobile/).
     # Burada ikinci bir tanim yapilmaz — endpoint adi cakisiyor.
-
-

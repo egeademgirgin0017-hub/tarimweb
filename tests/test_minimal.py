@@ -1,4 +1,5 @@
 """Minimal test for ai.services coverage"""
+
 import sys
 import os
 
@@ -15,10 +16,12 @@ if project_root not in sys.path:
 # Now try importing
 try:
     import ai.services
+
     print("OK: ai.services imported successfully")
-    print("Has IrrigationPredictor:", hasattr(ai.services, 'IrrigationPredictor'))
-    print("Has MODEL_PATH:", hasattr(ai.services, 'MODEL_PATH'))
+    print("Has IrrigationPredictor:", hasattr(ai.services, "IrrigationPredictor"))
+    print("Has MODEL_PATH:", hasattr(ai.services, "MODEL_PATH"))
 except Exception as e:
     print("ERROR:", e)
     import traceback
+
     traceback.print_exc()

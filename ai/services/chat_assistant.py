@@ -211,7 +211,11 @@ class AssistantService:
         tool = resolve_tool(name, params, user)
 
         if tool.requires_confirmation:
-            summary = tool.preview(user, params) if tool.preview else "Bu islem onay gerektiriyor."
+            summary = (
+                tool.preview(user, params)
+                if tool.preview
+                else "Bu islem onay gerektiriyor."
+            )
             token = create_confirmation(str(user["_id"]), tool, params, summary)
             return {
                 "tool": tool.name,
@@ -339,7 +343,9 @@ class AssistantService:
 
         # Genel durum ozeti, varlik listelerinden once gelmeli:
         # "bugun tarlalarinin durumu nasil" -> dashboard_summary.
-        if any(word in text for word in ("dashboard", "panel", "genel durum", "genel ozet")):
+        if any(
+            word in text for word in ("dashboard", "panel", "genel durum", "genel ozet")
+        ):
             return ("dashboard_summary", {})
         if ("bugun" in text or "tarlalarin durumu" in text) and any(
             word in text for word in ("durum", "ozet", "nasil")
@@ -349,7 +355,11 @@ class AssistantService:
         # Mutating: cihaz durumunu degistir ("bu cihazi bakima al").
         status_match = _STATUS_RE.search(text)
         has_device_word = any(word in text for word in ("cihaz", "sensor", "sensör"))
-        if has_device_word and (status_match or "bakim" in text) and _MUTATION_VERB_RE.search(text):
+        if (
+            has_device_word
+            and (status_match or "bakim" in text)
+            and _MUTATION_VERB_RE.search(text)
+        ):
             status = status_match.group(1).casefold() if status_match else "maintenance"
             if "bakim" in text:
                 status = "maintenance"
@@ -362,7 +372,8 @@ class AssistantService:
         # Mutating: tum bildirimleri okundu isaretle.
         if any(word in text for word in ("bildirim", "bildiri", "uyari")):
             wants_read = any(
-                word in text for word in ("okundu", "okunmus", "read-all", "hepsini oku")
+                word in text
+                for word in ("okundu", "okunmus", "read-all", "hepsini oku")
             )
             if wants_read and _MUTATION_VERB_RE.search(text):
                 if device_id and any(word in text for word in ("bildirim", "bildiri")):
@@ -395,7 +406,9 @@ class AssistantService:
         # Mutating: sulama plani baslat/durdur/duraklat/devam.
         if any(word in text for word in ("sulama plani", "sulama planı", "plan")):
             action = None
-            if any(word in text for word in ("baslat", "başlat", "calistir", "çalıştır")):
+            if any(
+                word in text for word in ("baslat", "başlat", "calistir", "çalıştır")
+            ):
                 action = "start"
             elif any(word in text for word in ("durdur", "stop")):
                 action = "stop"
@@ -422,7 +435,9 @@ class AssistantService:
             if not name:
                 return ("__need_crop__", {})
             return ("create_crop", {"crop_name": name[:100]})
-        if re.search(r"\b(ekin|ekim|urun|ürün)\b.*\b(ekle|olustur|oluştur|kaydet)\b", text):
+        if re.search(
+            r"\b(ekin|ekim|urun|ürün)\b.*\b(ekle|olustur|oluştur|kaydet)\b", text
+        ):
             return ("__need_crop__", {})
 
         # Admin arac yalnizca acikca istenirse denenir; rol kontrolu registry'de.

@@ -4,6 +4,7 @@ Canonical anomaly detection service. Tum anomali tespit mantigi burada
 merkezilestirilmistir; diger moduller (ai.services, app.iot) bu sinifi
 yeniden kullanmalı veya wrapped olarak kullanmalidir.
 """
+
 import logging
 import statistics
 from datetime import UTC
@@ -346,7 +347,9 @@ class AnomalyDetector:
         for record in history:
             ts = record.get("timestamp")
             metadata = record.get("metadata", {})
-            device_id_from_record = metadata.get("device_id", device_id) if metadata else device_id
+            device_id_from_record = (
+                metadata.get("device_id", device_id) if metadata else device_id
+            )
 
             for stype in sensor_values.keys():
                 value = record.get(stype)
@@ -364,7 +367,7 @@ class AnomalyDetector:
             # Ortalama ve standart sapma hesapla
             avg = sum(values) / len(values)
             variance = sum((x - avg) ** 2 for x in values) / len(values)
-            std = variance ** 0.5
+            std = variance**0.5
 
             if std == 0:
                 continue

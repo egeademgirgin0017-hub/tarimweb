@@ -13,7 +13,6 @@ from conftest import auth_headers
 from conftest import register_and_login
 from conftest import register_and_login_email
 
-
 # ── Smart irrigation ────────────────────────────────────────────
 
 
@@ -91,9 +90,7 @@ def test_smart_irrigation_ownership_and_no_500(app, client, mongodb):
 
 def test_smart_irrigation_run_auto_requires_admin(client):
     token = register_and_login(client)
-    resp = client.post(
-        "/api/smart-irrigation/run-auto", headers=auth_headers(token)
-    )
+    resp = client.post("/api/smart-irrigation/run-auto", headers=auth_headers(token))
     assert resp.status_code == 403
 
 
@@ -184,9 +181,7 @@ def test_send_email_rate_limited(client, monkeypatch):
 
 
 def test_chat_requires_auth(client):
-    resp = client.post(
-        "/api/ai/chat/", json={"type": "general", "query": "merhaba"}
-    )
+    resp = client.post("/api/ai/chat/", json={"type": "general", "query": "merhaba"})
     assert resp.status_code == 401
 
 

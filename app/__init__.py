@@ -168,8 +168,6 @@ def create_app():
 
     register_force_https(app)
 
-
-
     from app.core.hooks import register_compression
 
     register_compression(app)
@@ -218,5 +216,6 @@ def create_app():
     register_page_routes(app)
 
     return app
+
 
 app = create_app()

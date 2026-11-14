@@ -134,9 +134,9 @@ class SessionManager:
     def get_active_sessions(user_id: str) -> List[dict]:
         """Kullanıcının aktif oturumlarını getir"""
         sessions = list(
-            db.sessions.find({"user_id": _coerce_user_id(user_id), "is_active": True}).sort(
-                "last_active", -1
-            )
+            db.sessions.find(
+                {"user_id": _coerce_user_id(user_id), "is_active": True}
+            ).sort("last_active", -1)
         )
 
         # Hassas bilgileri çıkar
@@ -225,7 +225,10 @@ class DeviceFingerprint:
         """Tanınan device mı?"""
         return (
             db.sessions.find_one(
-                {"user_id": _coerce_user_id(user_id), "device_info.device_id": device_id}
+                {
+                    "user_id": _coerce_user_id(user_id),
+                    "device_info.device_id": device_id,
+                }
             )
             is not None
         )

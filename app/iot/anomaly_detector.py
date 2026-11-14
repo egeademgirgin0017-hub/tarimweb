@@ -6,6 +6,7 @@ Bu modül, canonical servis olan app.services.anomaly_detector.AnomalyDetector'�
 (_get_sensor_stats, get_anomaly_summary, record_anomaly, _notify_push) burada
 kalır. check_reading, kendi THRESHOLDS'ını kullanır (IoT özel davranış).
 """
+
 import logging
 import statistics
 from datetime import UTC
