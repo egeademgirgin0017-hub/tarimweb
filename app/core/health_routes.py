@@ -39,13 +39,14 @@ def register_health_routes(app: Flask, app_start_time: float) -> None:
         """Basit sağlık durumu."""
         from app.database import db_instance
         from app.services.monitoring import HealthChecker
+        from app.services.monitoring import _safe_error
         from app.services.websocket import socketio as _socketio
 
         try:
             db_instance.command("ping")
             mongo_status = {"status": "healthy"}
         except PyMongoError as e:
-            mongo_status = {"status": "unhealthy", "error": str(e)}
+            mongo_status = {"status": "unhealthy", "error": _safe_error(e)}
 
         redis_status = HealthChecker.check_redis()
 

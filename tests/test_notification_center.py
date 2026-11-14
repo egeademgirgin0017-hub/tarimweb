@@ -8,6 +8,9 @@ def test_notification_center_import():
     """notification_center modülü import edilebilmeli."""
     from ai.services import notification_center  # noqa: F401
 
+    assert hasattr(notification_center, "NotificationCenter")
+    assert callable(notification_center.NotificationCenter)
+
 
 def test_notification_center_initialization():
     """NotificationCenter başlatıldığında şablonlar ve kuyruk oluşturulmalı."""

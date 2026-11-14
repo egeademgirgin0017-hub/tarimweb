@@ -284,7 +284,10 @@ class TestCreateBackup:
 
         _patch_subprocess(monkeypatch, _fake_ok)
         headers = _admin_headers(client, mongodb)
-        assert client.post(CREATE_URL, json={}, headers=headers).status_code == 200
+        created = client.post(CREATE_URL, json={}, headers=headers)
+        assert created.status_code == 200
+        payload = created.get_json()
+        assert payload["data"]["filename"].endswith(".archive")
 
         remaining = sorted(f.name for f in backup_dir.glob("backup_*.archive"))
         # 9.52: yalnız 200'e bakmak yetmezdi. Test 11 eski dosya kurar ve

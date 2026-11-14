@@ -1,0 +1,45 @@
+{
+  "name": "TOPRAK - Tarımsal IoT Platformu",
+  "short_name": "TOPRAK",
+  "description": "Akıllı tarım için gerçek zamanlı sensör izleme, uyarı ve ML destekli karar destek sistemi",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#8dc63f",
+  "background_color": "#ffffff",
+  "scope": "/",
+  "lang": "tr",
+  "dir": "ltr",
+  "categories": ["agriculture", "iot", "productivity"],
+  "icons": [
+    {
+      "src": "/static/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/static/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Ana Ekran",
+      "url": "/dashboard",
+      "icons": [{ "src": "/static/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Cihazlar",
+      "url": "/cihazlar",
+      "icons": [{ "src": "/static/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Sulama",
+      "url": "/sulama",
+      "icons": [{ "src": "/static/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

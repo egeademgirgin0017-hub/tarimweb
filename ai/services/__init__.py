@@ -10,13 +10,19 @@ import os
 import pickle
 from datetime import UTC
 from datetime import datetime
-from datetime import timedelta
 
 logger = logging.getLogger(__name__)
 
-MODEL_PATH = os.path.join(
-    os.path.dirname(__file__), "..", "models", "irrigation_model.pkl"
-)
+# ai/models/irrigation_model.pkl (testler monkeypatch ile ezer)
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MODEL_PATH = os.path.join(BASE_DIR, "models", "irrigation_model.pkl")
+
+def get_service(service_name: str = 'irrigation'):
+    """Get a service by name."""
+    if service_name == 'irrigation':
+        from .irrigation_predictor import IrrigationPredictor
+        return IrrigationPredictor()
+    return None
 
 
 class IrrigationPredictor:

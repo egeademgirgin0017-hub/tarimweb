@@ -10,8 +10,8 @@ class Config:
     MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017/")
     MONGO_DB_NAME = os.getenv("MONGO_DB_NAME", "tarim_web")
 
-    # Security
-    SECRET_KEY = os.getenv("SECRET_KEY")
+    # Security — geliştirmede varsayılan; production'da validate_config fail-fast.
+    SECRET_KEY = os.getenv("SECRET_KEY") or "dev-secret-change-me"
 
     # Ortam: development | production
     # Not: Flask 3.x FLASK_ENV ortam degiskenini app.config'e kopyalamaz; bu
@@ -31,14 +31,26 @@ class Config:
 
     # Redis cache servisi
     REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+    # Cache anahtar on eki. Varsayilan uretim degeri degismez; izole test/E2E
+    # kosulari benzersiz bir deger vererek yalnizca kendi anahtarlarini
+    # temizleyebilir (paylasilan Redis DB'de veri silmeden).
+    CACHE_KEY_NAMESPACE = os.getenv("CACHE_KEY_NAMESPACE", "tarimplatform")
 
     # Rate-limit depolaması: ÜRETİMDE MUTLAKA REDİS KULLANIN!
     # Çoklu worker'da rate limit sayılarının paylaşılması için gereklidir.
-    # Örnek: redis://localhost:6379/0 veya redis://redis:6379/0 (Docker)
+    # Varsayılan memory:// yalnızca geliştirme/test içindir; production'da
+    # validate_config() memory:// değerini fail-fast reddeder. Böylece env
+    # değişkeni unutulursa limiter sessizce süreç-içi sayaca düşmez.
+    # Örnek: redis://redis:6379/1 (Docker) veya redis://localhost:6379/1
     RATELIMIT_STORAGE_URI = os.getenv("RATELIMIT_STORAGE_URI", "memory://")
 
     # Flask-Limiter varsayılan limitleri (tüm endpoint'ler için)
     RATELIMIT_DEFAULT = os.getenv("RATELIMIT_DEFAULT", "100 per minute, 20 per second")
+
+    # Flask-Limiter depolama anahtarı öneki. Boş varsayılan mevcut üretim
+    # davranışını korur (flask-limiter varsayılanı da boştur); izole test
+    # koşuları benzersiz bir önek vererek anahtarlarını ayırabilir.
+    RATELIMIT_KEY_PREFIX = os.getenv("RATELIMIT_KEY_PREFIX", "")
 
     # Rate limit yanıt başlıkları (X-RateLimit-*) istemcilere gönderilsin
     RATELIMIT_HEADERS_ENABLED = (
@@ -56,6 +68,10 @@ class Config:
     SESSION_COOKIE_SECURE = (
         os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true"
     )
+    SESSION_COOKIE_HTTPONLY = (
+        os.getenv("SESSION_COOKIE_HTTPONLY", "true").lower() == "true"
+    )
+    SESSION_COOKIE_SAMESITE = os.getenv("SESSION_COOKIE_SAMESITE", "Lax")
 
     # Genel adres (e-posta dogrulama linkleri icin)
     PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "http://127.0.0.1:5000")
@@ -127,6 +143,28 @@ def validate_config():
             "ornek: CORS_ORIGINS=https://sizin-domaininiz.com"
         )
 
+    # Üretimde CORS_ORIGINS içinde "*" olamaz: wildcard tüm originleri açar.
+    if Config.FLASK_ENV == "production" and "*" in Config.CORS_ORIGINS:
+        raise RuntimeError(
+            "CORS_ORIGINS uretim modunda '*' içeremez — wildcard origin, "
+            "kimlik bilgisi tasiyici istekleri her kaynaktan acabilir."
+        )
+
+    # Üretimde cookie güvenliği zorunludur.
+    if Config.FLASK_ENV == "production":
+        if not Config.SESSION_COOKIE_SECURE:
+            raise RuntimeError(
+                "SESSION_COOKIE_SECURE uretim modunda true olmalı — HTTPS zorunludur."
+            )
+        if not Config.SESSION_COOKIE_HTTPONLY:
+            raise RuntimeError(
+                "SESSION_COOKIE_HTTPONLY uretim modunda true olmalı — JS erişimi engellenmeli."
+            )
+        if Config.SESSION_COOKIE_SAMESITE not in ("Lax", "Strict", "None"):
+            raise RuntimeError(
+                "SESSION_COOKIE_SAMESITE uretim modunda Lax/Strict/None olmalı."
+            )
+
     if not Config.SESSION_COOKIE_SECURE:
         warnings.append(
             "SESSION_COOKIE_SECURE=false: Uretimde HTTPS zorunludur, "
@@ -137,7 +175,12 @@ def validate_config():
             "CORS_ORIGINS bos: Tum originlere izin veriliyor, "
             "uretimde belirli originler listesi verin."
         )
-    if Config.RATELIMIT_STORAGE_URI.startswith("memory"):
+    if Config.FLASK_ENV == "production" and Config.RATELIMIT_STORAGE_URI.startswith("memory"):
+        raise RuntimeError(
+            "RATELIMIT_STORAGE_URI=memory:// production'da kabul edilemez! "
+            "Coklu worker'da rate limit paylasilmaz, lutfen redis:// ayarlayin."
+        )
+    elif Config.RATELIMIT_STORAGE_URI.startswith("memory"):
         warnings.append(
             "RATELIMIT_STORAGE_URI=memory://: Coklu worker'da rate limit "
             "paylasilmaz, uretimde redis:// kullanin."

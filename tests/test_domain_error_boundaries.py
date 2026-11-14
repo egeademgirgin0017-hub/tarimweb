@@ -114,6 +114,7 @@ def test_monitoring_cache_uses_redis_and_reports_errors(app):
         "keyspace_hits": 3,
         "keyspace_misses": 1,
     }
+    fake_redis.scan.return_value = (0, ["tarimplatform:cached-key"])
 
     with app.test_request_context(), patch.object(cache, "_redis", fake_redis):
         response = cache_stats.__wrapped__()
@@ -121,7 +122,9 @@ def test_monitoring_cache_uses_redis_and_reports_errors(app):
         assert response.get_json()["status"] == "connected"
         response = clear_cache.__wrapped__()
         assert response.status_code == 200
-        fake_redis.flushdb.assert_called_once()
+        assert response.get_json()["namespace"] == cache.namespace
+        fake_redis.flushdb.assert_not_called()
+        fake_redis.unlink.assert_called_once_with("tarimplatform:cached-key")
 
     fake_redis.info.side_effect = RedisError("redis down")
     with app.test_request_context(), patch.object(cache, "_redis", fake_redis):
@@ -273,7 +276,7 @@ def test_optional_blueprint_registration_errors_are_non_critical(monkeypatch):
     monkeypatch.setattr(app, "register_blueprint", register_blueprint)
     routes.register_blueprints(app)
 
-    assert failed == {"email", "ai_dashboard"}
+    assert failed == {"email"}
 
 
 def test_scheduler_start_failure_is_not_hidden(app, monkeypatch, caplog):

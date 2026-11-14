@@ -26,11 +26,19 @@ def _rate_limit_key():
     return get_remote_address()
 
 
+# Rate limit storage URI: development/test varsayılan memory://,
+# production zorunluluğu validate_config() içinde kontrol edilir.
+_rli_uri = os.getenv("RATELIMIT_STORAGE_URI", "memory://")
+
 limiter = Limiter(
     key_func=_rate_limit_key,
-    storage_uri=os.getenv("RATELIMIT_STORAGE_URI", "memory://"),
+    storage_uri=_rli_uri,
     default_limits=["100 per minute", "20 per second"],
     headers_enabled=True,
+    # Bos varsayilan, kutuphane varsayilanini (bos) korur; izole test/E2E
+    # kosulari benzersiz bir onek vererek paylasilan Redis'te anahtar
+    # carpismasini onler.
+    key_prefix=os.getenv("RATELIMIT_KEY_PREFIX", ""),
 )
 
 csrf = CSRFProtect()
@@ -73,9 +81,10 @@ def create_app():
         if Config.CORS_ORIGINS
         else []
     )
+    allow_credentials = bool(cors_origins_list) and "*" not in cors_origins_list
     CORS(
         app,
-        supports_credentials=bool(cors_origins_list),
+        supports_credentials=allow_credentials,
         origins=cors_origins_list if cors_origins_list else "*",
     )
     # init_app'ten ONCE etkinlestir: flask-limiter 3.x, init aninda devre disiysa
@@ -209,3 +218,5 @@ def create_app():
     register_page_routes(app)
 
     return app
+
+app = create_app()

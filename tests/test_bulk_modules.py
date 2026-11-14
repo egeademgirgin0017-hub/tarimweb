@@ -301,8 +301,8 @@ def test_sync_status_returns_queue_stats(mock_db):
         res, status_code = device_routes.sync_status.__wrapped__(str(oid))
     payload = json.loads(res.get_data(as_text=True))
     assert status_code == 200
-    assert payload["pending_sync_count"] == 2
-    assert payload["profile_id"] == "p1"
+    assert payload["data"]["pending_sync_count"] == 2
+    assert payload["data"]["profile_id"] == "p1"
 
 
 @patch("app.api.device_routes.db")
@@ -325,8 +325,8 @@ def test_queue_status_lists_pending_entries(mock_db):
         res, status_code = device_routes.queue_status.__wrapped__("dev-1")
     payload = json.loads(res.get_data(as_text=True))
     assert status_code == 200
-    assert payload["total_pending"] == 1
-    assert payload["queue_entries"] == [{"_id": "e1", "state": "pending"}]
+    assert payload["data"]["total_pending"] == 1
+    assert payload["data"]["queue_entries"] == [{"_id": "e1", "state": "pending"}]
 
 
 # ----------------------------------------------------------- sensor routes

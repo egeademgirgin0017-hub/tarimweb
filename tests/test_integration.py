@@ -1,86 +1,90 @@
-"""Integration tests - API -> DB -> Response flows."""
-import pytest
-from app import app
-from unittest.mock import patch, MagicMock
+"""Integration tests - API -> DB -> Response flows (real architecture).
 
+Earlier versions mocked SQLAlchemy (``app.db.get_session`` / ``app.redis_client``)
+which no longer exists: the app uses MongoDB via ``app.database.db_instance``
+and the Redis cache via ``app.services.cache.cache``. These tests exercise the
+real integrations instead of a dropped ORM contract.
+"""
 
-@pytest.fixture
-def client():
-    """Test client fixture."""
-    with app.app.test_client() as client:
-        yield client
+import uuid
 
+from bson import ObjectId
+from pymongo.errors import ConnectionFailure
 
-@pytest.fixture
-def mock_db_session():
-    """Mock database session factory."""
-    with patch("app.db.get_session") as mock:
-        session_instance = MagicMock()
-        mock.return_value.__enter__.return_value = session_instance
-        mock.return_value.__exit__.return_value = None
-        yield session_instance
+from app.database import db
+from app.database import db_instance
+from app.services.cache import cache
+from tests.conftest import auth_headers
+from tests.conftest import register_and_login
 
 
 class TestApiToDbFlow:
-    """Test complete API -> Database -> Response flow."""
+    """Test complete API -> storage -> Response flow."""
 
-    def test_item_create_full_flow(self, client, mock_db_session):
-        """POST /api/v1/items -> DB insert -> GET response."""
-        # Mock DB insert
-        mock_db_session.add.return_value = None
-        mock_db_session.commit.return_value = None
-        mock_db_session.query.return_value.filter.return_value.first.return_value = None
+    def test_item_create_full_flow(self, client):
+        """POST /api/v1/items -> stored -> visible in GET list."""
+        token = register_and_login(client)
+        name = f"integration-{uuid.uuid4().hex[:8]}"
 
-        # Create item via API
-        response = client.post(
-            "/api/v1/items",
-            json={"name": "integration-test", "description": "IT flow test"}
+        created = client.post(
+            "/api/v1/items", json={"name": name}, headers=auth_headers(token)
         )
+        assert created.status_code == 201
+        body = created.get_json()
+        assert body["success"] is True
+        assert body["item"]["name"] == name
+        assert isinstance(body["item"]["id"], int)
 
-        # Verify response structure
-        assert response.status_code in [200, 201]
-        data = response.get_json()
-        assert "id" in data
-        assert data["name"] == "integration-test"
+        listed = client.get("/api/v1/items", headers=auth_headers(token))
+        assert listed.status_code == 200
+        payload = listed.get_json()
+        assert any(item["name"] == name for item in payload["items"])
 
 
 class TestDatabaseOperations:
     """Test database operations directly."""
 
     def test_connection_pool(self, client):
-        """Test database connection is available."""
-        from app.db import get_engine
-        engine = get_engine()
-        assert engine is not None
+        """MongoDB client/database are initialized and reachable."""
+        assert db_instance.client is not None
+        assert db_instance.db is not None
+        assert db_instance.command("ping").get("ok") == 1
+        assert db.farms is not None
 
 
 class TestCacheOperations:
     """Test cache operations with Redis."""
 
     def test_cache_set_get(self, client):
-        """Test basic cache set and get operations."""
-        from app.redis_client import redis_client
+        """Basic namespaced cache round-trip."""
+        key = f"{cache.namespace}:integration:{uuid.uuid4().hex}"
         try:
-            redis_client.set("test_key", "test_value", ex=30)
-            value = redis_client.get("test_key")
-            assert value == b"test_value" or value == "test_value"
-        except Exception:
-            pytest.skip("Redis not available in test environment")
+            assert cache.set(key, {"value": 42}, ttl=30) is True
+            assert cache.get(key) == {"value": 42}
+        finally:
+            cache.delete(key)
 
 
 class TestErrorScenarios:
     """Test various error scenarios in integration."""
 
-    def test_item_not_found(self, client, mock_db_session):
-        """GET item that doesn't exist returns 404."""
-        mock_db_session.query.return_value.filter.return_value.first.return_value = None
-        response = client.get("/api/v1/items/999999")
+    def test_item_not_found(self, client):
+        """GET a missing farm returns 404 (authenticated, real route)."""
+        token = register_and_login(client)
+        missing_id = str(ObjectId())
+        response = client.get(
+            f"/api/farms/{missing_id}", headers=auth_headers(token)
+        )
         assert response.status_code == 404
 
+    def test_db_connection_timeout_handling(self, client, monkeypatch):
+        """DB timeout must degrade health, not crash the endpoint."""
+        def _timeout(*_args, **_kwargs):
+            raise ConnectionFailure("Timeout")
 
-    def test_db_connection_timeout_handling(self, client):
-        """Test graceful handling of DB timeout."""
-        with patch("app.db.get_session", side_effect=Exception("Timeout")):
-            response = client.get("/health/detailed")
-            # Should not crash, should handle gracefully
-            assert response.status_code in [200, 500]
+        monkeypatch.setattr(db_instance, "command", _timeout)
+        response = client.get("/health")
+        assert response.status_code == 200
+        body = response.get_json()
+        assert body["mongo"]["status"] == "unhealthy"
+        assert body["status"] == "critical"

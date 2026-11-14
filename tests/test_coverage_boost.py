@@ -256,13 +256,14 @@ class TestServicesModules:
 
         scheduler = app.extensions["scheduler"]
         assert scheduler is not None
-        # scheduler.py 6 iş kaydeder; hiçbiri eksik olmamalı
+        # scheduler.py 8 iş kaydeder; hiçbiri eksik olmamalı
         assert set(scheduler.jobs) == {
             "cleanup_tokens",
             "cleanup_sensor_data",
             "weekly_summaries",
             "device_health",
             "weather_cache",
+            "daily_weather_collection",
             "daily_reports",
             "nightly_backup",
         }, f"kaydedilen işler eksik: {sorted(scheduler.jobs)}"

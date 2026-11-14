@@ -7,9 +7,7 @@ Not: Flask-SocketIO, Gunicorn'ın eventlet worker'ı ile birlikte çalışır;
 WebSocket bağlantıları otomatik olarak yönetilir.
 """
 
-from app import create_app
-
-app = create_app()
+from app import app
 
 # Gunicorn için WSGI callable
 application = app
@@ -21,7 +19,7 @@ if __name__ == "__main__":
 
     from app.services.websocket import socketio
 
-    port = int(os.getenv("FLASK_PORT", "8090"))
+    port = int(os.getenv("FLASK_PORT", "8000"))
     debug = os.getenv("FLASK_DEBUG", "false").lower() == "true"
     print(f"TOPRAK sunucu baslatiliyor: http://0.0.0.0:{port} (WebSocket aktif)")
     socketio.run(

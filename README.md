@@ -173,7 +173,7 @@ locust -f tests/load_test.py --host=http://localhost:8000
 > testleri canlı sunucu gerektirdiğinden varsayılan olarak skip edilir).
 > Coverage eşiği `ci.yml` içinde `--cov-fail-under=70` ile yönetilir (yalnızca yükseltilir,
 > asla düşürülmez). Son yerel ölçüm (05.10.2026, `--cov-branch`): satır **%87,7**,
-> branch **%76,3**, kombine **%85,5** (`app/` + `ai/`, 0 başarısız test). Günlük takip: [GUNLUK_KONTROL.md](GUNLUK_KONTROL.md).
+> branch **%76,3**, kombine **%85,5** (`app/` + `ai/`, 0 başarısız test). Günlük takip: [GUNLUK_KONTROL.md](docs/GUNLUK_KONTROL.md).
 
 
 ## 🔧 Bakım
@@ -252,7 +252,7 @@ gunicorn -c docker/gunicorn.conf.py wsgi:app
 ## 📝 Dokümantasyon
 
 - **API Dokümantasyonu:** endpoint'ler ve kullanım örnekleri için [`docs/API.md`](docs/API.md).
-- **Mimari:** paket yapısı, process model ve güvenlik duruşu için [`ARCHITECTURE.md`](ARCHITECTURE.md).
+- **Mimari:** paket yapısı, process model ve güvenlik duruşu için [`ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 - Swagger arayüzü: uygulama ayağa kalkınca `/api/docs` adresinde etkileşimli API şeması.
 
 ## 🤝 Katkıda Bulunma

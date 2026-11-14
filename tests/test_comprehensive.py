@@ -290,8 +290,9 @@ class TestAIServices:
         from ai.services.irrigation_predictor import IrrigationPredictor
 
         predictor = IrrigationPredictor()
-        result = predictor.predict({"soil_moisture": 30, "temperature": 35})
-        assert "needs_irrigation" in result
+        result = predictor.predict(humidity=30, temperature=35)
+        assert result["success"] is True
+        assert "irrigate" in result
 
     def test_anomaly_detector(self):
         """Anomali dedektörü çalışıyor mu?"""

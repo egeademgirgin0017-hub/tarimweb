@@ -150,16 +150,9 @@ class TestAIPredictor:
         from ai.services.irrigation_predictor import IrrigationPredictor
 
         predictor = IrrigationPredictor()
-        result = predictor.predict(
-            {
-                "soil_moisture": 25,
-                "temperature": 35,
-                "humidity": 30,
-                "light": 50000,
-                "wind_speed": 5,
-            }
-        )
-        assert "needs_irrigation" in result
+        result = predictor.predict(humidity=30, temperature=35)
+        assert result["success"] is True
+        assert "irrigate" in result
         assert "duration_minutes" in result
         assert "confidence" in result
 
@@ -167,16 +160,8 @@ class TestAIPredictor:
         from ai.services.irrigation_predictor import IrrigationPredictor
 
         predictor = IrrigationPredictor()
-        result = predictor.predict(
-            {
-                "soil_moisture": 80,
-                "temperature": 15,
-                "humidity": 70,
-                "light": 10000,
-                "wind_speed": 5,
-            }
-        )
-        assert result["needs_irrigation"] is False
+        result = predictor.predict(humidity=70, temperature=15)
+        assert result["irrigate"] is False
 
     def test_crop_recommender(self):
         from ai.services.crop_recommender import CropRecommender

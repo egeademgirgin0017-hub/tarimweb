@@ -8,7 +8,7 @@ import os
 # Port kontratı: ÜRETİMDE 8000 (nginx upstream api:8000, docker-compose GUNICORN_BIND=0.0.0.0:8000,
 # Dockerfile EXPOSE 8000 — hepsi aynı olmalı). YEREL GELİŞTİRME için varsayılan 8090
 # (tek entry-point: gunicorn -c docker/gunicorn.conf.py wsgi:app), prod'de compose env ile override edilir.
-bind = os.getenv("GUNICORN_BIND", "0.0.0.0:8090")
+bind = os.getenv("GUNICORN_BIND", "0.0.0.0:8000")
 backlog = 2048
 
 # Worker processes

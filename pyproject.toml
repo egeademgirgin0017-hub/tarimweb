@@ -35,3 +35,23 @@ warn_unused_configs = true
 #       seed.py, esp.py demo, sensors/routes.py DEMO_BASE jitter)
 skips = ["B101", "B311"]
 exclude_dirs = ["tests", "frontend"]
+
+[tool.coverage.run]
+source = ["app", "ai"]
+branch = true
+omit = [
+    "tests/*",
+    "*/migrations/*",
+    "*/__pycache__/*",
+    "*/venv/*",
+    "*/.venv/*",
+]
+
+[tool.coverage.report]
+fail_under = 85
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+]
+
+

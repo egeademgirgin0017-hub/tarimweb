@@ -260,6 +260,32 @@ tarim-mobile/build/
 _probe_*.py
 _check_*.py
 _old_*.py
+
+# Kökteki ad-hoc doğrulama / patch / çıktı artıkları (asla commit edilmez)
+/test_verify.py
+/test_endpoints.py
+/test_new_endpoints.py
+/test_server.py
+/final_verify.py
+/check_routes.py
+/check_server.py
+/start_now.py
+/start_server.py
+/compile_all.py
+/fix_routes.py
+/fix_py_syntax.py
+/fix.py
+/all_*.txt
+/route_output.txt
+/routes_found.txt
+/test_output.txt
+/bandit_output.txt
+/packages.txt
+/temp_pip_list.txt
+/SOLVED.md
+/quick_fixes.md
+/analysis_summary.md
+/ANALYSIS_REPORT.md
 # 9.67: `_*.py` deseni `app/__init__.py` gibi MEŞRU dosyalari da yiyordu
 # (kok dizinde olduklari icin degil, glob her yerde eslesiyordu).
 # Kaldirildi: kok dizindeki gecici Python betikleri artik asagidaki
@@ -355,3 +381,60 @@ write_test.py
 # 2026-10-14 denetim karsilastirma kopyasi (gecici; depoya girmez)
 .basecheck/
 
+# agent / test ciktilari
+full_test*.txt
+test_*_out*.txt
+test_run.txt
+list_tests.txt
+failed_*.txt
+main_run.txt
+compare_result.txt
+check_log.txt
+audit_log.txt
+pip_audit_out.txt
+cov_run.txt
+auth_diff.txt
+done.txt
+done2.txt
+check_env.py
+PYTEST_TIMEOUT_SUMMARY.md
+run_full_check.ps1
+launch.ps1
+status.ps1
+audit_cov.ps1
+launch2.ps1
+status2.ps1
+tests/_wip_*.txt
+
+
+# agent script ve cikti dosyalari
+inspect*.txt
+inspect*.ps1
+*.done
+lock_check.*
+route_audit.*
+plugin_log.txt
+process_check.txt
+status.txt
+status*.ps1
+launch*.ps1
+bg.ps1
+wait.ps1
+run_targeted.ps1
+run_full_check.ps1
+diff_dump*.ps1
+compare_runs.*
+fix_plugins.ps1
+endpoint_*.txt
+targeted_*
+full_test_run*.txt
+failed_*.txt
+test_output.txt
+
+# lock/docker gecici kosu dosyalari
+findcalls.*
+diffdump*.ps1
+lockgen.*
+dockercheck.*
+.venv-lock/
+requirements.lock.new

@@ -35,6 +35,15 @@ def register_page_routes(app: Flask) -> None:
     def dashboard_page():
         return render_template("dashboard.html")
 
+    @app.route("/aichatbot")
+    def aichatbot_page():
+        return render_template("aichatbot.html")
+
+    # Eski "/ai-chat" baglantilari kirilmasin: ayni asistan sayfasina gider.
+    @app.route("/ai-chat")
+    def ai_chat_page():
+        return render_template("aichatbot.html")
+
     @app.route("/cihazlar")
     def cihazlar_page():
         return render_template("cihazlar.html")
@@ -74,6 +83,22 @@ def register_page_routes(app: Flask) -> None:
     @app.route("/karsilastirma")
     def karsilastirma_page():
         return render_template("karsilastirma.html")
+
+    @app.route("/toprak-analizi")
+    def toprak_analizi_page():
+        return render_template("toprak-analizi.html")
+
+    @app.route("/hasat-tahmini")
+    def hasat_tahmini_page():
+        return render_template("hasat-tahmini.html")
+
+    @app.route("/guubre-oneri")
+    def guubre_oneri_page():
+        return render_template("guubre-oneri.html")
+
+    @app.route("/tarla-dongusu")
+    def tarla_dongusu_page():
+        return render_template("tarla-dongusu.html")
 
     @app.route("/mobile")
     def mobile_page():

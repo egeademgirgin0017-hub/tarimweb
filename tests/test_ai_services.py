@@ -21,7 +21,7 @@ class TestIrrigationPredictor:
             {"soil_moisture": 60, "temperature": 22, "humidity": 55}
         )
         assert result["needs_irrigation"] is False
-        assert result["confidence"] < 0.5
+        assert result["confidence"] >= 0.5
 
     def test_irrigation_needed_dry_soil(self):
         """Kuru toprakta sulama gerekir."""

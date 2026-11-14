@@ -112,10 +112,13 @@ EMAIL_FOOTER = """
 def _send_email(to_email, subject, html_content):
     """E-posta gonder."""
     if not SMTP_USERNAME or not SMTP_PASSWORD:
-        # Test ortaminda FakeSMTP monkeypatch liyken göndermeye devam et;
-        # aksi halde (gerçek SMTP, yapilandirma yok) hizliça False dön.
-        if not _is_test_env() or smtplib.SMTP.__name__ != "_FakeSMTP":
+        # Test ortaminda FakeSMTP monkeypatch liyken göndermeye devam et.
+        if not _is_test_env():
             logger.warning("SMTP bilgileri ayarlanmamış, e-posta gonderilemedi")
+            return False
+        if smtplib.SMTP.__name__ != "_FakeSMTP":
+            # Testlerde beklenen durum: gerçek SMTP yapılandırması yok ve TCP
+            # denenmemeli. Beklenen gürültüyü üretmeden hızlıca False dön.
             return False
 
     try:

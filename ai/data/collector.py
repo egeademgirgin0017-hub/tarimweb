@@ -101,7 +101,7 @@ class DataCollector:
             {"$match": {"timestamp": {"$gte": since}}},
             {
                 "$group": {
-                    "_id": "$device_id",
+                    "_id": "$metadata.device_id",
                     "avg_moisture": {"$avg": "$soil_moisture"},
                     "avg_temp": {"$avg": "$temperature"},
                     "avg_humidity": {"$avg": "$humidity"},
@@ -116,6 +116,68 @@ class DataCollector:
             "device_count": len(results),
             "total_readings": sum(r["readings"] for r in results),
             "data": results,
+        }
+
+    def export_dataset(self, days: int = 30, format: str = "json") -> dict:
+        """Eski tarım verilerinden dataset oluştur ve dışa aktar.
+
+        Args:
+            days: Kaç günlük veri kullanılacak
+            format: Output format ("json" veya "csv")
+
+        Returns:
+            Dict with export status and data summary
+        """
+        if self.db is None:
+            return {"error": "MongoDB bağlantısı yok"}
+
+        since = datetime.now(UTC) - timedelta(days=days)
+
+        # Tüm sensor_readings topla (device_id'li verilere göre grupla)
+        pipeline = [
+            {"$match": {"timestamp": {"$gte": since}}},
+            {
+                "$project": {
+                    "device_id": "$metadata.device_id",
+                    "timestamp": 1,
+                    "soil_moisture": 1,
+                    "temperature": 1,
+                    "humidity": 1,
+                    "light": 1,
+                    "status": 1,
+                }
+            },
+            {"$sort": {"timestamp": -1}},
+        ]
+
+        results = list(self.db.sensor_readings.aggregate(pipeline))
+
+        # Veriyi device_id ve timestamp'e göre organize et
+        organized = {}
+        for record in results:
+            device_id = record.get("device_id", "unknown")
+            timestamp = record.get("timestamp")
+            if device_id not in organized:
+                organized[device_id] = []
+            organized[device_id].append(
+                {
+                    "timestamp": timestamp.isoformat() if timestamp else None,
+                    "soil_moisture": record.get("soil_moisture"),
+                    "temperature": record.get("temperature"),
+                    "humidity": record.get("humidity"),
+                    "light": record.get("light"),
+                    "status": record.get("status"),
+                }
+            )
+
+        total_records = sum(len(v) for v in organized.values())
+
+        return {
+            "device_count": len(organized),
+            "total_records": total_records,
+            "period_days": days,
+            "format": format,
+            "data": organized,
         }
 
     def save_prediction(self, device_id: str, prediction: dict):

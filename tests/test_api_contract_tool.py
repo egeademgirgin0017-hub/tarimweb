@@ -29,6 +29,10 @@ _ELENMESI_GEREKEN = {
     # yol parçası çalışma anında kuruluyor -> doğrulanamaz
     # (admin_users.html:88 `api(`/api/admin/users/${userId}/role`)`)
     "/api/admin/users/${userId}/role": "yol parçası dinamik",
+    # soil-analysis.js: analiz/test detay uçları; son segment çalışma anında
+    # kuruluyor (`/api/soil/analysis/${fieldId}`, `/api/soil/tests/${testId}`)
+    "/api/soil/analysis/${fieldId}": "yol parçası dinamik",
+    "/api/soil/tests/${testId}": "yol parçası dinamik",
     # bileşen tabanı: tek başına uç değil, `API + "/subscribe"` ile birleşiyor
     "/api/push": "bileşen tabanı (push-client.js:22)",
 }

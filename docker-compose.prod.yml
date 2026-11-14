@@ -22,6 +22,8 @@ services:
       - CORS_ORIGINS=${CORS_ORIGINS:-https://yourdomain.com}
       # Uretim modu: zayif/varsayilan SECRET_KEY ile baslatmayi engeller (fail-fast)
       # ve HSTS basligini etkinlestirir. Bkz. app/core/config.py validate_config().
+      - SECRET_KEY=${SECRET_KEY:?SECRET_KEY is required in .env for production}
+      - SESSION_COOKIE_SECURE=true
       - FLASK_ENV=production
       # Gunicorn portu: docker/gunicorn.conf.py varsayilani 8000'dir;
       # nginx upstream'i ve HEALTHCHECK'de ayni 8000 kullanilir.
@@ -77,12 +79,18 @@ services:
     command: >
       redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
       --requirepass "${REDIS_PASSWORD:?REDIS_PASSWORD is required in .env}"
+    # Healthcheck'in kimlik dogrulamasi icin sifre container ortamina da
+    # verilir; deger .env'den gelir, repoda plaintext tutulmaz.
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD:?REDIS_PASSWORD is required in .env}
     volumes:
       - redis-data:/data
     networks:
       - tarim-network
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli -a $$REDIS_PASSWORD ping"]
+      # redis-cli sunucu hatalarinda (NOAUTH gibi) 0 dondurebildigi icin
+      # yalnizca gercek PONG basarili sayilir.
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -131,7 +139,7 @@ services:
       - ./docker/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     networks:
       - tarim-network
     profiles:
@@ -148,7 +156,7 @@ services:
     volumes:
       - grafana-data:/var/lib/grafana
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     networks:
       - tarim-network
     profiles:

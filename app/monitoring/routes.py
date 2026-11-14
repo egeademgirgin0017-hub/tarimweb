@@ -1,14 +1,16 @@
 from flask import Blueprint
+from flask import current_app
 from flask import jsonify
 from redis.exceptions import RedisError
 
 from app import limiter
 from app.core.auth import admin_required
+from app.services.cache import CacheConfigurationError
 from app.services.cache import cache
 from app.services.monitoring import HealthChecker
 from app.services.monitoring import metrics
 
-monitoring_bp = Blueprint("monitoring", __name__, url_prefix="/api/monitoring")
+monitoring_bp = Blueprint("monitoring", __name__)
 
 
 @monitoring_bp.route("/health", methods=["GET"])
@@ -90,11 +92,33 @@ def cache_stats():
 @monitoring_bp.route("/cache/clear", methods=["POST"])
 @admin_required
 def clear_cache():
-    """Clear all cache (admin only)."""
+    """Clear the application cache namespace (admin only)."""
+    if not cache.redis_client:
+        return jsonify({"status": "error", "error": "Redis not connected"}), 503
+
     try:
-        if cache.redis_client:
-            cache.redis_client.flushdb()
-            return jsonify({"message": "Cache cleared successfully"})
-        return jsonify({"error": "Redis not connected"}), 503
-    except (RedisError, TypeError, ValueError, AttributeError) as exc:
-        return jsonify({"error": str(exc)}), 500
+        cleared = cache.clear()
+    except CacheConfigurationError:
+        current_app.logger.error(
+            "Cache clear reddedildi: CACHE_KEY_NAMESPACE bos"
+        )
+        return (
+            jsonify(
+                {
+                    "status": "error",
+                    "error": "Cache namespace yapilandirilmamis",
+                }
+            ),
+            503,
+        )
+    except (RedisError, TypeError, ValueError, AttributeError):
+        current_app.logger.exception("Cache temizleme basarisiz")
+        return jsonify({"status": "error", "error": "Cache clear failed"}), 500
+
+    return jsonify(
+        {
+            "status": "ok",
+            "cleared": bool(cleared),
+            "namespace": cache.namespace,
+        }
+    )

@@ -3,6 +3,7 @@ User Tier Rate Limiting - Farklı kullanıcı seviyeleri için farklı limitler
 """
 
 from bson import ObjectId
+from bson.errors import InvalidId
 
 from app import limiter
 
@@ -63,7 +64,11 @@ def get_user_tier(user_id=None):
     # Veritabanından al
     from app.database import db
 
-    user = db.users.find_one({"_id": ObjectId(user_id)})
+    try:
+        oid = ObjectId(user_id)
+    except (InvalidId, TypeError):
+        return UserTier.FREE
+    user = db.users.find_one({"_id": oid})
     return user.get("tier", UserTier.FREE) if user else UserTier.FREE
 
 

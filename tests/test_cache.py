@@ -52,13 +52,26 @@ class TestCacheService:
         service._redis = MagicMock()
         # SCAN tabanlı implementasyon: ilk turda cursor=0 ile key listesi döner
         service._redis.scan.return_value = (0, ["key1", "key2"])
-        service._redis.delete.return_value = 2
+        service._redis.unlink.return_value = 2
 
         result = service.invalidate_pattern("test:*")
         assert result == 2
         # KEYS komutu yerine SCAN kullanılmalı (büyük key uzayında bloklamaz)
         service._redis.keys.assert_not_called()
         service._redis.scan.assert_called_once_with(cursor=0, match="test:*", count=200)
+        # Toplu silmede bloklamayan UNLINK tercih edilmeli
+        service._redis.unlink.assert_called_once_with("key1", "key2")
+        service._redis.delete.assert_not_called()
+
+    def test_invalidate_pattern_falls_back_to_delete(self):
+        """UNLINK desteklemeyen istemcilerde DELETE'e düşülmeli."""
+        service = CacheService()
+        service._redis = MagicMock(spec=["scan", "delete"])
+        service._redis.scan.return_value = (0, ["key1", "key2"])
+        service._redis.delete.return_value = 2
+
+        result = service.invalidate_pattern("test:*")
+        assert result == 2
         service._redis.delete.assert_called_once_with("key1", "key2")
 
     def test_cache_without_redis(self):

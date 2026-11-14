@@ -34,25 +34,27 @@ class TestSystemInfo:
         assert response.status_code == 200, response.get_data(as_text=True)
         data = response.get_json()
         assert data is not None
-        assert "name" in data
-        assert "version" in data
-        assert "python_version" in data
+        assert "data" in data
+        assert "name" in data["data"]
+        assert "version" in data["data"]
+        assert "python_version" in data["data"]
 
     def test_system_info_returns_json(self, client):
         """System info must return a JSON response with required fields."""
         response = client.get("/api/system/info")
         data = response.get_json()
         assert data is not None
-        assert "name" in data
-        assert "version" in data
-        assert isinstance(data["python_version"], str)
+        assert "data" in data
+        assert "name" in data["data"]
+        assert "version" in data["data"]
+        assert isinstance(data["data"]["python_version"], str)
 
     def test_system_info_includes_endpoints(self, client):
         """System info should list available API endpoints."""
         response = client.get("/api/system/info")
         data = response.get_json()
         assert data is not None
-        assert "endpoints" in data
-        endpoints = data["endpoints"]
+        assert "data" in data
+        endpoints = data["data"]["endpoints"]
         assert "health" in endpoints
         assert "docs" in endpoints

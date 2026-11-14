@@ -8,7 +8,6 @@ from flask import Blueprint
 from flask import jsonify
 from flask import request
 
-from ai.services.anomaly_detector import AnomalyDetector
 from ai.services.crop_recommender import CropRecommender
 from ai.services.irrigation_predictor import IrrigationPredictor
 
@@ -17,7 +16,21 @@ ai_bp = Blueprint("ai", __name__, url_prefix="/api/ai")
 # Servis örnekleri
 irrigation = IrrigationPredictor()
 crops = CropRecommender()
-anomaly = AnomalyDetector()
+
+# Anomali detektörü tembel yüklenir. Modül seviyesinde import edilirse
+# app paketi başlatılırken (app/__init__.py -> ai.routes -> ai.api) dairesel
+# import oluşur: ai.api -> ai.services.anomaly_detector -> app.services... ->
+# app/__init__.py -> ai.routes -> ai.api.
+_anomaly_detector = None
+
+
+def _get_anomaly_detector():
+    global _anomaly_detector
+    if _anomaly_detector is None:
+        from ai.services.anomaly_detector import AnomalyDetector
+
+        _anomaly_detector = AnomalyDetector()
+    return _anomaly_detector
 
 
 @ai_bp.route("/irrigation/predict", methods=["POST"])
@@ -50,7 +63,7 @@ def check_anomaly():
     if not data:
         return jsonify({"error": "Veri gerekli"}), 400
 
-    anomalies = anomaly.check(data)
+    anomalies = _get_anomaly_detector().check(data)
     return jsonify(
         {
             "anomalies": anomalies,

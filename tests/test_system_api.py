@@ -23,8 +23,8 @@ class TestExternalHealthGuvenlik:
     def test_kimliksiz_istek_genel_durum_donusu(self, anon_client):
         govde = anon_client.get("/api/system/health/external").get_json()
 
-        assert govde["overall"] in ("healthy", "degraded"), govde
-        assert govde["timestamp"], govde
+        assert govde["data"]["overall"] in ("healthy", "degraded"), govde
+        assert govde["data"]["timestamp"], govde
 
     def test_kimliksiz_istek_servis_haritasi_SIZDIRMAZ(self, anon_client):
         """9.60 düzeltmesinin ana iddiası: kimliksiz çağrı altyapı
@@ -34,7 +34,7 @@ class TestExternalHealthGuvenlik:
         govde = resp.get_json()
 
         assert (
-            "services" not in govde
+            "services" not in govde.get("data", {})
         ), f"kimliksiz çağrı servis haritası sızdırdı: {list(govde)}"
         for gizli in ("mongodb", "redis", "websocket", "weather_api"):
             assert gizli not in resp.get_data(
@@ -45,14 +45,14 @@ class TestExternalHealthGuvenlik:
         """`?detailed=1` tek başına yetki sayılmamalı."""
         resp = anon_client.get("/api/system/health/external?detailed=1")
         assert resp.status_code == 200, resp.data
-        assert "services" not in resp.get_json(), resp.get_json()
+        assert "services" not in resp.get_json().get("data", {}), resp.get_json()
 
     def test_sahte_token_detailed_sizdirmaz(self, anon_client):
         resp = anon_client.get(
             "/api/system/health/external?detailed=1",
             headers={"Authorization": "Bearer sahte.jeton"},
         )
-        assert "services" not in resp.get_json(), resp.get_json()
+        assert "services" not in resp.get_json().get("data", {}), resp.get_json()
 
     def test_kimlikli_detailed_servis_haritasi_donusu(self, client):
         """Oturum açmış kullanıcı ayrıntıyı görebilmeli (işlev bozulmaz)."""
@@ -61,12 +61,12 @@ class TestExternalHealthGuvenlik:
             "/api/system/health/external?detailed=1", headers=headers
         ).get_json()
 
-        assert "services" in govde, govde
+        assert "services" in govde["data"], govde
         for servis in ("mongodb", "redis", "websocket", "weather_api"):
             assert (
-                servis in govde["services"]
-            ), f"{servis} ayrıntılı cevapta yok: {list(govde['services'])}"
-            assert "status" in govde["services"][servis], govde["services"][servis]
+                servis in govde["data"]["services"]
+            ), f"{servis} ayrıntılı cevapta yok: {list(govde['data']['services'])}"
+            assert "status" in govde["data"]["services"][servis], govde["data"]["services"][servis]
 
     def test_hata_mesaji_yanita_TASINMAZ(self, anon_client):
         """9.60: `str(e)[:100]` ile ham hata yayımlanıyordu.
@@ -78,7 +78,7 @@ class TestExternalHealthGuvenlik:
         govde = resp.get_json()
 
         # Kimliksiz cevapta servis haritası yok → hata alanı da olamaz
-        assert "error" not in govde, govde
+        assert "error" not in govde.get("data", {}), govde
         assert "Unauthorized" not in resp.get_data(as_text=True)
 
     def test_kimlikli_ayrintili_cevapta_hata_yok(self, client):
@@ -88,7 +88,7 @@ class TestExternalHealthGuvenlik:
             "/api/system/health/external?detailed=1", headers=headers
         ).get_json()
 
-        for ad, durum in govde["services"].items():
+        for ad, durum in govde["data"]["services"].items():
             assert "error" not in durum, f"{ad} hata mesajı sızdırdı: {durum}"
 
 
