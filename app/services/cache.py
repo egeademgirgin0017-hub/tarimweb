@@ -62,7 +62,7 @@ class CacheService:
     def __init__(self, app=None):
         self._redis = None
         self._enabled = True
-        self._namespace = "tarimplatform"
+        self._namespace: str = "tarimplatform"
         if app:
             self.init_app(app)
 

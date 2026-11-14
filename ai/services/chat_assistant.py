@@ -179,7 +179,8 @@ class AssistantService:
     def execute_confirmed(self, user: dict[str, Any], token: str) -> dict[str, Any]:
         """Kullanicinin kendi onay tokeni ile bekleyen islemi calistirir."""
         doc = consume_confirmation(str(user["_id"]), token)
-        tool = TOOLS.get(doc.get("tool"))
+        tool_name = doc.get("tool")
+        tool = TOOLS.get(tool_name) if isinstance(tool_name, str) else None
         if not tool:
             # Onay kaydi bozulmussa islem yapilmaz.
             raise ToolError("Onaylanan islem artik gecerli degil", 400)
@@ -279,6 +280,8 @@ class AssistantService:
             if not selection:
                 return None
             name = selection.get("tool")
+            if not isinstance(name, str) or not name:
+                return None
             params = selection.get("params") or {}
             # Arac/parametre/rol dogrulamasi burada; sahiplik arac icinde.
             resolve_tool(name, params, user)

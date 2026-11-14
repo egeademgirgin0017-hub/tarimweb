@@ -29,7 +29,7 @@ SUPPORTED_LOCALES = ("tr", "en")
 
 # ── E-posta şablonları ─────────────────────────────────────────
 
-EMAIL_TEMPLATES: dict[str, dict[str, str]] = {
+EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
     "soil_moisture_low": {
         "tr": {
             "subject": "🌱 {{field_name}} - Toprak Nem Düşük",
@@ -441,7 +441,7 @@ def notify_user(
     context: dict[str, Any],
     channels: list[str] | None = None,
     locale: str | None = None,
-) -> dict[str, list[dict[str, Any]]]:
+) -> dict[str, Any]:
     """Kullanıcıya belirli kanallarda bildirim gönder.
 
     Args:
@@ -458,7 +458,9 @@ def notify_user(
         channels = ["email", "sms", "push"]
 
     # Kullanıcı tercihlerini al
-    prefs = db.notification_preferences.find_one({"user_id": user_id})
+    prefs: dict[str, Any] | None = db.notification_preferences.find_one(
+        {"user_id": user_id}
+    )
     user_locale = locale or (prefs.get("locale", "tr") if prefs else "tr")
 
     # Kullanıcıya özel kanal tercihleri
@@ -534,7 +536,9 @@ def save_preferences(
 
 def get_preferences(user_id: str) -> dict[str, Any] | None:
     """Kullanıcının bildirim tercihlerini döndür."""
-    prefs = db.notification_preferences.find_one({"user_id": user_id})
+    prefs: dict[str, Any] | None = db.notification_preferences.find_one(
+        {"user_id": user_id}
+    )
     if prefs:
         prefs["_id"] = str(prefs["_id"])
     return prefs

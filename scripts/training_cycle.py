@@ -11,7 +11,7 @@ import joblib
 # Project root ekle
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from app.services.ml_service import YieldPredictor
+from app.services.ml_service import YieldPredictor  # type: ignore[attr-defined]
 
 logger = logging.getLogger(__name__)
 

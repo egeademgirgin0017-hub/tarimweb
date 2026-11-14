@@ -9,7 +9,7 @@ from app.core.security import user_auth_required
 items_bp = Blueprint("items", __name__, url_prefix="/api/v1/items")
 
 # In-memory storage (production'da veritabanı kullanılmalı)
-_items = []
+_items: list[dict] = []
 _items_lock = threading.Lock()
 _next_item_id = 1
 

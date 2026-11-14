@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from datetime import UTC
 from datetime import datetime
+from typing import Any
 
 from flask import Blueprint
 from flask import jsonify
@@ -18,7 +19,7 @@ from app.database import db
 
 bp = Blueprint("crop_rotation", __name__, url_prefix="/api/crop-rotation")
 
-CROP_FAMILIES = {
+CROP_FAMILIES: dict[str, str] = {
     "buğday": "cereal",
     "arpa": "cereal",
     "mısır": "cereal",
@@ -33,7 +34,7 @@ CROP_FAMILIES = {
     "pamuk": "fiber",
 }
 
-ROTATION_RULES = {
+ROTATION_RULES: dict[str, dict[str, Any]] = {
     "cereal": {
         "avoid_after": ["cereal"],
         "recommended": ["legume", "oilseed", "fiber"],
@@ -166,7 +167,7 @@ def suggest():
 @user_auth_required
 def get_history(field_id: str):
     """Tarla geçmişini döndür."""
-    history = _load_history(field_id, request.user_id)
+    history = _load_history(field_id, request.user_id)  # type: ignore[attr-defined]
     return jsonify({"field_id": field_id, "history": history})
 
 
@@ -184,13 +185,13 @@ def add_history(field_id: str):
 
     try:
         doc = db.crop_rotation_history.find_one(
-            {"field_id": field_id, "user_id": request.user_id}
+            {"field_id": field_id, "user_id": request.user_id}  # type: ignore[attr-defined]
         )
         history = list((doc or {}).get("history") or [])
         history.append(crop)
         history = history[-5:]
         db.crop_rotation_history.update_one(
-            {"field_id": field_id, "user_id": request.user_id},
+            {"field_id": field_id, "user_id": request.user_id},  # type: ignore[attr-defined]
             {
                 "$set": {
                     "history": history,
@@ -198,7 +199,7 @@ def add_history(field_id: str):
                 },
                 "$setOnInsert": {
                     "field_id": field_id,
-                    "user_id": request.user_id,
+                    "user_id": request.user_id,  # type: ignore[attr-defined]
                     "created_at": now.isoformat(),
                 },
             },

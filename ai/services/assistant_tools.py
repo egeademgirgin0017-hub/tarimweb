@@ -138,7 +138,7 @@ def _owns_field(user_id: str, field_id: str) -> bool:
     except (InvalidId, TypeError):
         field_oid = None
 
-    queries = [{"field_id": field_id, "user_id": quoted}]
+    queries: list[dict[str, Any]] = [{"field_id": field_id, "user_id": quoted}]
     if field_oid is not None:
         queries.append({"_id": field_oid, "user_id": quoted})
     for query in queries:
@@ -157,7 +157,7 @@ def _owned_device(user_id: str, device_id: str) -> dict[str, Any] | None:
     except (InvalidId, TypeError):
         pass
     for query in queries:
-        device = db.devices.find_one(query)
+        device: dict[str, Any] | None = db.devices.find_one(query)
         if device:
             return device
     return None
@@ -198,7 +198,7 @@ def _owned_doc(collection, doc_id: str, user_id: str) -> dict[str, Any] | None:
     except (InvalidId, TypeError):
         pass
     for query in queries:
-        found = collection.find_one(query)
+        found: dict[str, Any] | None = collection.find_one(query)
         if found:
             return found
     return None
@@ -1770,9 +1770,8 @@ def _preview_set_schedule_status(user: dict[str, Any], params: dict[str, Any]) -
         uid, schedule.get("farm_id")
     )
     farm_part = f" ('{farm_name}' tarlasinda)" if farm_name else ""
-    action = _SCHEDULE_PREVIEW_ACTIONS.get(
-        params.get("action"), str(params.get("action"))
-    )
+    action_key = str(params.get("action"))
+    action = _SCHEDULE_PREVIEW_ACTIONS.get(action_key, action_key)
     return f"Sulama plani '{label}'{farm_part} {action}."
 
 
@@ -2340,7 +2339,9 @@ def consume_confirmation(user_id: str, token: str) -> dict[str, Any]:
 
     collection = _confirmation_collection()
     digest = confirmation_token_digest(token)
-    doc = collection.find_one({"_id": digest, "user_id": user_id})
+    doc: dict[str, Any] | None = collection.find_one(
+        {"_id": digest, "user_id": user_id}
+    )
     if not doc:
         # Baska kullanicinin tokeni de ayni 404'u alir (varlik sizdirilmaz).
         raise ToolError("Onay istegi bulunamadi", 404)

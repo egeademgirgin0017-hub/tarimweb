@@ -39,7 +39,7 @@ def _serialize_test(doc: dict) -> dict:
 
 
 def _user_filter() -> dict:
-    return {"user_id": request.user_id}
+    return {"user_id": request.user_id}  # type: ignore[attr-defined]
 
 
 @soil_bp.route("/tests", methods=["GET"])

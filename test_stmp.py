@@ -6,11 +6,11 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-server_name = os.getenv("SMTP_SERVER")
-port = int(os.getenv("SMTP_PORT", 587))
-username = os.getenv("SMTP_USERNAME")
-password = os.getenv("SMTP_PASSWORD")
-recipient = os.getenv("ALERT_EMAIL")
+server_name = os.getenv("SMTP_SERVER", "")
+port = int(os.getenv("SMTP_PORT", "587"))
+username = os.getenv("SMTP_USERNAME", "")
+password = os.getenv("SMTP_PASSWORD", "")
+recipient = os.getenv("ALERT_EMAIL", "")
 
 try:
     message = MIMEText("TOPRAK Platform SMTP test mesajı başarıyla gönderildi.")

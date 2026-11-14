@@ -153,7 +153,7 @@ class DataCollector:
         results = list(self.db.sensor_readings.aggregate(pipeline))
 
         # Veriyi device_id ve timestamp'e göre organize et
-        organized = {}
+        organized: dict[str, list[dict]] = {}
         for record in results:
             device_id = record.get("device_id", "unknown")
             timestamp = record.get("timestamp")

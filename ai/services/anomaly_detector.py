@@ -23,19 +23,23 @@ class AnomalyDetector(_CanonicalAnomalyDetector):
     # Geriye dönük uyumluluk için sınıf-level RANGES alias'ı
     RANGES = _CanonicalAnomalyDetector.SENSOR_RANGES
 
-    def check(self, sensor_data: dict) -> List[Dict]:
+    @staticmethod
+    def check(sensor_data: dict) -> List[Dict]:
         """Sensör verilerinde anomali kontrolü (geriye dönük uyumluluk)."""
         return _CanonicalAnomalyDetector.check(sensor_data)
 
-    def check_batch(self, readings: List[dict]) -> List[Dict]:
+    @staticmethod
+    def check_batch(readings: List[dict]) -> List[Dict]:
         """Toplu anomali kontrolü (geriye dönük uyumluluk)."""
         return _CanonicalAnomalyDetector.check_batch(readings)
 
-    def detect_sensor_failure(self, history: List[float]) -> dict:
+    @staticmethod
+    def detect_sensor_failure(history: List[float]) -> dict:
         """Sensör arızası / takılmış sensör tespiti (geriye dönük uyumluluk)."""
         return _CanonicalAnomalyDetector.detect_sensor_failure(history)
 
-    def detect_trend(self, history: List[float], field: str = "soil_moisture") -> dict:
+    @staticmethod
+    def detect_trend(history: List[float], field: str = "soil_moisture") -> dict:
         """Trend analizi (geriye dönük uyumluluk)."""
         return _CanonicalAnomalyDetector.detect_trend(history, field=field)
 
