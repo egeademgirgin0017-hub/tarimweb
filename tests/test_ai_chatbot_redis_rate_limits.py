@@ -114,9 +114,9 @@ class TestProductionRedisConfiguration:
 
         assert _db(api_env["RATELIMIT_STORAGE_URI"]) == "1"
         assert _db(api_env["REDIS_URL"]) == "0"
-        assert _db(api_env["SOCKETIO_MESSAGE_QUEUE"]) == "0", (
-            "Limiter Redis DB'si cache/Socket.IO DB'siyle çakışmamalı."
-        )
+        assert (
+            _db(api_env["SOCKETIO_MESSAGE_QUEUE"]) == "0"
+        ), "Limiter Redis DB'si cache/Socket.IO DB'siyle çakışmamalı."
 
     def test_redis_service_is_networked_and_password_comes_from_env(self):
         compose = _compose_prod()
@@ -214,7 +214,9 @@ def _tail_file(path: Path, limit: int = 3000) -> str:
         return "<log okunamadi>"
 
 
-def _docker(args: list[str], env: dict[str, str], timeout: float = 120) -> subprocess.CompletedProcess:
+def _docker(
+    args: list[str], env: dict[str, str], timeout: float = 120
+) -> subprocess.CompletedProcess:
     return subprocess.run(
         ["docker", *args],
         capture_output=True,
@@ -235,7 +237,9 @@ def _wait_until(check, timeout: float, message: str, interval: float = 0.1):
         except Exception as exc:  # pragma: no cover - yalnizca teshis icin
             last_error = exc
         time.sleep(interval)
-    raise AssertionError(f"{message} (timeout {timeout:.0f}s, son hata: {last_error!r})")
+    raise AssertionError(
+        f"{message} (timeout {timeout:.0f}s, son hata: {last_error!r})"
+    )
 
 
 def _free_port() -> int:
@@ -425,8 +429,7 @@ def redis_server(docker_env: dict[str, str]) -> RedisServer:
     )
     if run.returncode != 0:
         pytest.fail(
-            "Gecici Redis container baslatilamadi: "
-            + _tail(run.stderr or run.stdout)
+            "Gecici Redis container baslatilamadi: " + _tail(run.stderr or run.stdout)
         )
 
     server: RedisServer | None = None
@@ -517,8 +520,7 @@ def _wait_ready(
             )
         time.sleep(0.1)
     raise AssertionError(
-        f"Uygulama process {timeout:.0f}s icinde hazir olmadi.\n"
-        + _tail_file(log_path)
+        f"Uygulama process {timeout:.0f}s icinde hazir olmadi.\n" + _tail_file(log_path)
     )
 
 
@@ -556,9 +558,7 @@ def _wait_health(
         return status in ("ok", "healthy", "degraded")
 
     try:
-        _wait_until(
-            _check, timeout=timeout, message="Uygulama /health hazir olmadi"
-        )
+        _wait_until(_check, timeout=timeout, message="Uygulama /health hazir olmadi")
     except AssertionError as exc:
         raise AssertionError(
             f"{exc}; son /health={last!r}\nLog:\n{_tail_file(log_path)}"
@@ -631,15 +631,15 @@ def app_cluster(
         apps: list[AppProcess] = []
         for proc, ready_path, log_path, port in procs:
             ready = _wait_ready(proc, ready_path, log_path, timeout=90)
-            assert ready.get("limiter_enabled") is True, (
-                "Limiter iki surecte de acik olmali: " + json.dumps(ready)
-            )
-            assert "Redis" in str(ready.get("storage")), (
-                "Limiter storage gercek Redis olmali: " + json.dumps(ready)
-            )
-            assert ready.get("testing") is False, (
-                "TESTING=true limiter bypass'i etkin olmamali: " + json.dumps(ready)
-            )
+            assert (
+                ready.get("limiter_enabled") is True
+            ), "Limiter iki surecte de acik olmali: " + json.dumps(ready)
+            assert "Redis" in str(
+                ready.get("storage")
+            ), "Limiter storage gercek Redis olmali: " + json.dumps(ready)
+            assert (
+                ready.get("testing") is False
+            ), "TESTING=true limiter bypass'i etkin olmamali: " + json.dumps(ready)
             base_url = f"http://127.0.0.1:{port}"
             _wait_health(session, base_url, proc, log_path, timeout=60)
             apps.append(
@@ -749,9 +749,10 @@ def _register_and_login(
         },
         extra_headers=setup_headers,
     )
-    assert registered.status_code in (200, 201), (
-        f"Kayit basarisiz: {registered.status_code} {registered.text[:300]}"
-    )
+    assert registered.status_code in (
+        200,
+        201,
+    ), f"Kayit basarisiz: {registered.status_code} {registered.text[:300]}"
     logged_in = _post(
         cluster.session,
         cluster.url(1),
@@ -759,9 +760,9 @@ def _register_and_login(
         {"email": email, "password": "12345678"},
         extra_headers=setup_headers,
     )
-    assert logged_in.status_code == 200, (
-        f"Giris basarisiz: {logged_in.status_code} {logged_in.text[:300]}"
-    )
+    assert (
+        logged_in.status_code == 200
+    ), f"Giris basarisiz: {logged_in.status_code} {logged_in.text[:300]}"
     return logged_in.json()["token"], email
 
 
@@ -769,7 +770,9 @@ def _uid_of(mongo_db, email: str) -> str:
     return str(mongo_db.users.find_one({"email": email})["_id"])
 
 
-def _insert_device(mongo_db, user_id: str, name: str, status: str = "offline") -> ObjectId:
+def _insert_device(
+    mongo_db, user_id: str, name: str, status: str = "offline"
+) -> ObjectId:
     oid = ObjectId()
     mongo_db.devices.insert_one(
         {
@@ -820,9 +823,9 @@ def test_chat_limit_is_shared_across_two_processes(app_cluster: AppCluster):
 
     assert statuses[:CHAT_LIMIT] == [200] * CHAT_LIMIT, statuses
     assert statuses[CHAT_LIMIT:] == [429] * 10, statuses
-    assert statuses.count(200) == CHAT_LIMIT, (
-        "Iki process ayri sayac kullansaydi 60 istege kadar basarili olurdu."
-    )
+    assert (
+        statuses.count(200) == CHAT_LIMIT
+    ), "Iki process ayri sayac kullansaydi 60 istege kadar basarili olurdu."
     assert blocked is not None
     _assert_safe_429(blocked, CHAT_LIMIT)
 
@@ -863,8 +866,7 @@ def test_confirmation_limit_is_shared_and_429_does_not_mutate(
     # 429 hicbir mutation uretmemeli ve onay tokenini tuketmemeli.
     assert mongo_db.devices.find_one({"_id": device_id})["status"] == "offline"
     assert (
-        mongo_db.ai_chat_confirmations.find_one({"user_id": uid, "used": True})
-        is None
+        mongo_db.ai_chat_confirmations.find_one({"user_id": uid, "used": True}) is None
     )
     assert (
         mongo_db.ai_chat_confirmations.find_one({"user_id": uid, "used": False})
@@ -945,9 +947,11 @@ def test_redis_outage_behavior_and_recovery(
     else:
         print(f"OUTAGE_BEHAVIOR=fail-closed-http-{during.status_code}")
 
-    assert during.status_code in (200, 500, 503), (
-        f"Beklenmeyen outage yaniti: {during.status_code} {during.text[:300]}"
-    )
+    assert during.status_code in (
+        200,
+        500,
+        503,
+    ), f"Beklenmeyen outage yaniti: {during.status_code} {during.text[:300]}"
     _assert_no_internal_leak(during)
 
     recovered = _wait_until(

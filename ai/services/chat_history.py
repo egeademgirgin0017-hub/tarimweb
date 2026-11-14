@@ -129,7 +129,9 @@ def save_message(
             collection.delete_many({"_id": {"$in": [doc["_id"] for doc in oldest]}})
 
 
-def list_messages(user_id: str, limit: int = DEFAULT_HISTORY_LIMIT) -> list[dict[str, Any]]:
+def list_messages(
+    user_id: str, limit: int = DEFAULT_HISTORY_LIMIT
+) -> list[dict[str, Any]]:
     """Kullanicinin son mesajlarini eskiden yeniye dondurur."""
     try:
         limit = int(limit)

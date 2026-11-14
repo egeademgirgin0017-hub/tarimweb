@@ -98,12 +98,8 @@ def _confirm(client, token, confirmation_token):
 
 def _history(client, token, method="get", **kwargs):
     if method == "get":
-        return client.get(
-            "/api/ai/chat/history", headers=auth_headers(token), **kwargs
-        )
-    return client.delete(
-        "/api/ai/chat/history", headers=auth_headers(token), **kwargs
-    )
+        return client.get("/api/ai/chat/history", headers=auth_headers(token), **kwargs)
+    return client.delete("/api/ai/chat/history", headers=auth_headers(token), **kwargs)
 
 
 def _insert_device(mongodb, user_id, name, status="offline"):
@@ -249,7 +245,9 @@ def test_chat_limit_is_per_user_not_per_ip(client, limiter_on):
     assert _chat(client, token_a).status_code == 429
 
 
-def test_failed_auth_is_rejected_before_limiter_and_does_not_consume(client, limiter_on):
+def test_failed_auth_is_rejected_before_limiter_and_does_not_consume(
+    client, limiter_on
+):
     """Gecersiz kimlik 401 dondurur; limiter sayaci tuketilmez."""
     for _ in range(CHAT_LIMIT + 5):
         resp = client.post(

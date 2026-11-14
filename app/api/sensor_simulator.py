@@ -246,16 +246,19 @@ def stop_simulator():
 def simulator_status():
     """Simulasyon durumunu dondurur."""
     with _lock:
-        return jsonify(
-            {
-                "running": _simulator_state["running"],
-                "device_id": _simulator_state["device_id"],
-                "interval_seconds": _simulator_state["interval_seconds"],
-                "started_at": _simulator_state["started_at"],
-                "readings_sent": _simulator_state["readings_sent"],
-                "alerts_sent": _simulator_state["alerts_sent"],
-            }
-        ), 200
+        return (
+            jsonify(
+                {
+                    "running": _simulator_state["running"],
+                    "device_id": _simulator_state["device_id"],
+                    "interval_seconds": _simulator_state["interval_seconds"],
+                    "started_at": _simulator_state["started_at"],
+                    "readings_sent": _simulator_state["readings_sent"],
+                    "alerts_sent": _simulator_state["alerts_sent"],
+                }
+            ),
+            200,
+        )
 
 
 @bp.route("/trigger-alert", methods=["POST"])
@@ -268,9 +271,7 @@ def trigger_alert():
     device_id = data.get("device_id", "sim-device-001")
     event_type = data.get("event_type", "manual_test")
     severity = data.get("severity", "high")
-    message = data.get(
-        "message", f"El ile tetiklenen test alarmi: {device_id}"
-    )
+    message = data.get("message", f"El ile tetiklenen test alarmi: {device_id}")
 
     alert_payload = {
         "device_id": device_id,

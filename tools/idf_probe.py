@@ -22,7 +22,12 @@ for t in tools:
     if name in WANT:
         try:
             t.find_installed_versions()
-            print(t.name, "installed:", t.versions_installed, "in_path:", t.version_in_path)
+            print(
+                t.name,
+                "installed:",
+                t.versions_installed,
+                "in_path:",
+                t.version_in_path,
+            )
         except Exception as e:  # noqa: BLE001
             print(t.name, "ERROR:", type(e).__name__, e)
-

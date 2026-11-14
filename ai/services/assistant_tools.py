@@ -274,16 +274,12 @@ def validate_params(tool: Tool, params: dict[str, Any]) -> None:
 
     missing = [key for key in required if key not in params]
     if missing:
-        raise ToolError(
-            "Zorunlu parametre eksik: " + ", ".join(sorted(missing)), 400
-        )
+        raise ToolError("Zorunlu parametre eksik: " + ", ".join(sorted(missing)), 400)
 
     if schema.get("additionalProperties") is False:
         unknown = [key for key in params if key not in properties]
         if unknown:
-            raise ToolError(
-                "Gecersiz parametre: " + ", ".join(sorted(unknown)), 400
-            )
+            raise ToolError("Gecersiz parametre: " + ", ".join(sorted(unknown)), 400)
 
     for key, value in params.items():
         spec = properties.get(key)
@@ -293,11 +289,15 @@ def validate_params(tool: Tool, params: dict[str, Any]) -> None:
         if expected:
             _check_type(value, expected, key)
         if expected == "string":
-            max_length = min(spec.get("maxLength", MAX_STRING_LENGTH), MAX_STRING_LENGTH)
+            max_length = min(
+                spec.get("maxLength", MAX_STRING_LENGTH), MAX_STRING_LENGTH
+            )
             if len(value) > max_length:
                 raise ToolError(f"'{key}' en fazla {max_length} karakter olabilir", 400)
             if "minLength" in spec and len(value) < spec["minLength"]:
-                raise ToolError(f"'{key}' en az {spec['minLength']} karakter olmalidir", 400)
+                raise ToolError(
+                    f"'{key}' en az {spec['minLength']} karakter olmalidir", 400
+                )
         if "enum" in spec and value not in spec["enum"]:
             allowed = ", ".join(str(item) for item in spec["enum"])
             raise ToolError(f"'{key}' su degerlerden biri olmali: {allowed}", 400)
@@ -431,9 +431,14 @@ def _irrigation_latest(user: dict[str, Any], params: dict[str, Any]) -> dict[str
             f"oncelik: {decision.get('priority')}, "
             f"tarih: {decision.get('decision_made_at') or decision.get('_created_at')}."
         )
-        return {"summary": summary, "data": {"field_id": field_id, "decision": decision}}
+        return {
+            "summary": summary,
+            "data": {"field_id": field_id, "decision": decision},
+        }
 
-    fields = list(db.fields.find({"user_id": {"$in": _user_id_values(_uid(user))}}).limit(10))
+    fields = list(
+        db.fields.find({"user_id": {"$in": _user_id_values(_uid(user))}}).limit(10)
+    )
     if not fields:
         return {
             "summary": "Hesabinizda kayitli parsel yok; sulama karari sorgulanamadi.",
@@ -465,7 +470,10 @@ def _irrigation_latest(user: dict[str, Any], params: dict[str, Any]) -> dict[str
                 f" (oncelik: {item['priority']})"
             )
         summary = "\n".join(lines)
-    return {"summary": summary, "data": {"count": len(decisions), "decisions": decisions}}
+    return {
+        "summary": summary,
+        "data": {"count": len(decisions), "decisions": decisions},
+    }
 
 
 def _irrigation_history(user: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
@@ -550,7 +558,9 @@ def _list_fields(user: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]
         for field in fields
     ]
     if not compact:
-        summary = "Aramaniza uyan parsel bulunamadi." if search else "Kayitli parseliniz yok."
+        summary = (
+            "Aramaniza uyan parsel bulunamadi." if search else "Kayitli parseliniz yok."
+        )
     else:
         lines = [f"{len(compact)} parsel bulundu:"]
         for field in compact:
@@ -594,7 +604,11 @@ def _field_detail(user: dict[str, Any], params: dict[str, Any]) -> dict[str, Any
     if decision:
         summary += (
             " Son sulama karari: "
-            + ("sulama oneriliyor" if decision.get("should_irrigate") else "sulama gerekmiyor")
+            + (
+                "sulama oneriliyor"
+                if decision.get("should_irrigate")
+                else "sulama gerekmiyor"
+            )
             + f" (oncelik: {decision.get('priority')})."
         )
     return {"summary": summary, "data": data}
@@ -636,7 +650,11 @@ def _list_crops(user: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
         for crop in crops
     ]
     if not compact:
-        summary = "Aramaniza uyan ekim kaydi bulunamadi." if search else "Kayitli ekim planiniz yok."
+        summary = (
+            "Aramaniza uyan ekim kaydi bulunamadi."
+            if search
+            else "Kayitli ekim planiniz yok."
+        )
     else:
         lines = [f"{len(compact)} ekim kaydi bulundu:"]
         for crop in compact:
@@ -674,10 +692,10 @@ def _list_notifications(user: dict[str, Any], params: dict[str, Any]) -> dict[st
     if params.get("unread_only"):
         query["read"] = False
 
-    notifications = list(db.notifications.find(query).sort("created_at", -1).limit(limit))
-    unread = db.notifications.count_documents(
-        _user_query(_uid(user), read=False)
+    notifications = list(
+        db.notifications.find(query).sort("created_at", -1).limit(limit)
     )
+    unread = db.notifications.count_documents(_user_query(_uid(user), read=False))
     compact = [
         {
             "notification_id": str(item["_id"]),
@@ -688,9 +706,7 @@ def _list_notifications(user: dict[str, Any], params: dict[str, Any]) -> dict[st
         }
         for item in notifications
     ]
-    summary = (
-        f"{len(compact)} bildirim gosteriliyor; okunmamis toplam: {unread}."
-    )
+    summary = f"{len(compact)} bildirim gosteriliyor; okunmamis toplam: {unread}."
     if compact:
         summary += "\n" + "\n".join(
             f"- {'(okunmadi) ' if not item['read'] else ''}{item['title'] or item['notification_id']}"
@@ -717,9 +733,7 @@ def _dashboard_summary(user: dict[str, Any], params: dict[str, Any]) -> dict[str
     unread = db.notifications.count_documents(_user_query(uid, read=False))
     device_ids = list({_canonical_device_id(device) for device in devices})
     device_ids += [
-        str(device.get("device_id"))
-        for device in devices
-        if device.get("device_id")
+        str(device.get("device_id")) for device in devices if device.get("device_id")
     ]
     since = _now() - timedelta(hours=24)
     readings = (
@@ -828,7 +842,9 @@ def _list_farms(user: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
             }
         )
     if not compact:
-        summary = "Aramaniza uyan tarla bulunamadi." if search else "Kayitli tarlaniz yok."
+        summary = (
+            "Aramaniza uyan tarla bulunamadi." if search else "Kayitli tarlaniz yok."
+        )
     else:
         lines = [f"{len(compact)} tarla bulundu:"]
         for farm in compact:
@@ -843,9 +859,7 @@ def _list_farms(user: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
 
 def _list_valves(user: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
     uid = _uid(user)
-    valves = list(
-        db.irrigation.find(_user_query(uid)).sort("created_at", -1).limit(50)
-    )
+    valves = list(db.irrigation.find(_user_query(uid)).sort("created_at", -1).limit(50))
     compact = [
         {
             "valve_id": str(valve["_id"]),
@@ -982,7 +996,11 @@ def _compare_devices(user: dict[str, Any], params: dict[str, Any]) -> dict[str, 
                 }
             ).limit(2000)
         )
-        out = {"device_id": canonical, "name": device.get("device_name"), "count": len(readings)}
+        out = {
+            "device_id": canonical,
+            "name": device.get("device_name"),
+            "count": len(readings),
+        }
         for key in ("soil_moisture", "temperature", "humidity"):
             values = [r.get(key) for r in readings if r.get(key) is not None]
             out[key] = round(sum(values) / len(values), 1) if values else None
@@ -1039,9 +1057,7 @@ def _alert_summary(user: dict[str, Any], params: dict[str, Any]) -> dict[str, An
     days = int(params.get("days", 7))
     since = _now() - timedelta(days=days)
     notifications = list(
-        db.notifications.find(
-            _user_query(uid, created_at={"$gte": since})
-        ).limit(2000)
+        db.notifications.find(_user_query(uid, created_at={"$gte": since})).limit(2000)
     )
     devices = list(db.devices.find(_user_query(uid)))
     names: dict[str, str] = {}
@@ -1089,21 +1105,81 @@ def _alert_summary(user: dict[str, Any], params: dict[str, Any]) -> dict[str, An
 #   HELP_ONLY  -> sayfa/akis anlatilir; asistan islemi kendisi yapmaz
 _HELP_PAGES = {
     "dashboard": ("Panel", "/dashboard", "Genel durum ve ozetler.", "READ"),
-    "cihazlar": ("Cihazlar", "/cihazlar", "Cihaz listesi, durum ve sensor okumalari.", "READ"),
-    "sensiler": ("Sensorler", "/cihazlar", "Cihaz bazli olcumler ve istatistikler.", "READ"),
-    "tarlalar": ("Tarlalar", "/dashboard", "Paneldeki tarla ozeti ve isimlendirme.", "READ"),
-    "parseller": ("Parseller", "/dashboard", "Parsel ozeti; detaylar asistan sorgulariyla.", "READ"),
+    "cihazlar": (
+        "Cihazlar",
+        "/cihazlar",
+        "Cihaz listesi, durum ve sensor okumalari.",
+        "READ",
+    ),
+    "sensiler": (
+        "Sensorler",
+        "/cihazlar",
+        "Cihaz bazli olcumler ve istatistikler.",
+        "READ",
+    ),
+    "tarlalar": (
+        "Tarlalar",
+        "/dashboard",
+        "Paneldeki tarla ozeti ve isimlendirme.",
+        "READ",
+    ),
+    "parseller": (
+        "Parseller",
+        "/dashboard",
+        "Parsel ozeti; detaylar asistan sorgulariyla.",
+        "READ",
+    ),
     "ekim": ("Ekim Plani", "/ekim-plani", "Ekim kayitlari ve planlama.", "CONFIRM"),
     "sulama": ("Sulama", "/sulama", "Sulama kararlari, vanalar ve planlar.", "CONFIRM"),
-    "bildirimler": ("Bildirimler", "/dashboard", "Uyarilar panelde listelenir; okundu isaretleme onay ister.", "CONFIRM"),
+    "bildirimler": (
+        "Bildirimler",
+        "/dashboard",
+        "Uyarilar panelde listelenir; okundu isaretleme onay ister.",
+        "CONFIRM",
+    ),
     "harita": ("Harita", "/harita", "Tarla ve cihaz konumlari.", "READ"),
-    "karsilastirma": ("Karsilastirma", "/karsilastirma", "Iki cihazin olcumlerini karsilastirma.", "READ"),
-    "ayarlar": ("Ayarlar", "/ayarlar", "Bildirim tercihleri ve uyari esikleri.", "READ"),
-    "toprak": ("Toprak Analizi", "/toprak-analizi", "Toprak analiz sonuclari.", "HELP_ONLY"),
-    "gubre": ("Gubre Onerisi", "/guubre-oneri", "Urun bazli gubre onerileri.", "HELP_ONLY"),
-    "hasat": ("Hasat Tahmini", "/hasat-tahmini", "Hasat tarihi ve verim tahminleri.", "HELP_ONLY"),
-    "donusum": ("Tarla Dongusu", "/tarla-dongusu", "Urun rotasyonu planlamasi.", "HELP_ONLY"),
-    "raporlar": ("Raporlar", "/ayarlar", "Rapor ve Excel disa aktarma; asistan dosya indirmez.", "HELP_ONLY"),
+    "karsilastirma": (
+        "Karsilastirma",
+        "/karsilastirma",
+        "Iki cihazin olcumlerini karsilastirma.",
+        "READ",
+    ),
+    "ayarlar": (
+        "Ayarlar",
+        "/ayarlar",
+        "Bildirim tercihleri ve uyari esikleri.",
+        "READ",
+    ),
+    "toprak": (
+        "Toprak Analizi",
+        "/toprak-analizi",
+        "Toprak analiz sonuclari.",
+        "HELP_ONLY",
+    ),
+    "gubre": (
+        "Gubre Onerisi",
+        "/guubre-oneri",
+        "Urun bazli gubre onerileri.",
+        "HELP_ONLY",
+    ),
+    "hasat": (
+        "Hasat Tahmini",
+        "/hasat-tahmini",
+        "Hasat tarihi ve verim tahminleri.",
+        "HELP_ONLY",
+    ),
+    "donusum": (
+        "Tarla Dongusu",
+        "/tarla-dongusu",
+        "Urun rotasyonu planlamasi.",
+        "HELP_ONLY",
+    ),
+    "raporlar": (
+        "Raporlar",
+        "/ayarlar",
+        "Rapor ve Excel disa aktarma; asistan dosya indirmez.",
+        "HELP_ONLY",
+    ),
     "asistan": ("AI Chatbot", "/aichatbot", "Bu asistan sayfasi.", "HELP_ONLY"),
 }
 
@@ -1122,7 +1198,11 @@ _HELP_DETAILS = {
             "organic_matter, salinity, test_date"
         ),
         "permission": "Giris yapmis kullanici (yalnizca kendi parseli).",
-        "api": ["/api/soil/tests", "/api/soil/analysis/<field_id>", "/api/soil/summary"],
+        "api": [
+            "/api/soil/tests",
+            "/api/soil/analysis/<field_id>",
+            "/api/soil/summary",
+        ],
     },
     "gubre": {
         "purpose": "Urun ve toprak degerlerine gore gubre miktari onerisi.",
@@ -1142,7 +1222,11 @@ _HELP_DETAILS = {
         ],
         "required_inputs": "crop_type, planting_date, weather_condition, field_id",
         "permission": "Giris yapmis kullanici.",
-        "api": ["/api/harvest/predict", "/api/harvest/crops", "/api/harvest/stages/<crop_type>"],
+        "api": [
+            "/api/harvest/predict",
+            "/api/harvest/crops",
+            "/api/harvest/stages/<crop_type>",
+        ],
     },
     "donusum": {
         "purpose": "Parsel gecmisine gore urun rotasyonu onerisi.",
@@ -1230,16 +1314,10 @@ def _system_help(user: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]
             f"{page['description']}"
         )
         if page.get("actions"):
-            summary_lines.append(
-                "  Yapabilecekleriniz: " + "; ".join(page["actions"])
-            )
-            summary_lines.append(
-                "  Gerekli girdiler: " + page["required_inputs"]
-            )
+            summary_lines.append("  Yapabilecekleriniz: " + "; ".join(page["actions"]))
+            summary_lines.append("  Gerekli girdiler: " + page["required_inputs"])
             summary_lines.append("  Yetki: " + page["permission"])
-            summary_lines.append(
-                "  Ilgili API: " + ", ".join(page["api"])
-            )
+            summary_lines.append("  Ilgili API: " + ", ".join(page["api"]))
     summary = "Kullanabileceginiz sayfalar:\n" + "\n".join(summary_lines)
     if not topic:
         summary += "\n\nOzet:\n" + "\n".join(
@@ -1257,7 +1335,9 @@ def _system_help(user: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]
     }
 
 
-def _admin_platform_stats(user: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
+def _admin_platform_stats(
+    user: dict[str, Any], params: dict[str, Any]
+) -> dict[str, Any]:
     stats = {
         "users": db.users.count_documents({}),
         "farms": db.farms.count_documents({}),
@@ -1322,14 +1402,10 @@ def _schedule_label(schedule: dict[str, Any]) -> str:
     return label
 
 
-def _preview_set_device_status(
-    user: dict[str, Any], params: dict[str, Any]
-) -> str:
+def _preview_set_device_status(user: dict[str, Any], params: dict[str, Any]) -> str:
     device = _require_owned_device(_uid(user), params["device_id"])
     canonical_id = _canonical_device_id(device)
-    name = _display_name(
-        device, ("device_name", "name"), canonical_id
-    )
+    name = _display_name(device, ("device_name", "name"), canonical_id)
     return (
         f"'{name}' cihazinin durumunu '{params['status']}' olarak degistirmek "
         f"uzereyim (Cihaz ID: ...{_short_ref(canonical_id)})."
@@ -1353,9 +1429,7 @@ def _set_device_status(user: dict[str, Any], params: dict[str, Any]) -> dict[str
     }
 
 
-def _preview_create_crop(
-    user: dict[str, Any], params: dict[str, Any]
-) -> str:
+def _preview_create_crop(user: dict[str, Any], params: dict[str, Any]) -> str:
     target = f"'{params.get('crop_name')}' urunu"
     if params.get("farm_id"):
         farm = _require_owned_farm(_uid(user), str(params["farm_id"]))
@@ -1381,7 +1455,9 @@ def _create_crop(user: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]
         except (InvalidId, TypeError):
             farm_oid = None
         farm = db.farms.find_one(
-            {"_id": farm_oid, "user_id": quoted} if farm_oid else {"_id": farm_id, "user_id": quoted}
+            {"_id": farm_oid, "user_id": quoted}
+            if farm_oid
+            else {"_id": farm_id, "user_id": quoted}
         )
         if not farm:
             raise ToolError("Tarla bulunamadi veya size ait degil", 404)
@@ -1404,9 +1480,7 @@ def _create_crop(user: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]
     }
 
 
-def _preview_update_crop(
-    user: dict[str, Any], params: dict[str, Any]
-) -> str:
+def _preview_update_crop(user: dict[str, Any], params: dict[str, Any]) -> str:
     uid = _uid(user)
     crop = _require_owned_crop(uid, params["crop_id"])
     name = _display_name(crop, ("crop_name",), "isimsiz ekim")
@@ -1454,9 +1528,7 @@ def _update_crop(user: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]
     }
 
 
-def _preview_delete_crop(
-    user: dict[str, Any], params: dict[str, Any]
-) -> str:
+def _preview_delete_crop(user: dict[str, Any], params: dict[str, Any]) -> str:
     uid = _uid(user)
     crop = _require_owned_crop(uid, params["crop_id"])
     name = _display_name(crop, ("crop_name",), "isimsiz ekim")
@@ -1482,9 +1554,7 @@ def _delete_crop(user: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]
     }
 
 
-def _preview_create_field(
-    user: dict[str, Any], params: dict[str, Any]
-) -> str:
+def _preview_create_field(user: dict[str, Any], params: dict[str, Any]) -> str:
     farm = _require_owned_farm(_uid(user), params["farm_id"])
     farm_name = _display_name(farm, ("name",), "isimsiz tarla")
     return (
@@ -1517,9 +1587,7 @@ def _create_field(user: dict[str, Any], params: dict[str, Any]) -> dict[str, Any
     }
 
 
-def _preview_update_field(
-    user: dict[str, Any], params: dict[str, Any]
-) -> str:
+def _preview_update_field(user: dict[str, Any], params: dict[str, Any]) -> str:
     uid = _uid(user)
     field = _owned_doc(db.fields, params["field_id"], uid)
     if not field:
@@ -1530,10 +1598,7 @@ def _preview_update_field(
     )
     farm_part = f" ('{farm_name}' tarlasinda)" if farm_name else ""
     fields = ", ".join(sorted(key for key in params if key != "field_id"))
-    return (
-        f"Parsel '{name}'{farm_part} guncellenecek. "
-        f"Degisecek alanlar: {fields}."
-    )
+    return f"Parsel '{name}'{farm_part} guncellenecek. " f"Degisecek alanlar: {fields}."
 
 
 def _update_field(user: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
@@ -1559,9 +1624,7 @@ def _update_field(user: dict[str, Any], params: dict[str, Any]) -> dict[str, Any
     }
 
 
-def _preview_delete_field(
-    user: dict[str, Any], params: dict[str, Any]
-) -> str:
+def _preview_delete_field(user: dict[str, Any], params: dict[str, Any]) -> str:
     uid = _uid(user)
     field = _owned_doc(db.fields, params["field_id"], uid)
     if not field:
@@ -1594,9 +1657,7 @@ def _delete_field(user: dict[str, Any], params: dict[str, Any]) -> dict[str, Any
 def _preview_mark_notification_read(
     user: dict[str, Any], params: dict[str, Any]
 ) -> str:
-    notification = _owned_doc(
-        db.notifications, params["notification_id"], _uid(user)
-    )
+    notification = _owned_doc(db.notifications, params["notification_id"], _uid(user))
     if not notification:
         raise ToolError("Bildirim bulunamadi veya size ait degil", 404)
     state = "okundu" if params.get("read", True) else "okunmadi"
@@ -1604,7 +1665,9 @@ def _preview_mark_notification_read(
     return f"'{label}' bildirimi {state} olarak isaretlenecek."
 
 
-def _mark_notification_read(user: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
+def _mark_notification_read(
+    user: dict[str, Any], params: dict[str, Any]
+) -> dict[str, Any]:
     notification = _owned_doc(db.notifications, params["notification_id"], _uid(user))
     if not notification:
         raise ToolError("Bildirim bulunamadi veya size ait degil", 404)
@@ -1624,15 +1687,15 @@ def _mark_notification_read(user: dict[str, Any], params: dict[str, Any]) -> dic
 def _preview_mark_all_notifications_read(
     user: dict[str, Any], params: dict[str, Any]
 ) -> str:
-    count = db.notifications.count_documents(
-        _user_query(_uid(user), read=False)
-    )
+    count = db.notifications.count_documents(_user_query(_uid(user), read=False))
     if count == 0:
         return "Okunmamis bildiriminiz yok; onaylarsaniz degisiklik olmayacak."
     return f"{count} okunmamis bildirim okundu olarak isaretlenecek."
 
 
-def _mark_all_notifications_read(user: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
+def _mark_all_notifications_read(
+    user: dict[str, Any], params: dict[str, Any]
+) -> dict[str, Any]:
     result = db.notifications.update_many(
         _user_query(_uid(user), read=False), {"$set": {"read": True}}
     )
@@ -1642,16 +1705,12 @@ def _mark_all_notifications_read(user: dict[str, Any], params: dict[str, Any]) -
     }
 
 
-def _preview_set_valve_status(
-    user: dict[str, Any], params: dict[str, Any]
-) -> str:
+def _preview_set_valve_status(user: dict[str, Any], params: dict[str, Any]) -> str:
     uid = _uid(user)
     valve = _require_owned_valve(uid, params["valve_id"])
     name = _display_name(valve, ("name",), "isimsiz vana")
     details = []
-    device_name = _clean_text(
-        valve.get("device_name") or valve.get("device_id")
-    )
+    device_name = _clean_text(valve.get("device_name") or valve.get("device_id"))
     if device_name:
         details.append(f"cihaz: '{device_name}'")
     farm_name = _clean_text(valve.get("farm_name")) or _farm_name_for(
@@ -1703,9 +1762,7 @@ _SCHEDULE_PREVIEW_ACTIONS = {
 }
 
 
-def _preview_set_schedule_status(
-    user: dict[str, Any], params: dict[str, Any]
-) -> str:
+def _preview_set_schedule_status(user: dict[str, Any], params: dict[str, Any]) -> str:
     uid = _uid(user)
     schedule = _require_owned_schedule(uid, params["schedule_id"])
     label = _schedule_label(schedule)
@@ -1719,7 +1776,9 @@ def _preview_set_schedule_status(
     return f"Sulama plani '{label}'{farm_part} {action}."
 
 
-def _set_schedule_status(user: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
+def _set_schedule_status(
+    user: dict[str, Any], params: dict[str, Any]
+) -> dict[str, Any]:
     from app.irrigation.service import IrrigationService
 
     schedule = _require_owned_schedule(_uid(user), params["schedule_id"])
@@ -2232,7 +2291,9 @@ def resolve_tool(tool_name: str, params: dict[str, Any], user: dict[str, Any]) -
     return tool
 
 
-def execute_tool(tool: Tool, params: dict[str, Any], user: dict[str, Any]) -> dict[str, Any]:
+def execute_tool(
+    tool: Tool, params: dict[str, Any], user: dict[str, Any]
+) -> dict[str, Any]:
     try:
         return tool.handler(user, params)
     except ToolError:

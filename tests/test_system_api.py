@@ -33,8 +33,8 @@ class TestExternalHealthGuvenlik:
         resp = anon_client.get("/api/system/health/external")
         govde = resp.get_json()
 
-        assert (
-            "services" not in govde.get("data", {})
+        assert "services" not in govde.get(
+            "data", {}
         ), f"kimliksiz çağrı servis haritası sızdırdı: {list(govde)}"
         for gizli in ("mongodb", "redis", "websocket", "weather_api"):
             assert gizli not in resp.get_data(
@@ -66,7 +66,9 @@ class TestExternalHealthGuvenlik:
             assert (
                 servis in govde["data"]["services"]
             ), f"{servis} ayrıntılı cevapta yok: {list(govde['data']['services'])}"
-            assert "status" in govde["data"]["services"][servis], govde["data"]["services"][servis]
+            assert "status" in govde["data"]["services"][servis], govde["data"][
+                "services"
+            ][servis]
 
     def test_hata_mesaji_yanita_TASINMAZ(self, anon_client):
         """9.60: `str(e)[:100]` ile ham hata yayımlanıyordu.

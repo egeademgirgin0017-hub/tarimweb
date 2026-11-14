@@ -159,13 +159,30 @@ class TestYieldPredictorGenerateRecommendations:
     def test_recommendations_ideal_conditions(self):
         pred = YieldPredictor()
         result = pred._generate_recommendations(
-            {"ph": 6.5, "nitrogen": 100, "phosphorus": 70, "potassium": 80,
-             "temperature": 20, "rainfall": 450},
-            {"ideal_ph": (6.0, 7.5), "ideal_nitrogen": (80, 120),
-             "ideal_phosphorus": (40, 80), "ideal_potassium": (60, 100),
-             "ideal_temp": (15, 24), "ideal_rainfall": (350, 550)},
-            {"ph": 0.5, "nitrogen": 1.0, "phosphorus": 1.0, "potassium": 1.0,
-             "temperature": 1.0, "rainfall": 1.0},
+            {
+                "ph": 6.5,
+                "nitrogen": 100,
+                "phosphorus": 70,
+                "potassium": 80,
+                "temperature": 20,
+                "rainfall": 450,
+            },
+            {
+                "ideal_ph": (6.0, 7.5),
+                "ideal_nitrogen": (80, 120),
+                "ideal_phosphorus": (40, 80),
+                "ideal_potassium": (60, 100),
+                "ideal_temp": (15, 24),
+                "ideal_rainfall": (350, 550),
+            },
+            {
+                "ph": 0.5,
+                "nitrogen": 1.0,
+                "phosphorus": 1.0,
+                "potassium": 1.0,
+                "temperature": 1.0,
+                "rainfall": 1.0,
+            },
         )
         # All conditions ideal → sustainability message
         assert "sürdürülebilir" in result[0]
@@ -174,13 +191,30 @@ class TestYieldPredictorGenerateRecommendations:
         pred = YieldPredictor()
         # Use pH 0.5 in conditions, and pass score 0.4 (strictly < 0.5) in scores
         result = pred._generate_recommendations(
-            {"ph": 0.5, "nitrogen": 100, "phosphorus": 70, "potassium": 80,
-             "temperature": 20, "rainfall": 450},
-            {"ideal_ph": (6.0, 7.5), "ideal_nitrogen": (80, 120),
-             "ideal_phosphorus": (40, 80), "ideal_potassium": (60, 100),
-             "ideal_temp": (15, 24), "ideal_rainfall": (350, 550)},
-            {"ph": 0.4, "nitrogen": 1.0, "phosphorus": 1.0, "potassium": 1.0,
-             "temperature": 1.0, "rainfall": 1.0},
+            {
+                "ph": 0.5,
+                "nitrogen": 100,
+                "phosphorus": 70,
+                "potassium": 80,
+                "temperature": 20,
+                "rainfall": 450,
+            },
+            {
+                "ideal_ph": (6.0, 7.5),
+                "ideal_nitrogen": (80, 120),
+                "ideal_phosphorus": (40, 80),
+                "ideal_potassium": (60, 100),
+                "ideal_temp": (15, 24),
+                "ideal_rainfall": (350, 550),
+            },
+            {
+                "ph": 0.4,
+                "nitrogen": 1.0,
+                "phosphorus": 1.0,
+                "potassium": 1.0,
+                "temperature": 1.0,
+                "rainfall": 1.0,
+            },
         )
         # When pH is out of range, recommendation includes "Toprak pH"
         assert "Toprak pH" in result[0]
@@ -188,13 +222,30 @@ class TestYieldPredictorGenerateRecommendations:
     def test_recommendations_nitrogen_low(self):
         pred = YieldPredictor()
         result = pred._generate_recommendations(
-            {"ph": 6.5, "nitrogen": 50, "phosphorus": 70, "potassium": 80,
-             "temperature": 20, "rainfall": 450},
-            {"ideal_ph": (6.0, 7.5), "ideal_nitrogen": (80, 120),
-             "ideal_phosphorus": (40, 80), "ideal_potassium": (60, 100),
-             "ideal_temp": (15, 24), "ideal_rainfall": (350, 550)},
-            {"ph": 1.0, "nitrogen": 0.4, "phosphorus": 1.0, "potassium": 1.0,
-             "temperature": 1.0, "rainfall": 1.0},
+            {
+                "ph": 6.5,
+                "nitrogen": 50,
+                "phosphorus": 70,
+                "potassium": 80,
+                "temperature": 20,
+                "rainfall": 450,
+            },
+            {
+                "ideal_ph": (6.0, 7.5),
+                "ideal_nitrogen": (80, 120),
+                "ideal_phosphorus": (40, 80),
+                "ideal_potassium": (60, 100),
+                "ideal_temp": (15, 24),
+                "ideal_rainfall": (350, 550),
+            },
+            {
+                "ph": 1.0,
+                "nitrogen": 0.4,
+                "phosphorus": 1.0,
+                "potassium": 1.0,
+                "temperature": 1.0,
+                "rainfall": 1.0,
+            },
         )
         # Low nitrogen → recommendation
         assert "Azot" in result[0] or "gübre" in result[0]

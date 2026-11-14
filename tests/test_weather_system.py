@@ -110,14 +110,24 @@ class WeatherSystemTest:
         from app.database import db_instance
 
         collection_count = db_instance.db.weather_history.count_documents({})
-        self._assert(collection_count >= 3, f"MongoDB'de en az 3 kayıt var, gerçek: {collection_count}")
+        self._assert(
+            collection_count >= 3,
+            f"MongoDB'de en az 3 kayıt var, gerçek: {collection_count}",
+        )
 
         history = get_weather_history_from_db(city_key="istanbul", days=1)
         self._assert(len(history) >= 1, "İstanbul için en az 1 geçmiş kayıt var")
 
         if history:
             record = history[0]
-            required_fields = ["city", "city_key", "temperature", "humidity", "date", "timestamp"]
+            required_fields = [
+                "city",
+                "city_key",
+                "temperature",
+                "humidity",
+                "date",
+                "timestamp",
+            ]
             for field in required_fields:
                 self._assert(field in record, f"Kayıtta '{field}' alanı var")
 
@@ -129,7 +139,9 @@ class WeatherSystemTest:
 
         if jsonl_path.exists():
             lines = jsonl_path.read_text(encoding="utf-8").strip().split("\n")
-            self._assert(len(lines) >= 3, f"JSONL'de en az 3 satır var, gerçek: {len(lines)}")
+            self._assert(
+                len(lines) >= 3, f"JSONL'de en az 3 satır var, gerçek: {len(lines)}"
+            )
 
             for i, line in enumerate(lines):
                 try:
@@ -145,29 +157,32 @@ class WeatherSystemTest:
         """Test kullanıcısı ile JWT token alıp header döndürür."""
         client = self.app.test_client()
         # Önce kayıt olmaya çalış (zaten varsa login)
-        client.post("/api/authentication/login", json={
-            "email": "test@tarim.com",
-            "password": "Test1234!"
-        })
-        resp = client.post("/api/authentication/login", json={
-            "email": "test@tarim.com",
-            "password": "Test1234!"
-        })
+        client.post(
+            "/api/authentication/login",
+            json={"email": "test@tarim.com", "password": "Test1234!"},
+        )
+        resp = client.post(
+            "/api/authentication/login",
+            json={"email": "test@tarim.com", "password": "Test1234!"},
+        )
         if resp.status_code == 200:
             data = resp.get_json()
             token = data.get("access_token") or data.get("token")
             if token:
                 return {"Authorization": f"Bearer {token}"}
         # Kullanıcı yoksa kayıt et
-        client.post("/api/authentication/register", json={
-            "email": "test@tarim.com",
-            "password": "Test1234!",
-            "name": "Test Kullanıcı"
-        })
-        resp = client.post("/api/authentication/login", json={
-            "email": "test@tarim.com",
-            "password": "Test1234!"
-        })
+        client.post(
+            "/api/authentication/register",
+            json={
+                "email": "test@tarim.com",
+                "password": "Test1234!",
+                "name": "Test Kullanıcı",
+            },
+        )
+        resp = client.post(
+            "/api/authentication/login",
+            json={"email": "test@tarim.com", "password": "Test1234!"},
+        )
         if resp.status_code == 200:
             data = resp.get_json()
             token = data.get("access_token") or data.get("token")
@@ -183,32 +198,55 @@ class WeatherSystemTest:
 
         # Şehir listesi (auth gerektirir)
         resp = client.get("/api/weather/cities", headers=auth or {})
-        self._assert(resp.status_code in (200, 401), f"/cities yanıt verir ({resp.status_code})")
+        self._assert(
+            resp.status_code in (200, 401), f"/cities yanıt verir ({resp.status_code})"
+        )
 
         if auth:
             # Eksik parametre -> 400 (auth geçti)
             resp = client.get("/api/weather/current", headers=auth)
-            self._assert(resp.status_code == 400, f"/current eksik parametre -> 400 ({resp.status_code})")
+            self._assert(
+                resp.status_code == 400,
+                f"/current eksik parametre -> 400 ({resp.status_code})",
+            )
 
             # Geçersiz şehir toplayıcı -> 404 (auth geçti)
             resp = client.post("/api/weather/collect/bogus_city", headers=auth)
-            self._assert(resp.status_code == 404, f"/collect/bogus_city -> 404 ({resp.status_code})")
+            self._assert(
+                resp.status_code == 404,
+                f"/collect/bogus_city -> 404 ({resp.status_code})",
+            )
 
             # History days validation -> 400 (auth geçti)
             resp = client.get("/api/weather/history?days=0", headers=auth)
-            self._assert(resp.status_code == 400, f"/history days=0 -> 400 ({resp.status_code})")
+            self._assert(
+                resp.status_code == 400, f"/history days=0 -> 400 ({resp.status_code})"
+            )
         else:
             # Auth yoksa hepsi 401 dönmeli (middleware çalışıyor demek)
             resp = client.get("/api/weather/current")
-            self._assert(resp.status_code == 401, f"/current auth olmadan -> 401 ({resp.status_code})")
+            self._assert(
+                resp.status_code == 401,
+                f"/current auth olmadan -> 401 ({resp.status_code})",
+            )
             resp = client.post("/api/weather/collect/bogus_city")
-            self._assert(resp.status_code == 401, f"/collect/bogus_city auth olmadan -> 401 ({resp.status_code})")
+            self._assert(
+                resp.status_code == 401,
+                f"/collect/bogus_city auth olmadan -> 401 ({resp.status_code})",
+            )
             resp = client.get("/api/weather/history?days=0")
-            self._assert(resp.status_code == 401, f"/history days=0 auth olmadan -> 401 ({resp.status_code})")
+            self._assert(
+                resp.status_code == 401,
+                f"/history days=0 auth olmadan -> 401 ({resp.status_code})",
+            )
 
         # History endpoint
-        resp = client.get("/api/weather/history?city_key=istanbul&days=1", headers=auth or {})
-        self._assert(resp.status_code in (200, 401), f"/history yanıt verir ({resp.status_code})")
+        resp = client.get(
+            "/api/weather/history?city_key=istanbul&days=1", headers=auth or {}
+        )
+        self._assert(
+            resp.status_code in (200, 401), f"/history yanıt verir ({resp.status_code})"
+        )
 
     # ── Test 6: Scheduler ──
     def _test_06_scheduler_jobs(self):
@@ -234,11 +272,15 @@ class WeatherSystemTest:
 
         # Çok uzun şehir anahtarı
         result = collect_weather_for_city("a" * 100, fresh=True)
-        self._assert(result.get("success") is False, "Çok uzun şehir anahtarı başarısız olur")
+        self._assert(
+            result.get("success") is False, "Çok uzun şehir anahtarı başarısız olur"
+        )
 
         # Boş string
         result = collect_weather_for_city("", fresh=True)
-        self._assert(result.get("success") is False, "Boş şehir anahtarı başarısız olur")
+        self._assert(
+            result.get("success") is False, "Boş şehir anahtarı başarısız olur"
+        )
 
     # ── Test 8: Data accuracy ranges (Türkiye Kasım) ──
     def _test_08_data_accuracy_ranges(self):

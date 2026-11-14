@@ -38,7 +38,9 @@ def _get_weather_uncached(lat: float, lon: float) -> dict:
     if not api_key:
         return {"error": "WEATHER_API_KEY ayarlanmamış"}
 
-    base_url = current_app.config.get("WEATHER_API_URL", "https://api.openweathermap.org/data/2.5")
+    base_url = current_app.config.get(
+        "WEATHER_API_URL", "https://api.openweathermap.org/data/2.5"
+    )
     url = f"{base_url}/weather"
     params = {"lat": lat, "lon": lon, "appid": api_key, "units": "metric", "lang": "tr"}
 
@@ -106,7 +108,9 @@ def _get_forecast_uncached(lat: float, lon: float, days: int) -> dict:
     if not api_key:
         return {"error": "WEATHER_API_KEY ayarlanmamış"}
 
-    base_url = current_app.config.get("WEATHER_API_URL", "https://api.openweathermap.org/data/2.5")
+    base_url = current_app.config.get(
+        "WEATHER_API_URL", "https://api.openweathermap.org/data/2.5"
+    )
     url = f"{base_url}/forecast"
     params = {
         "lat": lat,

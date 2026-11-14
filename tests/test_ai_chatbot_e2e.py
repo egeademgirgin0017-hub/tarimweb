@@ -201,7 +201,8 @@ def _new_context(env, token: str | None = None, viewport=None):
     context = env.browser.new_context(viewport=viewport)
     if token:
         context.add_init_script(
-            "try { localStorage.setItem('token', %s); } catch (e) {}" % json.dumps(token)
+            "try { localStorage.setItem('token', %s); } catch (e) {}"
+            % json.dumps(token)
         )
     return context
 
@@ -535,9 +536,7 @@ def test_natural_turkish_read_only_query(e2e, user, contexts):
     assert page.locator("#aiError").is_hidden()
 
     # Mesaj gercekten backend'e ulasti ve read-only arac calisti.
-    history = list(
-        e2e.db.ai_chat_history.find({"user_id": uid}).sort("created_at", 1)
-    )
+    history = list(e2e.db.ai_chat_history.find({"user_id": uid}).sort("created_at", 1))
     assert [doc["role"] for doc in history] == ["user", "assistant"]
     assert history[0]["content"] == "cihazlarimi goster"
     assert history[1]["tool"] == "device_status"
@@ -768,7 +767,9 @@ def test_xss_input_is_rendered_as_text(e2e, user, contexts):
 
     assert page.evaluate("() => window.__xss") is None
     assert page.locator("#aiMessages img").count() == 0
-    assert payload in (page.locator(".ai-msg.user .ai-bubble").last.text_content() or "")
+    assert payload in (
+        page.locator(".ai-msg.user .ai-bubble").last.text_content() or ""
+    )
 
 
 def test_mobile_390x844_has_no_horizontal_overflow(e2e, user, contexts):
@@ -776,20 +777,28 @@ def test_mobile_390x844_has_no_horizontal_overflow(e2e, user, contexts):
     long_name = "CokUzunCihazAdi" + ("X" * 220)
     target = _seed_device(e2e, uid, long_name, status="offline")
 
-    page = contexts(token=user["token"], viewport={"width": 390, "height": 844}).new_page()
+    page = contexts(
+        token=user["token"], viewport={"width": 390, "height": 844}
+    ).new_page()
     _open_chat(e2e, page)
     page.fill("#aiInput", f"llm-device {target}")
     page.click("#aiSendBtn")
     _expect(page.locator(".ai-confirm")).to_be_visible(timeout=20000)
 
     assert long_name in (page.locator(".ai-confirm-summary").text_content() or "")
-    assert page.evaluate(
-        "() => document.documentElement.scrollWidth <= window.innerWidth + 1"
-    ) is True
-    assert page.evaluate(
-        "() => { const el = document.getElementById('aiMessages');"
-        " return el.scrollWidth <= el.clientWidth + 1; }"
-    ) is True
+    assert (
+        page.evaluate(
+            "() => document.documentElement.scrollWidth <= window.innerWidth + 1"
+        )
+        is True
+    )
+    assert (
+        page.evaluate(
+            "() => { const el = document.getElementById('aiMessages');"
+            " return el.scrollWidth <= el.clientWidth + 1; }"
+        )
+        is True
+    )
 
 
 def test_ai_chat_dashboard_and_existing_navigation_work(e2e, user, contexts):
@@ -861,9 +870,11 @@ def test_rapid_confirmation_clicks_create_one_request(e2e, user, contexts):
     confirm_requests = []
     page.on(
         "request",
-        lambda req: confirm_requests.append(req.url)
-        if req.method == "POST" and req.url.endswith("/api/ai/chat/confirm")
-        else None,
+        lambda req: (
+            confirm_requests.append(req.url)
+            if req.method == "POST" and req.url.endswith("/api/ai/chat/confirm")
+            else None
+        ),
     )
     page.evaluate(
         "() => { const button = Array.from(document.querySelectorAll('.ai-confirm button'))"

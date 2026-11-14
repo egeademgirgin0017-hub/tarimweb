@@ -6,7 +6,6 @@ mock (sahte) LoRa gateway kullanılıyor. Gerçek donanıma bağımlı testler
 #requires deyimiyle işaretlenmeli.
 """
 
-
 from app.communication.connection_interface import SendResult
 from app.communication.lora_gateway_adapter import LoRaGatewayAdapter
 from app.iot.models import ConnectionState

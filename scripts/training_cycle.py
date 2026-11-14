@@ -18,9 +18,7 @@ logger = logging.getLogger(__name__)
 
 def parse_args() -> argparse.Namespace:
     """Parse command line arguments."""
-    parser = argparse.ArgumentParser(
-        description="Tarim IoT - Model Egitim Dongusu"
-    )
+    parser = argparse.ArgumentParser(description="Tarim IoT - Model Egitim Dongusu")
     parser.add_argument(
         "--crop-type",
         type=str,
@@ -75,18 +73,18 @@ def format_training_result(result: dict, format_type: str = "text") -> str:
     """Egitim sonucunu formatla."""
     if format_type == "json":
         return json.dumps(result, ensure_ascii=False, indent=2, default=str)
-    
+
     # Text format (varsayilan)
     lines = []
     lines.append("=" * 60)
     lines.append("Tarim IoT - Model Egitim Dongusu")
     lines.append("=" * 60)
-    
+
     lines.append("")
     lines.append("Parametreler:")
     lines.append("  Urun tipi: " + result.get("crop_type", "bilinmiyor"))
     lines.append("  Minimum kayit sayisi: " + str(result.get("min_records", 100)))
-    
+
     lines.append("")
     if result.get("triggered"):
         lines.append("BAŞARILI MODEL EĞİTİMİ TETİKLENDİ")
@@ -94,13 +92,18 @@ def format_training_result(result: dict, format_type: str = "text") -> str:
         lines.append("  Eğitim örnekleri: " + str(result.get("training_samples", 0)))
         lines.append("  Model yolu: " + str(result.get("model_path", "")))
         lines.append("  Mesaj: " + str(result.get("message", "")))
-        
+
         data_check = result.get("data_check", {})
-        lines.append("  30 gün kayit sayisi: " + str(data_check.get("total_records_30d", 0)))
+        lines.append(
+            "  30 gün kayit sayisi: " + str(data_check.get("total_records_30d", 0))
+        )
         lines.append("  Cihaz sayısı: " + str(data_check.get("device_count_30d", 0)))
         lines.append("  Minimum gereklilik: " + str(data_check.get("min_records", 100)))
-        lines.append("  Ver yeterliliği: " + ("YETIRI" if data_check.get("condition_met") else "YETERSIZ"))
-        
+        lines.append(
+            "  Ver yeterliliği: "
+            + ("YETIRI" if data_check.get("condition_met") else "YETERSIZ")
+        )
+
         # Model Özellikleri
         model_path = result.get("model_path", "")
         if model_path and os.path.exists(model_path):
@@ -109,14 +112,26 @@ def format_training_result(result: dict, format_type: str = "text") -> str:
                 lines.append("")
                 lines.append("  Model Özellikleri:")
                 if hasattr(model, "n_features_in_"):
-                    lines.append("    Giriş özellik sayısı: " + str(model.n_features_in_))
+                    lines.append(
+                        "    Giriş özellik sayısı: " + str(model.n_features_in_)
+                    )
                 if hasattr(model, "feature_importances_"):
-                    lines.append("    Özellik önemleri: " + ", ".join([f"{k}: {v:.3f}" for k, v in enumerate(model.feature_importances_)]))
+                    lines.append(
+                        "    Özellik önemleri: "
+                        + ", ".join(
+                            [
+                                f"{k}: {v:.3f}"
+                                for k, v in enumerate(model.feature_importances_)
+                            ]
+                        )
+                    )
                 if hasattr(model, "tree_"):
-                    lines.append("    Karar agacı derinliği: " + str(model.tree_.max_depth))
+                    lines.append(
+                        "    Karar agacı derinliği: " + str(model.tree_.max_depth)
+                    )
             except Exception:
                 pass
-        
+
         # Model persistence kontrolü
         verify_model = result.get("verify_model", False)
         if verify_model:
@@ -128,7 +143,7 @@ def format_training_result(result: dict, format_type: str = "text") -> str:
                     lines.append("    Model doğrulama başarılı!")
                 else:
                     lines.append("    ⚠️ Model doğrulama uyarısı!")
-        
+
         lines.append("")
         lines.append("Model başarıyla yeniden eğitildi ve kaydedildi!")
     else:
@@ -143,52 +158,55 @@ def format_training_result(result: dict, format_type: str = "text") -> str:
         lines.append("")
         lines.append("Yeterli veri toplanana kadar eğitim yapılmayacaktır.")
         lines.append("   Sensörlerinizin veri göndermesini bekleyin.")
-    
+
     lines.append("")
     lines.append("=" * 60)
     lines.append("Eğitim döngüsü tamamlandı")
     lines.append("=" * 60)
-    
+
     return "\n".join(lines)
 
 
 def main() -> None:
     """Model egitim dongusunu baslat."""
     args = parse_args()
-    
+
     crop_type = args.crop_type
     min_records = args.min_records
     verify_model = args.verify_model
     model_path = args.model_path
     output_format = args.output_format
-    
+
     # Geçersiz krop tip uyarıları
     valid_crop_types = ["buğday", "mısın", "domates", "patates"]
     if crop_type not in valid_crop_types:
         logger.warning(
-            "'" + crop_type + "' kabul edilmemis tar tipi. Gecerli: " + ", ".join(valid_crop_types)
+            "'"
+            + crop_type
+            + "' kabul edilmemis tar tipi. Gecerli: "
+            + ", ".join(valid_crop_types)
         )
-    
+
     print("=" * 60)
     print("Tarim IoT - Model Egitim Dongusu")
     print("=" * 60)
-    
+
     print("")
     print("Parametreler:")
     print("  Urun tipi: " + crop_type)
     print("  Minimum kayit sayisi: " + str(min_records))
-    
+
     # Logging yapilandirmasi
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s [%(levelname)s] %(message)s",
         handlers=[logging.StreamHandler()],
     )
-    
+
     logger.info("Veri kontrolu baslatiliyor...")
     logger.info("  Tar tipi: " + crop_type)
     logger.info("  Eşik degeri (min_records): " + str(min_records))
-    
+
     # Yeterli veri mı kontrol et ve modeli egit
     print("")
     print("Veri kontrolu yapiliyor...")
@@ -204,28 +222,35 @@ def main() -> None:
         print("")
         print("  Egitim dongusu iptal edildi.")
         sys.exit(1)
-    
+
     # Sonuç parametresini ekle
     result["crop_type"] = crop_type
     result["min_records"] = min_records
     result["verify_model"] = verify_model
-    
+
     # Sonucu formatla ve yaz
     output = format_training_result(result, output_format)
     print(output)
-    
+
     # Özet bilgi
     logger.info("Eğitim döngüsü tamamlandı")
     if result.get("triggered"):
         logger.info(
-            "Eğitim tetiklendi: " + str(result.get('training_samples', 0)) + " örnek, " +
-            "model: " + str(result.get('model_path', ''))
+            "Eğitim tetiklendi: "
+            + str(result.get("training_samples", 0))
+            + " örnek, "
+            + "model: "
+            + str(result.get("model_path", ""))
         )
     else:
         total_records = result.get("data_check", {}).get("total_records_30d", 0)
         min_records_val = result.get("data_check", {}).get("min_records", 100)
         logger.info(
-            "Eğitim atlandı: " + str(total_records) + " kayit (gereklik: " + str(min_records_val) + ")"
+            "Eğitim atlandı: "
+            + str(total_records)
+            + " kayit (gereklik: "
+            + str(min_records_val)
+            + ")"
         )
 
 

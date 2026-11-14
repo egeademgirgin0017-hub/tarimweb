@@ -114,8 +114,14 @@ def get_model_metrics_summary() -> dict:
         return {"message": "No models trained yet", "count": 0}
 
     total = len(_model_metrics)
-    r2_scores = [m.get("r2_score", 0) for m in _model_metrics.values() if m.get("r2_score") is not None]
-    rmse_values = [m.get("rmse", 0) for m in _model_metrics.values() if m.get("rmse") is not None]
+    r2_scores = [
+        m.get("r2_score", 0)
+        for m in _model_metrics.values()
+        if m.get("r2_score") is not None
+    ]
+    rmse_values = [
+        m.get("rmse", 0) for m in _model_metrics.values() if m.get("rmse") is not None
+    ]
 
     summary = {
         "count": total,
@@ -133,6 +139,7 @@ def get_model_metrics_summary() -> dict:
         },
     }
     return summary
+
 
 # Model storage directory
 _MODEL_DIR = os.path.join(
@@ -257,17 +264,13 @@ def validate_sensor_data(sensor_data: dict) -> dict:
     if "temperature" in sensor_data:
         temp = sensor_data["temperature"]
         if not (-50 <= temp <= 100):
-            report["out_of_range"].append(
-                f"temperature {temp} °C uygun aralıkta değil"
-            )
+            report["out_of_range"].append(f"temperature {temp} °C uygun aralıkta değil")
 
     # pH aralığı
     if "ph" in sensor_data:
         ph = sensor_data["ph"]
         if not (0 <= ph <= 14):
-            report["out_of_range"].append(
-                f"pH {ph} 0-14 aralığında olmalı"
-            )
+            report["out_of_range"].append(f"pH {ph} 0-14 aralığında olmalı")
 
     # İsteğe bağlı alanlar için uyarılar
     for field in optional_fields:
@@ -337,10 +340,13 @@ def validate_data_quality(result: dict) -> dict:
     # Quality score'u normalize et (0-100)
     report["quality_score"] = min(100, report["quality_score"])
     report["quality_grade"] = (
-        "A" if report["quality_score"] >= 80
-        else "B" if report["quality_score"] >= 60
-        else "C" if report["quality_score"] >= 40
-        else "D"
+        "A"
+        if report["quality_score"] >= 80
+        else (
+            "B"
+            if report["quality_score"] >= 60
+            else "C" if report["quality_score"] >= 40 else "D"
+        )
     )
 
     return report
@@ -379,7 +385,9 @@ def format_training_result(result: dict, format_type: str = "text") -> str:
         lines.append(f"  Mesaj: {str(result.get('message', ''))}")
 
         data_check = result.get("data_check", {})
-        lines.append(f"  30 gün kayit sayisi: {str(data_check.get('total_records_30d', 0))}")
+        lines.append(
+            f"  30 gün kayit sayisi: {str(data_check.get('total_records_30d', 0))}"
+        )
         lines.append(f"  Cihaz sayısı: {str(data_check.get('device_count_30d', 0))}")
         lines.append(f"  Minimum gereklilik: {str(data_check.get('min_records', 100))}")
 

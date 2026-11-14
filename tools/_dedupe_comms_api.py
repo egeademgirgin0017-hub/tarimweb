@@ -4,6 +4,7 @@
 Dogrulama: her silinecek blok, ilk ortaya cikis (referans) ile satir satir
 (eslestirilir; fark varsa hicbir sey yapmaz ve hata verir.
 """
+
 import io
 import sys
 
@@ -13,9 +14,9 @@ NAMES = ["KUYRUK İSTATİSTİKLERİ", "İLETİŞİM YAPILANDIRMASI", "KUYRUK İ�
 
 # Referans (ilk) bloklar — 1-based kapali araliklar
 REF = [
-    (155, 177),   # KUYRUK İSTATİSTİKLERİ
-    (178, 265),   # İLETİŞİM YAPILANDIRMASI
-    (266, 301),   # KUYRUK İÇERİĞİ
+    (155, 177),  # KUYRUK İSTATİSTİKLERİ
+    (178, 265),  # İLETİŞİM YAPILANDIRMASI
+    (266, 301),  # KUYRUK İÇERİĞİ
 ]
 
 # Silinecek tekrar setleri — 1-based kapali araliklar
@@ -41,7 +42,7 @@ def main():
     with io.open(PATH, encoding="utf-8") as f:
         lines = f.readlines()
 
-    refs = [normalize(lines[a - 1:b]) for a, b in REF]
+    refs = [normalize(lines[a - 1 : b]) for a, b in REF]
     print("Toplam satir:", len(lines))
 
     # Son set: 1237'den dosya sonuna kadar
@@ -52,12 +53,11 @@ def main():
     ok = True
     for s_idx, dup_set in enumerate(all_sets, start=1):
         for b_idx, (a, b) in enumerate(dup_set):
-            chunk = normalize(lines[a - 1:b])
+            chunk = normalize(lines[a - 1 : b])
             if chunk != refs[b_idx]:
                 ok = False
                 print(
-                    "MISMATCH set=%d blok=%s aralik=%d-%d"
-                    % (s_idx, NAMES[b_idx], a, b)
+                    "MISMATCH set=%d blok=%s aralik=%d-%d" % (s_idx, NAMES[b_idx], a, b)
                 )
                 # Ilk farki goster
                 for i in range(max(len(chunk), len(refs[b_idx]))):
@@ -77,7 +77,7 @@ def main():
     # ── Silme (sondan bass) ──
     ranges = sorted([r for s in all_sets for r in s], reverse=True)
     for a, b in ranges:
-        del lines[a - 1:b]
+        del lines[a - 1 : b]
 
     # Ard arda 3+ bos satir varsa 2'ye indir
     cleaned = []

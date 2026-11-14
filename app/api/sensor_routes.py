@@ -27,7 +27,10 @@ from flask import jsonify
 from flask import request
 from pymongo.errors import PyMongoError
 
-from app.core.security import device_auth_required, user_auth_required  # → modül için (§13.1)
+from app.core.security import (
+    device_auth_required,
+    user_auth_required,
+)  # → modül için (§13.1)
 from app.database import db
 from app.iot.models import SCHEMA_VERSION
 
@@ -55,7 +58,9 @@ def sensor_history():
     since = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=hours)
     try:
         cursor = (
-            db.sensor_readings.find({"timestamp": {"$gte": since}, "metadata.user_id": request.user_id})
+            db.sensor_readings.find(
+                {"timestamp": {"$gte": since}, "metadata.user_id": request.user_id}
+            )
             .sort("timestamp", -1)
             .limit(100)
         )
@@ -69,9 +74,11 @@ def sensor_history():
                     "sensor_type": doc.get("sensor_type") or doc.get("type"),
                     "value": doc.get("value"),
                     "unit": doc.get("unit"),
-                    "timestamp": doc.get("timestamp").isoformat()
-                    if hasattr(doc.get("timestamp"), "isoformat")
-                    else doc.get("timestamp"),
+                    "timestamp": (
+                        doc.get("timestamp").isoformat()
+                        if hasattr(doc.get("timestamp"), "isoformat")
+                        else doc.get("timestamp")
+                    ),
                 }
             )
     except PyMongoError as exc:

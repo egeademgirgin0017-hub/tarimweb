@@ -261,7 +261,9 @@ class TestSessionFull:
         from app.services.session import Session
 
         oid = ObjectId()
-        s = Session(str(oid), "tok-abc", {"device_id": "dev-1", "ip_address": "1.2.3.4"})
+        s = Session(
+            str(oid), "tok-abc", {"device_id": "dev-1", "ip_address": "1.2.3.4"}
+        )
         d = s.to_dict()
         assert d["user_id"] == oid
         assert d["token"] == "tok-abc"
@@ -515,7 +517,9 @@ class TestWebSocketManager:
 
         mgr = WebSocketManager()
         mock_sio = MagicMock()
-        mgr.broadcast_irrigation_alert(mock_sio, "farm-1", "field-1", "low_moisture", 20.0)
+        mgr.broadcast_irrigation_alert(
+            mock_sio, "farm-1", "field-1", "low_moisture", 20.0
+        )
         assert mock_sio.emit.called
 
     def test_get_stats(self):
@@ -583,7 +587,12 @@ class TestRetryPolicy:
         from app.sync.retry_policy import RetryPolicy
 
         rp = RetryPolicy(
-            {"base_seconds": 2, "max_seconds": 60, "max_attempts": 3, "jitter_ratio": 0.1}
+            {
+                "base_seconds": 2,
+                "max_seconds": 60,
+                "max_attempts": 3,
+                "jitter_ratio": 0.1,
+            }
         )
         assert rp.base_seconds == 2
         assert rp.max_seconds == 60
@@ -811,7 +820,16 @@ class TestEvaluateTrigger:
     def test_unknown_trigger(self):
         from app.sync.sync_scheduler import evaluate_trigger
 
-        assert evaluate_trigger("unknown", pending_count=0, queue_threshold=10, seconds_since_last_sync=None, sync_interval_seconds=300) is False
+        assert (
+            evaluate_trigger(
+                "unknown",
+                pending_count=0,
+                queue_threshold=10,
+                seconds_since_last_sync=None,
+                sync_interval_seconds=300,
+            )
+            is False
+        )
 
 
 class TestSyncScheduler:
@@ -1014,15 +1032,15 @@ class TestGenerateDailyReports:
             yesterday = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=1)
             # Scheduler'ın hesapladigi yesterday'den SONRA bir zaman (kesinlikle kapsamis olsun)
             old_ts = yesterday + timedelta(hours=1)
-            mongodb.users.insert_one(
-                {"created_at": old_ts, "last_login": old_ts}
-            )
+            mongodb.users.insert_one({"created_at": old_ts, "last_login": old_ts})
             mongodb.sensor_readings.insert_one({"timestamp": old_ts})
             mongodb.alerts.insert_one({"created_at": old_ts})
 
             _generate_daily_reports(app)
 
-            report = mongodb.daily_reports.find_one({"date": yesterday.date().isoformat()})
+            report = mongodb.daily_reports.find_one(
+                {"date": yesterday.date().isoformat()}
+            )
             assert report is not None
             assert report["new_users"] == 1
             assert report["sensor_readings"] == 1
@@ -1104,77 +1122,126 @@ class TestPushServiceFull:
 # ═══ app.services.optimization ═══
 
 
-
-
 # ═══ app.services.optimization ═══
+
 
 class TestQueryOptimizer:
     def test_paginate_empty(self, mongodb):
         from app.services.optimization import QueryOptimizer
-        result = QueryOptimizer.paginate(mongodb.test_collection, {}, page=1, per_page=10)
-        assert result['items'] == []
-        assert result['pagination']['has_prev'] is False
-        assert result['pagination']['has_next'] is False
+
+        result = QueryOptimizer.paginate(
+            mongodb.test_collection, {}, page=1, per_page=10
+        )
+        assert result["items"] == []
+        assert result["pagination"]["has_prev"] is False
+        assert result["pagination"]["has_next"] is False
 
     def test_paginate_with_items(self, mongodb):
         from app.services.optimization import QueryOptimizer
-        mongodb.test_collection.insert_many([{'_id': i, 'data': f'item_{i}'} for i in range(5)])
-        result = QueryOptimizer.paginate(mongodb.test_collection, {}, page=1, per_page=10)
-        assert len(result['items']) == 5
-        assert result['pagination']['has_prev'] is False
-        assert result['pagination']['has_next'] is False
+
+        mongodb.test_collection.insert_many(
+            [{"_id": i, "data": f"item_{i}"} for i in range(5)]
+        )
+        result = QueryOptimizer.paginate(
+            mongodb.test_collection, {}, page=1, per_page=10
+        )
+        assert len(result["items"]) == 5
+        assert result["pagination"]["has_prev"] is False
+        assert result["pagination"]["has_next"] is False
 
     def test_paginate_page2_skip(self, mongodb):
         from app.services.optimization import QueryOptimizer
-        mongodb.test_collection.insert_many([{'_id': i, 'data': f'item_{i}'} for i in range(25)])
-        result = QueryOptimizer.paginate(mongodb.test_collection, {}, page=2, per_page=10)
-        assert len(result['items']) == 10
-        assert result['pagination']['has_prev'] is True
-        assert result['pagination']['has_next'] is True
+
+        mongodb.test_collection.insert_many(
+            [{"_id": i, "data": f"item_{i}"} for i in range(25)]
+        )
+        result = QueryOptimizer.paginate(
+            mongodb.test_collection, {}, page=2, per_page=10
+        )
+        assert len(result["items"]) == 10
+        assert result["pagination"]["has_prev"] is True
+        assert result["pagination"]["has_next"] is True
 
     def test_bulk_upsert_empty(self, mongodb):
         from app.services.optimization import QueryOptimizer
+
         result = QueryOptimizer.bulk_upsert(mongodb.test_collection, [])
-        assert result == {'matched': 0, 'modified': 0, 'upserted': 0}
+        assert result == {"matched": 0, "modified": 0, "upserted": 0}
 
     def test_bulk_upsert_normal(self, mongodb):
         from app.services.optimization import QueryOptimizer
-        docs = [{'_id': i, 'name': f'test_{i}'} for i in range(3)]
+
+        docs = [{"_id": i, "name": f"test_{i}"} for i in range(3)]
         result = QueryOptimizer.bulk_upsert(mongodb.test_collection, docs)
-        assert result['upserted'] > 0 or result['modified'] > 0
+        assert result["upserted"] > 0 or result["modified"] > 0
 
     def test_search_text_with_user(self, mongodb):
         from app.services.optimization import QueryOptimizer
-        mongodb.test_collection.insert_one({'name': 'test', 'description': 'desc', 'user_id': 'user1'})
-        results = QueryOptimizer.search_text(mongodb.test_collection, 'test', user_id='user1')
+
+        mongodb.test_collection.insert_one(
+            {"name": "test", "description": "desc", "user_id": "user1"}
+        )
+        results = QueryOptimizer.search_text(
+            mongodb.test_collection, "test", user_id="user1"
+        )
         assert len(results) >= 1
 
     def test_search_text_without_user(self, mongodb):
         from app.services.optimization import QueryOptimizer
-        mongodb.test_collection.insert_one({'name': 'test', 'description': 'desc'})
-        results = QueryOptimizer.search_text(mongodb.test_collection, 'test')
+
+        mongodb.test_collection.insert_one({"name": "test", "description": "desc"})
+        results = QueryOptimizer.search_text(mongodb.test_collection, "test")
         assert len(results) >= 1
 
     def test_aggregate_time_series_hour(self, mongodb):
         from app.services.optimization import QueryOptimizer
-        mongodb.sensor_readings.insert_many([
-            {'field_id': 'f1', 'metric': 'temp', 'timestamp': __import__('datetime').datetime(2024, 1, 1, 10, 0), 'value': 25},
-            {'field_id': 'f1', 'metric': 'temp', 'timestamp': __import__('datetime').datetime(2024, 1, 1, 10, 30), 'value': 28},
-        ])
+
+        mongodb.sensor_readings.insert_many(
+            [
+                {
+                    "field_id": "f1",
+                    "metric": "temp",
+                    "timestamp": __import__("datetime").datetime(2024, 1, 1, 10, 0),
+                    "value": 25,
+                },
+                {
+                    "field_id": "f1",
+                    "metric": "temp",
+                    "timestamp": __import__("datetime").datetime(2024, 1, 1, 10, 30),
+                    "value": 28,
+                },
+            ]
+        )
         result = QueryOptimizer.aggregate_time_series(
-            mongodb.sensor_readings, 'f1', 'temp',
-            '2024-01-01T00:00:00', '2024-01-01T12:00:00', 'hour'
+            mongodb.sensor_readings,
+            "f1",
+            "temp",
+            "2024-01-01T00:00:00",
+            "2024-01-01T12:00:00",
+            "hour",
         )
         assert len(result) > 0
 
     def test_aggregate_time_series_day(self, mongodb):
         from app.services.optimization import QueryOptimizer
-        mongodb.sensor_readings.insert_many([
-            {'field_id': 'f1', 'metric': 'temp', 'timestamp': __import__('datetime').datetime(2024, 1, 1, 10, 0), 'value': 25},
-        ])
+
+        mongodb.sensor_readings.insert_many(
+            [
+                {
+                    "field_id": "f1",
+                    "metric": "temp",
+                    "timestamp": __import__("datetime").datetime(2024, 1, 1, 10, 0),
+                    "value": 25,
+                },
+            ]
+        )
         result = QueryOptimizer.aggregate_time_series(
-            mongodb.sensor_readings, 'f1', 'temp',
-            '2024-01-01T00:00:00', '2024-01-02T00:00:00', 'day'
+            mongodb.sensor_readings,
+            "f1",
+            "temp",
+            "2024-01-01T00:00:00",
+            "2024-01-02T00:00:00",
+            "day",
         )
         assert len(result) > 0
 
@@ -1193,4 +1260,3 @@ class TestTimedQuery:
         # metrics yoksa ImportError olmaz, sessizce gecmeli
         result = do_query(coll)
         assert result == []
-

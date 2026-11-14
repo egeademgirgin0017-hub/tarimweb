@@ -84,7 +84,7 @@ def evaluate_irrigation_need(
     max_wind_speed = 0.0
 
     if weather_forecast:
-        for item in weather_forecast[: 8]:  # Sonraki 24 saat (3 saatlik aralık)
+        for item in weather_forecast[:8]:  # Sonraki 24 saat (3 saatlik aralık)
             pop = item.get("pop", 0) or item.get("rain_probability", 0)
             rain_probability = max(rain_probability, pop)
             wind = item.get("wind_speed", 0) or 0
@@ -105,22 +105,30 @@ def evaluate_irrigation_need(
     # 2. Rüzgar çok yüksekse sulama iptal (buçaklama riski)
     elif max_wind_speed > WIND_SPEED_THRESHOLD:
         should_irrigate = False
-        reasons.append(f"Rüzgar hızı yüksek ({max_wind_speed:.1f} m/s), sulama erteleniyor")
+        reasons.append(
+            f"Rüzgar hızı yüksek ({max_wind_speed:.1f} m/s), sulama erteleniyor"
+        )
         priority = "medium"
     # 3. Toprak nemi minimum eşiğin altındaysa sulama gerekli
     elif soil_moisture < threshold["min"]:
         should_irrigate = True
-        reasons.append(f"Toprak nemi düşük (%{soil_moisture:.0f} < %{threshold['min']:.0f})")
+        reasons.append(
+            f"Toprak nemi düşük (%{soil_moisture:.0f} < %{threshold['min']:.0f})"
+        )
         priority = "high" if soil_moisture < threshold["min"] - 10 else "medium"
     # 4. Toprak nemi ideal seviyenin üzerindeyse sulama gerekmez
     elif soil_moisture > threshold["max"]:
         should_irrigate = False
-        reasons.append(f"Toprak nemi yeterli (%{soil_moisture:.0f} > %{threshold['max']:.0f})")
+        reasons.append(
+            f"Toprak nemi yeterli (%{soil_moisture:.0f} > %{threshold['max']:.0f})"
+        )
         priority = "low"
     # 5. Sıcaklık çok yüksek ve nem düşükse acil sulama
     elif temperature > 32 and humidity < 40:
         should_irrigate = True
-        reasons.append(f"Aşırı sıcaklık ({temperature:.1f}°C) ve kuru hava (%{humidity:.0f})")
+        reasons.append(
+            f"Aşırı sıcaklık ({temperature:.1f}°C) ve kuru hava (%{humidity:.0f})"
+        )
         priority = "high"
     else:
         should_irrigate = False
@@ -155,11 +163,13 @@ def evaluate_irrigation_need(
     }
 
     # Veritabanına kaydet
-    db.irrigation_decisions.insert_one({
-        **decision,
-        "user_id": user_id,
-        "_created_at": now,
-    })
+    db.irrigation_decisions.insert_one(
+        {
+            **decision,
+            "user_id": user_id,
+            "_created_at": now,
+        }
+    )
 
     # WebSocket ile yalnız kararı üreten kullanıcıya yayın yap
     if user_id:
@@ -192,7 +202,9 @@ def evaluate_irrigation_need(
     return decision
 
 
-def get_latest_decision(field_id: str, user_id: str | None = None) -> dict[str, Any] | None:
+def get_latest_decision(
+    field_id: str, user_id: str | None = None
+) -> dict[str, Any] | None:
     """Tarla için son sulama kararını döndürür (user_id verilirse onunkini)."""
     query: dict[str, Any] = {"field_id": field_id}
     if user_id is not None:

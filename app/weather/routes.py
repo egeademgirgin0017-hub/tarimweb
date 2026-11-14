@@ -35,14 +35,6 @@ weather_bp = Blueprint("weather", __name__, url_prefix="/api/weather")
 # _collect_limit_decorator kaldırıldı; @limiter.limit("1 per minute") kullanılıyor.
 
 
-
-
-
-
-
-
-
-
 def _validate_lat_lon(lat, lon) -> tuple[bool, str | None]:
     """Koordinat aralığını doğrular. (gecerli, hata_mesaji) döner."""
     if lat is None or lon is None:
@@ -309,10 +301,13 @@ def export_weather():
     days = min(days, 365)
 
     output_path = export_weather_to_jsonl(days=days)
-    return jsonify(
-        {
-            "success": True,
-            "output_path": output_path,
-            "days": days,
-        }
-    ), 200
+    return (
+        jsonify(
+            {
+                "success": True,
+                "output_path": output_path,
+                "days": days,
+            }
+        ),
+        200,
+    )

@@ -99,9 +99,7 @@ def clear_cache():
     try:
         cleared = cache.clear()
     except CacheConfigurationError:
-        current_app.logger.error(
-            "Cache clear reddedildi: CACHE_KEY_NAMESPACE bos"
-        )
+        current_app.logger.error("Cache clear reddedildi: CACHE_KEY_NAMESPACE bos")
         return (
             jsonify(
                 {

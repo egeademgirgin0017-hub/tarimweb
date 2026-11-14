@@ -33,7 +33,6 @@ from app.users.schemas import UserSchema
 from app.users.schemas import UserStatsSchema
 from app.users.schemas import UserUpdateSchema
 
-
 # ═══ rate_limiter ═══
 
 
@@ -51,7 +50,10 @@ class TestRateLimiterTierConstants:
                 assert key in TIER_LIMITS[tier]
 
     def test_free_tier_limits(self):
-        assert TIER_LIMITS[UserTier.FREE]["default"] == ["100 per hour", "10 per minute"]
+        assert TIER_LIMITS[UserTier.FREE]["default"] == [
+            "100 per hour",
+            "10 per minute",
+        ]
         assert TIER_LIMITS[UserTier.FREE]["login"] == "5 per minute"
         assert TIER_LIMITS[UserTier.FREE]["api"] == "50 per hour"
         assert TIER_LIMITS[UserTier.FREE]["export"] == "5 per day"
@@ -274,9 +276,10 @@ class TestRunNightlyBackup:
         with app.app_context():
             from app.services.scheduler import _run_nightly_backup
 
-            with patch.object(
-                type(app.config), "get", return_value=str(tmp_path)
-            ), patch("app.services.scheduler.current_app", app):
+            with (
+                patch.object(type(app.config), "get", return_value=str(tmp_path)),
+                patch("app.services.scheduler.current_app", app),
+            ):
                 result = _run_nightly_backup(app)
                 assert result is None or isinstance(result, str)
 

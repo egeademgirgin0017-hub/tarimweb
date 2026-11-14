@@ -28,7 +28,9 @@ from conftest import auth_headers
 from conftest import register_and_login
 from conftest import register_and_login_email
 
-TEMPLATE_PATH = Path(__file__).resolve().parents[1] / "frontend" / "templates" / "aichatbot.html"
+TEMPLATE_PATH = (
+    Path(__file__).resolve().parents[1] / "frontend" / "templates" / "aichatbot.html"
+)
 
 
 def _chat(client, token, **payload):
@@ -227,18 +229,14 @@ def test_admin_mutating_tool_still_requires_confirmation(client, mongodb):
 def test_admin_registry_outside_tool_is_rejected(client, mongodb):
     token, email = register_and_login_email(client)
     _promote_to_admin(mongodb, email)
-    resp = _chat(
-        client, token, tool="execute_shell", params={"command": "whoami"}
-    )
+    resp = _chat(client, token, tool="execute_shell", params={"command": "whoami"})
     assert resp.status_code == 400
     assert "arac" in resp.get_json()["error"].lower()
 
 
 def test_chatbot_rejects_tool_outside_registry(client):
     token = register_and_login(client)
-    resp = _chat(
-        client, token, tool="execute_shell", params={"command": "whoami"}
-    )
+    resp = _chat(client, token, tool="execute_shell", params={"command": "whoami"})
     assert resp.status_code == 400
     assert "arac" in resp.get_json()["error"].lower()
 
@@ -261,13 +259,18 @@ def test_chatbot_rejects_invalid_params(client):
         params={"device_id": "abc", "status": "hacked"},
     )
     assert resp_status.status_code == 400
-    assert "durum" in resp_status.get_json()["error"].lower() or "status" in resp_status.get_json()["error"].lower()
+    assert (
+        "durum" in resp_status.get_json()["error"].lower()
+        or "status" in resp_status.get_json()["error"].lower()
+    )
 
 
 def test_mutating_tool_does_not_run_without_confirmation(client, mongodb):
     auth_token, email = register_and_login_email(client)
     user = mongodb.users.find_one({"email": email})
-    device_id = _insert_device(mongodb, str(user["_id"]), "Onayli Sensor", status="offline")
+    device_id = _insert_device(
+        mongodb, str(user["_id"]), "Onayli Sensor", status="offline"
+    )
 
     resp = _chat(
         client,
@@ -287,8 +290,12 @@ def test_mutating_tool_does_not_run_without_confirmation(client, mongodb):
 def test_confirmed_tool_changes_only_target_and_is_idempotent(client, mongodb):
     auth_token, email = register_and_login_email(client)
     user = mongodb.users.find_one({"email": email})
-    target_id = _insert_device(mongodb, str(user["_id"]), "Hedef Sensor", status="offline")
-    other_id = _insert_device(mongodb, str(user["_id"]), "Diger Sensor", status="offline")
+    target_id = _insert_device(
+        mongodb, str(user["_id"]), "Hedef Sensor", status="offline"
+    )
+    other_id = _insert_device(
+        mongodb, str(user["_id"]), "Diger Sensor", status="offline"
+    )
 
     first = _chat(
         client,
@@ -318,7 +325,9 @@ def test_other_users_confirmation_token_is_rejected(client, mongodb):
     token_a, email_a = register_and_login_email(client)
     token_b, _email_b = register_and_login_email(client)
     user_a = mongodb.users.find_one({"email": email_a})
-    device_id = _insert_device(mongodb, str(user_a["_id"]), "A Sensor", status="offline")
+    device_id = _insert_device(
+        mongodb, str(user_a["_id"]), "A Sensor", status="offline"
+    )
 
     created = _chat(
         client,
@@ -472,7 +481,9 @@ def test_help_inventory_only_lists_real_pages(client, app):
     body = resp.get_json()
     assert body["tool"] == "system_help"
     rules = {rule.rule for rule in app.url_map.iter_rules()}
-    missing = [page["path"] for page in body["data"]["pages"] if page["path"] not in rules]
+    missing = [
+        page["path"] for page in body["data"]["pages"] if page["path"] not in rules
+    ]
     assert missing == [], missing
 
 
@@ -563,9 +574,7 @@ def test_field_and_crop_detail_are_owned(client, mongodb):
     assert resp.status_code == 404
     assert "Gizli Parsel B" not in resp.get_data(as_text=True)
 
-    resp = _chat(
-        client, token_a, tool="crop_detail", params={"crop_id": str(crop_b)}
-    )
+    resp = _chat(client, token_a, tool="crop_detail", params={"crop_id": str(crop_b)})
     assert resp.status_code == 404
     assert "Gizli Urun B" not in resp.get_data(as_text=True)
 
@@ -627,7 +636,12 @@ def test_preferences_and_thresholds_are_readable_without_secrets(client, mongodb
     uid = _uid_of(mongodb, email)
     mongodb.users.update_one(
         {"_id": ObjectId(uid)},
-        {"$set": {"settings": {"weekly_email": False}, "thresholds": {"soil_moisture_min": 25}}},
+        {
+            "$set": {
+                "settings": {"weekly_email": False},
+                "thresholds": {"soil_moisture_min": 25},
+            }
+        },
     )
 
     prefs = _chat(client, token, tool="get_preferences", params={})
@@ -824,9 +838,7 @@ def test_mark_all_notifications_read_requires_confirmation(client, mongodb):
     _insert_notification(mongodb, uid, read=False)
     _insert_notification(mongodb, uid, read=True)
 
-    approved = _create_and_confirm(
-        client, token, "mark_all_notifications_read", {}
-    )
+    approved = _create_and_confirm(client, token, "mark_all_notifications_read", {})
     assert approved.status_code == 200
     assert mongodb.notifications.count_documents({"user_id": uid, "read": False}) == 0
 
@@ -877,11 +889,17 @@ def test_schedule_action_requires_confirmation(client, mongodb):
         params={"schedule_id": str(schedule_id), "action": "start"},
     )
     assert created.get_json()["requires_confirmation"] is True
-    assert mongodb.irrigation_schedules.find_one({"_id": schedule_id})["status"] == "active"
+    assert (
+        mongodb.irrigation_schedules.find_one({"_id": schedule_id})["status"]
+        == "active"
+    )
 
     approved = _confirm(client, token, created.get_json()["confirmation"]["token"])
     assert approved.status_code == 200
-    assert mongodb.irrigation_schedules.find_one({"_id": schedule_id})["status"] == "running"
+    assert (
+        mongodb.irrigation_schedules.find_one({"_id": schedule_id})["status"]
+        == "running"
+    )
 
 
 def test_expired_confirmation_is_rejected(client, mongodb):
@@ -1049,9 +1067,7 @@ def test_llm_adapter_failures_return_none(monkeypatch):
         def __init__(self, status=200, content=b"{}", body=None):
             self.status_code = status
             self.headers = {}
-            self.content = (
-                json.dumps(body).encode() if body is not None else content
-            )
+            self.content = json.dumps(body).encode() if body is not None else content
 
         def __enter__(self):
             return self
@@ -1063,9 +1079,7 @@ def test_llm_adapter_failures_return_none(monkeypatch):
             for start in range(0, len(self.content), chunk_size):
                 yield self.content[start : start + chunk_size]
 
-    monkeypatch.setattr(
-        llm_router.requests, "post", lambda *a, **k: Resp(status=500)
-    )
+    monkeypatch.setattr(llm_router.requests, "post", lambda *a, **k: Resp(status=500))
     assert llm_router.select_tool(q, "cihazlari goster", _llm_tools()) is None
 
     def _timeout(*a, **k):
@@ -1100,9 +1114,7 @@ def test_llm_adapter_parses_valid_selection(monkeypatch):
     class Resp:
         status_code = 200
         headers = {}
-        content = json.dumps(
-            {"choices": [{"message": {"content": payload}}]}
-        ).encode()
+        content = json.dumps({"choices": [{"message": {"content": payload}}]}).encode()
 
         def __enter__(self):
             return self
@@ -1121,7 +1133,9 @@ def test_llm_adapter_parses_valid_selection(monkeypatch):
         return Resp()
 
     monkeypatch.setattr(llm_router.requests, "post", _post)
-    selection = llm_router.select_tool({"role": "user"}, "cihazlari goster", _llm_tools())
+    selection = llm_router.select_tool(
+        {"role": "user"}, "cihazlari goster", _llm_tools()
+    )
     assert selection == {"tool": "device_status", "params": {}}
     assert "Authorization" in captured["headers"]
     assert captured.get("stream") is True
@@ -1133,12 +1147,8 @@ def test_llm_adapter_parses_valid_selection(monkeypatch):
 
 def _history(client, token, method="get", **kwargs):
     if method == "get":
-        return client.get(
-            "/api/ai/chat/history", headers=auth_headers(token), **kwargs
-        )
-    return client.delete(
-        "/api/ai/chat/history", headers=auth_headers(token), **kwargs
-    )
+        return client.get("/api/ai/chat/history", headers=auth_headers(token), **kwargs)
+    return client.delete("/api/ai/chat/history", headers=auth_headers(token), **kwargs)
 
 
 def test_history_requires_auth(anon_client):
@@ -1287,9 +1297,7 @@ def test_history_limit_is_capped(client, mongodb):
                 "created_at": datetime.utcnow() + timedelta(seconds=index),
             }
         )
-    body = _history(
-        client, token, query_string={"limit": 10000}
-    ).get_json()
+    body = _history(client, token, query_string={"limit": 10000}).get_json()
     assert len(body["messages"]) <= 100
     assert body["messages"][0]["content"] == "mesaj 20"
 

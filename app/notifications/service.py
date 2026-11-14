@@ -236,6 +236,7 @@ def _get_locale(user_locale: str | None) -> str:
 
 # ── E-posta gönderme ───────────────────────────────────────────
 
+
 def send_email(
     to_email: str,
     template_name: str,
@@ -300,6 +301,7 @@ def send_email(
 
 # ── SMS gönderme ───────────────────────────────────────────────
 
+
 def send_sms(
     to_phone: str,
     template_name: str,
@@ -340,9 +342,7 @@ def send_sms(
                 from_=twilio_from,
                 to=to_phone,
             )
-            logger.info(
-                "SMS gönderildi (Twilio): to=%s sid=%s", to_phone, message.sid
-            )
+            logger.info("SMS gönderildi (Twilio): to=%s sid=%s", to_phone, message.sid)
             return {
                 "success": True,
                 "channel": "sms",
@@ -354,9 +354,7 @@ def send_sms(
             }
         else:
             # Mock mod - geliştirme için
-            logger.info(
-                "SMS (mock) gönderildi: to=%s body=%s", to_phone, body[:80]
-            )
+            logger.info("SMS (mock) gönderildi: to=%s body=%s", to_phone, body[:80])
             return {
                 "success": True,
                 "channel": "sms",
@@ -373,6 +371,7 @@ def send_sms(
 
 
 # ── Push bildirimi (WebSocket) ─────────────────────────────────
+
 
 def send_push(
     user_id: str,
@@ -400,7 +399,11 @@ def send_push(
 
     # Push için kısaltılmış versiyon
     push_title = _render(subject, context)
-    push_body = _render(body, context)[:200] + "..." if len(_render(body, context)) > 200 else _render(body, context)
+    push_body = (
+        _render(body, context)[:200] + "..."
+        if len(_render(body, context)) > 200
+        else _render(body, context)
+    )
 
     try:
         broadcast_notification(
@@ -430,6 +433,7 @@ def send_push(
 
 
 # ── Çoklu kanal bildirim ───────────────────────────────────────
+
 
 def notify_user(
     user_id: str,
@@ -470,21 +474,25 @@ def notify_user(
             if email:
                 results.append(send_email(email, template_name, context, user_locale))
             else:
-                results.append({
-                    "success": False,
-                    "channel": "email",
-                    "error": "E-posta adresi bulunamadı",
-                })
+                results.append(
+                    {
+                        "success": False,
+                        "channel": "email",
+                        "error": "E-posta adresi bulunamadı",
+                    }
+                )
         elif channel == "sms":
             phone = context.get("phone") or (prefs.get("phone") if prefs else None)
             if phone:
                 results.append(send_sms(phone, template_name, context, user_locale))
             else:
-                results.append({
-                    "success": False,
-                    "channel": "sms",
-                    "error": "Telefon numarası bulunamadı",
-                })
+                results.append(
+                    {
+                        "success": False,
+                        "channel": "sms",
+                        "error": "Telefon numarası bulunamadı",
+                    }
+                )
         elif channel == "push":
             results.append(send_push(user_id, template_name, context, user_locale))
 
@@ -492,6 +500,7 @@ def notify_user(
 
 
 # ── Bildirim tercihleri ────────────────────────────────────────
+
 
 def save_preferences(
     user_id: str,
@@ -513,7 +522,10 @@ def save_preferences(
 
     db.notification_preferences.update_one(
         {"user_id": user_id},
-        {"$set": update, "$setOnInsert": {"user_id": user_id, "created_at": datetime.now(UTC)}},
+        {
+            "$set": update,
+            "$setOnInsert": {"user_id": user_id, "created_at": datetime.now(UTC)},
+        },
         upsert=True,
     )
 

@@ -126,9 +126,7 @@ class IrrigationPredictor:
                 confidence = 1.0 - max(moderate, high)
 
         duration = (
-            60
-            if should_irrigate and confidence > 0.8
-            else 30 if should_irrigate else 0
+            60 if should_irrigate and confidence > 0.8 else 30 if should_irrigate else 0
         )
 
         result = {

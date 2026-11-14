@@ -41,9 +41,7 @@ class TestQueryPerformance:
     def test_query_timeout_handling(self, client):
         """List endpoint returns promptly and reports a consistent count."""
         token = register_and_login(client)
-        response = client.get(
-            "/api/v1/items?limit=100", headers=auth_headers(token)
-        )
+        response = client.get("/api/v1/items?limit=100", headers=auth_headers(token))
         assert response.status_code == 200
         data = response.get_json()
         assert data["count"] == len(data["items"])

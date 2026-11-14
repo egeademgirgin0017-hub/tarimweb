@@ -268,11 +268,7 @@ def _build_analysis(field_id: str, latest: dict) -> dict:
     grade = (
         "A"
         if total_score >= 85
-        else "B"
-        if total_score >= 70
-        else "C"
-        if total_score >= 55
-        else "D"
+        else "B" if total_score >= 70 else "C" if total_score >= 55 else "D"
     )
 
     fertilizer_rec = []

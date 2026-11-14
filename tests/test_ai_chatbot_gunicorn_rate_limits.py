@@ -139,9 +139,9 @@ class TestProductionGunicornContract:
         assert 'os.getenv("GUNICORN_WORKERS", "1")' in source
         assert 'os.getenv("GUNICORN_WORKER_CLASS", "gthread")' in source
         assert 'bind = os.getenv("GUNICORN_BIND", "0.0.0.0:8000")' in source
-        assert "preload_app = False" in source, (
-            "preload açılırsa Socket.IO/limiter durumu fork öncesi init edilir."
-        )
+        assert (
+            "preload_app = False" in source
+        ), "preload açılırsa Socket.IO/limiter durumu fork öncesi init edilir."
         assert "Worker spawned (pid: %s)" in source
 
     def test_dockerfile_runs_gunicorn_on_python_312(self):
@@ -282,9 +282,7 @@ def _port_for(env: dict[str, str], name: str, container_port: int) -> int:
         if line.strip().startswith("127.0.0.1:")
     ]
     if not lines:
-        pytest.fail(
-            f"{name} yalnızca loopback'e publish edilmedi: {result.stdout!r}"
-        )
+        pytest.fail(f"{name} yalnızca loopback'e publish edilmedi: {result.stdout!r}")
     return int(lines[0].rsplit(":", 1)[1])
 
 
@@ -436,9 +434,7 @@ def _inspect(env: dict[str, str], name: str, script: str, what: str) -> dict:
 
 
 def _process_snapshot(env: dict[str, str], name: str) -> dict:
-    return _inspect(
-        env, name, _WORKER_SCRIPT, "Çalışan Gunicorn süreçleri okunamadı"
-    )
+    return _inspect(env, name, _WORKER_SCRIPT, "Çalışan Gunicorn süreçleri okunamadı")
 
 
 def _storage_snapshot(env: dict[str, str], name: str) -> dict:
@@ -649,9 +645,7 @@ def app_image(docker_env: dict[str, str]) -> str:
         print(f"GUNICORN_IMAGE source=override tag={override}")
         return override
 
-    base_local = (
-        _docker(["image", "inspect", BASE_IMAGE], docker_env).returncode == 0
-    )
+    base_local = _docker(["image", "inspect", BASE_IMAGE], docker_env).returncode == 0
     tag = f"tarim-grn-e2e:{uuid.uuid4().hex[:10]}"
     started = time.monotonic()
     result = _docker(
@@ -683,9 +677,7 @@ def app_image(docker_env: dict[str, str]) -> str:
 
 
 @pytest.fixture(scope="session")
-def gunicorn_stack(
-    docker_env: dict[str, str], app_image: str
-) -> GunicornStack:
+def gunicorn_stack(docker_env: dict[str, str], app_image: str) -> GunicornStack:
     run_id = uuid.uuid4().hex[:10]
     network = f"tarim-grn-net-{run_id}"
     redis_name = f"tarim-grn-redis-{run_id}"
@@ -898,9 +890,7 @@ def gunicorn_stack(
 
         storage = _storage_snapshot(docker_env, app_name)
         if storage.get("storage") != "RedisStorage":
-            raise AssertionError(
-                f"Limiter storage gerçek Redis değil: {storage!r}"
-            )
+            raise AssertionError(f"Limiter storage gerçek Redis değil: {storage!r}")
         if storage.get("limiter_enabled") is not True:
             raise AssertionError(f"Limiter kapalı: {storage!r}")
         if storage.get("testing") is not False:
@@ -966,7 +956,9 @@ def gunicorn_stack(
             try:
                 mongo_client.drop_database(db_name)
             except Exception as exc:  # teardown asla asıl hatayı maskelememeli
-                print(f"GUNICORN_CLEANUP_WARNING mongo_drop_failed={type(exc).__name__}")
+                print(
+                    f"GUNICORN_CLEANUP_WARNING mongo_drop_failed={type(exc).__name__}"
+                )
             finally:
                 mongo_client.close()
         for name in reversed(created_containers):
@@ -1105,20 +1097,17 @@ def test_user_quota_isolation_same_ip_across_workers(
         shared_ip = f"203.0.113.{70 + attempt}"
         headers = {"X-Forwarded-For": shared_ip}
 
-        cycle = _run_chat_quota_cycle(
-            stack, f"isoa-{attempt}", chat_headers=headers
-        )
+        cycle = _run_chat_quota_cycle(stack, f"isoa-{attempt}", chat_headers=headers)
         token_b, _email_b = _register_and_login(
             stack, f"isob-{attempt}", client_ip=shared_ip
         )
 
         responses_b = _parallel(
-            [
-                lambda: _chat_once(stack, token_b, headers)
-                for _ in range(5)
-            ]
+            [lambda: _chat_once(stack, token_b, headers) for _ in range(5)]
         )
-        blocked_b = [response for response in responses_b if response.status_code != 200]
+        blocked_b = [
+            response for response in responses_b if response.status_code != 200
+        ]
         if blocked_b:
             pytest.fail(
                 "A'nın kotası doluyken aynı IP'den B kendi anahtarıyla "
@@ -1206,15 +1195,11 @@ def test_confirmation_limit_is_shared_and_429_does_not_mutate(
     # 429 hiçbir mutation üretmemeli ve onay tokenini tüketmemeli.
     assert stack.mongo_db.devices.find_one({"_id": device_id})["status"] == "offline"
     assert (
-        stack.mongo_db.ai_chat_confirmations.find_one(
-            {"user_id": uid, "used": True}
-        )
+        stack.mongo_db.ai_chat_confirmations.find_one({"user_id": uid, "used": True})
         is None
     )
     assert (
-        stack.mongo_db.ai_chat_confirmations.find_one(
-            {"user_id": uid, "used": False}
-        )
+        stack.mongo_db.ai_chat_confirmations.find_one({"user_id": uid, "used": False})
         is not None
     )
     print(
@@ -1229,10 +1214,7 @@ def test_invalid_auth_401_does_not_consume_authenticated_quota(
     stack = gunicorn_stack
 
     invalid = _parallel(
-        [
-            lambda: _chat_once(stack, "gecersiz-token")
-            for _ in range(CHAT_LIMIT + 5)
-        ]
+        [lambda: _chat_once(stack, "gecersiz-token") for _ in range(CHAT_LIMIT + 5)]
     )
     statuses = [response.status_code for response in invalid]
     assert statuses == [401] * (CHAT_LIMIT + 5), (
@@ -1333,9 +1315,9 @@ def test_limiter_redis_db_is_separated_and_healthcheck_requires_password(
         )
         limit_keys = list(limit_client.scan_iter())
         assert limit_keys, "Limiter Redis DB'si boş"
-        assert not any(cache_client.exists(key) for key in limit_keys), (
-            "Limiter anahtarları Redis DB 0 (cache) ile paylaşılmamalı"
-        )
+        assert not any(
+            cache_client.exists(key) for key in limit_keys
+        ), "Limiter anahtarları Redis DB 0 (cache) ile paylaşılmamalı"
     finally:
         limit_client.close()
         cache_client.close()
@@ -1358,8 +1340,7 @@ def test_limiter_redis_db_is_separated_and_healthcheck_requires_password(
     auth_text = (authenticated.stdout or "") + (authenticated.stderr or "")
     assert "PONG" in auth_text, f"Parolalı PING başarısız: {auth_text!r}"
     assert "PONG" not in unauth_text, (
-        "Parolasız Redis sağlıklı görünmemeli (NOAUTH beklenirdi): "
-        f"{unauth_text!r}"
+        "Parolasız Redis sağlıklı görünmemeli (NOAUTH beklenirdi): " f"{unauth_text!r}"
     )
     print(
         f"GUNICORN_REDIS limit_db={LIMIT_DB} separated=true "

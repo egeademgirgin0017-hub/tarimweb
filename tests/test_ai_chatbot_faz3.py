@@ -261,9 +261,7 @@ def test_valve_schedule_notification_previews_are_readable(client, mongodb):
         device_name="Ruzgar Sensoru",
     )
     schedule_id = _insert_schedule(mongodb, uid, farm_id, "Sabah Sulama")
-    notification_id = _insert_notification(
-        mongodb, uid, title="Toprak nemi dusuk"
-    )
+    notification_id = _insert_notification(mongodb, uid, title="Toprak nemi dusuk")
     _insert_notification(mongodb, uid, title="Ikinci uyari")
     _insert_notification(mongodb, uid_b, title="Baska kullanici uyarisi")
 
@@ -296,9 +294,7 @@ def test_valve_schedule_notification_previews_are_readable(client, mongodb):
     assert "Toprak nemi dusuk" in summary
     assert str(notification_id) not in summary
 
-    summary, _ = _confirmation_summary(
-        client, token, "mark_all_notifications_read", {}
-    )
+    summary, _ = _confirmation_summary(client, token, "mark_all_notifications_read", {})
     assert "2" in summary
     assert "bildirim" in summary.lower()
 
@@ -318,9 +314,7 @@ def test_success_messages_use_target_names(client, mongodb):
     field_id = _insert_field(mongodb, uid, farm_id, "Kuzey Parsel")
     crop_id = _insert_crop(mongodb, uid, "Misir")
     schedule_id = _insert_schedule(mongodb, uid, farm_id, "Sabah Sulama")
-    notification_id = _insert_notification(
-        mongodb, uid, title="Toprak nemi dusuk"
-    )
+    notification_id = _insert_notification(mongodb, uid, title="Toprak nemi dusuk")
 
     approved = _create_and_confirm(
         client,
@@ -479,9 +473,7 @@ def _seed_foreign_records(mongodb, uid):
     crop_id = _insert_crop(mongodb, uid, "Yabanci Urun")
     device_a = _insert_device(mongodb, uid, "Yabanci Cihaz A")
     device_b = _insert_device(mongodb, uid, "Yabanci Cihaz B")
-    notification_id = _insert_notification(
-        mongodb, uid, title="Yabanci Bildirim"
-    )
+    notification_id = _insert_notification(mongodb, uid, title="Yabanci Bildirim")
     valve_id = _insert_valve(mongodb, uid, "Yabanci Vana")
     schedule_id = _insert_schedule(mongodb, uid, farm_id, "Yabanci Plan")
     return {
@@ -594,9 +586,16 @@ def _make_confirm_case(mongodb, uid_a, uid_b, tool):
             "params": {"device_id": str(target), "status": "active"},
             "foreign_params": {"device_id": str(foreign), "status": "active"},
             "tamper_params": {"device_id": str(other), "status": "active"},
-            "changed": lambda: mongodb.devices.find_one({"_id": target})["status"] == "active",
-            "other_unchanged": lambda: mongodb.devices.find_one({"_id": other})["status"] == "offline",
-            "foreign_unchanged": lambda: mongodb.devices.find_one({"_id": foreign})["status"] == "offline",
+            "changed": lambda: mongodb.devices.find_one({"_id": target})["status"]
+            == "active",
+            "other_unchanged": lambda: mongodb.devices.find_one({"_id": other})[
+                "status"
+            ]
+            == "offline",
+            "foreign_unchanged": lambda: mongodb.devices.find_one({"_id": foreign})[
+                "status"
+            ]
+            == "offline",
         }
 
     if tool == "create_crop":
@@ -605,9 +604,16 @@ def _make_confirm_case(mongodb, uid_a, uid_b, tool):
             "params": {"crop_name": name, "farm_id": str(farm_a)},
             "foreign_params": {"crop_name": "Sizinti", "farm_id": str(farm_b)},
             "tamper_params": {"crop_name": "Tamper", "farm_id": str(farm_a)},
-            "changed": lambda: mongodb.crops.count_documents({"user_id": uid_a, "crop_name": name}) == 1,
-            "other_unchanged": lambda: mongodb.crops.count_documents({"user_id": uid_b}) == 0,
-            "foreign_unchanged": lambda: mongodb.crops.count_documents({"user_id": uid_b}) == 0,
+            "changed": lambda: mongodb.crops.count_documents(
+                {"user_id": uid_a, "crop_name": name}
+            )
+            == 1,
+            "other_unchanged": lambda: mongodb.crops.count_documents({"user_id": uid_b})
+            == 0,
+            "foreign_unchanged": lambda: mongodb.crops.count_documents(
+                {"user_id": uid_b}
+            )
+            == 0,
         }
 
     if tool == "update_crop":
@@ -618,9 +624,14 @@ def _make_confirm_case(mongodb, uid_a, uid_b, tool):
             "params": {"crop_id": str(target), "status": "Hasat Edildi"},
             "foreign_params": {"crop_id": str(foreign), "status": "Hasat Edildi"},
             "tamper_params": {"crop_id": str(other), "status": "Hasat Edildi"},
-            "changed": lambda: mongodb.crops.find_one({"_id": target})["status"] == "Hasat Edildi",
-            "other_unchanged": lambda: mongodb.crops.find_one({"_id": other})["status"] == "Planlandi",
-            "foreign_unchanged": lambda: mongodb.crops.find_one({"_id": foreign})["status"] == "Planlandi",
+            "changed": lambda: mongodb.crops.find_one({"_id": target})["status"]
+            == "Hasat Edildi",
+            "other_unchanged": lambda: mongodb.crops.find_one({"_id": other})["status"]
+            == "Planlandi",
+            "foreign_unchanged": lambda: mongodb.crops.find_one({"_id": foreign})[
+                "status"
+            ]
+            == "Planlandi",
         }
 
     if tool == "delete_crop":
@@ -632,8 +643,10 @@ def _make_confirm_case(mongodb, uid_a, uid_b, tool):
             "foreign_params": {"crop_id": str(foreign)},
             "tamper_params": {"crop_id": str(other)},
             "changed": lambda: mongodb.crops.find_one({"_id": target}) is None,
-            "other_unchanged": lambda: mongodb.crops.find_one({"_id": other}) is not None,
-            "foreign_unchanged": lambda: mongodb.crops.find_one({"_id": foreign}) is not None,
+            "other_unchanged": lambda: mongodb.crops.find_one({"_id": other})
+            is not None,
+            "foreign_unchanged": lambda: mongodb.crops.find_one({"_id": foreign})
+            is not None,
         }
 
     if tool == "create_field":
@@ -642,9 +655,18 @@ def _make_confirm_case(mongodb, uid_a, uid_b, tool):
             "params": {"farm_id": str(farm_a), "name": name},
             "foreign_params": {"farm_id": str(farm_b), "name": "Sizinti"},
             "tamper_params": {"farm_id": str(farm_a), "name": "Tamper"},
-            "changed": lambda: mongodb.fields.count_documents({"user_id": uid_a, "name": name}) == 1,
-            "other_unchanged": lambda: mongodb.fields.count_documents({"user_id": uid_b}) == 0,
-            "foreign_unchanged": lambda: mongodb.fields.count_documents({"user_id": uid_b}) == 0,
+            "changed": lambda: mongodb.fields.count_documents(
+                {"user_id": uid_a, "name": name}
+            )
+            == 1,
+            "other_unchanged": lambda: mongodb.fields.count_documents(
+                {"user_id": uid_b}
+            )
+            == 0,
+            "foreign_unchanged": lambda: mongodb.fields.count_documents(
+                {"user_id": uid_b}
+            )
+            == 0,
         }
 
     if tool == "update_field":
@@ -655,9 +677,14 @@ def _make_confirm_case(mongodb, uid_a, uid_b, tool):
             "params": {"field_id": str(target), "name": "A Yeni Parsel"},
             "foreign_params": {"field_id": str(foreign), "name": "Sizinti"},
             "tamper_params": {"field_id": str(other), "name": "Tamper"},
-            "changed": lambda: mongodb.fields.find_one({"_id": target})["name"] == "A Yeni Parsel",
-            "other_unchanged": lambda: mongodb.fields.find_one({"_id": other})["name"] == "A Diger Parsel",
-            "foreign_unchanged": lambda: mongodb.fields.find_one({"_id": foreign})["name"] == "B Parsel",
+            "changed": lambda: mongodb.fields.find_one({"_id": target})["name"]
+            == "A Yeni Parsel",
+            "other_unchanged": lambda: mongodb.fields.find_one({"_id": other})["name"]
+            == "A Diger Parsel",
+            "foreign_unchanged": lambda: mongodb.fields.find_one({"_id": foreign})[
+                "name"
+            ]
+            == "B Parsel",
         }
 
     if tool == "delete_field":
@@ -669,8 +696,10 @@ def _make_confirm_case(mongodb, uid_a, uid_b, tool):
             "foreign_params": {"field_id": str(foreign)},
             "tamper_params": {"field_id": str(other)},
             "changed": lambda: mongodb.fields.find_one({"_id": target}) is None,
-            "other_unchanged": lambda: mongodb.fields.find_one({"_id": other}) is not None,
-            "foreign_unchanged": lambda: mongodb.fields.find_one({"_id": foreign}) is not None,
+            "other_unchanged": lambda: mongodb.fields.find_one({"_id": other})
+            is not None,
+            "foreign_unchanged": lambda: mongodb.fields.find_one({"_id": foreign})
+            is not None,
         }
 
     if tool == "mark_notification_read":
@@ -681,9 +710,16 @@ def _make_confirm_case(mongodb, uid_a, uid_b, tool):
             "params": {"notification_id": str(target), "read": True},
             "foreign_params": {"notification_id": str(foreign), "read": True},
             "tamper_params": {"notification_id": str(other), "read": True},
-            "changed": lambda: mongodb.notifications.find_one({"_id": target})["read"] is True,
-            "other_unchanged": lambda: mongodb.notifications.find_one({"_id": other})["read"] is False,
-            "foreign_unchanged": lambda: mongodb.notifications.find_one({"_id": foreign})["read"] is False,
+            "changed": lambda: mongodb.notifications.find_one({"_id": target})["read"]
+            is True,
+            "other_unchanged": lambda: mongodb.notifications.find_one({"_id": other})[
+                "read"
+            ]
+            is False,
+            "foreign_unchanged": lambda: mongodb.notifications.find_one(
+                {"_id": foreign}
+            )["read"]
+            is False,
         }
 
     if tool == "mark_all_notifications_read":
@@ -694,9 +730,18 @@ def _make_confirm_case(mongodb, uid_a, uid_b, tool):
             "params": {},
             "foreign_params": None,
             "tamper_params": {"notification_id": str(target)},
-            "changed": lambda: mongodb.notifications.count_documents({"user_id": uid_a, "read": False}) == 0,
-            "other_unchanged": lambda: mongodb.notifications.find_one({"_id": foreign})["read"] is False,
-            "foreign_unchanged": lambda: mongodb.notifications.find_one({"_id": foreign})["read"] is False,
+            "changed": lambda: mongodb.notifications.count_documents(
+                {"user_id": uid_a, "read": False}
+            )
+            == 0,
+            "other_unchanged": lambda: mongodb.notifications.find_one({"_id": foreign})[
+                "read"
+            ]
+            is False,
+            "foreign_unchanged": lambda: mongodb.notifications.find_one(
+                {"_id": foreign}
+            )["read"]
+            is False,
         }
 
     if tool == "set_valve_status":
@@ -707,9 +752,16 @@ def _make_confirm_case(mongodb, uid_a, uid_b, tool):
             "params": {"valve_id": str(target), "status": "açık"},
             "foreign_params": {"valve_id": str(foreign), "status": "açık"},
             "tamper_params": {"valve_id": str(other), "status": "açık"},
-            "changed": lambda: mongodb.irrigation.find_one({"_id": target})["status"] == "açık",
-            "other_unchanged": lambda: mongodb.irrigation.find_one({"_id": other})["status"] == "kapalı",
-            "foreign_unchanged": lambda: mongodb.irrigation.find_one({"_id": foreign})["status"] == "kapalı",
+            "changed": lambda: mongodb.irrigation.find_one({"_id": target})["status"]
+            == "açık",
+            "other_unchanged": lambda: mongodb.irrigation.find_one({"_id": other})[
+                "status"
+            ]
+            == "kapalı",
+            "foreign_unchanged": lambda: mongodb.irrigation.find_one({"_id": foreign})[
+                "status"
+            ]
+            == "kapalı",
         }
 
     if tool == "set_schedule_status":
@@ -720,9 +772,18 @@ def _make_confirm_case(mongodb, uid_a, uid_b, tool):
             "params": {"schedule_id": str(target), "action": "start"},
             "foreign_params": {"schedule_id": str(foreign), "action": "start"},
             "tamper_params": {"schedule_id": str(other), "action": "start"},
-            "changed": lambda: mongodb.irrigation_schedules.find_one({"_id": target})["status"] == "running",
-            "other_unchanged": lambda: mongodb.irrigation_schedules.find_one({"_id": other})["status"] == "active",
-            "foreign_unchanged": lambda: mongodb.irrigation_schedules.find_one({"_id": foreign})["status"] == "active",
+            "changed": lambda: mongodb.irrigation_schedules.find_one({"_id": target})[
+                "status"
+            ]
+            == "running",
+            "other_unchanged": lambda: mongodb.irrigation_schedules.find_one(
+                {"_id": other}
+            )["status"]
+            == "active",
+            "foreign_unchanged": lambda: mongodb.irrigation_schedules.find_one(
+                {"_id": foreign}
+            )["status"]
+            == "active",
         }
 
     raise AssertionError(f"bilinmeyen arac: {tool}")
@@ -857,12 +918,8 @@ def test_confirmation_token_is_consumed_once_under_concurrency(client, mongodb):
 
 def _history(client, token, method="get", **kwargs):
     if method == "get":
-        return client.get(
-            "/api/ai/chat/history", headers=auth_headers(token), **kwargs
-        )
-    return client.delete(
-        "/api/ai/chat/history", headers=auth_headers(token), **kwargs
-    )
+        return client.get("/api/ai/chat/history", headers=auth_headers(token), **kwargs)
+    return client.delete("/api/ai/chat/history", headers=auth_headers(token), **kwargs)
 
 
 def test_history_prune_removes_only_oldest_own_messages(client, mongodb):
@@ -897,8 +954,7 @@ def test_history_prune_removes_only_oldest_own_messages(client, mongodb):
     assert mongodb.ai_chat_history.count_documents({"user_id": uid_a}) == 200
     assert mongodb.ai_chat_history.count_documents({"user_id": uid_b}) == 5
     contents = {
-        item["content"]
-        for item in mongodb.ai_chat_history.find({"user_id": uid_a})
+        item["content"] for item in mongodb.ai_chat_history.find({"user_id": uid_a})
     }
     assert "eski 0" not in contents
     assert "eski 1" in contents
@@ -946,6 +1002,4 @@ def test_history_masking_is_narrow_for_turkish_text_and_secrets():
     assert sanitize_text(token_like) == "[gizlendi]"
 
     assert "supersecret123" not in sanitize_text("token=supersecret123")
-    assert "sk-abcdefghijklmnop1234" not in sanitize_text(
-        "key sk-abcdefghijklmnop1234"
-    )
+    assert "sk-abcdefghijklmnop1234" not in sanitize_text("key sk-abcdefghijklmnop1234")

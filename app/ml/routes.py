@@ -131,11 +131,11 @@ def optimize_irrigation():
 def ml_health():
     """ML modülü sağlık durumu"""
     return success_response(
-    data={
-        "anomaly_detector": {
-            "tracked_sensor_types": sorted(AnomalyDetector.THRESHOLDS.keys()),
-            "threshold_count": len(AnomalyDetector.THRESHOLDS),
-        },
-        "supported_crops": sorted(CropPredictor.CROP_CONDITIONS.keys()),
-    }
-)
+        data={
+            "anomaly_detector": {
+                "tracked_sensor_types": sorted(AnomalyDetector.THRESHOLDS.keys()),
+                "threshold_count": len(AnomalyDetector.THRESHOLDS),
+            },
+            "supported_crops": sorted(CropPredictor.CROP_CONDITIONS.keys()),
+        }
+    )

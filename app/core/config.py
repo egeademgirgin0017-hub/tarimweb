@@ -175,7 +175,9 @@ def validate_config():
             "CORS_ORIGINS bos: Tum originlere izin veriliyor, "
             "uretimde belirli originler listesi verin."
         )
-    if Config.FLASK_ENV == "production" and Config.RATELIMIT_STORAGE_URI.startswith("memory"):
+    if Config.FLASK_ENV == "production" and Config.RATELIMIT_STORAGE_URI.startswith(
+        "memory"
+    ):
         raise RuntimeError(
             "RATELIMIT_STORAGE_URI=memory:// production'da kabul edilemez! "
             "Coklu worker'da rate limit paylasilmaz, lutfen redis:// ayarlayin."

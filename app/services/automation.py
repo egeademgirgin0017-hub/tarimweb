@@ -54,7 +54,10 @@ class AutomationRule:
     """Otomasyon kuralı"""
 
     def __init__(
-        self, name: str, condition: Callable, action: Callable,
+        self,
+        name: str,
+        condition: Callable,
+        action: Callable,
         params: Optional[dict] = None,
     ):
         self.name = name
@@ -122,7 +125,10 @@ class AutomationEngine:
         )
 
     def add_rule(
-        self, name: str, condition: Callable, action: Callable,
+        self,
+        name: str,
+        condition: Callable,
+        action: Callable,
         params: Optional[dict] = None,
     ):
         """Yeni kural ekle"""

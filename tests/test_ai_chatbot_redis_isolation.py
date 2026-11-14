@@ -40,9 +40,7 @@ def _keys(client, namespace: str) -> list[str]:
     cursor = 0
     found: list[str] = []
     while True:
-        cursor, keys = client.scan(
-            cursor=cursor, match=f"{namespace}:*", count=200
-        )
+        cursor, keys = client.scan(cursor=cursor, match=f"{namespace}:*", count=200)
         found.extend(k.decode() if isinstance(k, bytes) else k for k in keys)
         if cursor == 0:
             return found

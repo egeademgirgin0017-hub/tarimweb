@@ -16,6 +16,7 @@ class TestDecisionEngineInit:
     def test_init_injects_correct_types(self):
         engine = DecisionEngine()
         from ai.services.irrigation_predictor import IrrigationPredictor
+
         assert isinstance(engine.irrigation, IrrigationPredictor)
 
 
@@ -39,7 +40,9 @@ class TestDecisionEngineEvaluateIrrigation:
 
     def test_irrigation_fallback_on_error_structural(self):
         engine = DecisionEngine()
-        result = engine.evaluate_irrigation({"soil_moisture": 18, "temperature": 31, "humidity": 40})
+        result = engine.evaluate_irrigation(
+            {"soil_moisture": 18, "temperature": 31, "humidity": 40}
+        )
         assert "needs_irrigation" in result
         assert "reason" in result
 

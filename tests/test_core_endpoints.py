@@ -42,9 +42,9 @@ def test_core_endpoint_reachable(client, path, allowed):
     if path.startswith(PROTECTED_PREFIXES):
         headers = auth_headers(register_and_login(client))
     response = client.get(path, headers=headers)
-    assert response.status_code in allowed, (
-        f"{path} -> {response.status_code}, body={response.get_data(as_text=True)[:200]}"
-    )
+    assert (
+        response.status_code in allowed
+    ), f"{path} -> {response.status_code}, body={response.get_data(as_text=True)[:200]}"
 
 
 def test_system_info_payload(client):

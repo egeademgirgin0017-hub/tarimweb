@@ -1,6 +1,7 @@
 """API endpoint tests for the tarim platform.
 Follows the same pattern as test_health.py.
 """
+
 import pytest
 
 
@@ -8,6 +9,7 @@ import pytest
 def app():
     """Create application for testing."""
     from app import create_app
+
     app = create_app()
     app.config["TESTING"] = True
     yield app
@@ -71,6 +73,8 @@ class TestDeviceEndpoints:
         # This test documents that auth is required - normal for API
         response = client.get("/api/devices")
         assert response.status_code == 401  # Expected without auth token
+
+
 class TestSystemEndpoints:
     """Tests for system API endpoints."""
 

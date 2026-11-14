@@ -1,14 +1,15 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 import sys
-sys.path.insert(0, '.')
+
+sys.path.insert(0, ".")
 
 # Read existing file
-with open('tests/test_coverage_zero_full.py', 'r', encoding='utf-8') as f:
+with open("tests/test_coverage_zero_full.py", "r", encoding="utf-8") as f:
     content = f.read()
 
 # New test class to insert before TestTimedQuery
-new_class = '''
+new_class = """
 
 # ═══ app.services.optimization ═══
 
@@ -83,18 +84,18 @@ class TestQueryOptimizer:
         assert len(result) > 0
 
 
-'''
+"""
 
 # Insert before TestTimedQuery
-marker = 'class TestTimedQuery:'
+marker = "class TestTimedQuery:"
 idx = content.find(marker)
 if idx >= 0:
     new_content = content[:idx] + new_class + content[idx:]
-    with open('tests/test_coverage_zero_full.py', 'w', encoding='utf-8') as f:
+    with open("tests/test_coverage_zero_full.py", "w", encoding="utf-8") as f:
         f.write(new_content)
-    print('Inserted successfully at position', idx)
+    print("Inserted successfully at position", idx)
 else:
-    print('Marker not found, appending at end')
-    with open('tests/test_coverage_zero_full.py', 'a', encoding='utf-8') as f:
+    print("Marker not found, appending at end")
+    with open("tests/test_coverage_zero_full.py", "a", encoding="utf-8") as f:
         f.write(new_class)
-    print('Appended')
+    print("Appended")

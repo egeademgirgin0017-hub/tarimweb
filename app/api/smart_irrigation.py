@@ -21,7 +21,9 @@ from app.services.smart_irrigation import run_auto_irrigation_check
 
 logger = logging.getLogger(__name__)
 
-smart_irrigation_bp = Blueprint("smart_irrigation", __name__, url_prefix="/api/smart-irrigation")
+smart_irrigation_bp = Blueprint(
+    "smart_irrigation", __name__, url_prefix="/api/smart-irrigation"
+)
 
 
 def _field_owned(field_id) -> bool:
@@ -134,7 +136,9 @@ def decision_history(field_id):
         history = get_decision_history(field_id, days=days, user_id=request.user_id)
     except (TypeError, AttributeError, PyMongoError):
         history = []
-    return success_response(data={"field_id": field_id, "history": history, "count": len(history)})
+    return success_response(
+        data={"field_id": field_id, "history": history, "count": len(history)}
+    )
 
 
 @smart_irrigation_bp.route("/run-auto", methods=["POST"])

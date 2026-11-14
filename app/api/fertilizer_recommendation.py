@@ -9,6 +9,7 @@ from datetime import UTC
 from datetime import datetime
 
 from flask import Blueprint
+
 # from flask import jsonify  # replaced by response helpers
 from flask import request
 from pymongo.errors import PyMongoError
@@ -189,9 +190,7 @@ def recommend():
     data = request.get_json(silent=True) or {}
     field_id = data.get("field_id")
 
-    if field_id and any(
-        k not in data for k in ("soil_n", "soil_p", "soil_k", "ph")
-    ):
+    if field_id and any(k not in data for k in ("soil_n", "soil_p", "soil_k", "ph")):
         soil = _soil_from_field(str(field_id), request.user_id)
         if soil:
             data = {**soil, **data}

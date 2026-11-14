@@ -124,7 +124,15 @@ def _collect_daily_weather(app):
                 result.get("failed", 0),
                 result.get("date", "bilinmiyor"),
             )
-        except (requests.RequestException, PyMongoError, ValueError, TypeError, KeyError, AttributeError, OSError) as exc:
+        except (
+            requests.RequestException,
+            PyMongoError,
+            ValueError,
+            TypeError,
+            KeyError,
+            AttributeError,
+            OSError,
+        ) as exc:
             app.logger.error("Gunluk hava toplama hatasi: %s", exc)
 
 

@@ -17,10 +17,12 @@ logger = logging.getLogger(__name__)
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODEL_PATH = os.path.join(BASE_DIR, "models", "irrigation_model.pkl")
 
-def get_service(service_name: str = 'irrigation'):
+
+def get_service(service_name: str = "irrigation"):
     """Get a service by name."""
-    if service_name == 'irrigation':
+    if service_name == "irrigation":
         from .irrigation_predictor import IrrigationPredictor
+
         return IrrigationPredictor()
     return None
 

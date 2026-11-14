@@ -33,9 +33,7 @@ def _sent(monkeypatch):
 
 
 def _make_admin(email):
-    db.users.update_one(
-        {"email": email}, {"$set": {"is_admin": True, "role": "admin"}}
-    )
+    db.users.update_one({"email": email}, {"$set": {"is_admin": True, "role": "admin"}})
 
 
 def test_send_email_requires_authentication(client):
