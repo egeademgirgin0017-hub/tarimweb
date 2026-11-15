@@ -23,6 +23,7 @@ def test_memory_rate_limit_production_raises(monkeypatch):
     monkeypatch.setattr(Config, "RATELIMIT_STORAGE_URI", "memory://")
     monkeypatch.setattr(Config, "CORS_ORIGINS", "https://example.com")
     monkeypatch.setattr(Config, "SECRET_KEY", "test-secret-key-that-is-32-bytes!")
+    monkeypatch.setattr(Config, "SESSION_COOKIE_SECURE", True)
     with pytest.raises(RuntimeError, match="memory://"):
         validate_config()
 
@@ -35,6 +36,8 @@ def test_cookie_flags_production(monkeypatch):
     monkeypatch.setattr(Config, "SESSION_COOKIE_SAMESITE", "Lax")
     monkeypatch.setattr(Config, "CORS_ORIGINS", "https://example.com")
     monkeypatch.setattr(Config, "SECRET_KEY", "test-secret-key-that-is-32-bytes!")
+    monkeypatch.setattr(Config, "VAPID_PUBLIC_KEY", "test-public-key")
+    monkeypatch.setattr(Config, "VAPID_PRIVATE_KEY", "test-private-key")
     warnings = validate_config()
     assert warnings == []
 

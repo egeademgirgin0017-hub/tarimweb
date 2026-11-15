@@ -94,5 +94,9 @@ class TestCreateAppFailFast:
         monkeypatch.setattr(Config, "FLASK_ENV", "production")
         monkeypatch.setattr(Config, "SECRET_KEY", STRONG_SECRET)
         monkeypatch.setattr(Config, "CORS_ORIGINS", "https://tarim.example.com")
+        monkeypatch.setattr(Config, "SESSION_COOKIE_SECURE", True)
+        monkeypatch.setattr(Config, "SESSION_COOKIE_HTTPONLY", True)
+        monkeypatch.setattr(Config, "SESSION_COOKIE_SAMESITE", "Lax")
+        monkeypatch.setattr(Config, "RATELIMIT_STORAGE_URI", "redis://localhost:6379/1")
         app = create_app()
         assert app.config["FLASK_ENV"] == "production"

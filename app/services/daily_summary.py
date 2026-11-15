@@ -15,13 +15,33 @@ from datetime import datetime
 from datetime import timedelta
 from typing import Any
 
+from flask import current_app
+
 from app.database import db
 from app.notifications.service import notify_user
 from app.services.ml_predictor import DiseaseDetector
 from app.services.ml_service import IrrigationOptimizer
-from app.services.weather import get_weather_summary  # type: ignore[attr-defined]
+from app.weather.services import get_weather
 
 logger = logging.getLogger(__name__)
+
+
+def get_weather_summary(city: str, country: str = "TR") -> dict[str, Any]:
+    """Sehir bazli kisa hava ozeti (gunluk rapor icin).
+
+    ``app.services.weather`` modulunde sehir bazli bir ozet saglayici
+    bulunmadigindan gercek kaynak ``app.weather.services.get_weather``
+    uzerinden okunur; saglayici yoksa notr degerler doner.
+    """
+    api_key = current_app.config.get("WEATHER_API_KEY", "")
+    data = get_weather(city, api_key) if city and api_key else {"success": False}
+    if not data.get("success"):
+        return {"temperature": None, "condition": "Bilgi yok", "rain_probability": 0}
+    return {
+        "temperature": data.get("temperature"),
+        "condition": data.get("description", "Bilgi yok"),
+        "rain_probability": 0,
+    }
 
 
 def get_field_devices(field_id: str) -> list[dict]:
