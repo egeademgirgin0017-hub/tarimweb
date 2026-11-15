@@ -72,7 +72,7 @@ class TestRateLimiterTierConstants:
 
 class TestRateLimiterGetUserTier:
     def test_get_user_tier_none_returns_free(self, app):
-        with app.app_context():
+        with app.test_request_context():
             assert get_user_tier(None) == UserTier.FREE
 
     def test_get_user_tier_with_id_returns_free_when_no_user(self, app, mongodb):
