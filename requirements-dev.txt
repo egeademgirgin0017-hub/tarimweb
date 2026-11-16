@@ -27,7 +27,7 @@ diff-cover==10.6.0  # CI'da changed-lines coverage esigi (--fail-under=80)
 # safety kaldirildi: psutil>=6 kosulu requirements.txt'deki psutil==5.9.8 ile
 # cogusuyordu (resolver kilitlenmesine yol aciyordu).
 pip-audit==2.10.1
-bandit==1.8.2
+bandit==1.9.4
 
 # Type Stubs
 types-requests==2.32.0.20241016
